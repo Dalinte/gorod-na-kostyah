@@ -139,7 +139,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common',
-    num: { a: [3, 8, 16] },
+    num: { a: [4, 10, 20] },
     effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: { base: 'a', per: 'pips' } } }],
     text: '[[big|Крупной]] грани добавляет столько очков, сколько на ней точек, и ещё {a}.',
     tip: 'На шестёрках бьёт вдвое сильнее Кузницы. Подними грань до неё.',
@@ -160,7 +160,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'quench', name: 'Закалочная', guild: 'smith', rarity: 'uncommon',
-    num: { a: [9, 16, 26], b: 20 },
+    num: { a: [10, 18, 30], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: { base: 'a', per: 'points', each: 'b' } } }],
     text: 'Кубику, у которого не меньше {b} очков, добавляет {a:очко|очка|очков} и ещё по 1 за каждые {b} его очков.',
     tip: 'Место ей в конце улицы, после всех, кто добавляет очки: сильный кубик растёт быстрее слабого.',
@@ -185,7 +185,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'blast', name: 'Домна', guild: 'smith', rarity: 'rare', tags: ['fire'],
-    num: { a: [18, 40, 80] },
+    num: { a: [18, 45, 95] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
     text: 'Добавляет треть очков кубика, но не больше {a}.',
     tip: 'Ставь в конец улицы и огибай: каждый проезд считает треть заново.',

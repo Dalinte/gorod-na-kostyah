@@ -107,7 +107,11 @@ export default async (p: Page) => {
   await reload('04-раунды')
   await p.keyboard.press('Space'); await step('05-кузница', 'Возьми Кузницу', ['доска', 'раунды', 'коробка', 'булыжники'])
   await reload('05-кузница')
-  await take(0, [3, 2]); await step('06-отмена', 'Улица касается Кузницы', ['доска', 'раунды', 'булыжники', 'отмена'])
+  // Первую карту ведём мышью прямо на улицу, как в любой карточной игре.
+  const card = (await p.locator('.card').first().boundingBox())!, street = await spot([3, 2])
+  await p.mouse.move(card.x + card.width / 2, card.y + card.height / 2); await p.mouse.down(); await p.mouse.move(card.x + card.width / 2 - 40, card.y - 60, { steps: 5 }); await p.mouse.move(street.x, street.y, { steps: 8 }); await p.waitForTimeout(200); await p.mouse.up(); await p.waitForTimeout(500)
+  check('карту можно перетащить на улицу', (await game((g) => g.run.board.buildings.length)) === 1 && (await game((g) => g.hand.kind)) === 'empty'); if (await game((g) => !!g.run.offers)) await take(0, [3, 2])
+  await step('06-отмена', 'Улица касается Кузницы', ['доска', 'раунды', 'булыжники', 'отмена'])
   await reload('06-отмена')
   await p.keyboard.press('Space'); await idle(); await step('07-скорость', null, ['доска', 'раунды', 'булыжники', 'отмена', 'скорость', 'пауза'])
   await reload('07-скорость')

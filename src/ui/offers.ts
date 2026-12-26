@@ -108,6 +108,24 @@ export class Offers {
     } else this.take(i)
   }
 
+  /** Карту вели мышью: щелчок, который придёт следом, её уже не касается. */
+  private dragged = false
+  /** Карту можно и потянуть, как в любой карточной игре: она оказывается в руке, а место выбирает отпущенная кнопка. */
+  private draggable(el: HTMLElement, i: number) {
+    el.addEventListener('pointerdown', (e) => {
+      this.dragged = false
+      if (e.button !== 0) return
+      const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop) }
+      const move = (m: PointerEvent) => {
+        if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return
+        stop()
+        this.dragged = true
+        if (this.app.hand.kind !== 'offer' || this.app.hand.offer !== i) void this.pick(i)
+      }
+      addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop)
+    })
+  }
+
   /** Кубик, деталь и булыжники сразу перелетают туда, где теперь лежат. */
   private take(i: number, swap?: number) {
     const offer = this.app.run!.offers![i]!, art = this.cards.children[i]?.querySelector('.fig') ?? null, from = art?.getBoundingClientRect()
@@ -116,9 +134,10 @@ export class Offers {
 
   private card(offer: Offer, i: number, run: RunState) {
     const face = offerFace(offer, run, this.app.rules().trayMax)
-    const el = h('button', { class: `card ${face.rarity}`, type: 'button', style: { '--i': i }, onclick: () => void this.pick(i) },
+    const el = h('button', { class: `card ${face.rarity}`, type: 'button', style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
       h('span', { class: 'card-fig' }, stand(face.rarity), face.figure(), h('span', { class: 'rank' }, face.rank), face.note && h('span', { class: 'note' }, face.note)),
       h('span', { class: 'card-tag sheet' }, h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-text' }, face.text())), h('kbd', null, String(i + 1)))
+    if (offer.kind === 'building') this.draggable(el, i)
     tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : { title: face.kind, text: face.tip, about: face.about, foot: offer.kind === 'building' ? 'Щёлкни и выбери место в городе.' : 'Щёлкни, чтобы забрать.' }), 350)
     return el
   }

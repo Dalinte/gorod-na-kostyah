@@ -31,7 +31,7 @@ export default async (p: Page) => {
       continue
     }
     if (now.trial) await once('trial')
-    if (now.phase === 'won' || now.phase === 'lost') { log('КОНЕЦ', now.phase, `раунд ${now.round}`, `${now.gathered} из ${now.tribute}`); await p.waitForTimeout(2600); await once('end'); break }
+    if (now.phase === 'won' || now.phase === 'lost') { log('КОНЕЦ', now.phase, `раунд ${now.round}`, `${now.gathered} из ${now.tribute}`); await p.waitForTimeout(1300); await once('last'); if (!(await p.locator('.end.on').count())) await p.keyboard.press('Space'); await p.waitForTimeout(2600); await once('end'); log((await p.locator('.end.on').count()) ? 'итоги открылись по кнопке' : 'ИТОГИ НЕ ОТКРЫЛИСЬ'); break }
     if (now.rewards) { await once('reward'); const gift = p.locator('.gift'); if (await gift.count()) await gift.first().click(); else { await p.locator('.gifts .plate').click(); await p.waitForTimeout(300); await once('upgrade'); await p.locator('.pick-house:not(:disabled)').first().click() } await p.waitForTimeout(350); if (await p.locator('.pick-die').count()) await p.locator('.pick-die').first().click(); await p.waitForTimeout(200); continue }
     if (now.phase === 'shop') { await once('shop'); const ware = p.locator('.ware:not(.dear):not(:disabled)'); if (now.amulets < 5 && (await ware.count())) { await ware.first().click(); await p.waitForTimeout(300); if (await p.locator('.pick-die').count()) { await once('swap'); await p.locator('.pick-die').first().click() } await p.waitForTimeout(200); await once('bought') } else { await p.keyboard.press('Space'); await p.waitForTimeout(450) } continue }
     if (now.phase === 'roads') { await once('roads'); await p.locator('.sign').last().click(); await p.waitForTimeout(400); continue }

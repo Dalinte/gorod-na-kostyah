@@ -37,6 +37,7 @@
 @keyframes come{0%{transform:translateY(12.5rem)}66%{transform:translateY(-.7rem)}100%{transform:none}}
 .counter[data-n="1"] .smith-tag,.counter[data-n="2"] .smith-tag,.counter[data-n="3"] .smith-tag{font-size:max(16px,1.45rem);padding-inline:1.3rem}.counter[data-n="1"] .card-name{font-size:max(20px,2rem)}
 .smith-tag{width:100%;min-height:11.4rem;padding:1.05rem .7rem .55rem;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:.12rem;line-height:1.15}
+.smith-tag small{display:block;margin-top:.2rem;color:var(--ink-2);font-size:var(--f-small);line-height:1.1}
 .smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}
 .shop-side{position:absolute;right:1.4rem;bottom:1.2rem;width:14.6rem;display:grid;gap:1rem;justify-items:stretch}
 .shop-side .patch{white-space:normal;min-height:4.2rem;line-height:1.1}.shop-side .plate{min-height:4rem;font-size:max(20px,1.9rem)}

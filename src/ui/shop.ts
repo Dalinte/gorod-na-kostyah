@@ -75,8 +75,9 @@ export class Shop {
     const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
     const off = used || none || full
     const note = used ? 'Работа сделана' : none ? 'Нечего поднимать' : full ? 'В лотке уже 8 мест' : null
-    // Цена Зодчего зависит от уровня здания: без этих слов она кажется случайной.
-    const dear = id === 'architect' && costs.length ? h('small', null, [2, 3].map((to) => { const b = run.board.buildings.find((x) => x.level === to - 1); return b && `${to === 2 ? 'второй' : 'третий'} уровень ${this.app.price({ service: id, building: b.id })}` }).filter(Boolean).join(', ')) : null
+    // Третий уровень дороже второго: без этих слов подорожавший Зодчий кажется случайностью.
+    const high = id === 'architect' ? run.board.buildings.find((b) => b.level === 2) : undefined, third = high ? this.app.price({ service: id, building: high.id }) : 0
+    const dear = high && h('small', null, `До второго уровня ${third - (def.priceUp ?? 0)}, до третьего ${third}.`)
     const el = h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
       master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, def.text, dear),
         note ? h('b', { class: 'gone' }, note) : id === 'buyer' ? h('b', { class: 'price' }, '+', icon('coin'), String(def.amount ?? 0)) : price(cost, run.coins, new Set(costs).size > 1)))

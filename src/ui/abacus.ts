@@ -77,10 +77,11 @@ export class Abacus {
     this.el.classList.toggle('full', gathered >= tribute)
     this.guess.classList.toggle('on', !!guess && guess.total > 0)
     if (guess) {
-      const left = tribute - gathered - guess.total
+      // Пока запуски есть, до дани «останется», а последнему уже «не хватит».
+      const run = this.app.run!, left = tribute - gathered - guess.total
       this.guess.classList.toggle('enough', left <= 0)
-      this.guess.replaceChildren('Запуск принесёт ', h('b', null, num(guess.total)), left <= 0 ? ' и соберёт дань' : ', не хватит ', left <= 0 ? '' : h('b', null, num(left)))
-      const run = this.app.run!, key = [run.seed, run.stats.launches, run.rerollsUsed].join(), worse = key === this.before.key && guess.total < this.before.total
+      this.guess.replaceChildren('Запуск принесёт ', h('b', null, num(guess.total)), left <= 0 ? ' и соберёт дань' : run.launchesLeft > 1 ? ', останется ' : ', не хватит ', left <= 0 ? '' : h('b', null, num(left)))
+      const key = [run.seed, run.stats.launches, run.rerollsUsed].join(), worse = key === this.before.key && guess.total < this.before.total
       this.before = { key, total: guess.total }
       this.guess.classList.remove('worse')
       if (worse) { void this.guess.offsetWidth; this.guess.classList.add('worse') }

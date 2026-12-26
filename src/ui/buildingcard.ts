@@ -1,4 +1,4 @@
-import type { App, Scene } from '../app/contract.ts'
+import type { App, AppEvents, Scene } from '../app/contract.ts'
 import type { Building, NumTable } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
 import { h } from './dom.ts'
@@ -6,7 +6,7 @@ import { RARITY, building, guild } from './look.ts'
 import { closePop, showPop } from './pop.ts'
 import { numAt } from './num.ts'
 import { coinsFor, describe, fill } from './text.ts'
-import { hideTip, showTip, type Place } from './tip.ts'
+import { hideTip, onTipsWake, showTip, type Place } from './tip.ts'
 
 /** Счётчики «каждый n-й»: сколько проездов уже было. */
 function counters(b: Building): string[] {
@@ -27,11 +27,17 @@ export class BuildingCard {
   constructor(app: App, scene: Scene) {
     this.app = app
     this.scene = scene
-    app.on('hover', (what) => {
+    let last: AppEvents['hover'] = null
+    const show = (what: AppEvents['hover']) => {
+      last = what
+      // Дом подсветила бирка кубика: о нём рассказывает сама бирка.
+      if (document.querySelector('.tag.turned:hover')) return
       const b = what && 'building' in what ? this.find(what.building) : null, place = b && this.scene.place({ building: b.id })
       if (b && place && app.hand.kind === 'empty') this.tip(b, place)
       else hideTip(this)
-    })
+    }
+    app.on('hover', show)
+    onTipsWake(() => { if (last) show(last) })
     app.on('pick', ({ building }) => this.open(building))
   }
 

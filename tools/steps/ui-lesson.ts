@@ -3,6 +3,20 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { TUTORIAL } from '../../src/content/tutorial.ts'
+import { core } from '../../src/core/index.ts'
+import type { RunState } from '../../src/core/types.ts'
+import { anyRun } from '../../tests/play.ts'
+
+/** Бросок, в котором Портретист перерисует доехавший кубик. Ищем среди случайных забегов: числа баланса меняются, запись устарела бы. */
+function painted(): RunState | null {
+  let found: RunState | null = null
+  for (let i = 0; i < 160 && !found; i++) anyRun(`face-${i}`, (before, command) => {
+    if (found || command.type !== 'launch' || before.round > 4 || before.tray.length > 6 || core.rulesOf(before).hideForecast) return
+    const f = core.forecast(before), hit = f.events.find((e) => e.e === 'face' && e.source.by === 'building' && f.runners.find((r) => r.runner === e.runner)?.fate === 'arrived')
+    if (hit?.e === 'face' && hit.source.by === 'building') { const id = hit.source.id; if (before.board.buildings.find((b) => b.id === id)?.def === 'portraitist') found = before }
+  })
+  return found
+}
 
 type G = { run: import('../../src/core/types.ts').RunState; busy: boolean; hand: { kind: string }; preview(c: object): { ok: boolean; after: number } }
 const THINGS: Record<string, string> = {
@@ -92,6 +106,8 @@ export default async (p: Page) => {
   check('миг победы: печать на счётах', (await p.locator('.abacus-stamp.on').textContent().catch(() => '')) === 'Дань собрана'); check('миг победы: карты ещё едут', !(await seen()).includes('коробка')); await p.screenshot({ path: `.shots/lesson-07-дань-собрана-${width}.png` })
   await step('08-вторые-карты', 'Наведи курсор на табличку казны', ['доска', 'раунды', 'коробка', 'булыжники', 'отмена', 'скорость', 'пауза'])
   // Разбор: наведение разворачивает свиток, числа в нём сходятся с запуском, подсказка о нём уходит.
+  // Табличка весов уходит через три секунды, и бирка встаёт на своё место: ждём её, чтобы не целиться в движущуюся вещь.
+  await p.waitForFunction(() => !document.querySelector('.scales:not([data-mode=off])')); await p.waitForTimeout(250)
   const tally = (await p.locator('.tally').boundingBox())!
   await p.mouse.move(tally.x + tally.width / 2 - 20, tally.y + tally.height / 2); await p.mouse.move(tally.x + tally.width / 2, tally.y + tally.height / 2, { steps: 3 }); await p.waitForTimeout(900)
   const total = await game((g) => g.run.stats.bestLaunch), text = ((await p.locator('.ledger').textContent()) ?? '').replace(/\s/g, '')
@@ -155,6 +171,19 @@ export default async (p: Page) => {
   const x = goal.x + goal.width / 2 + (goal.x < from.x ? from.width / 2 : -from.width / 2), y = from.y + from.height * 0.6
   await p.mouse.move(from.x + from.width / 2, y); await p.mouse.down(); await p.mouse.move((from.x + from.width / 2 + x) / 2, y - 8, { steps: 6 }); await p.mouse.move(x, y, { steps: 6 }); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700)
   check('перенос поднял запуск на четверть', (await now()) >= before * 1.25, [before, await now()]); check('подсказка о порядке ушла насовсем', !(await hint())?.includes('Порядок') && (await p.evaluate(() => (window as unknown as { game: { profile: { hints: string[] } } }).game.profile.hints.includes('order'))))
+  // Бирка «было → стало»: Портретист перерисует кубик, бирка называет его, а сам он светится в городе.
+  const face = painted(); check('нашёлся бросок с Портретистом', face)
+  if (face) {
+    await put(face, []); await p.waitForTimeout(1100); const tag = (await p.locator('.tag.turned').first().boundingBox())!
+    await p.mouse.move(tag.x + 4, tag.y + 4); await p.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2, { steps: 3 }); await p.waitForTimeout(700)
+    check('бирка называет, кто перерисует кубик', /Портретист перерисует .+ в .+\./.test((await p.locator('.tips.on').textContent().catch(() => '')) ?? ''), await p.locator('.tips.on').textContent().catch(() => null)); await frame('19-бирка')
+  }
+  // Свиток с амулетами, гравировкой и особыми кубиками: строки сходятся с суммой.
+  await p.mouse.move(width * 0.36, width * 0.073); await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, []); await p.waitForTimeout(700); await launch()
+  await p.waitForFunction(() => !document.querySelector('.scales:not([data-mode=off])'), undefined, { timeout: 9000 }); await p.keyboard.press('KeyE'); await p.waitForTimeout(800)
+  check('большой свиток тоже сходится', await p.evaluate(() => { const n = (e: Element) => Number(e.textContent!.replace(/\D/g, '')); return [...document.querySelectorAll('.ledger-help li:not(.cap)>b')].reduce((s, e) => s + n(e), 0) === n(document.querySelector('.ledger header b')!) })); await frame('20-свиток')
+  // Развилка: на каждой вывеске сама дань.
+  await put(JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')).roads, []); await p.waitForTimeout(1300); check('вывески называют дань числом', (await p.locator('.sign-tribute b').allTextContents()).every((t) => /\d/.test(t)) && (await p.locator('.sign-tribute').count()) > 1); await frame('21-развилка')
   console.log(`${bad.length ? `Не сошлось: ${bad.length} из` : 'Урок сошёлся:'} ${count}, ${Math.round((Date.now() - t0) / 1000)} с`)
   if (bad.length) throw new Error(bad.join('; '))
 }

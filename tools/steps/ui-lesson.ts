@@ -41,6 +41,8 @@ export default async (p: Page) => {
     await p.mouse.move(width * 0.36, width * 0.073)
     if (says) check(`${name}: подсказка «${says}»`, await wait(says), await hint())
     await p.waitForTimeout(480)
+    // Подсказка стоит у своего предмета, а не через полстола от него.
+    if (says) { const gap = await p.evaluate(() => { const b = document.querySelector('.hint.on')?.getBoundingClientRect(), r = document.querySelector('.spot.on')?.getBoundingClientRect(); return b && r ? Math.round(Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom)) : null }); check(`${name}: подсказка рядом с предметом`, gap !== null && gap < width * 0.075, gap) }
     const now = await seen()
     check(`${name}: на столе ${expect.join(', ') || 'только лоток, счёты и меню'}`, now.join() === Object.keys(THINGS).filter((x) => expect.includes(x)).join(), now)
     await frame(name)

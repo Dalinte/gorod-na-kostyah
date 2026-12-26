@@ -71,6 +71,8 @@ export class Guide {
   /** Рядом с предметом места нет: подсказка лежит на нём самом. */
   private over = false
   private judged = 0
+  /** Где был предмет, когда выбирали место: он мог ещё ехать. */
+  private judgedAt = { x: 0, y: 0 }
   private stand(p: Place) {
     const w = p.w ?? 0, hgt = p.h ?? 0, at = { x: p.x, y: p.y, w, h: hgt }
     Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
@@ -78,9 +80,11 @@ export class Guide {
     // Место выбираем несколько раз в секунду и без нужды не меняем: прыгающую подсказку не прочесть.
     const now = performance.now()
     if (!this.over && (!this.spot || now - this.judged > 300 || !boxAt(this.spot, bw, bh, at, GAP))) {
+      const rode = Math.hypot(p.x - this.judgedAt.x, p.y - this.judgedAt.y) > 12
       this.judged = now
+      this.judgedAt = { x: p.x, y: p.y }
       const sides: Side[] = [...new Set<Side>([p.side ?? 'top', 'top', 'bottom', 'right', 'left'])], blocks = blocksOf(at), best = findSpot(bw, bh, at, GAP, sides, blocks)
-      if (!this.spot || costOf(this.spot, bw, bh, at, GAP, sides, blocks) > best.cost + 3) this.spot = best.spot
+      if (!this.spot || rode || costOf(this.spot, bw, bh, at, GAP, sides, blocks) > best.cost + 3) this.spot = best.spot
       this.over = !!p.on && best.cost > 3
     }
     if (this.over && p.on) {
@@ -100,10 +104,12 @@ export class Guide {
 
 const GAP = 26
 /** Чего подсказка не закрывает: сначала то, из чего выбирают, потом остальные вещи стола. */
-const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .seat, .tray-combo.on, .dock.in, .scales:not([data-mode=off]) .scales-board, .ledger-place.on .tally:not(.under), .shop-side>*, .tips.on .tip'
+const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .tray-combo.on, .dock.in, .scales:not([data-mode=off]) .scales-board, .ledger-place.on .tally:not(.under), .shop-side>*, .tips.on .tip'
 const THINGS = '.tray, .abacus, .rounds, .res:not(.gone), .knob:not(.gone), .hooks:not(.gone), .box.in, .piecebox:not(.empty)'
 function blocksOf(at: Box): { box: Box; weight: number }[] {
-  // Сам предмет подсказки считается отдельно, поэтому вещи внутри него пропускаем.
-  const inside = (b: Box) => b.x >= at.x - 2 && b.y >= at.y - 2 && b.x + b.w <= at.x + at.w + 2 && b.y + b.h <= at.y + at.h + 2
-  return [...boxesOf(CHOICES).map((box) => ({ box, weight: 3 })), ...boxesOf(THINGS).map((box) => ({ box, weight: 0.6 }))].filter((x) => !inside(x.box))
+  const inside = (a: Box, b: Box) => a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2
+  // Сам предмет подсказки считается отдельно, поэтому вещи внутри него пропускаем. И вещь, на которой он лежит, тоже: кнопка стоит на лотке.
+  // Под кубиком в лотке есть пустая полоска, её закрывать можно.
+  const all = [...boxesOf(CHOICES).map((box) => ({ box, weight: 3 })), ...boxesOf('.seat').map((b) => ({ box: { ...b, h: b.h * 0.86 }, weight: 3 })), ...boxesOf(THINGS).map((box) => ({ box, weight: 0.6 }))]
+  return all.filter((x) => !inside(x.box, at) && !inside(at, x.box))
 }

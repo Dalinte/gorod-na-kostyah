@@ -1,0 +1,102 @@
+/**
+ * Договор между приложением, интерфейсом, сценой и звуком.
+ *
+ * Приложение хранит забег и профиль, передаёт команды ядру и рассказывает всем, что изменилось.
+ * Интерфейс рисует всё, что лежит на столе и на экранах. Сцена рисует город и проигрывает запуск.
+ * Между собой они не знакомы: общаются только через `App`.
+ */
+import type {
+  BuildPreview, Cell, CityEvent, Command, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
+  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor,
+} from '../core/types.ts'
+import type { Place } from '../ui/tip.ts'
+
+/**
+ * Что у игрока в руке. Берёт интерфейс (карта предложения, ящик деталей, кнопка «Перенести»),
+ * а сцена показывает призрак под мышью, прогноз и отправляет команду. Правая кнопка и Esc опустошают руку.
+ */
+export type Hand =
+  | { kind: 'empty' }                          // можно тянуть улицу и наводиться на здания
+  | { kind: 'offer'; offer: number }           // здание из предложения
+  | { kind: 'building'; building: number }     // переносим здание
+  | { kind: 'piece'; piece: PieceId }          // деталь из ящика; у указателя сцена потом ведёт боковую улицу
+
+export interface AppEvents {
+  /** Состояние сменилось. После запуска приходит, когда анимация закончилась. */
+  state: { run: RunState | null; events: readonly GameEvent[] }
+  /** Событие запуска показано прямо сейчас. По нему живут счёты, звук и надписи. */
+  beat: { event: LaunchEvent; skipped: boolean }
+  /** События вне запуска, сразу после команды: стройка, покупки, бросок. */
+  city: CityEvent
+  /** Идёт анимация: команды не принимаются, кнопки неактивны. */
+  busy: boolean
+  hand: Hand
+  profile: ProfileState
+  /** Команда не принята. Текст отказа лежит в REFUSALS. */
+  refused: { refusal: Refusal; command: Command }
+  /** Игрок навёлся на здание или амулет: сцена подсвечивает, интерфейс показывает подсказку. */
+  hover: Hover
+  /** Игрок щёлкнул по зданию в городе: интерфейс предлагает перенести его или снести. */
+  pick: { building: number }
+}
+export type Hover = { building: number } | { cell: Cell } | null
+
+export interface App {
+  /** Забег, который видит игрок. Пока идёт анимация запуска, это состояние ДО него. */
+  readonly run: RunState | null
+  readonly profile: ProfileState
+  readonly hand: Hand
+  readonly busy: boolean
+  readonly canUndo: boolean
+
+  /** Передать команду ядру. false: команда не принята, причина ушла в `refused`. */
+  send(command: Command): boolean
+  /** Вернуть прошлый шаг стройки или лавки. */
+  undo(): boolean
+  hold(hand: Hand): void
+  hover(what: Hover): void
+  pick(building: number): void
+  /** Занять игру на время своей анимации, например броска в лотке. */
+  lock(until: Promise<unknown>): void
+
+  /** Прогнозы. Считает ядро, результат запоминается до смены состояния. */
+  forecast(): LaunchForecast | null
+  preview(command: Command): BuildPreview
+  bend(street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
+  rules(): Rules
+  price(what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number
+
+  /** Забег и профиль. */
+  startRun(setup: Omit<NewRun, 'unlocked' | 'seed'> & { seed?: string }): void
+  /** Закончить забег: отдать свечи и вернуться к карте города. */
+  leaveRun(): void
+  sendProfile(command: ProfileCommand): void
+
+  on<K extends keyof AppEvents>(event: K, listen: (value: AppEvents[K]) => void): () => void
+}
+
+/** Сцена: `src/scene/index.ts` отдаёт `createScene: CreateScene`. */
+export interface Scene {
+  /** Показать забег сразу, без анимации: загрузка, отмена, новая земля. null: пустой стол под меню. */
+  show(run: RunState | null): void
+  /**
+   * Проиграть команду. Для запуска зовёт `onBeat` в миг каждого события и заканчивается, когда казна всё посчитала.
+   * Для стройки достаточно короткого движения. Скорость берётся из настроек.
+   */
+  play(before: RunState, events: readonly GameEvent[], after: RunState, onBeat: (event: LaunchEvent, skipped: boolean) => void): Promise<void>
+  /** Мгновенно доиграть текущий запуск. */
+  skip(): void
+  /** Прямоугольник в пикселях окна: рядом с ним стоят подсказки. null: сейчас не видно. */
+  place(what: 'gate' | 'treasury' | 'street' | { building: number } | { cell: Cell }): Place | null
+}
+export type CreateScene = (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement) => Promise<Scene>
+
+/** Интерфейс: `src/ui/index.ts` отдаёт `mountUi: MountUi`. */
+export interface Ui {
+  /** Где на экране предмет, о котором говорит обучение. */
+  place(anchor: TutorialAnchor): Place | null
+}
+export type MountUi = (app: App, root: HTMLElement, scene: Scene) => Ui
+
+/** Звук: `src/audio/index.ts` отдаёт `mountSound: MountSound`. */
+export type MountSound = (app: App) => void

@@ -1,0 +1,144 @@
+import type { Command, CoreApi, LaunchForecast, NewRun, ProfileState, RunState } from '../core/types.ts'
+import type { App, AppEvents, Hand, Scene } from './contract.ts'
+import { slot } from './save.ts'
+
+const profileSlot = slot<ProfileState>('kosti.profile', 1)
+const runSlot = slot<RunState>('kosti.run', 1)
+
+export const newProfile = (): ProfileState => ({
+  version: 1, candles: 0, lit: ['lampSquare'], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new',
+  best: { launch: 0, die: 0, arrived: 0 },
+})
+
+/** Приложение: один забег, один профиль, отмена и рассылка событий. Правил игры здесь нет, они в ядре. */
+export class Game implements App {
+  run: RunState | null = null
+  profile: ProfileState
+  hand: Hand = { kind: 'empty' }
+  busy = false
+  private scene: Scene | null = null
+  private readonly core: CoreApi
+  private readonly keep: boolean
+  private past: RunState[] = []
+  private guess: { of: RunState; value: LaunchForecast } | null = null
+  private locks = 0
+  private readonly listeners = new Map<keyof AppEvents, Set<(value: never) => void>>()
+
+  /** keep: false отключает сохранение, это нужно для снимков и проверок. */
+  constructor(core: CoreApi, keep = true) {
+    this.core = core
+    this.keep = keep
+    this.profile = (keep && profileSlot.load()) || newProfile()
+  }
+
+  /** Подключить сцену и показать сохранённый забег, если он есть. */
+  start(scene: Scene, state?: RunState) {
+    this.scene = scene
+    this.run = state ?? (this.keep ? runSlot.load() : null)
+    scene.show(this.run)
+    this.emit('state', { run: this.run, events: [] })
+  }
+
+  get canUndo() { return this.past.length > 0 && !this.busy }
+
+  send(command: Command): boolean {
+    const before = this.run
+    if (!before || this.busy) return false
+    const result = this.core.apply(before, command)
+    if (!result.ok) { this.emit('refused', { refusal: result.refusal, command }); return false }
+    this.past = result.undo === 'keep' ? [...this.past, before] : []
+    this.hold({ kind: 'empty' })
+    // Забег сохраняется сразу: перезагрузка посреди анимации не вернёт запуск назад.
+    this.store(result.state)
+    const settle = () => {
+      this.run = result.state
+      this.emit('state', { run: this.run, events: result.events })
+    }
+    if (command.type === 'launch') {
+      const played = this.scene!.play(before, result.events, result.state, (event, skipped) => this.emit('beat', { event, skipped }))
+      this.lock(played.then(settle))
+    } else {
+      for (const event of result.events) if (!('t' in event)) this.emit('city', event)
+      const played = this.scene!.play(before, result.events, result.state, () => {})
+      settle()
+      void played
+    }
+    return true
+  }
+
+  undo(): boolean {
+    const last = this.past.at(-1)
+    if (!last || this.busy) return false
+    this.past = this.past.slice(0, -1)
+    this.run = last
+    this.store(last)
+    this.hold({ kind: 'empty' })
+    this.scene!.show(last)
+    this.emit('state', { run: last, events: [] })
+    return true
+  }
+
+  hold(hand: Hand) {
+    if (hand.kind === 'empty' && this.hand.kind === 'empty') return
+    this.hand = hand
+    this.emit('hand', hand)
+  }
+
+  hover(what: AppEvents['hover']) { this.emit('hover', what) }
+  pick(building: number) { this.emit('pick', { building }) }
+
+  lock(until: Promise<unknown>) {
+    if (this.locks++ === 0) { this.busy = true; this.emit('busy', true) }
+    void until.finally(() => { if (--this.locks === 0) { this.busy = false; this.emit('busy', false) } })
+  }
+
+  forecast() {
+    if (!this.run || this.run.phase !== 'tray') return null
+    if (this.guess?.of !== this.run) this.guess = { of: this.run, value: this.core.forecast(this.run) }
+    return this.guess.value
+  }
+  preview(command: Command) { return this.core.previewBuild(this.run!, command) }
+  bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)
+  rules() { return this.core.rulesOf(this.run!) }
+  price: App['price'] = (what) => this.core.priceOf(this.run!, what)
+
+  startRun(setup: Omit<NewRun, 'unlocked' | 'seed'> & { seed?: string }) {
+    const seed = setup.seed ?? Math.random().toString(36).slice(2, 8)
+    const { state, events } = this.core.newRun({ ...setup, seed, unlocked: this.profile.lit })
+    this.past = []
+    this.run = state
+    this.store(state)
+    this.scene!.show(state)
+    this.emit('state', { run: state, events })
+  }
+
+  leaveRun() {
+    if (!this.run) return
+    const done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run })
+    this.setProfile(done.profile)
+    this.run = null
+    this.past = []
+    if (this.keep) runSlot.clear()
+    this.scene!.show(null)
+    this.emit('state', { run: null, events: [] })
+  }
+
+  sendProfile: App['sendProfile'] = (command) => this.setProfile(this.core.applyProfile(this.profile, command).profile)
+
+  on<K extends keyof AppEvents>(event: K, listen: (value: AppEvents[K]) => void): () => void {
+    const set = this.listeners.get(event) ?? new Set()
+    this.listeners.set(event, set)
+    set.add(listen as (value: never) => void)
+    return () => { set.delete(listen as (value: never) => void) }
+  }
+
+  private emit<K extends keyof AppEvents>(event: K, value: AppEvents[K]) {
+    for (const listen of [...(this.listeners.get(event) ?? [])]) (listen as (value: AppEvents[K]) => void)(value)
+  }
+  private store(run: RunState) { if (this.keep) runSlot.save(run) }
+  private setProfile(profile: ProfileState) {
+    this.profile = profile
+    if (this.keep) profileSlot.save(profile)
+    this.emit('profile', profile)
+  }
+}

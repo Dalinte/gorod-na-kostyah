@@ -31,7 +31,7 @@ export const DICE: readonly DieKindDef[] = [
     id: 'jade', name: 'Нефритовый кубик', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'turn', do: { op: 'points', add: 'a' } }],
     text: 'Получает {a:очко|очка|очков} на каждом повороте улицы.',
-    tip: 'Растёт на извилистой улице и на кольце.',
+    tip: 'Чем извилистее улица, тем он дороже.',
   },
   {
     id: 'nimble', name: 'Вёрткий кубик', rarity: 'common', num: { a: 2 },
@@ -46,7 +46,7 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'pass', do: { op: 'points', add: 'a' } },
     ],
     text: 'Здания на него не действуют. Вместо этого каждый проезд мимо здания даёт ему {a:очко|очка|очков}.',
-    tip: 'Едет ровно там, где остальным не везёт с гранью.',
+    tip: 'Ему всё равно, какая выпала грань. Важно только, мимо скольких зданий он проедет.',
   },
   {
     id: 'mirror', name: 'Зеркальный кубик', rarity: 'uncommon', num: {},
@@ -91,7 +91,7 @@ export const DICE: readonly DieKindDef[] = [
     id: 'snowball', name: 'Снежный кубик', rarity: 'common', num: { a: 1 },
     effects: [{ on: 'step', do: { op: 'points', add: 'a' } }],
     text: 'Получает {a:очко|очка|очков} на каждой клетке улицы.',
-    tip: 'Чем длиннее улица и чем больше кругов, тем больше он вырастет.',
+    tip: 'Чем длиннее улица, тем больше он вырастет.',
   },
   {
     id: 'marble', name: 'Мраморный кубик', rarity: 'common', num: { a: 18, b: 1 },

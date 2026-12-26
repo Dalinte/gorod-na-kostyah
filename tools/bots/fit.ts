@@ -4,7 +4,7 @@ import type { Outcome } from './play.ts'
 import { BOT, groups, table } from './report.ts'
 
 /** Дань круглая: две значащие цифры, а до тысячи шаг 50. */
-export const round = (x: number) => { const step = x < 1000 ? 50 : 10 ** Math.floor(Math.log10(x) - 1) * (x / 10 ** Math.floor(Math.log10(x)) < 2 ? 1 : 5); return Math.round(x / step) * step }
+export const round = (x: number) => { const step = x < 1000 ? 50 : 10 ** (Math.floor(Math.log10(x)) - 1); return Math.round(x / step) * step }
 
 /** Доля побед и проигрыши по раундам, если бы дань была такой. Прибавки дорог и ступеней остаются. */
 export function replay(all: readonly Outcome[], tributes: readonly number[]) {

@@ -645,7 +645,7 @@ export interface RunStats {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 5. Профиль: то, что остаётся между забегами
+// 5. Профиль: то, что остаётся между забегами. Настройки звука и скорости живут в src/app/settings.ts
 // ─────────────────────────────────────────────────────────────
 
 export interface ProfileState {
@@ -661,13 +661,6 @@ export interface ProfileState {
   hints: readonly string[]
   tutorial: 'new' | 'done' | 'skipped'
   best: { launch: number; die: number; arrived: number }
-  settings: {
-    music: number            // 0–1
-    sound: number            // 0–1
-    speed: 1 | 2 | 4
-    calmMotion: boolean
-    hints: boolean
-  }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -714,7 +707,6 @@ export type EngraveChoice = { pips: Pips } | { points: true } | { gold: true }
 export type ProfileCommand =
   | { type: 'lightNode'; node: NodeId }
   | { type: 'finishRun'; run: RunState }
-  | { type: 'settings'; patch: Partial<ProfileState['settings']> }
   | { type: 'hint'; id: string }
   | { type: 'tutorial'; state: 'done' | 'skipped' | 'new' }
 

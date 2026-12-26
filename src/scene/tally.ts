@@ -39,6 +39,8 @@ export class Scales {
   /** Казна уже объявила комбинацию: сумма больше не растёт от опоздавших. */
   private counted = false
   private sum = 0
+  /** Очки, которые казна получила сама, без приехавшего кубика. */
+  private bonus = 0
   private shown = 0
   private mult = 0
   private leaving = 0
@@ -103,7 +105,7 @@ export class Scales {
   start(_run: RunState) {
     clearTimeout(this.leaving); this.leaving = 0
     this.empty()
-    this.sum = this.shown = this.mult = this.landed = 0
+    this.sum = this.shown = this.mult = this.landed = this.bonus = 0
     this.counted = false
     this.el.dataset.mode = 'live'
     this.combo.textContent = this.total.textContent = this.right.textContent = ''
@@ -135,6 +137,7 @@ export class Scales {
 
   /** Казна получила очки или множитель ещё по дороге. */
   gather(e: Extract<LaunchEvent, { e: 'treasury' }>, skipped: boolean) {
+    if (e.sum !== this.bonus) { this.sum += e.sum - this.bonus; this.bonus = e.sum; if (!skipped) { this.beat(this.left, 1.25); this.spin += 1.1 } }
     if (e.mult !== this.mult) { this.mult = e.mult; this.right.textContent = this.mult ? '+' + short(this.mult) : ''; if (!skipped) { this.beat(this.right, 1.5); this.sway[1] += 3 } }
     this.wake()
   }

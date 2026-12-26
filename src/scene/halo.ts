@@ -48,7 +48,7 @@ export class Halos {
     const o = this.count++ * STRIDE, d = this.data
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size
     // Зеркала и линзы светят слабее окон: в комнате при свечах главный свет тёплый.
-    const k = (color.b > color.r ? 0.26 : 0.5) * force
+    const k = (color.b > color.r ? 0.26 : 0.5) * (size > 0.8 ? 0.6 : 1) * force
     d[o + 4] = color.r * k; d[o + 5] = color.g * k; d[o + 6] = color.b * k; d[o + 7] = (x * 0.37 + z * 0.73 + y) % 1
   }
   finish() { this.geometry.instanceCount = this.count; this.buffer.needsUpdate = true }

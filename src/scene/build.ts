@@ -1,17 +1,31 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Board, BuildPreview, Cell, Command, StreetId } from '../core/types.ts'
+import type { Board, BuildPreview, Cell, Command, PlacedPiece, StreetId } from '../core/types.ts'
 import { PIECES, REFUSALS } from '../content/index.ts'
 import { h, num, plural } from '../ui/dom.ts'
+import { icon } from '../ui/look.ts'
+import { hideTip, showTip } from '../ui/tip.ts'
 import type { City } from './city.ts'
-import { ghost, ghostPaint, type Models } from './models.ts'
+import { DUST, MOTES } from './faces.ts'
+import type { Fx } from './fx.ts'
+import type { Label, Labels } from './labels.ts'
+import { Marks, Trail } from './marks.ts'
+import { ghostPaint, type Models } from './models.ts'
 import { Paving, slabsOf } from './paving.ts'
-import { between, EAST, key, same, step, STEP, tilesOf, WEST, NORTH, SOUTH, type Dir, type Ground } from './path.ts'
+import { between, EAST, key, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
 import { Picker, type Stage } from './stage.ts'
 
-const YES = '#7fe3d4', NO = '#e0563f', GOLD = '#ffd76a'
+const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', PALE = '#ffe9c0'
+const SIDES: readonly Dir[] = [NORTH, EAST, SOUTH, WEST]
 
 interface Aim { cell: Cell; dx: number; dy: number; building: number | null }
+
+/** Проезды мимо клетки: каждая соседняя клетка каждой улицы. На мосту улиц две, и проезда тоже два. */
+const passesOf = (board: Pick<Board, 'streets'>, cell: Cell): Cell[] => {
+  const near = SIDES.map((d) => key(step(cell, d)))
+  return board.streets.flatMap((s) => s.cells.filter((c) => near.includes(key(c))))
+}
+const drives = (n: number) => `${n} ${plural(n, 'проезд', 'проезда', 'проездов')}`
 
 /**
  * Рука игрока в городе: тянет улицу, ставит здания и детали, ведёт боковую улицу от указателя.
@@ -22,31 +36,49 @@ export class Build {
   private readonly stage: Stage
   private readonly models: Models
   private readonly city: City
+  private readonly fx: Fx
+  private readonly labels: Labels
   private readonly picker: Picker
   private readonly ray = new THREE.Raycaster()
   private readonly show = new THREE.Group()
   private readonly plan = h('div', { class: 'plan' })
   private readonly same: Paving
   private readonly fresh: Paving
+  private readonly glow = ghostPaint(YES, 1)
+  private readonly frames = new Marks('frame')
+  private readonly dots = new Marks('dot')
+  private readonly trail: Trail
+  private readonly tags: Label[] = []
+
+  /** Призрак здания или детали: плавно идёт за мышью и чуть парит. */
+  private readonly phantom = { group: new THREE.Group(), paint: ghostPaint(YES, 0.8), name: '', to: new THREE.Vector3(), float: 0.05 }
+  /** Проезды, по которым сейчас бегут огоньки от улицы к зданиям. */
+  private passes: { from: THREE.Vector3; to: THREE.Vector3 }[] = []
+  private spark = 0
+  private turnOf = 0
+
   private ground: Ground | null = null
   private aim: Aim | null = null
   private mouse: PointerEvent | null = null
   private queued = false
-  private drag: { street: StreetId; grab: Cell } | null = null
+  private alive = false
+  private drag: { street: StreetId; grab: Cell; moved: boolean } | null = null
   /** Клетка поставленного указателя: ждём, куда вести боковую улицу. */
   private sign: Cell | null = null
   private command: Command | null = null
   private last = ''
 
-  constructor(app: App, stage: Stage, models: Models, city: City, overlay: HTMLElement) {
-    this.app = app
-    this.stage = stage
-    this.models = models
-    this.city = city
+  constructor(app: App, stage: Stage, models: Models, city: City, fx: Fx, labels: Labels, overlay: HTMLElement) {
+    this.app = app; this.stage = stage; this.models = models; this.city = city; this.fx = fx; this.labels = labels
     this.picker = new Picker(stage)
+    this.trail = new Trail(stage)
+    this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
-    this.fresh = new Paving(models, ghostPaint(YES, 0.85))
+    this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
+    this.show.add(this.same.group, this.fresh.group, this.frames.mesh, this.dots.mesh, this.trail.mesh, this.phantom.group)
+    this.phantom.group.visible = false
     stage.scene.add(this.show)
+    stage.breathe((dt) => this.breathe(dt))
     overlay.append(this.plan)
     const c = stage.canvas
     c.addEventListener('pointermove', (e) => this.later(e))
@@ -59,11 +91,14 @@ export class Build {
     app.on('hand', () => { this.sign = null; this.drag = null; this.refresh() })
     app.on('state', () => { this.sign = null; this.drag = null; this.refresh() })
     app.on('busy', () => this.refresh())
+    app.on('hover', (what) => city.glow(what && 'building' in what ? what.building : null))
   }
 
   enter(ground: Ground | null) { this.ground = ground; this.refresh() }
 
-  private get open() { return !!this.ground && !this.app.busy && this.app.run?.phase === 'build' }
+  private get open() { return this.looking && this.app.run!.phase === 'build' }
+  /** Рассматривать здания можно и в лотке, и в лавке: строить только на стройке. */
+  private get looking() { return !!this.ground && !this.app.busy && !!this.app.run }
 
   private later(e: PointerEvent) {
     this.mouse = e
@@ -75,43 +110,62 @@ export class Build {
 
   private cancel() {
     this.drag = null
-    if (this.sign) { this.sign = null; this.refresh() } else this.app.hold({ kind: 'empty' })
+    if (this.sign) this.sign = null
+    else this.app.hold({ kind: 'empty' })
     this.refresh()
   }
 
   private down(e: PointerEvent) {
     if (e.button !== 0 || !this.open) return
+    this.mouse = e
     this.aim = this.at(e)
     if (this.app.hand.kind !== 'empty' || !this.aim || this.aim.building !== null) return
     const street = this.streetAt(this.aim.cell)
     if (!street) return
-    this.drag = { street, grab: this.aim.cell }
+    this.drag = { street, grab: this.aim.cell, moved: false }
     this.stage.canvas.setPointerCapture(e.pointerId)
     this.refresh()
   }
 
   private up(e: PointerEvent) {
     if (e.button !== 0 || !this.open) return
+    this.mouse = e
     this.aim = this.at(e)
     this.last = ''
     this.update()
     if (this.drag) {
-      const command = this.command
+      const { grab, moved } = this.drag, command = this.command
       this.drag = null
       if (command) this.app.send(command)
+      // Щелчок без движения по лежащей детали берёт её в руку: переставлять детали можно бесплатно.
+      else if (!moved && this.aim && same(this.aim.cell, grab)) this.lift(grab)
       this.refresh()
       return
     }
     const hand = this.app.hand
     if (hand.kind === 'empty') { if (this.aim?.building != null) this.app.pick(this.aim.building); return }
     if (hand.kind === 'piece' && this.isSign(hand.piece) && !this.sign) {
-      if (this.aim && this.streetAt(this.aim.cell)) { this.sign = this.aim.cell; this.refresh() }
+      if (!this.aim) return
+      if (this.streetAt(this.aim.cell) && this.app.preview({ type: 'layPiece', piece: hand.piece, at: this.aim.cell }).ok) {
+        this.sign = this.aim.cell
+        this.fx.burst(DUST, 4, this.ground!.at(this.sign, 0.06))
+        this.refresh()
+      } else this.app.send({ type: 'layPiece', piece: hand.piece, at: this.aim.cell })
       return
     }
+    // Нельзя тоже отправляем: ядро назовёт причину, а интерфейс покажет её у курсора.
     if (this.command) this.app.send(this.command)
   }
 
+  private lift(cell: Cell) {
+    const piece = this.pieceAt(cell)
+    if (!piece || piece.fixed) return
+    hideTip(this)
+    if (this.app.send({ type: 'liftPiece', at: cell })) this.app.hold({ kind: 'piece', piece: piece.def })
+  }
+
   private isSign = (piece: string) => !!PIECES.find((p) => p.id === piece)?.sign
+  private pieceAt(cell: Cell): PlacedPiece | undefined { return this.app.run?.board.pieces.find((p) => same(p.cell, cell)) }
 
   // ───────── Что под мышью ─────────
 
@@ -137,6 +191,8 @@ export class Build {
   private streetAt(cell: Cell): StreetId | null {
     return this.app.run?.board.streets.find((s) => s.cells.some((c) => same(c, cell)))?.id ?? null
   }
+  /** Концы улицы закреплены у ворот и казны. */
+  private isEnd(cell: Cell) { const s = this.app.run?.board.streets.find((x) => !x.from && x.cells.some((c) => same(c, cell))); return !!s && (same(s.cells[0]!, cell) || (!s.into && same(s.cells.at(-1)!, cell))) }
 
   /** С какой стороны от направления улицы стоит мышь: туда улица и обойдёт здание. */
   private side(a: Aim): 'left' | 'right' {
@@ -172,130 +228,220 @@ export class Build {
 
   private update() {
     const canvas = this.stage.canvas
-    if (!this.open) { this.clear(); canvas.style.cursor = ''; return }
+    if (!this.looking) {
+      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
+      return
+    }
     const hand = this.app.hand, a = this.aim
-    const mark = JSON.stringify([a?.cell, a?.building, a && Math.abs(a.dx) + Math.abs(a.dy) > 0 ? this.side(a) : 0, hand, this.drag, this.sign])
+    if (this.drag && a && !same(a.cell, this.drag.grab)) this.drag.moved = true
+    const mark = JSON.stringify([a?.cell, a?.building, a && this.streetAt(a.cell) ? this.side(a) : 0, hand, this.drag, this.sign])
     if (mark !== this.last) {
       this.last = mark
       this.clear()
-      this.command = this.wish()
-      const idle = hand.kind === 'empty' && !this.drag
-      this.app.hover(idle && a ? (a.building !== null ? { building: a.building } : { cell: a.cell }) : null)
+      this.command = this.open ? this.wish() : null
+      const idle = !this.open || (hand.kind === 'empty' && !this.drag)
+      this.hovered(idle && a ? (a.building !== null ? { building: a.building } : { cell: a.cell }) : null)
       if (idle) this.point()
       else this.fit()
+      if (idle || !a) this.phantom.group.visible = false
+      this.keep()
     }
     this.follow()
   }
 
-  /** Пустая рука: здание показывает свои проезды, улица просит потянуть её. */
+  private hoverMark = ''
+  private hovered(what: { building: number } | { cell: Cell } | null) {
+    const mark = JSON.stringify(what)
+    if (mark === this.hoverMark) return
+    this.hoverMark = mark
+    this.app.hover(what)
+  }
+
+  /** Пустая рука: здание показывает свои проезды, улица просит потянуть её, деталь рассказывает о себе. */
   private point() {
-    const a = this.aim, canvas = this.stage.canvas, run = this.app.run!
-    canvas.style.cursor = !a ? '' : a.building !== null ? 'pointer' : this.streetAt(a.cell) ? 'grab' : ''
+    const a = this.aim, canvas = this.stage.canvas, run = this.app.run!, g = this.ground!
+    hideTip(this)
+    canvas.style.cursor = !a || !this.open ? '' : a.building !== null ? 'pointer' : this.streetAt(a.cell) ? 'grab' : ''
     if (!a) return
     if (a.building !== null) {
-      const n = this.touch(run.board, a.cell)
-      if (n) this.note(true, [`${n} ${plural(n, 'проезд', 'проезда', 'проездов')}`])
-    } else if (this.streetAt(a.cell)) this.square(a.cell, GOLD, 0.5)
-    this.stage.invalidate()
+      const cells = passesOf(run.board, a.cell)
+      this.touch(cells.map((cell) => ({ cell, at: a.cell })), true)
+      // Над крышей висит карточка здания, поэтому число проездов стоит у порога.
+      this.tag(g.at(a.cell, 0.02).add(new THREE.Vector3(0, 0, 0.62)), cells.length ? drives(cells.length) : 'улица не рядом', cells.length ? GOLD : '#d8c4b0', 1.55, -0.2)
+      return
+    }
+    if (!this.streetAt(a.cell) || !this.open) return
+    const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
+    if (def) {
+      const p = this.stage.project(g.at(a.cell, 0.4))
+      showTip({ title: def.name, text: def.text, foot: piece.fixed ? 'Этот мост стоял здесь всегда.' : 'Щёлкни, чтобы взять в руку. Потяни, чтобы изогнуть улицу.' }, { x: p.x, y: p.y }, this)
+    }
+    this.frames.add(g.at(a.cell, 0.1), this.isEnd(a.cell) ? PALE : GOLD, this.isEnd(a.cell) ? 0.35 : 0.9)
   }
 
   /** Примерка: призрак здания, новой улицы и всё, что от этого изменится. */
   private fit() {
-    const a = this.aim, hand = this.app.hand, run = this.app.run!, canvas = this.stage.canvas
+    const a = this.aim, hand = this.app.hand, run = this.app.run!, canvas = this.stage.canvas, g = this.ground!
     canvas.style.cursor = this.drag ? 'grabbing' : 'pointer'
     if (hand.kind === 'offer' || hand.kind === 'building') this.freeCells(run.board)
-    if (this.sign) { this.square(this.sign, GOLD, 0.8); if (!this.command) this.note(true, ['Веди боковую улицу до любой клетки улицы']) }
+    if (hand.kind === 'piece') for (const s of run.board.streets) for (const c of s.cells) if (!this.sign || !same(c, this.sign)) this.frames.add(g.at(c, 0.085), PALE, 0.1)
+    if (this.sign) this.frames.add(g.at(this.sign, 0.1), GOLD, 1)
     if (!a) return
     const command = this.command, p = command && this.app.preview(command), ok = !!p?.ok
     if (command && !ok) canvas.style.cursor = 'not-allowed'
     if (p?.board && JSON.stringify(p.board.streets) !== JSON.stringify(run.board.streets)) this.streets(run.board, p.board)
     const def = hand.kind === 'offer' ? run.offers?.[hand.offer] : hand.kind === 'building' ? run.board.buildings.find((b) => b.id === hand.building) : null
-    if (def && 'def' in def) this.put(def.def, a.cell, ok, 0.7)
-    if (hand.kind === 'piece') this.put(hand.piece, this.sign ?? a.cell, ok || !!this.sign, 0.75)
-    if (hand.kind !== 'empty' && !this.sign) this.square(a.cell, ok ? YES : NO, 0.7)
-    if (p) this.explain(p, run.stones)
-    if (p?.board && def) this.touch(p.board, a.cell)
-    else if (p?.board && this.drag) for (const t of p.touches) this.spark(t.cell, p.board.buildings.find((b) => b.id === t.building)?.cell)
-    this.stage.invalidate()
+    if (def && 'def' in def) this.haunt(def.def, a.cell, ok)
+    if (hand.kind === 'piece') this.haunt(hand.piece, this.sign ?? a.cell, ok || !!this.sign)
+    if (hand.kind !== 'empty' && !this.sign) this.frames.add(g.at(a.cell, 0.1), ok ? YES : NO, ok ? 0.8 : 1.4)
+    if (this.sign && !command) {
+      const onStreet = !!this.streetAt(a.cell) && !same(a.cell, this.sign)
+      if (onStreet) { canvas.style.cursor = 'not-allowed'; this.frames.add(g.at(a.cell, 0.1), NO, 1.2) }
+      this.note(onStreet ? false : null, [onStreet ? 'Сюда боковая улица не пройдёт.' : 'Веди боковую улицу до любой клетки улицы.'])
+    }
+    if (this.drag && !command) {
+      const stay = same(a.cell, this.drag.grab)
+      this.frames.add(g.at(a.cell, 0.1), stay ? GOLD : NO, 1)
+      if (stay) this.trail.draw(run.board.streets.filter((s) => s.id === this.drag!.street), g, '#e8c878', this.bridges(run.board))
+      else { canvas.style.cursor = 'not-allowed'; this.note(false, [this.isEnd(this.drag.grab) ? 'Концы улицы закреплены у ворот и казны.' : 'Сюда улица не дотянется.']) }
+    }
+    if (!p) return
+    this.explain(p, run.stones)
+    if (!p.ok || !p.board) return
+    if (def) {
+      // Здание: огоньки с каждой соседней клетки улицы.
+      this.touch(passesOf(p.board, a.cell).map((cell) => ({ cell, at: a.cell })), true)
+    } else this.compare(run.board, p.board)
+  }
+
+  /** Как изменилось число проездов у каждого здания: над ним видно «1 → 3». */
+  private compare(old: Board, next: Board) {
+    const links: { cell: Cell; at: Cell }[] = []
+    for (const b of next.buildings) {
+      const was = passesOf(old, b.cell), now = passesOf(next, b.cell)
+      for (const cell of now) if (!was.some((c) => same(c, cell))) links.push({ cell, at: b.cell })
+      if (was.length !== now.length) this.tag(this.roof(b.cell), `${was.length} → ${now.length}`, now.length > was.length ? '#a8f4e6' : '#ff9a80', 1.9)
+    }
+    this.touch(links, true)
   }
 
   private explain(p: BuildPreview, stones: number) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
     const n = p.touches.length, spent = stones - p.stonesLeft, lines: (string | Node)[] = []
-    lines.push(`${n} ${plural(n, 'проезд', 'проезда', 'проездов')}`)
-    if (p.before !== p.after) lines.push(h('span', { class: p.after > p.before ? 'up' : 'down' }, `${num(p.before)} → `, h('b', null, num(p.after))))
-    if (spent) lines.push(`${spent > 0 ? 'Возьмёт' : 'Вернёт'} ${Math.abs(spent)} ${plural(spent, 'булыжник', 'булыжника', 'булыжников')}, в запасе ${p.stonesLeft}`)
-    if (p.stalled) lines.push(h('span', { class: 'down' }, `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
+    if (p.before !== p.after) lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
+    lines.push(h('div', { class: 'plan-row' }, h('b', null, String(n)), plural(n, 'проезд', 'проезда', 'проездов')))
+    if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
+    if (p.stalled) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
     this.note(true, lines)
   }
 
-  private note(ok: boolean, lines: (string | Node)[]) {
+  /** Листок у мыши. `ok` null: просто подсказка. */
+  private note(ok: boolean | null, lines: (string | Node)[]) {
     this.plan.dataset.ok = String(ok)
-    this.plan.replaceChildren(...lines.map((l) => (typeof l === 'string' ? h('span', null, l) : l)))
+    this.plan.replaceChildren(...lines.map((l) => (typeof l === 'string' ? h('div', { class: 'plan-row' }, l) : l)))
     this.plan.classList.add('on')
   }
-  private follow() { if (this.mouse) this.plan.style.translate = `${this.mouse.clientX}px ${this.mouse.clientY}px` }
+  private follow() {
+    if (!this.mouse || !this.plan.classList.contains('on')) return
+    const { clientX: x, clientY: y } = this.mouse, w = this.plan.offsetWidth, tall = this.plan.offsetHeight, gap = 26
+    const left = x + gap + w > innerWidth - 8 ? x - gap - w : x + gap, top = Math.max(8, Math.min(innerHeight - tall - 8, y + 14))
+    this.plan.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
+  }
 
   private clear() {
-    this.show.clear()
+    this.frames.clear(); this.dots.clear(); this.trail.clear()
+    this.same.group.visible = this.fresh.group.visible = false
     this.city.street.visible = true
     this.plan.classList.remove('on')
+    this.passes = []
+    for (const t of this.tags) this.labels.drop(t)
+    this.tags.length = 0
     this.stage.invalidate()
   }
 
-  /** Новая улица: прежние куски как есть, изменённые светятся. */
+  private bridges(board: Pick<Board, 'pieces'>) { return new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell))) }
+
+  /** Новая улица: прежние камни лежат, изменённые светятся и встают один за другим, по всей дороге бегут стрелки. */
   private streets(old: Board, next: Board) {
-    this.city.street.visible = false
     const print = (b: Board) => new Map([...tilesOf(b).tiles].map(([k, t]) => [k, t.arms.map((d) => d.join()).sort().join('|')]))
-    const was = print(old), now = print(next)
-    const slabs = slabsOf(next, this.ground!), fresh = slabs.filter((t) => was.get(key(t.cell)) !== now.get(key(t.cell)))
+    const was = print(old), now = print(next), g = this.ground!
+    const slabs = slabsOf(next, g), fresh = slabs.filter((t) => was.get(key(t.cell)) !== now.get(key(t.cell)))
+    this.city.street.visible = false
     this.same.lay(slabs.filter((t) => !fresh.includes(t)))
-    this.fresh.lay(fresh)
-    this.show.add(this.same.group, this.fresh.group)
+    this.fresh.lay(fresh, 0.018)
+    this.same.group.visible = this.fresh.group.visible = true
+    // Где улица лежала раньше, остаётся бледный след.
+    for (const [k, t] of tilesOf(old).tiles) if (!now.has(k)) this.frames.add(g.at(t.cell, 0.06), '#ff9a80', 0.3)
+    const changed = next.streets.filter((s) => JSON.stringify(s) !== JSON.stringify(old.streets.find((o) => o.id === s.id)))
+    this.trail.draw(changed, g, '#ffe48a', this.bridges(next))
   }
 
-  private put(name: string, cell: Cell, ok: boolean, opacity: number) {
-    const o = ghost(this.models.make(name), ok ? YES : NO, opacity)
-    o.position.copy(this.ground!.at(cell, 0.02))
-    this.show.add(o)
+  /** Поставить призрак над клеткой: он долетит до неё сам. */
+  private haunt(name: string, cell: Cell, ok: boolean) {
+    const p = this.phantom, fresh = p.name !== name || !p.group.visible
+    if (p.name !== name) {
+      p.name = name
+      p.group.clear()
+      const o = this.models.has(name) ? this.models.house(name).body : this.models.make(name)
+      o.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = p.paint; m.castShadow = false; m.renderOrder = 11 } })
+      p.group.add(o)
+    }
+    p.paint.color.set(ok ? YES : NO); p.paint.emissive.set(ok ? YES : NO); p.paint.opacity = ok ? 0.72 : 0.6
+    p.to.copy(this.ground!.at(cell, 0.04))
+    if (fresh) p.group.position.copy(p.to)
+    p.group.visible = true
   }
 
-  /** Искры между зданием и улицей: по одной на каждый проезд. */
-  private touch(board: Board, cell: Cell): number {
-    const cells = new Set(board.streets.flatMap((s) => s.cells.map(key)))
-    const near = [NORTH, EAST, SOUTH, WEST].map((d: Dir) => step(cell, d)).filter((c) => cells.has(key(c)))
-    for (const c of near) this.spark(c, cell)
-    return near.length
+  /** Точки на улице и бегущие от них огоньки: по одному на каждый проезд. */
+  private touch(links: readonly { cell: Cell; at: Cell }[], dots: boolean) {
+    const g = this.ground!
+    for (const { cell, at } of links) {
+      const from = g.at(cell, 0.1), to = g.at(at, 0.42)
+      this.passes.push({ from, to })
+      if (dots) this.dots.add(g.at(cell).lerp(g.at(at), 0.4).setY(g.at(cell).y + 0.13), GOLD, 1.5)
+      this.frames.add(g.at(cell, 0.1), GOLD, 0.42)
+    }
   }
-  private spark(street: Cell, house: Cell | undefined) {
-    if (!house) return
-    const o = new THREE.Mesh(sphere, light)
-    o.position.copy(this.ground!.at(street)).lerp(this.ground!.at(house), 0.46)
-    o.position.y += 0.16
-    this.show.add(o)
-  }
-
-  private square(cell: Cell, color: string, opacity: number) {
-    const o = new THREE.Mesh(frame, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }))
-    o.position.copy(this.ground!.at(cell, 0.075))
-    this.show.add(o)
+  private roof(cell: Cell) { const house = [...this.city.houses.values()].find((x) => same(x.cell, cell)); return house ? this.city.roof(house, new THREE.Vector3()) : this.ground!.at(cell, 0.9) }
+  private tag(at: THREE.Vector3, text: string, color: string, size: number, lift = 0.3) {
+    const t = this.labels.hang(size, color, 50)
+    t.at.copy(at); t.text = text; t.lift = lift; t.bump = 0.25
+    this.tags.push(t)
   }
   private freeCells(board: Board) {
     const g = this.ground!, busy = new Set([...board.streets.flatMap((s) => s.cells.map(key)), ...board.buildings.map((b) => key(b.cell))])
-    for (let y = 0; y < g.land.size[1]; y++) for (let x = 0; x < g.land.size[0]; x++) if (g.land.map[y]![x] === '.' && !busy.has(x + ',' + y)) this.square([x, y], '#fff2cf', 0.16)
+    for (let y = 0; y < g.land.size[1]; y++) for (let x = 0; x < g.land.size[0]; x++) if (g.land.map[y]![x] === '.' && !busy.has(x + ',' + y)) this.frames.add(g.at([x, y], 0.03), PALE, 0.075)
+  }
+
+  /** Камни встают на место, призрак долетает до клетки: это быстрое движение, ему нужен каждый кадр. */
+  private keep() {
+    this.stage.invalidate()
+    if (this.alive) return
+    this.alive = true
+    this.stage.animate((dt) => {
+      const p = this.phantom, moving = this.same.update(dt), growing = this.fresh.update(dt)
+      if (p.group.visible) p.group.position.lerp(p.to, 1 - Math.exp(-dt * 20))
+      if (moving || growing || (p.group.visible && p.group.position.distanceToSquared(p.to) > 1e-5)) return true
+      return (this.alive = false)
+    })
+  }
+
+  /** Призрак парит, огоньки бегут от улицы к зданию: это фон, он идёт вполсилы и замирает вместе со сценой. */
+  private breathe(dt: number) {
+    const p = this.phantom
+    if (p.group.visible) { p.float += dt; p.group.children[0]!.position.y = 0.035 + Math.sin(p.float * 3.4) * 0.022 }
+    if (!this.passes.length || (this.spark -= dt) > 0) return
+    this.spark = Math.max(0.09, 0.5 / this.passes.length)
+    const pass = this.passes[this.turnOf++ % this.passes.length]!
+    this.fx.fly(RUNNER, pass.from, pass.to, 0.3, 0, true)
   }
 }
 
-const sphere = new THREE.IcosahedronGeometry(0.07, 1), light = new THREE.MeshBasicMaterial({ color: GOLD })
-/** Рамка клетки: квадрат со скруглёнными углами и вырезом внутри. */
-const frame = (() => {
-  const round = (s: number, r: number) => {
-    const p = new THREE.Shape(), a = s / 2
-    p.moveTo(-a + r, -a); p.lineTo(a - r, -a); p.quadraticCurveTo(a, -a, a, -a + r); p.lineTo(a, a - r); p.quadraticCurveTo(a, a, a - r, a)
-    p.lineTo(-a + r, a); p.quadraticCurveTo(-a, a, -a, a - r); p.lineTo(-a, -a + r); p.quadraticCurveTo(-a, -a, -a + r, -a)
-    return p
-  }
-  const outer = round(0.96, 0.14)
-  outer.holes.push(round(0.84, 0.1))
-  return new THREE.ShapeGeometry(outer).rotateX(-Math.PI / 2)
-})()
+const RUNNER = { ...MOTES, colors: ['#ffe08a', '#fff4cc'], size: 0.17, grow: 0.7, life: 0.5, around: 0, rise: 0.1 }
+
+/** Свежая мостовая: тот же камень, но подсвечен изнутри бирюзовым. */
+function stoneGlow() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: '#2fd6c0', emissiveIntensity: 0.34, color: '#c8fff4' })
+  m.name = 'fresh'
+  return m
+}

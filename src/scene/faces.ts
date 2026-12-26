@@ -61,6 +61,7 @@ const FACES = {
 /** Здания, чья черта сильнее их семейства. */
 const OWN: Record<string, keyof typeof FACES> = {
   garden: 'petals', chapel: 'grace', mill: 'water', fountain: 'water', quench: 'steam', belfry: 'sound', echo: 'sound', post: 'sound', theatre: 'show', jester: 'show', inn: 'light', arch: 'light', pawnshop: 'coins',
+  candleshop: 'light', altar: 'fire', vespers: 'sound', chandelier: 'mirror', rainbowHouse: 'show', kaleidoscope: 'show', annealer: 'fire', glassworks: 'fire', bellows: 'steam',
 }
 const BY_GUILD: Record<string, keyof typeof FACES> = { smith: 'fire', mirror: 'mirror', cheat: 'cards', road: 'dust', painter: 'paint', monk: 'grace', glass: 'glass', grave: 'wisps' }
 
@@ -84,4 +85,5 @@ export const HEARTS: Record<string, readonly [number, number, number]> = {
 export const CHIMNEYS: Record<string, readonly (readonly [number, number, number, ('smoke' | 'steam' | 'ember')?])[]> = {
   mill: [[-0.33, 0.86, -0.28]], bakery: [[-0.17, 0.9, 0.1, 'ember']], forge: [[-0.24, 1.04, -0.28, 'ember']], mirrorshop: [[0.3, 0.86, -0.3]], twinhouse: [[-0.33, 0.92, -0.22], [0.33, 0.92, -0.22]], portraitist: [[0.28, 0.92, -0.28]],
   crooked: [[0.19, 1.18, -0.24]], pawnshop: [[0.15, 1.12, -0.28]], inn: [[0.23, 1.24, -0.25]], factory: [[-0.2, 1.17, -0.2], [0.2, 1.17, -0.2]], furnace: [[0, 1.12, 0, 'ember']], blast: [[0, 1.26, 0, 'ember']], quench: [[0, 1.18, 0, 'steam']],
+  glassworks: [[-0.3, 0.84, -0.3, 'ember']], annealer: [[0.26, 0.72, -0.26, 'ember']], gravedigger: [[0.02, 0.82, -0.24]], candleshop: [[0.1, 1.1, 0.1]],
 }

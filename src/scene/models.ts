@@ -12,6 +12,35 @@ export interface Lamp { at: THREE.Vector3; size: number; color: THREE.Color }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
+/** Обрыв сети случается на миг: пробуем ещё раз. Второй сбой уходит наружу, его покажет экран загрузки. */
+export async function twice<T>(get: () => Promise<T>): Promise<T> {
+  try { return await get() } catch { await new Promise((ok) => setTimeout(ok, 700)); return get() }
+}
+
+/** Сетка живёт в осях своей модели. Сжатый файл хранит точки мелкими числами, а масштаб кладёт на узел: возвращаем его в точки. */
+function flatten(node: THREE.Object3D) {
+  node.updateMatrixWorld(true)
+  const back = node.matrixWorld.clone().invert(), local = new THREE.Matrix4(), v = new THREE.Vector3(), turn = new THREE.Matrix3()
+  node.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o === node) return
+    local.multiplyMatrices(back, o.matrixWorld)
+    if (local.equals(new THREE.Matrix4())) return
+    const g = (o.geometry as THREE.BufferGeometry).clone()
+    turn.getNormalMatrix(local)
+    for (const name of ['position', 'normal'] as const) {
+      const from = g.attributes[name]
+      if (!from) continue
+      const to = new Float32Array(from.count * 3)
+      for (let i = 0; i < from.count; i++) { v.fromBufferAttribute(from, i); if (name === 'position') v.applyMatrix4(local); else v.applyMatrix3(turn).normalize(); v.toArray(to, i * 3) }
+      g.setAttribute(name, new THREE.BufferAttribute(to, 3))
+    }
+    g.boundingBox = g.boundingSphere = null
+    o.geometry = g
+    o.matrixAutoUpdate = true
+    for (let q: THREE.Object3D | null = o; q && q !== node; q = q.parent) { q.position.set(0, 0, 0); q.quaternion.identity(); q.scale.setScalar(1) }
+  })
+}
+
 /** Наборы моделей: один .glb содержит много именованных узлов, каждый узел это модель. */
 export class Models {
   parts: Record<string, Part> = {}
@@ -22,9 +51,10 @@ export class Models {
   async load(urls: string[], onProgress?: (done: number, total: number) => void, prefix = '') {
     let done = 0
     await Promise.all(urls.map(async (url) => {
-      const { scene } = await loader.loadAsync(url)
+      const { scene } = await twice(() => loader.loadAsync(url))
       for (const node of [...scene.children]) {
         node.position.set(0, 0, 0)
+        flatten(node)
         node.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return
           o.castShadow = o.receiveShadow = true

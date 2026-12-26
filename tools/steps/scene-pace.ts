@@ -25,6 +25,19 @@ export default async (page: Page) => {
   await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
   await page.waitForTimeout(400)
   console.log('пропуск на середине:', await page.evaluate(`new Promise((done) => { let n = 0; game.on('beat', () => n++); game.send({ type: 'launch' }); setTimeout(() => { const t = performance.now(); scene.skip(); const off = game.on('busy', (on) => { if (!on) { off(); done(n + ' событий, ' + (performance.now() - t).toFixed(0) + ' мс, собрано ' + game.run.gathered) } }) }, 900) })`))
+  // Утечки: много запусков подряд не должны копить геометрию, картинки и программы.
+  console.log('память за 12 запусков:', await page.evaluate(`(async () => {
+    const start = game.run, info = scene.stage.renderer.info, out = [], wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
+    const before = await (await fetch('data:application/json,' + encodeURIComponent(JSON.stringify(start)))).json()
+    for (let i = 0; i < 12; i++) {
+      game.run = { ...before, phase: 'tray', offers: null }; scene.show(game.run); await wait(40)
+      const idle = new Promise((ok) => { const off = game.on('busy', (on) => { if (!on) { off(); ok() } }) })
+      if (!game.send({ type: 'launch' })) return 'запуск не принят'
+      await wait(160); scene.skip(); await idle; await wait(40)
+      if (i === 1 || i === 11) out.push([info.memory.geometries, info.memory.textures, info.programs.length].join('/'))
+    }
+    return out.join(' → ') + ' (геометрии/картинки/программы)'
+  })()`))
   // Покой: сколько кадров рисуется за две секунды без дела.
   await page.waitForTimeout(4500)
   console.log('кадров в секунду в покое:', await page.evaluate(`new Promise((done) => { let n = 0; const hook = () => n++; scene.stage.afterRender.add(hook); setTimeout(() => { scene.stage.afterRender.delete(hook); done(n / 2) }, 2000) })`), 'живой фон', await page.evaluate('scene.stage.lively'))

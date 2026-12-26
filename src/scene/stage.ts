@@ -10,6 +10,8 @@ export interface StageOptions {
   sun?: { color?: THREE.ColorRepresentation; intensity?: number; position?: [number, number, number]; area?: number; mapSize?: number }
   exposure?: number
   fov?: number
+  /** Сама убавляет точность картинки, если видеокарта не успевает. */
+  adaptive?: boolean
 }
 
 type Task = (dt: number, time: number) => boolean | void
@@ -49,9 +51,16 @@ export class Stage {
   private byHand = false
   private slowUntil = 0
   private slowBy = 1
+  private readonly adaptive: boolean
+  /** Средняя длина кадра в движении и ступень облегчения. */
+  private load = 1 / 60
+  private measured = 0
+  private ease = 0
+  private odd = false
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
     this.canvas = canvas
+    this.adaptive = !!o.adaptive
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NeutralToneMapping
@@ -162,6 +171,17 @@ export class Stage {
     for (const hook of this.beforeRender) hook(real)
   }
 
+  /** Кадры в движении долго тяжелее нормы: убавляем сначала точность, потом частоту теней. */
+  private weigh(real: number) {
+    this.load += (real - this.load) * 0.05
+    if (++this.measured < 60 || this.load < 0.0225 || this.ease >= 3) return
+    this.measured = 0
+    this.load = 1 / 60
+    const ratio = Math.min(devicePixelRatio, this.maxPixelRatio)
+    if (ratio > 1.5) { this.ease = 1; this.maxPixelRatio = 1.5 } else if (ratio > 1) { this.ease = 2; this.maxPixelRatio = 1 } else this.ease = 3
+    if (this.ease < 3) this.resize()
+  }
+
   private frame = (now: number) => {
     this.queued = false
     if (document.hidden || this.byHand) { this.asleep = true; return }
@@ -171,9 +191,12 @@ export class Stage {
       const real = this.asleep ? 1 / 60 : Math.min(0.05, (now - this.last) / 1000)
       this.last = now
       const slow = now < this.slowUntil ? this.slowBy : 1
-      const moved = playing || this.dirty
+      this.odd = !this.odd
+      // На слабой видеокарте тени в движении считаются через кадр: глаз этого не ловит.
+      const moved = (playing && (this.ease < 3 || this.odd)) || (this.dirty && !playing)
       this.run(real * this.pace * slow, real, playing)
       this.renderNow(moved)
+      if (this.adaptive && playing && !this.asleep) this.weigh(real)
     }
     this.asleep = false
     if (this.playing || this.dirty) this.wake()

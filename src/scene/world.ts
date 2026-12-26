@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Cell, LandDef } from '../core/types.ts'
+import { Candle, Dust, waterPaint } from './ambient.ts'
 import { Ground, STEP } from './path.ts'
 import type { Halos } from './halo.ts'
 import type { Models } from './models.ts'
@@ -22,6 +23,9 @@ export class World {
   private readonly table: THREE.Mesh
   /** Земля темнее и холоднее построек: на ней видны кубики. */
   private readonly soil = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(0.66, 0.8, 0.78), roughness: 0.88 })
+  private readonly water: THREE.MeshStandardMaterial
+  private readonly dust: Dust
+  private readonly candles: { candle: Candle; x: number; y: number; scale: number }[] = []
   private readonly loaded = new Set<string>()
   private readonly stands: { name: string; at: THREE.Vector3 }[] = []
 
@@ -51,7 +55,17 @@ export class World {
     stage.scene.fog = new THREE.Fog('#1e1410', 17, 36)
     stage.onResize(() => this.frame())
     stage.beforeRender.add((dt) => this.camera(dt))
-    stage.breathe(() => {})
+    this.water = waterPaint(stage)
+    this.dust = new Dust(stage)
+    stage.scene.add(this.dust.points)
+    // Свечи стоят там, где стол не закрыт интерфейсом: слева между монетами и ящиком, справа под запиской об испытании.
+    for (const [x, y, scale, power, seed] of [[0.027, 0.632, 1.12, 9, 3], [0.977, 0.408, 1, 6, 11]] as const) {
+      const candle = new Candle(models.make('candle'), power, seed)
+      candle.group.scale.setScalar(scale)
+      this.candles.push({ candle, x, y, scale })
+      stage.scene.add(candle.group)
+    }
+    stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt) })
   }
 
   async show(land: LandDef | null) {
@@ -62,19 +76,24 @@ export class World {
     if (!land) { this.stage.invalidate(); return }
     const url = `./models/land_${land.id}.glb`
     if (!this.loaded.has(url)) {
-      try { await this.models.load([url], undefined, `${land.id}:`) } catch { console.info(`Земля «${land.id}» пока без модели`) }
-      this.loaded.add(url)
+      // Две попытки не удались: город встанет на простую землю, а в следующий раз попробуем снова.
+      try { await this.models.load([url], undefined, `${land.id}:`); this.loaded.add(url) } catch { console.warn(`Земля «${land.id}» не загрузилась, показана простая`) }
     }
     if (this.models.has(`${land.id}:land`)) {
       const base = this.models.make(`${land.id}:land`)
       base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = this.soil })
       this.group.add(base)
-      if (this.models.has(`${land.id}:water`)) this.group.add(this.models.make(`${land.id}:water`))
+      if (this.models.has(`${land.id}:water`)) {
+        const water = this.models.make(`${land.id}:water`)
+        water.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = this.water; o.castShadow = false } })
+        this.group.add(water)
+      }
       this.table.position.y = new THREE.Box3().setFromObject(base).min.y
       this.stands.push({ name: `${land.id}:land`, at: new THREE.Vector3() })
     } else this.group.add(plain(this.ground!))
     for (const [x, y] of land.gates) this.stand('gate', [x - 1, y])
     for (const [x, y] of land.treasuries) this.stand('treasury', [x + 1, y])
+    this.dust.spread(...land.size)
     this.frame()
   }
 
@@ -93,8 +112,15 @@ export class World {
   /** Мышь чуть поворачивает стол: от −1 до 1 по обеим сторонам. */
   glance(x: number, y: number) { this.mouse.set(x, y) }
   /** Наклониться к точке: казна считает. Ноль возвращает камеру на место. */
-  leanIn(at: THREE.Vector3 | null, much = 1) { if (at) this.leanAt.copy(at); this.leanTo = at && !this.still ? much : 0 }
-  shake(power: number) { if (!this.still) this.trauma = Math.min(1, this.trauma + power) }
+  leanIn(at: THREE.Vector3 | null, much = 1) { if (at) this.leanAt.copy(at); this.leanTo = at && !this.still ? much : 0; this.wake() }
+  shake(power: number) { if (!this.still) { this.trauma = Math.min(1, this.trauma + power); this.wake() } }
+  private awake = false
+  /** Пока камера едет или дрожит, сцене нужны кадры. */
+  private wake() {
+    if (this.awake) return
+    this.awake = true
+    this.stage.animate(() => { if (this.trauma > 0 || Math.abs(this.lean - this.leanTo) > 0.002) return true; this.lean = this.leanTo; return (this.awake = false) })
+  }
 
   /** Камера подбирает расстояние и сдвиг, чтобы поле целиком заняло свободную середину экрана. */
   frame() {
@@ -128,6 +154,17 @@ export class World {
     this.stage.sun.target.position.copy(c)
     this.stage.sun.position.set(c.x - 8, 10.5, c.z - 1.6)
     this.camera(0)
+    // Свечи привязаны к местам экрана, а стоят по-настоящему на столе.
+    const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.table.position.y)
+    for (const { candle, x: sx, y: sy } of this.candles) {
+      ray.setFromCamera(new THREE.Vector2(sx * 2 - 1, 1 - sy * 2), camera)
+      if (!ray.ray.intersectPlane(floor, probe)) continue
+      const g = candle.group
+      g.position.copy(probe)
+      // У края экрана перспектива валит предметы наружу. Чуть наклоняем свечу обратно: на картинке она стоит прямо.
+      const top = (lean: number) => probe.set(lean, 1, 0).add(g.position).project(camera).x, straight = probe.copy(g.position).project(camera).x, a = top(0), b = top(0.2)
+      g.rotation.z = -Math.atan((0.2 * (straight - a)) / (b - a))
+    }
     this.stage.invalidate()
   }
 
@@ -149,8 +186,6 @@ export class World {
     if (shock > 0) camera.rotateZ(Math.sin(this.quake * 1.1) * shock * 0.007)
     camera.updateMatrixWorld()
   }
-  /** Камера ещё едет: сцене нужен следующий кадр. */
-  get moving() { return this.trauma > 0 || Math.abs(this.lean - this.leanTo) > 0.002 }
 }
 
 /** Комната при свечах: её отражают латунь, стекло и кость. Тёплый свет слева сверху, холодный край справа. */

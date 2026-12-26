@@ -37,6 +37,8 @@ export interface House {
   /** Здание стоит на месте: можно зажигать окна. */
   home: boolean
   closed: boolean
+  /** Под мышью. */
+  pointed: boolean
 }
 
 const color = new THREE.Color(), spot = new THREE.Vector3(), spot2 = new THREE.Vector3()
@@ -70,6 +72,7 @@ export class City {
   private streetKey = ''
   private running = false
   private puff = 0
+  private age = 0
   private extra: (() => void) | null = null
 
   constructor(stage: Stage, models: Models, fx: Fx, halos: Halos) {
@@ -166,15 +169,17 @@ export class City {
     })
   }
 
-  /** Подсветить здание под мышью. Ноль гасит. */
+  /** Подсветить здание под мышью. null гасит. */
   glow(id: number | null) {
-    for (const h of this.houses.values()) { const on = h.id === id; if (on !== (h.coat.flash.value.r > 0 && h.shine === 0)) { h.coat.flash.value.set(on ? '#ffd76a' : '#000000').multiplyScalar(on ? 0.16 : 0) } }
-    this.stage.invalidate()
+    let changed = false
+    for (const h of this.houses.values()) if (h.pointed !== (h.id === id)) { h.pointed = h.id === id; changed = true }
+    if (changed) this.wake()
   }
 
   private kickPart(h: House, power: number) {
     if (!h.about) return
     if (h.def === 'hammer' || h.def === 'brander') h.blow = 0.0001
+    else if (h.about.kind === 'pump') h.part!.scale.y = 1.9
     else if (h.about.kind === 'spin') h.spin += (h.def === 'milestone' ? 11 : 9) * (0.7 + power * 0.4)
     else h.spin += (h.angle >= 0 ? -1 : 1) * 7 * (0.7 + power * 0.3)
   }
@@ -207,6 +212,7 @@ export class City {
       const warm = h.heat * 0.3
       h.coat.flash.value.copy(h.tone).multiplyScalar(h.shine)
       if (warm > 0) h.coat.flash.value.add(color.set('#ff6a1c').multiplyScalar(warm))
+      if (h.pointed) h.coat.flash.value.add(color.set('#ffd08a').multiplyScalar(0.3))
       const turning = this.swing(h, dt)
       busy = busy || !calm || h.shine > 0 || turning
     }
@@ -237,6 +243,7 @@ export class City {
       p.position.y = a.at[1]; p.rotation[a.axis] = 0
       return false
     }
+    if (a.kind === 'pump') { p.scale.y += (1 - p.scale.y) * Math.min(1, dt * 7); return Math.abs(p.scale.y - 1) > 0.02 }
     if (h.spin === 0 && h.angle === 0) return false
     if (a.kind === 'spin') {
       h.angle += h.spin * dt
@@ -251,9 +258,14 @@ export class City {
     return h.spin !== 0
   }
 
-  /** Город живёт и без кубиков: колесо в воде крутится, из труб вьётся дым. */
+  /** Город живёт и без кубиков: колесо в воде крутится, пламя на свечах дрожит, из труб вьётся дым. */
   private breathe(dt: number) {
-    for (const h of this.houses.values()) if (h.def === 'mill' && h.part && h.spin < 0.7) { h.angle += 0.5 * dt; h.part.rotation.z = -h.angle }
+    this.age += dt
+    for (const h of this.houses.values()) {
+      if (!h.part || !h.about) continue
+      if (h.def === 'mill' && h.spin < 0.7) { h.angle += 0.5 * dt; h.part.rotation.z = -h.angle }
+      if (h.about.kind === 'pump' && h.def !== 'brander') { const t = this.age * 9 + h.id * 2; h.part.scale.set(1 + Math.sin(t * 1.3) * 0.05, 1 + Math.sin(t) * 0.09 + Math.sin(t * 2.3) * 0.05 + h.shine * 0.8, 1) }
+    }
     this.puff -= dt
     if (this.puff > 0) return
     const pipes: [House, readonly [number, number, number, string?]][] = []
@@ -335,7 +347,7 @@ export class City {
     const heart = HEARTS[b.def] ?? [0, top * 0.55, 0.3]
     const h: House = {
       id: b.id, def: b.def, level: b.level, cell: b.cell, group, body, part, about, coat: coat(body), face: faceOf(b.def), heart: new THREE.Vector3(...heart), top,
-      lift: 0, rise: 0, squash: 0, push: 0, angle: 0, spin: 0, blow: 0, shine: 0, tone: new THREE.Color('#ffd76a'), heat: 0, tired: 0, home: true, closed: false,
+      lift: 0, rise: 0, squash: 0, push: 0, angle: 0, spin: 0, blow: 0, shine: 0, tone: new THREE.Color('#ffd76a'), heat: 0, tired: 0, home: true, closed: false, pointed: false,
     }
     this.group.add(group)
     this.houses.set(b.id, h)

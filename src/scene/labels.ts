@@ -77,6 +77,7 @@ export class Labels {
   hang(size: number, color: string, rank = 0): Label {
     const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
     this.live.push(l)
+    this.keep()
     return l
   }
   drop(label: Label) { const i = this.live.indexOf(label as Held); if (i >= 0) this.live.splice(i, 1) }
@@ -90,6 +91,7 @@ export class Labels {
     // Число, которое ещё растёт, не улетает: держим его на месте и подталкиваем.
     l.age = same ? Math.min(l.age, 0.12) : 0
     l.bump = same ? 0.3 : 0.55
+    this.keep()
     return l
   }
   /** Сколько уже показывает растущая прибавка этого места: к ней добавится новая. */
@@ -117,9 +119,20 @@ export class Labels {
     if (p && el.style.translate !== move) el.style.translate = move
   }
 
+  private restless = false
+  private running = false
+  /** Пока надпись летит, проявляется или подвигается, сцене нужны кадры. Неподвижные надписи её не будят. */
+  private keep() {
+    this.restless = true
+    if (this.running) return
+    this.running = true
+    this.stage.animate(() => { if (this.restless) return true; return (this.running = false) })
+  }
+
   /** Каждый кадр: возраст, место на экране, споры за место и буквы в буфер. */
   private arrange(real: number) {
     const live = this.live, dt = real * Math.max(this.stage.speed, 0)
+    this.restless = false
     if (!live.length) { if (this.mesh.visible) { this.mesh.visible = false; this.count = 0 } return }
     for (let i = live.length - 1; i >= 0; i--) {
       const l = live[i]!
@@ -145,6 +158,7 @@ export class Labels {
       l.shift += (want - l.shift) * Math.min(1, dt * 16)
       const target = room ? (l.life > 0 ? 1 - Math.max(0, (k - 0.72) / 0.28) : 1) : 0
       l.show += (target - l.show) * Math.min(1, dt * 18)
+      if (l.life > 0 || l.bump > 0.01 || Math.abs(target - l.show) > 0.02 || Math.abs(want - l.shift) > 0.5) this.restless = true
       if (room) { const box = (this.placed[used] ??= { x: 0, y: 0, w: 0, h: 0 }); box.x = x; box.y = y - want; box.w = w; box.h = h * 0.86; used++ }
       if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show)
     }

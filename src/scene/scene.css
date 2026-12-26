@@ -20,7 +20,13 @@
 .scales[data-mode=guess] .scales-combo{font-size:1.3rem;color:#d9bd84}
 .scales[data-mode=guess] .scales-total{font-size:2.5rem;color:#f2dfb2;-webkit-text-stroke:.28rem #2a1509}
 
-/* Примерка у мыши: сколько проездов, что станет с очками, сколько уйдёт булыжников. */
-.plan{display:grid;gap:.1rem;margin:1.6rem 0 0 1.8rem;padding:.6rem 1rem;border-radius:.6rem;background:#f0ddb4;color:#2a1a10;font-size:max(14px,1.2rem);line-height:1.25;box-shadow:0 .3rem 1.1rem #0009;opacity:0;transition:opacity .1s}
-.plan.on{opacity:1}.plan[data-ok=false]{background:#5b1f18;color:#ffe3d6}
-.plan>:first-child{font-weight:800}.plan .up b{color:#2c6b2f}.plan .down{color:#a5301b;font-weight:700}
+/* Листок у мыши: что станет с очками, сколько проездов, сколько уйдёт булыжников. Отказ краснеет. */
+.plan{display:grid;gap:.12rem;padding:.55rem .95rem .65rem;border-radius:.45rem;background:url("/ui/paper.webp") center/100% 100%;color:#2a1a10;font-size:max(14px,1.25rem);line-height:1.2;font-weight:500;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #6d4629;opacity:0;transition:opacity .09s}
+.plan.on{opacity:1}
+.plan b{font-weight:800}
+.plan-score{display:flex;align-items:baseline;gap:.4rem;font-weight:800;font-size:1.3em;color:#6b4a30}
+.plan-score i{font-style:normal;opacity:.7}.plan-score b{font-size:1.45em;line-height:1}
+.plan-score.up b{color:#1f6d34}.plan-score.down b{color:#a5301b}
+.plan-row{display:flex;align-items:center;gap:.35rem}.plan-row .sp{width:1.7rem;margin:-.2rem 0}
+.plan-row.bad{color:#a5301b;font-weight:800}
+.plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}

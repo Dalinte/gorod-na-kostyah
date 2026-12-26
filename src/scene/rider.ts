@@ -89,7 +89,8 @@ export class Rider {
     const pips = this.flipTo ?? this.pips
     this.view.show(this.view.toward(axle.copy(this.heading).negate()), pips, this.face)
     this.view.show(this.view.toward(DOWN), pips, this.face)
-    this.leg = { a: this.pos.clone(), m, b, q: this.base.clone(), axis: UP.clone().cross(this.heading).normalize(), turns, done: 0, start: now + time * this.lag, time: time * (1 - this.lag), ease: start }
+    // Кубик в прыжке поедет дальше оттуда, куда приземлится.
+    this.leg = { a: this.leap ? this.leap.to().clone() : this.pos.clone(), m, b, q: this.base.clone(), axis: UP.clone().cross(this.heading).normalize(), turns, done: 0, start: now + time * this.lag, time: time * (1 - this.lag), ease: start }
     Object.assign(this.was, this.now)
   }
 

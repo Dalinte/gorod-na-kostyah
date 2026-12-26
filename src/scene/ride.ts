@@ -48,6 +48,7 @@ export class Ride {
   private run!: RunState
   private ground!: Ground
   private now = 0
+  private starts: readonly number[] = []
   private crowd = 0
   private readonly gains = new Map<string, number>()
   private readonly badges: { label: Label; lead: Rider | null }[] = []
@@ -86,7 +87,7 @@ export class Ride {
 
   play(before: RunState, all: readonly GameEvent[], ground: Ground, onBeat: (e: LaunchEvent, skipped: boolean) => void): Promise<void> {
     const events = all.filter((e): e is LaunchEvent => 't' in e), plan = score(events), { starts, last } = plan
-    this.run = before; this.ground = ground; this.now = 0; this.crowd = 0
+    this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.starts = starts
     this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear()
     this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
     this.stage.scene.add(this.group)
@@ -158,7 +159,7 @@ export class Ride {
   private make(id: number, view: DieView, die: { kind: string; faces: readonly Face[] }, twin: boolean, pips: Rider['pips'], points: number, face: number, cell: Cell): Rider {
     const r = new Rider(id, view, die, twin, pips, points, face, cell)
     r.lag = ((id * 0.618) % 1) * 0.16
-    r.tag = this.labels.hang(1.5, twin ? '#d4f0ff' : '#fff6df')
+    r.tag = this.labels.hang(1.5, twin ? '#d9f2ff' : '#fffaf0')
     this.retag(r)
     this.riders.set(id, r)
     this.group.add(view.object)
@@ -170,7 +171,7 @@ export class Ride {
     if (!r.tag) return
     r.tag.text = r.points === r.pips ? '' : num(r.points)
     r.tag.rank = 10 + Math.log2(2 + r.points)
-    r.tag.size = Math.min(2.1, 1.4 + Math.log10(1 + r.points) * 0.16)
+    r.tag.size = Math.min(2.6, 1.5 + Math.log10(1 + r.points) * 0.32)
   }
 
   /** Новый такт: каждый кубик получает участок пути до следующей клетки и место в её пачке. */
@@ -187,7 +188,8 @@ export class Ride {
     let badge = 0
     for (const pack of packs.values()) {
       const n = pack.length
-      if (n > 1) pack.sort((a, b) => Number(a.twin) - Number(b.twin) || b.points - a.points)
+      // В обычной пачке места постоянны, чтобы кубики не менялись ими на ходу. В большой видны самые дорогие.
+      if (n > 1) pack.sort((a, b) => Number(a.twin) - Number(b.twin) || (n > PACK ? b.points - a.points : a.id - b.id))
       pack.forEach((r, i) => {
         const e = this.moves.get(r.id + '|' + (t + 1)), dir = e?.from ? between(e.from, e.to) : null
         const after = this.moves.get(r.id + '|' + (t + 2)), out = after?.from ? between(r.cell, after.to) : dir ?? EAST
@@ -227,6 +229,9 @@ export class Ride {
       if (r.object.parent !== this.group) continue
       r.move(this.now, dt, this.thud)
       if (r.burning && !r.hidden) this.flame(r, dt)
+      if (r.points >= 60 && !r.gone && !r.hidden && (!many || r.points >= this.bar)) this.shine(r, dt)
+      // Перелёт оставляет светлую дугу: видно, откуда и куда прыгнул кубик.
+      if (r.flying && !r.hidden && !r.gone && rnd() < dt * 60) this.fx.burst(ARC, 1, r.centre)
       if (r.joker && rnd() < dt * 7) this.fx.burst({ ...STARS, size: 0.1, life: 0.5, speed: 0.7 }, 1, r.centre)
       const tag = r.tag
       if (!tag) continue
@@ -251,6 +256,13 @@ export class Ride {
     this.fx.burst(CLACK, 1, v1, undefined, v1.y)
   }
 
+  /** Чем дороже кубик, тем теплее свет под ним: сильнейшего видно и без чисел. */
+  private shine(r: Rider, dt: number) {
+    const power = Math.min(1, (Math.log10(r.points) - 1.7) / 1.4)
+    if (rnd() < dt * 24) this.fx.burst(power > 0.55 ? AURA_HOT : AURA, 1, v1.copy(r.pos).setY(r.pos.y + 0.03), undefined, -99, 1)
+    if (rnd() < dt * 9 * power) this.fx.burst(MOTES, 1, r.centre)
+  }
+
   private flame(r: Rider, dt: number) {
     // Язычки растут с верхних рёбер, иначе сам кубик их закрывает.
     v1.copy(r.centre); v1.y += 0.2 * r.size
@@ -267,9 +279,9 @@ export class Ride {
     this.gains.set(place, sum)
     if (!sum) return
     const big = Math.log10(1 + Math.abs(sum))
-    this.labels.pop((sum > 0 ? '+' : '−') + num(Math.abs(sum)), at, { key: place, color: sum > 0 ? color : '#ff9478', size: Math.min(3.3, 1.45 + big * 0.55), life: 0.75, rank: 20 + big })
+    this.labels.pop((sum > 0 ? '+' : '−') + num(Math.abs(sum)), at, { key: place, color: sum > 0 ? color : '#ff9478', size: Math.min(1.85, 1.25 + big * 0.2), life: 0.75, rank: 4 + big })
   }
-  private word(text: string, at: THREE.Vector3, color: string, key = '', size = 1.7) { this.labels.pop(text, at, { key, color, size, life: 1.05, rank: 24 }) }
+  private word(text: string, at: THREE.Vector3, color: string, key = '', size = 1.7) { this.labels.pop(text, at, { key, color, size, life: 1.05, rank: 8 }) }
 
   /** Откуда пришло действие: сердце здания, деталь под кубиком или сам кубик. */
   private origin(s: Source, r: Rider | undefined, out: THREE.Vector3): THREE.Vector3 {
@@ -335,7 +347,8 @@ export class Ride {
         const to = this.ground.at(e.to, 0.05)
         if (skipped) { r.pos.copy(to); break }
         fx.burst(DUST, 4, r.pos); fx.burst({ ...WAVE, colors: ['#ffe2a8'] }, 1, v1.copy(r.pos).setY(r.pos.y + 0.03))
-        r.jump(() => to, 1.15, 0.24, -4, r.size, () => { fx.burst(DUST, 4, to); fx.burst(PEBBLES, 4, to, undefined, to.y) })
+        // Прыжок заканчивается вместе с тактом: дальше кубик снова едет.
+        r.jump(() => to, 1.15, Math.max(0.12, Math.min(0.3, (this.starts[e.t + 1] ?? this.now + 0.24) - this.now)), -4, r.size, () => { fx.burst(DUST, 4, to); fx.burst(PEBBLES, 4, to, undefined, to.y) })
         break
       }
       case 'wild': {
@@ -499,4 +512,8 @@ const RIGHT = new THREE.Vector3(1, 0.35, 0)
 const CLACK: Burst = { ...DUST, size: 0.12, life: 0.34, alpha: 0.32, speed: 0.5 }
 /** Пламя горящего кубика. */
 const BLAZE: Burst = { ...FIRE, size: 0.34, grow: 0.25, life: 0.42, speed: 0.9, spread: 0.3, around: 0.2 }
+const ARC: Burst = { ...MOTES, colors: ['#ffe9b0', '#ffd27a'], size: 0.24, grow: 0.2, life: 0.45, speed: 0.1, gravity: 0, around: 0.03 }
+/** Отсвет дорогого кубика на мостовой. */
+const AURA: Burst = { shape: 'glow', mode: 'flat', colors: ['#ffcf70'], light: 1, size: 0.95, grow: 1.05, life: 0.24, alpha: 0.3, rise: 0.3 }
+const AURA_HOT: Burst = { ...AURA, colors: ['#ff9c3a', '#ffc04a'], size: 1.15, alpha: 0.42 }
 const HASTE: Burst = { ...FLASHES, colors: ['#a8dcf0', '#e0f6ff'], life: 0.4, speed: 1.6 }

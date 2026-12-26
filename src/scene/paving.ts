@@ -42,7 +42,7 @@ export function slabsOf(board: Pick<RunState['board'], 'streets' | 'pieces'>, gr
 
 interface Laid extends Slab { age: number; still: boolean }
 interface Stack { meshes: THREE.InstancedMesh[]; slabs: Laid[] }
-const ROOM = 80, FALL = 0.2
+const ROOM = 80
 const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
 
 /** Все куски мостовой одной улицы: по одному вызову отрисовки на вид куска. Новые ложатся друг за другом. */
@@ -54,8 +54,11 @@ export class Paving {
   private readonly material: THREE.Material | null
   private readonly stacks = new Map<string, Stack>()
 
-  /** `material` перекрашивает мостовую целиком: светящаяся улица под мышью. */
-  constructor(models: Models, material: THREE.Material | null = null) { this.models = models; this.material = material }
+  private readonly fall: number
+  private readonly high: number
+
+  /** `material` перекрашивает мостовую целиком: светящаяся улица под мышью. `fall` и `high`: сколько секунд и с какой высоты ложится камень. */
+  constructor(models: Models, material: THREE.Material | null = null, fall = 0.2, high = STEP * 1.5) { this.models = models; this.material = material; this.fall = fall; this.high = high }
 
   get slabs(): Laid[] { return [...this.stacks.values()].flatMap((s) => s.slabs) }
 
@@ -65,7 +68,7 @@ export class Paving {
     let line = 0
     for (const s of slabs) {
       const was = old.get(s.id), list = next.get(s.name) ?? []
-      list.push(was ?? { ...s, age: gap ? -wait - gap * line++ : FALL, still: false })
+      list.push(was ?? { ...s, age: gap ? -wait - gap * line++ : this.fall, still: false })
       next.set(s.name, list)
     }
     for (const name of new Set([...this.stacks.keys(), ...next.keys()])) {
@@ -88,11 +91,11 @@ export class Paving {
         if (s.still || i >= ROOM) return
         const before = s.age
         s.age += dt
-        const k = Math.max(0, Math.min(1, s.age / FALL))
-        if (k >= 1) { s.still = true; if (before < FALL) this.onLand?.(s.at) }
+        const k = Math.max(0, Math.min(1, s.age / this.fall))
+        if (k >= 1) { s.still = true; if (before < this.fall) this.onLand?.(s.at) }
         else moving = true
         // Кусок падает с ладони высоты и чуть подскакивает: камень тяжёлый, но живой.
-        place.copy(s.at); place.y += (1 - k * k) * STEP * 1.5
+        place.copy(s.at); place.y += (1 - k * k) * this.high
         const grow = s.age <= 0 ? 0 : 0.72 + 0.28 * k
         matrix.compose(place, turn.setFromAxisAngle(Y, s.yaw), size.set(grow, grow, grow * s.long))
         for (const m of stack.meshes) m.setMatrixAt(i, matrix)

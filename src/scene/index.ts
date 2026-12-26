@@ -9,37 +9,59 @@ import { Fx } from './fx.ts'
 import { Grade } from './grade.ts'
 import { Halos } from './halo.ts'
 import { Labels } from './labels.ts'
-import { Models } from './models.ts'
+import { Models, twice } from './models.ts'
 import { Ride } from './ride.ts'
 import { Scales } from './tally.ts'
 import { Stage } from './stage.ts'
 import { candleRoom, World } from './world.ts'
 import './scene.css'
 
+/** Город под меню: только то, что видно на столе. */
+const DISPLAY = {
+  land: 'suburb', closedBuilding: null,
+  board: {
+    streets: [{ id: 'main', cells: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]] }], pieces: [],
+    buildings: (['forge', 'mirrorshop', 'bakery', 'tavern', 'mill', 'chapel', 'market'] as const).map((def, i) => ({ id: i + 1, def, level: 1, counters: [], cell: ([[2, 2], [2, 0], [4, 1], [1, 3], [4, 3], [5, 1], [0, 1]] as const)[i]! })),
+  },
+} as unknown as RunState
+
+/** Через сколько миллисекунд без мыши и клавиш фон замирает. */
+const REST = 60000
+
 export const createScene: CreateScene = async (app, canvas, overlay) => {
-  const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.7, exposure: 1.06, sun: { color: '#ffdcb4', intensity: 3.2, area: 8.5 }, fov: 30 })
+  const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.7, exposure: 1.06, sun: { color: '#ffdcb4', intensity: 3.2, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
+  // Без зданий и ворот играть нельзя: сбой не прячем, его покажет экран загрузки.
   await Promise.all([
-    ...['./models/buildings.glb', './models/world.glb'].map((url) => models.load([url]).catch(() => console.info(`Пока нет файла ${url}`))),
-    fetch('./models/parts.json').then(async (r) => { models.parts = r.ok ? await r.json() : {} }).catch(() => {}),
+    models.load(['./models/buildings.glb', './models/world.glb']),
+    twice(async () => { const r = await fetch('./models/parts.json'); if (!r.ok) throw new Error('Не загрузились подвижные части зданий'); models.parts = await r.json() }),
   ])
   const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), fx = new Fx(stage), labels = new Labels(stage, overlay)
   const city = new City(stage, models, fx, halos), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, labels, fx, scales, world, grade)
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
-  const build = new Build(app, stage, models, city, overlay)
+  const build = new Build(app, stage, models, city, fx, labels, overlay)
 
+  // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
+  const root = document.querySelector('#ui')
+  let touched = performance.now(), covered = false
   const pace = () => {
     stage.speed = app.paused ? 0 : settings.speed
     ride.calm = world.still = settings.calm
-    stage.lively = !settings.calm && document.hasFocus()
+    stage.lively = !settings.calm && !covered && document.hasFocus() && performance.now() - touched < REST
+    if (!stage.lively) fx.rest()
   }
   onSettings(pace)
   app.on('paused', pace)
   addEventListener('focus', pace)
   addEventListener('blur', pace)
-  addEventListener('pointermove', (e) => { if (!settings.calm) world.glance((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1) })
+  const stir = () => { const asleep = !stage.lively; touched = performance.now(); if (asleep) pace() }
+  for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) addEventListener(type, stir, { passive: true })
+  setInterval(() => { if (stage.lively) pace() }, 5000)
+  // Заставка, старый город, лавка и итоги закрывают стол целиком: под ними рисовать нечего.
+  if (root) new MutationObserver(() => { covered = [...root.children].some((el) => el.classList.contains('place-screen') && !el.hasAttribute('inert')); pace() }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] })
+  addEventListener('pointermove', (e) => { if (!settings.calm) world.glance((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1) }, { passive: true })
 
   let shown: RunState | null = null, ready: Promise<void> = Promise.resolve()
 
@@ -59,14 +81,15 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
       shown = run
       ready = ready.then(async () => {
         if (shown !== run) return
-        const land = run ? LANDS.find((l) => l.id === run.land)! : null
-        if (world.ground?.land.id !== land?.id) city.clear()
+        // Без забега на столе в полутьме стоит маленький город. Заодно земля первого забега уже загружена.
+        const land = LANDS.find((l) => l.id === (run ? run.land : 'suburb'))!
+        if (world.ground?.land.id !== land.id) city.clear()
         await world.show(land)
-        build.enter(world.ground)
-        if (!run || !world.ground) { city.clear(); scales.stand(null); scales.hide(); return }
-        const [x, y] = land!.treasuries[0]!
-        scales.stand(world.ground.at([x + 1, y]))
-        city.sync(run, world.ground, false)
+        const ground = world.ground!, [x, y] = land.treasuries[0]!
+        scales.stand(ground.at([x + 1, y]))
+        grade.dim(run ? 0 : 0.9, !run)
+        build.enter(run ? ground : null)
+        city.sync(run ?? DISPLAY, ground, false)
         guess()
       })
     },

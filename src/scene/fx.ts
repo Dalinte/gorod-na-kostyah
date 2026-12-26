@@ -96,9 +96,12 @@ export class Fx {
   /** Частица живого фона: дым, искорка. Сцену ради неё не будим, она плывёт, пока сцена и так рисуется. */
   whiff(kind: Burst, at: THREE.Vector3, dir: THREE.Vector3) {
     this.one(kind, at, dir, -99, 1, 0)
-    this.idle = Math.max(this.idle, this.stage.clock.value + kind.life * 1.25)
-    this.mesh.visible = true
+    this.linger(kind.life * 1.25)
   }
+  private linger(seconds: number) { this.idle = Math.max(this.idle, this.stage.clock.value + seconds); this.mesh.visible = true }
+
+  /** Фон замер: дым не должен висеть в воздухе неподвижно. */
+  rest() { if (!this.running && this.mesh.visible) { this.idle = -1; this.mesh.visible = false; this.stage.invalidate() } }
 
   /** Забыть всё, что ещё летит. */
   clear() {
@@ -130,13 +133,14 @@ export class Fx {
   }
 
   /** Одна частица, которая прилетит точно в `to` к концу жизни: огонёк от здания к весам. `arc` поднимает путь. */
-  fly(p: Burst, from: THREE.Vector3, to: THREE.Vector3, arc = 0.6, delay = 0) {
+  fly(p: Burst, from: THREE.Vector3, to: THREE.Vector3, arc = 0.6, delay = 0, idle = false) {
     const o = this.next * STRIDE
     this.one(p, from, UP, -99, 0, delay)
     const d = this.data
     d[o] = from.x; d[o + 1] = from.y; d[o + 2] = from.z; d[o + 7] = p.life
     d[o + 24] = to.x; d[o + 25] = to.y; d[o + 26] = to.z; d[o + 27] = arc || 0.001
-    this.keep(delay + p.life)
+    if (idle) this.linger(p.life)
+    else this.keep(delay + p.life)
   }
 
   /** Сцена рисуется, пока жива последняя частица. */

@@ -4,8 +4,8 @@ import type { StepDef } from '../core/types.ts'
 export const STEPS: readonly StepDef[] = [
   {
     step: 1, name: 'Тяжёлая дань',
-    text: 'Каждый раунд требует на 20% больше дани.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 20 } }],
+    text: 'Каждый раунд требует на 25% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
   },
   {
     step: 2, name: 'Скупая лавка',
@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 25%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
+    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 40%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 40 } }],
     doubleLastTrial: true,
   },
   {
@@ -46,9 +46,9 @@ export const STEPS: readonly StepDef[] = [
     effects: [{ on: 'always', do: { op: 'rule', rule: 'roundCoins', add: -2 } }],
   },
   {
-    step: 9, name: 'Тесный лоток',
-    text: 'В лотке на одно место меньше.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'trayMax', add: -1 } }],
+    step: 9, name: 'Сломанный крючок',
+    text: 'Крючков для амулетов на один меньше.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'hooks', add: -1 } }],
   },
   {
     step: 10, name: 'Королевская дань',

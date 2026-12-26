@@ -21,6 +21,9 @@ const tight: RunState = {
 /** Улица идёт по нижнему ряду: листок открывается у самой надписи «Выбери место в городе». */
 const low: RunState = { ...town, board: { streets: [{ id: 'main', cells: [[0, 2], [1, 2], [1, 3], [2, 3], [3, 3], [4, 3], [4, 2], [5, 2], [6, 2]] }], pieces: [], buildings: [house(1, 'forge', [2, 2], 2), house(2, 'hammer', [3, 2])] } }
 
+/** Улица идёт по верхнему ряду: листок открывается под счётом раунда и надписью о месте. */
+const high: RunState = { ...town, board: { streets: [{ id: 'main', cells: [[0, 2], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2]] }], pieces: [], buildings: [house(1, 'forge', [2, 2], 2), house(2, 'hammer', [4, 0])] } }
+
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms)
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -56,10 +59,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   check('4. дом без улицы назван', tags, text.includes('Кузница останется без улицы') && tags.includes('→ 0'))
   check('4. числа над домами не закрыты', (await covered()) || 'все видны', !(await covered()))
   await shot('new-4-orphan')
-  await put(low); await hold(2); await spot(3, 4)
-  const edges = await run<[number, number]>(`['.plan.on', '.box-tools'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? Math.round(s === '.plan.on' ? r.bottom : r.top) : -1 })`)
-  check('6. низ листка выше надписи о месте', edges.join(' < '), edges[0]! > 0 && edges[0]! < edges[1]!)
+  await put(low); await hold(2)
+  /** Что из интерфейса закрыл листок или что закрыло его. */
+  const under = () => run<string>(`(() => { const a = document.querySelector('.plan.on')?.getBoundingClientRect(); if (!a) return 'листка нет'; return ['.aim-note.on', '.box-tools:not(.away)', '.box.in', '.tray', '.trial', '.rounds'].filter((s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top }).join() || 'ничего' })()`)
+  await spot(3, 4); const deep = await under(); check('6. у нижнего ряда листок ни на что не лёг', deep, deep === 'ничего')
   await shot('new-6-bottom')
+  await put(high); await hold(2); await spot(3, 0)
+  const top = await under(); check('6. у верхнего ряда листок ни на что не лёг', top, top === 'ничего'); await shot('new-6-top')
 
   // Улица зажата домами: клетка, где отказ, не горит.
   await put(tight); await hold(2); await move(330, 775); await counted()

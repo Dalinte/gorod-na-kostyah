@@ -27,7 +27,7 @@ const passesOf = (board: Pick<Board, 'streets'>, cell: Cell): Cell[] => {
   const near = SIDES.map((d) => key(step(cell, d)))
   return board.streets.flatMap((s) => s.cells.filter((c) => near.includes(key(c))))
 }
-/** Сколько снизу занимает интерфейс вместе с надписью «Выбери место в городе», в rem. */
+/** Сколько снизу занимает интерфейс: лоток, коробка с картами и кнопки над ней, в rem. */
 const BELOW = 20.4
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
@@ -469,9 +469,10 @@ export class Build {
       lines.push(h('div', { class: 'plan-row small' }, this.app.run!.stats.launches ? 'Прошлый бросок в новом городе' : 'Пробный бросок в новом городе'))
     }
     if (about.level) lines.push(h('div', { class: 'plan-row' }, 'Надстроит до ', h('b', null, `${about.level}-го`), ' уровня'))
-    // Проезды: у здания в руке свои, у новой улицы общие по всему городу.
+    // Проезды: у здания в руке свои, у новой улицы общие по всему городу. Надстроенный дом стоит, где стоял.
+    const from = about.from ?? (about.level ? about.at : null)
     const all = (board: Board) => board.buildings.reduce((n, b) => n + passesOf(board, b.cell).length, 0)
-    const now = !p.board ? 0 : about.at ? passesOf(p.board, about.at).length : all(p.board), was = about.at ? (about.from ? passesOf(old, about.from).length : 0) : all(old)
+    const now = !p.board ? 0 : about.at ? passesOf(p.board, about.at).length : all(p.board), was = about.at ? (from ? passesOf(old, from).length : 0) : all(old)
     if (now !== was) lines.push(h('div', { class: 'plan-row' }, ...(was ? [`${was} →`] : []), h('b', null, String(now)), plural(now, 'проезд', 'проезда', 'проездов')))
     if (now && p.board && about.at && engraves(p.board.buildings.find((b) => same(b.cell, about.at!))?.def ?? '')) lines.push(h('div', { class: 'plan-row' }, 'Гравировка останется на грани'))
     if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
@@ -489,22 +490,30 @@ export class Build {
   }
   private follow() {
     if (!this.mouse || !this.plan.classList.contains('on')) return
-    if (this.corner < 0) this.corner = this.clearest()
+    if (this.corner < 0) { this.floor = this.lowest(); this.corner = this.clearest() }
     const [left, top] = this.stand(this.corner)
     this.plan.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
   }
   /** Угол листка у мыши: 0 справа снизу, 1 слева снизу, 2 справа сверху, 3 слева сверху. −1: листок новый, выбрать заново. */
   private corner = -1
+  /** Ниже этой черты листок не спускается: там кнопки коробки с картами. Смотрим, где они на самом деле. */
+  private floor = Infinity
+  private lowest() {
+    const tools = document.querySelector('.box-tools'), top = tools?.checkVisibility() ? tools.getBoundingClientRect().top : 0
+    return Math.min(innerHeight - BELOW * rem(), top > innerHeight / 2 ? top - 0.6 * rem() : Infinity)
+  }
   /** Где окажется листок в этом углу. У края экрана он переходит на другую сторону мыши, у низа поднимается над надписями. */
   private stand(corner: number): [left: number, top: number] {
     const { clientX: x, clientY: y } = this.mouse!, w = this.plan.offsetWidth, tall = this.plan.offsetHeight, right = x + 26, left = x - 26 - w
     const top = corner < 2 ? y + 14 : y - 14 - tall
-    return [corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right, Math.max(8, Math.min(innerHeight - BELOW * rem() - tall, top))]
+    return [corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right, Math.max(8, Math.min(this.floor - tall, top))]
   }
-  /** Угол, где листок не ляжет на числа над домами: «3 → 0» важно увидеть до того, как поставишь. */
+  /** Угол, где листок не ляжет на числа над домами и на надпись о месте: «3 → 0» важно увидеть до того, как поставишь. */
   private clearest(): number {
     const u = rem(), w = this.plan.offsetWidth, tall = this.plan.offsetHeight
     const signs = [...this.tags, ...this.calls].map((t) => { const p = this.stage.project(t.at), half = t.text.length * t.size * 0.27 * u, y = p.y - t.lift * u, tip = t.size * 0.45 * u; return { x: p.x - half, y: y - tip, r: p.x + half, b: y + tip } })
+    const call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
+    if (call) signs.push({ x: call.left, y: call.top, r: call.right, b: call.bottom })
     const hidden = [0, 1, 2, 3].map((i) => { const [x, y] = this.stand(i); return signs.reduce((n, s) => n + Math.max(0, Math.min(x + w, s.r) - Math.max(x, s.x)) * Math.max(0, Math.min(y + tall, s.b) - Math.max(y, s.y)), 0) })
     return hidden.indexOf(Math.min(...hidden))
   }

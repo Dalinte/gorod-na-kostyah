@@ -31,8 +31,9 @@ function fail(why: unknown) {
 }
 
 async function open() {
-  // Картина заставки едет рядом с кодом, а не после него.
+  // Картина заставки едет рядом с кодом, а не после него, и раньше картинок, которые понадобятся потом.
   const title = new Image()
+  title.fetchPriority = 'high'
   title.src = `${import.meta.env.BASE_URL}ui/title.webp`
   const [{ core }, { createScene }, { mountUi }, { mountSound }, shown] = await Promise.all([
     import('./core/index.ts'), import('./scene/index.ts'), import('./ui/index.ts'), import('./audio/index.ts'), record(),

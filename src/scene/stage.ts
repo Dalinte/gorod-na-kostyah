@@ -132,6 +132,12 @@ export class Stage {
     return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight, visible: v.z < 1 }
   }
 
+  /** Обратно к project: точка сцены на высоте `height`, которую видно в этих пикселях окна. */
+  unproject(x: number, y: number, height: number): THREE.Vector3 {
+    const eye = this.camera.position, way = new THREE.Vector3((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2, 0.5).unproject(this.camera).sub(eye)
+    return way.multiplyScalar((height - eye.y) / way.y).add(eye)
+  }
+
   renderNow(shadows = true) {
     this.renderer.shadowMap.needsUpdate = shadows
     this.renderer.render(this.scene, this.camera)

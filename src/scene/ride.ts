@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import type { Cell, Die, Face, GameEvent, LaunchEvent, RunState, Source } from '../core/types.ts'
+import { DICE } from '../content/index.ts'
 import { num, plural } from '../ui/dom.ts'
 import type { City } from './city.ts'
 import { DIE, DieView } from './die.ts'
-import { COINS, DUST, EMBERS, FIRE, FLASH, FLASHES, GLASS, GLINT, MOTES, PAINTS as PAINT_DROPS, PEBBLES, SHARDS, SMOKE, SPARKS, STARS, WAVE, WISPS } from './faces.ts'
+import { CHIPS, COINS, DUST, EMBERS, FIRE, FLASH, FLASHES, GLASS, GLINT, MOTES, PAINTS as PAINT_DROPS, PEBBLES, SHARDS, SMOKE, SPARKS, STARS, WAVE, WISPS } from './faces.ts'
 import { rnd, type Burst, type Fx } from './fx.ts'
 import type { Grade } from './grade.ts'
 import type { Label, Labels } from './labels.ts'
@@ -22,6 +23,8 @@ const PACK = 8
 const CROWD = 14
 /** На сколько кубик выше мостовой посреди моста. */
 const HUMP = 0.23
+/** Сколько секунд искра летит с крючка амулета. */
+const FLIGHT = 0.3
 type Move = Extract<LaunchEvent, { e: 'move' }>
 type Of<E extends LaunchEvent['e']> = Extract<LaunchEvent, { e: E }>
 
@@ -50,6 +53,8 @@ export class Ride {
   private now = 0
   private starts: readonly number[] = []
   private crowd = 0
+  /** Когда с крючка вылетала искра. Под номером −1 последняя из всех. */
+  private readonly sparked = new Map<number, number>()
   private readonly gains = new Map<string, number>()
   private readonly badges: { label: Label; lead: Rider | null }[] = []
   private readonly gates = new Map<number, Cell>()
@@ -88,7 +93,7 @@ export class Ride {
   play(before: RunState, all: readonly GameEvent[], ground: Ground, onBeat: (e: LaunchEvent, skipped: boolean) => void): Promise<void> {
     const events = all.filter((e): e is LaunchEvent => 't' in e), plan = score(events), { starts, last } = plan
     this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.starts = starts
-    this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear()
+    this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear(); this.sparked.clear()
     this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
     this.stage.scene.add(this.group)
     this.scales.start(before)
@@ -99,6 +104,8 @@ export class Ride {
     const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map(({ time, event }) => ({ time, run: (skipped) => { this.show(event, skipped); onBeat(event, skipped) } }))
     // Кубик выкатывается из ворот за такт до первой клетки.
     for (const e of events) if (e.e === 'depart') cues.push({ time: Math.max(0, at(e.t - 1)), run: () => this.spawn(e, at(e.t - 1), at(e.t)) })
+    // Амулет действует издалека: искра с его крючка вылетает чуть раньше и прилетает в самый миг.
+    for (const { time, event } of plan.cues) if ('source' in event && event.source.by === 'amulet') { const { index } = event.source; cues.push({ time: Math.max(0, time - FLIGHT), run: (skipped) => { if (!skipped) this.spark(event, index) } }) }
     // Казна считает: камера наклоняется к весам, свет сходится в круг, перед итогом всё замирает.
     const rideEnd = starts.at(-1)!, total = plan.cues.find((c) => c.event.e === 'total')
     cues.push({ time: rideEnd - 0.12, run: (skipped) => { if (!skipped) { this.world.leanIn(this.scales.sign); this.grade.focus(0.75, this.stage.project(this.scales.sign), 0.5) } } })
@@ -286,6 +293,24 @@ export class Ride {
   }
   private word(text: string, at: THREE.Vector3, color: string, key = '', size = 1.7) { this.labels.pop(text, at, { key, color, size, life: 1.05, rank: 8 }) }
 
+  /**
+   * Искра с крючка амулета к кубику, а если амулет платит казне, то к табличке над ней.
+   * Прибавок очков в толпе сотни, поэтому их искры мельче и не чаще двадцати в секунду.
+   */
+  private spark(e: LaunchEvent, amulet: number) {
+    const small = e.e === 'points' || e.e === 'range', since = this.now - (this.sparked.get(small ? -1 : amulet) ?? -9)
+    // Один амулет часто делает два дела сразу: искра на них одна.
+    if (since < (small ? 0.05 : 0.02) || (small && this.now - (this.sparked.get(amulet) ?? -9) < 0.02)) return
+    const charm = document.querySelectorAll('.charm')[amulet]?.getBoundingClientRect(), id = e.e === 'twin' ? e.of : 'runner' in e ? e.runner : null, r = id === null ? undefined : this.riders.get(id)
+    // Кубик ещё едет, а может и не выехал: целим туда, где он будет, когда амулет подействует.
+    const move = id === null || r?.gone ? undefined : this.moves.get(id + '|' + e.t), to = move ? this.ground.at(move.to, 0.3) : r ? r.centre : id === null ? this.scales.sign : null
+    if (!charm?.width || r?.hidden || !to) return
+    this.sparked.set(amulet, this.now).set(-1, this.now)
+    const from = this.stage.unproject(charm.x + charm.width / 2, charm.y + charm.height * 0.6, 3), n = small ? 5 : 18
+    this.fx.burst({ ...FLASH, size: small ? 0.5 : 1, life: 0.28 }, 1, from)
+    for (let i = 0; i < n; i++) this.fx.fly({ ...MOTES, size: (small ? 0.36 : 0.75) * (1 - i / (n + 3)), grow: 0.75, life: FLIGHT, colors: i ? ['#ffd98a', '#ffb84a'] : ['#fff6dc'] }, from, to, 0.2, i * 0.007)
+  }
+
   /** Откуда пришло действие: сердце здания, деталь под кубиком или сам кубик. */
   private origin(s: Source, r: Rider | undefined, out: THREE.Vector3): THREE.Vector3 {
     const house = s.by === 'building' ? this.city.houses.get(s.id) : undefined
@@ -456,7 +481,10 @@ export class Ride {
       case 'kind': {
         if (!r) break
         r.reskin(new DieView({ kind: e.to, faces: r.faces }, r.twin), { kind: e.to, faces: r.faces })
-        if (!quiet) { fx.burst(GLASS, 8, r.centre, undefined, r.pos.y + 0.03); fx.burst(GLINT, 4, r.centre); fx.burst(FLASH, 1, r.centre); r.kick(0.8) }
+        if (quiet) break
+        fx.burst(e.to === 'wood' ? CHIPS : GLASS, 8, r.centre, undefined, r.pos.y + 0.03); fx.burst(GLINT, 4, r.centre); fx.burst(FLASH, 1, r.centre); r.kick(0.8)
+        // Амулет меняет один кубик за запуск, поэтому говорим словом, каким он стал.
+        if (e.source.by === 'amulet') this.word(DICE.find((d) => d.id === e.to)!.name.split(' ')[0]!.toLowerCase(), v1.copy(r.centre).setY(r.centre.y + 0.95), '#f0c890', 'kind', 1.6)
         break
       }
       case 'leave': {

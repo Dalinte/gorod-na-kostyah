@@ -24,6 +24,8 @@ export const SOUND: Burst = { shape: 'ring', colors: ['#ffe2a0'], light: 1, size
 export const PAINTS: Burst = { shape: 'drop', colors: ['#e0458a', '#4a7fd8', '#ffcf3a', '#5cc47a'], size: 0.11, life: 0.75, speed: 2.1, spread: 0.7, gravity: 6 }
 export const SHARDS: Burst = { shape: 'shard', mode: 'tumble', colors: ['#ffc05a', '#ffe2a8', '#fff6e0', '#f0932b'], light: 0.35, size: 0.16, life: 0.9, speed: 2.8, spread: 0.85, gravity: 7.5, spin: 10 }
 export const GLASS: Burst = { ...SHARDS, colors: ['#8fe0c8', '#d8fff2', '#ffffff'], size: 0.11, life: 0.7 }
+/** Щепки: кубик стал деревянным. */
+export const CHIPS: Burst = { ...SHARDS, colors: ['#c98a4a', '#8a5a2c', '#e6b478'], size: 0.1, life: 0.6 }
 export const WISPS: Burst = { shape: 'smoke', colors: ['#8fe0a8', '#c8ffd8'], light: 0.8, alpha: 0.5, size: 0.18, grow: 2, life: 0.9, speed: 0.7, spread: 0.6, gravity: -0.7, drag: 1.5, around: 0.12 }
 export const SMOKE: Burst = { shape: 'smoke', colors: ['#6a625c', '#4c4540'], alpha: 0.55, size: 0.2, grow: 2.6, life: 1, speed: 0.6, spread: 0.6, gravity: -0.5, drag: 1.6, around: 0.08, spin: 1 }
 export const STARS: Burst = { shape: 'star', colors: ['#ffd84a', '#ff7ab8', '#8fe0ff', '#b98aff'], light: 0.7, size: 0.2, grow: 0.5, life: 0.75, speed: 1.9, spread: 1, drag: 2.4, spin: 6 }

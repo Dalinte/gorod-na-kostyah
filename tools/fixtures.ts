@@ -1,10 +1,13 @@
 // Записи настоящих запусков и состояний для сцены и интерфейса: node tools/fixtures.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { core } from '../src/core/index.ts'
-import { OLD_CITY } from '../src/content/index.ts'
+import { makeRng } from '../src/core/rng.ts'
+import { LANDS, OLD_CITY } from '../src/content/index.ts'
 import type {
   Building, Cell, Command, Die, GameEvent, GuildId, LandId, Level, PlacedPiece, RunState, Street, TrayDie,
 } from '../src/core/types.ts'
+import { Brain, CLEVER } from './bots/brain.ts'
+import { Game } from './bots/game.ts'
 
 const DIR = 'tests/fixtures'
 const ALL = OLD_CITY.map((n) => n.id)
@@ -41,7 +44,7 @@ function plan(p: Plan): RunState {
   const launch = p.launch ?? 1
   return {
     ...state, round: p.round, phase: 'tray', offers: null, picksLeft: 0, rewards: [], launch, launchesLeft: 4 - launch, gathered: p.gathered ?? 0,
-    tribute: { suburb: [400, 1350, 3000], river: [1300, 4300, 8500, 15000, 22000, 32000], hill: [1900, 6000, 10500, 18000, 27000, 40000], harbor: [2100, 6800, 12000, 21000, 32000, 48000] }[p.land as 'hill']![p.round - 1]!,
+    tribute: LANDS.find((l) => l.id === p.land)!.tributes[p.round - 1]!,
     extraRules: p.range ? { range: p.range } : {}, coins: p.coins ?? 6, stones: p.stones ?? 2, dice, tray, sample: tray,
     rerollsLeft: 0, rerollsUsed: 2, amulets: p.amulets.map(([a, charge]) => ({ id: a, charge: charge ?? 0 })),
     board: {
@@ -60,7 +63,7 @@ function record(name: string, before: RunState) {
   save(name, { before, events: r.events, after: r.state })
   const f = core.forecast(before), n = (e: GameEvent['e']) => r.events.filter((x) => x.e === e).length
   console.log(`${name}: итог ${f.total} = ${f.sum} × ${f.mult} (${f.combo}), кубиков ${f.runners.length}, двойников ${n('twin')}, застряло ${n('stall')}, ` +
-    `срабатываний ${n('act')}, поворотов на кольцо ${r.events.filter((e) => e.e === 'sign' && e.turned).length}, событий ${r.events.length}`)
+    `осталось ${n('leave')}, вернулось ${n('revive')}, назад ${n('jump')}, срабатываний ${n('act')}, поворотов на кольцо ${r.events.filter((e) => e.e === 'sign' && e.turned).length}, событий ${r.events.length}`)
   return f
 }
 
@@ -115,6 +118,16 @@ record('launch-wave2', plan({
   ],
   dice: [['glass', 6], ['painted', 5], ['bone', 6, 4], ['snowball', 3], ['marble', 6], ['bone', 2]],
   amulets: [['ribbon'], ['brush'], ['glassEye']],
+}))
+
+// Редкие события: свинцовый кубик застревает у Постоялого двора, Поворотный круг возвращает назад, Погост хоронит,
+// деревянный сгорает от Кузницы, а Склеп возвращает его в лоток.
+record('launch-rare', plan({
+  land: 'river', guilds: ['grave', 'road'], round: 3, range: -3, coins: 7, stones: 2, launch: 2, gathered: 3000,
+  street: [[0, 1], [1, 1], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [5, 2], [5, 3], [6, 3], [6, 4], [7, 4]],
+  buildings: [['forge', [0, 2], 2], ['turntable', [3, 0]], ['tavern', [6, 0], 2], ['inn', [5, 4], 2], ['graveyard', [7, 3], 2], ['crypt', [2, 0], 2]],
+  dice: [['wood', 6], ['lead', 5], ['bone', 6, 3], ['jade', 4], ['bone', 2]],
+  amulets: [['skull'], ['horseshoe']],
 }))
 
 // ───────── Состояния для экранов: играет простой жадный игрок ─────────
@@ -179,7 +192,6 @@ const want: Record<string, (s: RunState) => boolean> = {
   shop: (s) => s.phase === 'shop' && s.round === 4 && !s.rewards.length && !s.shop!.servicesUsed.length && !s.shop!.items.some((x) => x.sold),
   roads: (s) => s.phase === 'roads' && s.round === 4,
   reward: (s) => s.phase === 'shop' && s.rewards[0]?.kind === 'amulet' && s.round === 3,
-  won: (s) => s.phase === 'won',
   lost: (s) => s.phase === 'lost' && s.round >= 3,
 }
 for (let i = 0; i < 60 && Object.keys(states).length < Object.keys(want).length; i++) {
@@ -192,7 +204,13 @@ for (let i = 0; i < 60 && Object.keys(states).length < Object.keys(want).length;
     s = r.state
   }
 }
+// Победу жадному игроку не вытянуть: её приносит толковый бот.
+for (let i = 0; !states.won && i < 12; i++) {
+  const g = new Game({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: `won-${i}`, unlocked: LIT, tutorial: false }), bot = new Brain(g, makeRng(`won-${i}`, 'bot'), CLEVER)
+  for (let k = 0; !g.over && k < 6000; k++) bot.step()
+  if (g.s.phase === 'won') states.won = g.s
+}
 save('states', states)
 for (const [name, s] of Object.entries(states)) console.log(`${name}: ${s.land}, раунд ${s.round}, зданий ${s.board.buildings.length}, амулетов ${s.amulets.length}, кубиков ${s.dice.length}`)
-const missing = Object.keys(want).filter((x) => !states[x])
+const missing = [...Object.keys(want), 'won'].filter((x) => !states[x])
 if (missing.length) throw new Error(`Не нашлось состояний: ${missing.join(', ')}`)

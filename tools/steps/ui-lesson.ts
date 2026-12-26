@@ -119,7 +119,7 @@ export default async (p: Page) => {
   await reload('07-скорость')
   // Дань собрана: на счётах печать, стол молчит около секунды, карты приезжают после.
   await p.keyboard.press('Space'); await p.waitForTimeout(700); await p.keyboard.press('Space'); await idle(); await p.waitForTimeout(330)
-  check('миг победы: печать на счётах', (await p.locator('.abacus-stamp.on').textContent().catch(() => '')) === 'Дань собрана'); check('миг победы: карты ещё едут', !(await seen()).includes('коробка')); await p.screenshot({ path: `.shots/lesson-07-дань-собрана-${width}.png` })
+  check('миг победы: печать на счётах', (await p.locator('.abacus-stamp.on').textContent().catch(() => '')) === 'Дань собрана'); check('миг победы: карты ещё едут', !(await seen()).includes('коробка')); await p.waitForTimeout(260); await p.screenshot({ path: `.shots/lesson-07-дань-собрана-${width}.png` })
   await step('08-вторые-карты', 'Наведи курсор на табличку казны', ['доска', 'раунды', 'коробка', 'булыжники', 'отмена', 'скорость', 'пауза'])
   // Разбор: наведение разворачивает свиток, числа в нём сходятся с запуском, подсказка о нём уходит.
   // Табличка весов уходит через три секунды, и бирка встаёт на своё место: ждём её, чтобы не целиться в движущуюся вещь.
@@ -188,9 +188,14 @@ export default async (p: Page) => {
   // Бирка «было → стало»: Портретист перерисует кубик, бирка называет его, а сам он светится в городе.
   const face = painted(); check('нашёлся бросок с Портретистом', face)
   if (face) {
-    await put(face, []); await p.waitForTimeout(1100); const tag = (await p.locator('.tag.turned').first().boundingBox())!
-    await p.mouse.move(tag.x + 4, tag.y + 4); await p.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2, { steps: 3 }); await p.waitForTimeout(700)
-    check('бирка называет, кто перерисует кубик', /Портретист перерисует .+ в .+\./.test((await p.locator('.tips.on').textContent().catch(() => '')) ?? ''), await p.locator('.tips.on').textContent().catch(() => null)); await frame('19-бирка')
+    await put(face, []); await p.waitForTimeout(1100)
+    // Грани меняют и зеркальные кубики: ищем бирку, о которой скажет именно Портретист.
+    let says = ''
+    for (let n = 0; n < (await p.locator('.tag.turned').count()) && !says.includes('Портретист'); n++) {
+      const tag = (await p.locator('.tag.turned').nth(n).boundingBox())!
+      await p.mouse.move(tag.x + 4, tag.y + 4); await p.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2, { steps: 3 }); await p.waitForTimeout(700); says = (await p.locator('.tips.on').textContent().catch(() => '')) ?? ''
+    }
+    check('бирка называет, кто перерисует кубик', /Портретист перерисует .+ в .+\./.test(says), says); await frame('19-бирка')
   }
   // Свиток с амулетами, гравировкой и особыми кубиками: строки сходятся с суммой.
   await p.mouse.move(width * 0.36, width * 0.073); await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, []); await p.waitForTimeout(700); await launch()

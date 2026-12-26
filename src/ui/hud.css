@@ -69,7 +69,7 @@
 .res.up b{animation:gain .5s var(--spring)}.res.down b{animation:loss .4s}
 @keyframes gain{40%{transform:scale(1.4);color:#fff}}@keyframes loss{30%{transform:translateX(-.2rem);color:var(--bad)}60%{transform:translateX(.2rem)}}
 
-.gains{position:absolute;left:100%;top:0;margin-left:-1.2rem;display:grid;gap:.3rem;pointer-events:none}
+.gains{position:absolute;left:0;bottom:calc(100% + .5rem);display:grid;gap:.3rem;justify-items:start;pointer-events:none}
 .gains p{padding:.35rem .9rem .3rem;border-radius:.5rem;background:#1a0f08eb;color:var(--cream);white-space:nowrap;box-shadow:0 .2rem .5rem #0008;animation:gain-note 3.6s var(--soft) forwards}.gains b{color:#ffd970}
 @keyframes gain-note{0%{opacity:0;transform:translateX(-1.5rem)}9%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
 

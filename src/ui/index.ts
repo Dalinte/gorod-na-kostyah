@@ -64,7 +64,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   })
   const title = new Title(app, { resume: () => go2(null), city: () => go2('city'), setup: () => go2('setup'), codex, settings: options })
   /** Где игрок вне забега. null: он за столом, экран выбирает забег. */
-  let away: 'title' | 'city' | 'setup' | null = ['mock', 'state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
+  let away: 'title' | 'city' | 'setup' | null = ['state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
   let place: HTMLElement | null = null
   function go2(where: typeof away) { away = where; show() }
 

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 
 export default async (p: Page) => {
-  await p.goto(new URL(p.url()).origin + '/?mock=tray'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(900)
+  await p.goto(new URL(p.url()).origin + '/?state=tray'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(900)
   await p.evaluate(() => {
     const dice = document.querySelector<HTMLCanvasElement>('.tray-dice')!, w = 480, h = Math.round((w * dice.height) / dice.width), film = document.createElement('canvas')
     film.width = w * 4; film.height = h * 5

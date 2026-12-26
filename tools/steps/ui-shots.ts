@@ -1,5 +1,6 @@
 // Снимки интерфейса за одну сборку: UI="tray build shop@1366x768" npm run shot -- --steps tools/steps/ui-shots.ts --wait 0
-// Имя состояния это ?mock=…, после двоеточия идёт действие из списка ниже: "tray:board", после @ размер окна.
+// Имя состояния берётся из tests/fixtures/states.json, launch-rich и launch-crowd это записи запусков, title заставка.
+// После двоеточия идёт действие из списка ниже: "tray:board", после @ размер окна.
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, DICE, PIECES } from '../../src/content/index.ts'
 
@@ -16,7 +17,7 @@ const ACTS: Record<string, (p: Page) => Promise<void>> = {
   sell: async (p) => { await p.locator('.charm').nth(1).click() },
   esc: async (p) => { await p.keyboard.press('Escape') },
   // Профиль посередине игры: часть домов горит, свечей хватает не на всё.
-  city: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void; leaveRun(): void } }).game; g.setProfile({ ...g.profile, runs: 6, tutorial: 'done', candles: 7, wins: { suburb: 1 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'boneCarver', 'jeweller', 'smithLoft', 'treasurer', 'signWorkshop'], seen: ['forge', 'market', 'mill', 'hammer', 'bakery', 'mirrorshop', 'coalyard', 'quench', 'tavern', 'den', 'bone', 'gold', 'jade', 'mirror', 'horseshoe', 'purse', 'ramp'] }); g.leaveRun() }); await p.waitForTimeout(900) },
+  city: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void; leaveRun(): void } }).game; g.leaveRun(); g.setProfile({ ...g.profile, runs: 6, tutorial: 'done', candles: 7, wins: { suburb: 1 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'boneCarver', 'jeweller', 'smithLoft', 'treasurer', 'signWorkshop'], seen: ['forge', 'market', 'mill', 'hammer', 'bakery', 'mirrorshop', 'coalyard', 'quench', 'tavern', 'den', 'bone', 'gold', 'jade', 'mirror', 'horseshoe', 'purse', 'ramp'] }) }); await p.waitForTimeout(900) },
   // Подменяет прогноз: краски, огонь, застрявший и оставшийся кубик разом, чтобы проверить тесноту бирок.
   paints: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { forecast(): { runners: object[]; events: object[] } | null; emit(e: string, v: unknown): void } }).game, real = g.forecast.bind(g); g.forecast = () => { const f = real(); return f && { ...f, runners: f.runners.map((r, i) => ({ ...r, paints: [['red'], ['red', 'blue'], ['red', 'blue', 'yellow'], [], ['yellow']][i % 5], burns: i === 2 || i === 3, points: 1240 + i * 977, fate: i === 5 ? 'left' : i === 6 ? 'stalled' : (r as { fate: string }).fate })), events: [...f.events, { t: 999, e: 'paintSet', color: 'red', runners: [0, 1, 2], add: 2, mult: 9 }] } }; g.emit('busy', false) }) },
   // Запуск замирает на первом шаге подсчёта, который сделал амулет: видно, как он вздрагивает.
@@ -45,11 +46,10 @@ export default async function (first: Page, _shot: (name: string) => Promise<voi
   const base = new URL(first.url()).origin, queue = (process.env.UI ?? 'tray build start').split(/\s+/).filter(Boolean), problems = new Set<string>()
   const work = async (page: Page) => {
     for (let item = queue.shift(); item; item = queue.shift()) {
-      const [state, size = '1920x1080'] = item.split('@') as [string, string?], [mock, ...acts] = state.split(':') as [string, ...string[]]
+      const [state, size = '1920x1080'] = item.split('@') as [string, string?], [name, ...acts] = state.split(':') as [string, ...string[]]
       const [width, height] = size.split('x').map(Number) as [number, number]
       await page.setViewportSize({ width, height })
-      // real-shop открывает настоящее состояние из tests/fixtures/states.json, launch-rich настоящую запись запуска.
-      await page.goto(`${base}/${mock === 'title' ? '' : mock.startsWith('real-') ? `?state=${mock.slice(5)}` : mock.startsWith('launch-') ? `?fixture=${mock}` : `?mock=${mock}`}`)
+      await page.goto(`${base}/${name === 'title' ? '' : name.startsWith('launch-') ? `?fixture=${name}` : `?state=${name}`}`, { timeout: 30000 })
       await page.waitForFunction('window.ready === true', undefined, { timeout: 20000 })
       await page.waitForTimeout(700)
       for (const act of acts) {
@@ -61,7 +61,7 @@ export default async function (first: Page, _shot: (name: string) => Promise<voi
       // Портреты кубиков снимаются после загрузки: ждём, пока проявятся все, что на экране.
       await page.waitForFunction(() => !document.querySelector('.fig-die.wait'), undefined, { timeout: 9000 }).catch(() => problems.add(`${item}: портреты кубиков не готовы`))
       await page.waitForTimeout(220)
-      const path = `.shots/ui-${[mock, ...acts].join('-')}${size === '1920x1080' ? '' : size === '1366x768' ? '-1366' : `-${size}`}.png`
+      const path = `.shots/ui-${[name, ...acts].join('-')}${size === '1920x1080' ? '' : size === '1366x768' ? '-1366' : `-${size}`}.png`
       await page.screenshot({ path })
       console.log(path)
       await page.mouse.up()

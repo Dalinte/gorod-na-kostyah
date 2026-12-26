@@ -49,6 +49,7 @@ export class Ledger {
   private readonly scroll = h('div', { class: 'ledger', role: 'dialog', 'aria-label': 'Откуда взялись очки' })
   private account: Account | null = null
   private open = false
+  private plain = false
   /** Свиток открыт щелчком и сам не закроется. */
   private pinned = false
   private timer = 0
@@ -77,21 +78,27 @@ export class Ledger {
   /** В руке карта: бирка не закрывает клетки у казны и не ловит щелчок, которым ставят дом. */
   aside(on: boolean) { this.el.classList.toggle('aside', on); if (on) this.close() }
 
-  /** Разбор прошлого запуска. null: кубики снова в лотке, прошлое уже неважно. */
-  show(account: Account | null) {
+  /**
+   * Разбор прошлого запуска. null: кубики снова в лотке, прошлое уже неважно.
+   * `plain`: свитка ещё нет, на казне остаётся только счёт. Так идёт первый запуск обучения, где разбирать нечего.
+   */
+  show(account: Account | null, plain = false) {
     this.account = account
+    this.plain = plain
     this.roll()
     this.el.classList.toggle('on', !!account)
+    this.el.classList.toggle('plain', plain)
+    this.tag.disabled = plain
     if (!account) return
-    this.tag.replaceChildren(prop('scroll'), h('span', null, `${num(account.sum)} × ${amount(account.mult)} =`), h('b', null, num(account.total)), h('kbd', null, 'E'))
-    this.tag.setAttribute('aria-label', `Запуск принёс ${num(account.total)}. Откуда взялись очки`)
+    this.tag.replaceChildren(...(plain ? [] : [prop('scroll')]), h('span', null, `${num(account.sum)} × ${amount(account.mult)} =`), h('b', null, num(account.total)), ...(plain ? [] : [h('kbd', null, 'E')]))
+    this.tag.setAttribute('aria-label', plain ? `Запуск принёс ${num(account.total)}` : `Запуск принёс ${num(account.total)}. Откуда взялись очки`)
     this.scroll.replaceChildren(h('i', { class: 'rod' }), h('div', { class: 'ledger-window' }, page(account)), h('i', { class: 'rod low' }))
     // Табличка весов ещё висит над казной и секунды через три уйдёт: бирка проявится на её месте.
     this.chase(4200)
   }
 
   /** Клавиша: развернуть и свернуть. */
-  toggle() { if (this.open) { this.pinned = false; this.roll() } else if (this.account) { this.pinned = true; this.unroll() } }
+  toggle() { if (this.open) { this.pinned = false; this.roll() } else if (this.account && !this.plain) { this.pinned = true; this.unroll() } }
   /** false: свиток и так свёрнут. */
   close() { if (!this.open) return false; this.pinned = false; this.roll(); return true }
 
@@ -132,7 +139,7 @@ export class Ledger {
   }
 
   private unroll() {
-    if (this.open || !this.account || this.app.busy) return
+    if (this.open || !this.account || this.plain || this.app.busy) return
     this.open = true
     this.app.cue('scroll')
     // Поздний забег: прибавок так много, что свиток выше экрана. Строки становятся теснее, а если и этого мало, свиток уменьшается целиком.

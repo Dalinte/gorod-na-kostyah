@@ -192,16 +192,14 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Забег, каким он был до последней перемены: с ним сверяется разбор запуска. */
   let past: RunState | null = null
   /** Последний разбор лежит рядом с забегом: перезагрузка его не теряет. */
-  const kept = slot<{ seed: string; launches: number; account: Account | null }>('ledger', 1)
-  // Разбор живёт до следующего броска. В обучении он появляется, когда уже есть что разбирать: сработало здание.
+  const kept = slot<{ seed: string; launches: number; account: Account }>('ledger', 1)
+  // Разбор живёт до следующего броска. В обучении свиток появляется, когда уже есть что разбирать: сработало здание.
   function explain(run: RunState | null, events: readonly GameEvent[]) {
+    const show = (account: Account | null) => ledger.show(account, !!run?.tutorial && !account?.helpers.length)
     const fresh = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
-    if (run && fresh) {
-      const account = run.tutorial && !fresh.helpers.length ? null : fresh
-      kept.save({ seed: run.seed, launches: run.stats.launches, account })
-      ledger.show(account)
-    } else if (!run || run.phase === 'tray') ledger.show(null)
-    else if (run.seed !== past?.seed) { const was = kept.load(); ledger.show(was?.seed === run.seed && was.launches === run.stats.launches ? was.account : null) }
+    if (run && fresh) { kept.save({ seed: run.seed, launches: run.stats.launches, account: fresh }); show(fresh) }
+    else if (!run || run.phase === 'tray') show(null)
+    else if (run.seed !== past?.seed) { const was = kept.load(); show(was?.seed === run.seed && was.launches === run.stats.launches ? was.account : null) }
     else ledger.close()
     past = run
   }

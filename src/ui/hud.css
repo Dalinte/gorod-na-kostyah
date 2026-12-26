@@ -202,7 +202,7 @@
 .tally:hover{filter:brightness(1.1)}.tally:active{filter:brightness(.94)}
 /* Пока над казной висит табличка весов, бирка невидимо лежит на ней и ловит мышь */
 .tally.under{opacity:0}.tally.under:focus-visible{opacity:1}
-.aside .tally{opacity:0;pointer-events:none}
+.aside .tally{opacity:0;pointer-events:none}.plain .tally{pointer-events:none;padding-left:1rem}
 .ledger{position:absolute;width:34rem;display:grid;pointer-events:none;visibility:hidden;transition:visibility 0s .22s;filter:drop-shadow(0 .9rem 1.3rem #000d);z-index:12}
 .ledger.open{pointer-events:auto;visibility:visible;transition:none}
 .ledger-window{overflow:hidden;margin:-.55rem 1rem}

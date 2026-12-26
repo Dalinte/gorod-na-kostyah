@@ -24,7 +24,7 @@ async function open() {
   const game = new Game(core, !shown)
   const scene = await createScene(game, document.querySelector<HTMLCanvasElement>('#scene')!, labels)
   const ui = mountUi(game, root, scene)
-  if (!shown) mountTutorial(game, ui, scene)
+  if (!shown) mountTutorial(game, ui)
   mountSound(game)
   game.start(scene, shown)
   Object.assign(window, { game, scene })

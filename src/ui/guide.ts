@@ -15,8 +15,9 @@ export interface Step {
 }
 
 // Подсказка может лечь на клетку, куда игрок ставит дом: мышь проходит сквозь неё, а сама она бледнеет под курсором.
-const mouse = { x: -1, y: -1 }
-addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
+// Если подсказка появилась под неподвижной мышью, она остаётся яркой, пока мышь не тронется: иначе её не прочесть.
+const mouse = { x: -1, y: -1, moved: 0 }
+addEventListener('pointermove', (e) => { mouse.moved += Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y); mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
 
 export class Guide {
   enabled = true
@@ -66,11 +67,12 @@ export class Guide {
     const follow = () => {
       this.frame = requestAnimationFrame(follow)
       const p = step.at()
+      if (p && !this.bubble.classList.contains('on')) mouse.moved = 0
       this.bubble.classList.toggle('on', !!p)
       this.ring.classList.toggle('on', !!p)
       if (!p) return
       const box = this.bubble.getBoundingClientRect()
-      this.bubble.classList.toggle('ghost', !!step.until && mouse.x > box.left && mouse.x < box.right && mouse.y > box.top && mouse.y < box.bottom)
+      this.bubble.classList.toggle('ghost', !!step.until && mouse.moved > 12 && mouse.x > box.left && mouse.x < box.right && mouse.y > box.top && mouse.y < box.bottom)
       const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, gap = 26
       if (p.side === 'right') {
         const y = Math.max(12, Math.min(innerHeight - bh - 12, p.y + hgt / 2 - bh / 2))
@@ -80,7 +82,7 @@ export class Guide {
         Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
         return
       }
-      const above = p.y - bh - gap > 8, x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
+      const fits = p.y + hgt + gap + bh < innerHeight - 12, above = !(p.side === 'bottom' && fits) && p.y - bh - gap > 8, x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
       this.bubble.dataset.side = above ? 'top' : 'bottom'
       this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
       this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`

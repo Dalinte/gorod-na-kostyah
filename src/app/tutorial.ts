@@ -1,14 +1,14 @@
 import { PIECES, TUTORIAL } from '../content/index.ts'
 import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
-import type { App, Scene, Ui } from './contract.ts'
+import type { App, Ui } from './contract.ts'
 import { onSettings } from './settings.ts'
 
 /**
  * Обучение: слушает игру, называет её моменты и показывает подсказки из src/content/tutorial.ts.
  * Подсказка ждёт, пока её предмет окажется на экране, и уходит, когда игрок сделал нужное или пошёл дальше.
  */
-export function mountTutorial(app: App, ui: Ui, scene: Scene): Guide {
+export function mountTutorial(app: App, ui: Ui): Guide {
   const guide = new Guide([...app.profile.hints], (seen) => {
     for (const id of seen) if (!app.profile.hints.includes(id)) app.sendProfile({ type: 'hint', id })
   })
@@ -20,7 +20,7 @@ export function mountTutorial(app: App, ui: Ui, scene: Scene): Guide {
   const at = (step: TutorialStep) => () => {
     const run = app.run, phases = phaseOf[step.at]
     if (app.busy || (phases && !(run && phases.includes(run.phase)))) return null
-    return step.at === 'street' ? scene.place('street') : ui.place(step.at)
+    return ui.place(step.at)
   }
   const has = (id: string) => !!app.run && (app.run.board.buildings.some((b) => b.def === id) || app.run.amulets.some((a) => a.id === id))
 

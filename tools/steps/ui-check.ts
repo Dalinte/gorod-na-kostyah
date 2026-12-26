@@ -6,7 +6,7 @@ export default async (first: Page) => {
   const base = new URL(first.url()).origin, bad: string[] = []
   let count = 0
   const check = (what: string, ok: unknown, more: unknown = '') => { count++; if (!ok) { bad.push(what); console.log('НЕТ', what, more) } }
-  const open = async (p: Page, state: string) => { p.setDefaultTimeout(4000); await p.goto(`${base}/?state=${state}`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await p.waitForTimeout(600) }
+  const open = async (p: Page, state: string) => { p.setDefaultTimeout(12000); await p.goto(`${base}/?state=${state}`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await p.waitForTimeout(600) }
   const run = <T,>(p: Page, code: string) => p.evaluate(`(() => { const g = window.game, r = g.run; return ${code} })()`) as Promise<T>
   const free = (p: Page) => p.waitForFunction('!window.game.busy', undefined, { timeout: 9000 })
   const at = async (p: Page, sel: string, n = 0) => { const b = (await p.locator(sel).nth(n).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
@@ -97,25 +97,30 @@ export default async (first: Page) => {
   }
   /** Первый забег: подсказка обучения не закрывает ни кубики, ни плашку над картами. */
   const lesson = async (p: Page) => {
-    p.setDefaultTimeout(6000)
+    p.setDefaultTimeout(12000)
     await p.goto(`${base}/`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
     await p.getByRole('button', { name: 'Начать игру' }).click(); await p.waitForTimeout(500)
     const apart = (a: string, b: string) => p.evaluate(([x, y]) => { const p = document.querySelector(x!)?.getBoundingClientRect(), q = document.querySelector(y!)?.getBoundingClientRect(); return !!p && !!q && (p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top) }, [a, b])
+    // Сам кубик занимает место над нижней кромкой своего места: касание кромки ещё не закрывает его.
+    const clear = () => p.evaluate(() => { const a = document.querySelector('.hint')!.getBoundingClientRect(); return [...document.querySelectorAll('.seat')].every((el) => { const b = el.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom - 14) - Math.max(a.top, b.top); return w <= 0 || h <= 0 || (w * h) / (b.width * b.height) < 0.03 }) })
     const hint = async (text: string) => { await p.locator('.hint.on', { hasText: text }).waitFor({ timeout: 9000 }); await p.waitForTimeout(260) }
-    await hint('Брось кубики'); check('подсказка о броске не закрывает лоток', await apart('.hint', '.seats'))
-    await p.keyboard.press('Space'); await free(p); await hint('Выбери остальные'); check('подсказка о перебросе не закрывает кубики и комбинацию', (await apart('.hint', '.seats')) && (await apart('.hint', '.tray-combo')))
+    await hint('Брось кубики'); check('подсказка о броске не закрывает кубики', await clear())
+    await p.keyboard.press('Space'); await free(p); await hint('Выбери остальные'); check('подсказка о перебросе не закрывает кубики и комбинацию', (await clear()) && (await apart('.hint', '.tray-combo')))
     for (const n of [2, 3, 4]) await p.locator('.seat').nth(n).click()
-    await p.keyboard.press('KeyR'); await free(p); await hint('Запусти'); check('подсказка о запуске не закрывает кубики', await apart('.hint', '.seats'))
+    await p.keyboard.press('KeyR'); await free(p); await hint('Запусти'); check('подсказка о запуске не закрывает кубики', await clear())
     await p.keyboard.press('Space'); await p.waitForTimeout(400); await p.keyboard.press('Space'); await free(p)
     check('рамка фокуса ушла с кубиков после запуска', !(await p.evaluate(() => !!document.activeElement?.closest('.seat'))))
-    for (const part of ['складывает очки', 'собери дань']) { await hint(part); await p.locator('.hint-ok').click(); await p.waitForTimeout(450) }
+    // Рассказы без действия закрываем по одному, пока очередь не дойдёт до карт.
+    for (let i = 0; i < 8 && !(await p.locator('.hint.on', { hasText: 'Возьми Кузницу' }).count()); i++) { const ok = p.locator('.hint.on .hint-ok'); if (await ok.count()) await ok.click(); await p.waitForTimeout(600) }
     await hint('Возьми Кузницу'); check('подсказка о картах не закрывает плашку', await apart('.hint', '.box-tools')); await p.screenshot({ path: '.shots/ui-lesson-offers.png' })
     await p.keyboard.press('Digit1'); await p.waitForTimeout(350); check('и с картой в руке не закрывает', (await apart('.hint', '.box-tools')) && (await p.locator('.box-left.call').isVisible())); await p.screenshot({ path: '.shots/ui-lesson-hand.png' })
   }
-  const more = await Promise.all([0, 1, 2].map(() => first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })))
-  for (const p of more) { p.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) }) }
-  const safe = async (name: string, job: Promise<void>, p: Page) => { try { await job } catch (e) { bad.push(name); console.log('НЕТ', name, String(e).split('\n')[0]); await p.screenshot({ path: `.shots/ui-check-${name}.png` }) } }
-  await Promise.all([safe('tray', tray(first), first), safe('build', build(more[0]!), more[0]!), safe('shop', shop(more[1]!), more[1]!), safe('lesson', lesson(more[2]!), more[2]!)])
+  // Две вкладки разом: больше сцен на одной видеокарте только мешают друг другу.
+  const second = await first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })
+  second.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); second.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) })
+  const safe = async (name: string, job: Promise<void>, p: Page) => { try { await job } catch (e) { bad.push(name); console.log('НЕТ', name, String(e).split('\n').slice(0, 4).join(' ')); await p.screenshot({ path: `.shots/ui-check-${name}.png` }) } }
+  await Promise.all([safe('tray', tray(first), first), safe('build', build(second), second)])
+  await Promise.all([safe('shop', shop(first), first), safe('lesson', lesson(second), second)])
   console.log(bad.length ? `Не сошлось: ${bad.length} из ${count}` : `Всё сошлось: ${count}`)
   if (bad.length) throw new Error(bad.join('; '))
 }

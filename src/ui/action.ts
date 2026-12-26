@@ -11,11 +11,13 @@ export function mainAction(app: App, scene: Scene): Action | null {
   const run = app.run
   if (!run) return null
   if (app.busy) return { label: 'Дальше', run: () => scene.skip() }
+  // Сначала награда: пока она лежит на столе, пробел не должен увести мимо неё.
+  if (run.rewards.length) return null
   switch (run.phase) {
     case 'tray': return { label: 'Запустить', run: () => void app.send({ type: 'launch' }), glow: !app.rules().hideForecast && !!app.forecast()?.enough }
     case 'build': {
       const shop = roundDone(run)
-      return { label: shop ? 'В лавку' : 'Бросить', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers || run.rewards.length ? REFUSALS.offerWaiting : undefined }
+      return { label: shop ? 'В лавку' : 'Бросить', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? REFUSALS.offerWaiting : undefined }
     }
     case 'shop': return { label: 'Дальше', run: () => void app.send({ type: 'leaveShop' }) }
     default: return null

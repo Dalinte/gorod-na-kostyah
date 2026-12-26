@@ -23,6 +23,8 @@ export default async (p: Page) => {
   const frame = async (name: string) => { await p.waitForTimeout(520); await p.screenshot({ path: `.shots/lesson-${name}-${width}.png` }) }
   /** Шаг урока: подсказка, что на столе, кадр. */
   const step = async (name: string, says: string | null, expect: string[]) => {
+    // Мышь в сторону: на кадре видно стол, а не всплывшее описание карты.
+    await p.mouse.move(width * 0.36, width * 0.073)
     if (says) check(`${name}: подсказка «${says}»`, await wait(says), await hint())
     await p.waitForTimeout(480)
     const now = await seen()

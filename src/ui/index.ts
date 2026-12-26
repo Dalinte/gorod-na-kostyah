@@ -71,7 +71,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     laid = run.seed
     here = new Set([...onDesk(run)].filter((item) => !held?.has(item)))
     const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, still, label)
-    put(rounds.el, 'rounds', 'top'); put(hooks.el, 'hooks', 'top'); put(seal.el, 'trial', 'right')
+    put(rounds.el, 'rounds', 'top'); put(hooks.el, 'hooks', 'top', 'Здесь повиснут купленные амулеты'); put(seal.el, 'trial', 'right')
     put(purse.coins, 'coins', 'left', 'Ими платят в лавке'); put(purse.stones, 'stones', 'left', 'Из них сложена улица'); put(purse.range, 'range', 'left', 'Столько клеток проедет кубик')
     put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.pause, 'pace', 'right', 'Остановит кубики'); put(tools.board, 'board', 'right')
   }

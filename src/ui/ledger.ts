@@ -53,24 +53,29 @@ export class Ledger {
   private pinned = false
   private timer = 0
   private until = 0
+  private mouse = { x: -1, y: -1 }
 
   constructor(app: App, scene: Scene) {
     this.app = app
     this.scene = scene
     this.tag = h('button', { class: 'tally sheet', type: 'button', 'aria-expanded': 'false', onclick: () => this.click() })
     this.el = h('div', { class: 'ledger-place' }, this.tag, this.scroll)
+    // Свиток разворачивает только движение мыши по бирке. Если бирка сама проявилась под неподвижной мышью, игрок о ней не просил.
+    this.tag.addEventListener('pointermove', (e) => { if (!this.open && !this.timer && (e.clientX !== this.mouse.x || e.clientY !== this.mouse.y)) this.later(130, () => this.unroll()) })
     for (const el of [this.tag, this.scroll]) {
-      el.addEventListener('pointerenter', () => { clearTimeout(this.timer); if (el === this.tag) this.timer = window.setTimeout(() => this.unroll(), 130) })
-      el.addEventListener('pointerleave', () => { clearTimeout(this.timer); if (!this.pinned) this.timer = window.setTimeout(() => this.roll(), 220) })
+      el.addEventListener('pointerenter', () => { if (this.open) this.later(0) })
+      el.addEventListener('pointerleave', () => { if (this.pinned) return; if (this.open) this.later(220, () => this.roll()); else this.later(0) })
     }
     // Камера чуть ходит за мышью и доезжает уже после неё, бирка держится за казну.
-    addEventListener('pointermove', () => this.chase(700), { passive: true })
+    addEventListener('pointermove', (e) => { this.mouse = { x: e.clientX, y: e.clientY }; this.chase(700) }, { passive: true })
     addEventListener('resize', () => this.chase(300))
     // Щелчок мимо закрывает закреплённый свиток.
     addEventListener('pointerdown', (e) => { if (this.pinned && !this.el.contains(e.target as Node)) this.close() }, true)
   }
 
-  get shown() { return this.account !== null }
+  get unrolled() { return this.open }
+  /** В руке карта: бирка не закрывает клетки у казны и не ловит щелчок, которым ставят дом. */
+  aside(on: boolean) { this.el.classList.toggle('aside', on); if (on) this.close() }
 
   /** Разбор прошлого запуска. null: кубики снова в лотке, прошлое уже неважно. */
   show(account: Account | null) {
@@ -97,7 +102,12 @@ export class Ledger {
     return { x: r.x, y: r.y, w: r.width, h: r.height }
   }
 
-  private click() { clearTimeout(this.timer); if (this.open && this.pinned) { this.pinned = false; this.roll() } else { this.pinned = true; this.unroll() } }
+  /** Одно отложенное дело за раз. Без дела отменяет прошлое. */
+  private later(ms: number, act?: () => void) {
+    clearTimeout(this.timer)
+    this.timer = act ? window.setTimeout(() => { this.timer = 0; act() }, ms) : 0
+  }
+  private click() { this.later(0); if (this.open && this.pinned) { this.pinned = false; this.roll() } else { this.pinned = true; this.unroll() } }
   private board() { return document.querySelector('.scales:not([data-mode=off]) .scales-board') }
 
   /** Держать бирку на казне столько миллисекунд. */
@@ -115,7 +125,7 @@ export class Ledger {
     const board = this.board(), r = board?.getBoundingClientRect(), home = r ?? this.scene.place('treasury')
     this.tag.classList.toggle('under', !!board)
     if (!home) return
-    const w = r ? r.width : this.tag.offsetWidth, x = r ? r.x : home.x + ((home as { w?: number }).w ?? 0) / 2 - w / 2, y = r ? r.y : home.y - this.tag.offsetHeight + 6
+    const w = r ? r.width : this.tag.offsetWidth, x = r ? r.x : home.x + ((home as { w?: number }).w ?? 0) / 2 - w / 2, y = r ? r.y : home.y - 4
     this.tag.style.width = r ? `${r.width}px` : ''
     this.tag.style.height = r ? `${r.height}px` : ''
     this.tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
@@ -141,7 +151,7 @@ export class Ledger {
     this.onOpen()
   }
   private roll() {
-    clearTimeout(this.timer)
+    this.later(0)
     this.open = this.pinned = false
     this.scroll.classList.remove('open')
     this.tag.setAttribute('aria-expanded', 'false')

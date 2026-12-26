@@ -3,10 +3,11 @@ import './hud.css'
 import './screens.css'
 import type { Lesson, MountUi } from '../app/contract.ts'
 import type { DeskItem, GameEvent, RunState, ServiceId, TutorialAnchor } from '../core/types.ts'
+import { slot } from '../app/save.ts'
 import { onSettings } from '../app/settings.ts'
 import { REFUSALS } from '../content/index.ts'
 import { Abacus } from './abacus.ts'
-import { accountOf } from './account.ts'
+import { accountOf, type Account } from './account.ts'
 import { mainAction } from './action.ts'
 import { Arrivals } from './arrive.ts'
 import { BuildingCard } from './buildingcard.ts'
@@ -190,11 +191,17 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
   /** Забег, каким он был до последней перемены: с ним сверяется разбор запуска. */
   let past: RunState | null = null
+  /** Последний разбор лежит рядом с забегом: перезагрузка его не теряет. */
+  const kept = slot<{ seed: string; launches: number; account: Account | null }>('ledger', 1)
+  // Разбор живёт до следующего броска. В обучении он появляется, когда уже есть что разбирать: сработало здание.
   function explain(run: RunState | null, events: readonly GameEvent[]) {
-    const account = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
-    // Разбор живёт до следующего броска. В обучении он появляется, когда уже есть что разбирать: сработало здание.
-    if (account) ledger.show(run!.tutorial && !account.helpers.length ? null : account)
-    else if (!run || run.phase === 'tray' || run.seed !== past?.seed) ledger.show(null)
+    const fresh = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
+    if (run && fresh) {
+      const account = run.tutorial && !fresh.helpers.length ? null : fresh
+      kept.save({ seed: run.seed, launches: run.stats.launches, account })
+      ledger.show(account)
+    } else if (!run || run.phase === 'tray') ledger.show(null)
+    else if (run.seed !== past?.seed) { const was = kept.load(); ledger.show(was?.seed === run.seed && was.launches === run.stats.launches ? was.account : null) }
     else ledger.close()
     past = run
   }
@@ -210,7 +217,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   })
   app.on('profile', () => { if (away === 'setup') setup.update() })
   app.on('busy', (on) => { tray.busy(on); paint() })
-  app.on('hand', (hand) => { offers.hand(hand); if (app.run) pieces.update(app.run, hand) })
+  app.on('hand', (hand) => { offers.hand(hand); ledger.aside(hand.kind !== 'empty'); if (app.run) pieces.update(app.run, hand) })
   app.on('beat', ({ event, skipped }) => {
     abacus.beat(event); hooks.beat(event, skipped); purse.beat(event)
     if (event.e === 'depart') tray.depart(event.die)
@@ -286,9 +293,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }
-  // Пока открыта доска поверх стола, подсказки обучения ждут.
+  // Пока открыта доска поверх стола или развёрнут свиток, подсказки обучения ждут.
   return {
-    place: (anchor) => (screens.open ? null : places[anchor]()),
+    place: (anchor) => (screens.open || ledger.unrolled ? null : places[anchor]()),
     follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },
   }
 }

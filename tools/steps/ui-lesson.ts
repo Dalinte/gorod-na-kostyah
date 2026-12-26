@@ -61,6 +61,7 @@ export default async (p: Page) => {
       else if (s.phase === 'tray') await launch()
       else { await p.keyboard.press('Space'); await p.waitForTimeout(300); await idle() }
     }
+    console.log('Застрял:', await game((g) => ({ phase: g.run.phase, round: g.run.round, launch: g.run.launch, offers: g.run.offers, hand: g.hand, houses: g.run.board.buildings.map((b) => b.def + b.cell.join()) })) , await hint()); await frame('застрял')
     return 'долго'
   }
 

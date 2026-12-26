@@ -28,7 +28,7 @@ export class ComboBoard {
         h('span', { class: 'combo-dice' }, c.sample.map((p) => pip(p))), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
       this.rows.set(c.id, row)
       return row
-    }), ...(lesson ? [h('p', { class: 'sheet combo-note' }, 'Казна сама берёт лучшую комбинацию и умножает на неё все очки.')] : []), ...COMBOS.filter((c) => !lesson && !list.includes(c)).map((c) => {
+    }), ...(lesson ? [h('p', { class: 'sheet combo-note' }, 'Казна сама берёт лучшую комбинацию.')] : []), ...COMBOS.filter((c) => !lesson && !list.includes(c)).map((c) => {
       const row = h('div', { class: 'combo-row shut' }, h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs), h('b', null, icon('lock')))
       const opens = OLD_CITY.find((n) => n.opens.combos?.includes(c.id))
       if (opens) tip(row, () => ({ title: c.name, text: `Казна пока не признаёт эту комбинацию. Её открывает ${opens.name} в старом городе.` }))

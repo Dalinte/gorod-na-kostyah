@@ -3,7 +3,8 @@ import {
   AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, STEPS, TRIALS,
 } from '../content/index.ts'
 import type {
-  Action, Amount, BuildingTag, Counter, Effect, Feature, GuildId, NodeId, Num, NumTable, Pips, RuleId, Target, Terrain, Trigger,
+  Action, Amount, BuildingTag, Counter, DieKindDef, DieKindId, Effect, Feature, GuildId, NodeId, Num, NumKey, NumTable, Paint, Pips, RuleId, Target,
+  Terrain, Trigger,
 } from './types.ts'
 
 function byId<T extends { id: string }>(list: readonly T[], what: string) {
@@ -39,22 +40,33 @@ export interface CAction {
   set: 'prev' | 'ahead' | null
   flip: boolean
   evenTwins: boolean
-  pips: Pips | null
+  pips: Pips | 'prev' | null
   tag: BuildingTag | null
   rule: RuleId | null
+  color: Paint | 'all' | 'prev' | null
+  /** Вид кубика: в какой превратить или чьё число менять. */
+  kind: DieKindId | null
+  key: NumKey | null
 }
 export interface CCondition {
   pips: readonly Pips[] | null
   twin: boolean | null
+  kind: DieKindId | null
+  painted: boolean | null
+  lacks: Paint | null
+  buried: boolean
+  alone: boolean
   minPoints: number
+  maxPoints: number
   order: 'first' | 'last' | null
-  prev: 'same' | 'lower' | 'next' | 'seven' | null
+  prev: 'same' | 'lower' | 'next' | 'seven' | 'paint' | null
   newFace: boolean
   visit: number
   turning: boolean
   terrain: Terrain | null
   tag: BuildingTag | null
   minActs: number
+  maxActs: number
   combo: readonly string[] | null
   maxArrived: number
   maxStreet: number
@@ -92,11 +104,17 @@ function compileAction(a: Action, t: NumTable, level: number): CAction {
     x === undefined ? 0
       : typeof x !== 'object' ? num(x, t, level)
         : { base: n(x.base, 0), per: x.per, each: n(x.each, 1), times: n(x.times, 1), max: n(x.max, Infinity) }
-  const out: CAction = { op: a.op, amount: 0, mul: NaN, set: null, flip: false, evenTwins: false, pips: null, tag: null, rule: null }
+  const out: CAction = { op: a.op, amount: 0, mul: NaN, set: null, flip: false, evenTwins: false, pips: null, tag: null, rule: null, color: null, kind: null, key: null }
   if ('add' in a) out.amount = amount(a.add)
   if ('mul' in a && a.mul !== undefined) out.mul = num(a.mul, t, level)
   if ('nth' in a) out.amount = num(a.nth, t, level)
   if ('cells' in a) out.amount = num(a.cells, t, level)
+  if ('give' in a) out.mul = num(a.give, t, level)
+  if ('count' in a) out.amount = n(a.count, 1)
+  if (a.op === 'twin' && a.count === undefined) out.amount = 1
+  if ('color' in a) out.color = a.color
+  if (a.op === 'kind') out.kind = a.to
+  if (a.op === 'tune') { out.kind = a.of; out.key = a.key }
   if ('set' in a) out.set = a.set ?? null
   if ('flip' in a) out.flip = !!a.flip
   if ('evenTwins' in a) out.evenTwins = !!a.evenTwins
@@ -110,9 +128,10 @@ function compileEffect(e: Effect, i: number, t: NumTable, level: number): CEffec
   const c = e.if
   const n = (x: Num | undefined, or: number) => (x === undefined ? or : num(x, t, level))
   const cond: CCondition | null = c ? {
-    pips: c.pips ?? null, twin: c.twin ?? null, minPoints: n(c.minPoints, -Infinity), order: c.order ?? null, prev: c.prev ?? null,
+    pips: c.pips ?? null, twin: c.twin ?? null, kind: c.kind ?? null, painted: c.painted ?? null, lacks: c.lacks ?? null, buried: !!c.buried, alone: !!c.alone,
+    minPoints: n(c.minPoints, -Infinity), maxPoints: n(c.maxPoints, Infinity), order: c.order ?? null, prev: c.prev ?? null,
     newFace: !!c.newFace, visit: n(c.visit, 0), turning: !!c.turning, terrain: c.terrain ?? null, tag: c.tag ?? null,
-    minActs: n(c.minActs, 0), combo: c.combo ?? null, maxArrived: c.maxArrived ?? Infinity, maxStreet: c.maxStreet ?? Infinity,
+    minActs: n(c.minActs, 0), maxActs: n(c.maxActs, Infinity), combo: c.combo ?? null, maxArrived: c.maxArrived ?? Infinity, maxStreet: c.maxStreet ?? Infinity,
     noReroll: !!c.noReroll, lastLaunch: !!c.lastLaunch,
   } : null
   const actions = (Array.isArray(e.do) ? e.do : [e.do]) as readonly Action[]
@@ -134,6 +153,20 @@ export function compiled(def: { effects: readonly Effect[]; num?: NumTable }, le
     for (const e of all) (on[e.on] ??= []).push(e)
     c = { all, on, repeats: all.some((e) => e.actions.some((a) => a.op === 'repeat')) }
     levels[level] = c
+  }
+  return c
+}
+
+/** Вид кубика с поправками забега: Меха и Хрустальный дворец меняют числа стекла. */
+const tunedKinds = new Map<string, Compiled>()
+export function tunedKind(def: DieKindDef, add: Partial<Record<NumKey, number>> | undefined): Compiled {
+  if (!add) return compiled(def)
+  const key = def.id + JSON.stringify(add)
+  let c = tunedKinds.get(key)
+  if (!c) {
+    const num: NumTable = { ...def.num }
+    for (const k of Object.keys(add) as NumKey[]) num[k] = ((num[k] as number | undefined) ?? 0) + add[k]!
+    tunedKinds.set(key, (c = compiled({ effects: def.effects, num })))
   }
   return c
 }

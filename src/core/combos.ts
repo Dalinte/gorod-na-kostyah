@@ -17,7 +17,7 @@ export interface Made { def: ComboDef; runners: readonly number[] }
 type Need = readonly (readonly [face: number, count: number])[]
 
 /** Все собранные комбинации от слабой к сильной. Россыпь есть всегда. */
-export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean): Made[] {
+export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean, rowGap = false): Made[] {
   const out: Made[] = []
   const wilds = hand.filter((h) => h.wild)
   const W = wilds.reduce((s, h) => s + h.weight, 0)
@@ -68,10 +68,14 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
       if ('same' in s) needs = faces.map((f) => [[f, s.same]])
       else if ('run' in s) {
         needs = []
-        for (let a = 1; a + s.run <= 7; a++) {
+        // Со Щербатым гребнем ряд может пропустить одну грань внутри.
+        const rows: number[][] = []
+        for (let a = 1; a + s.run <= 7; a++) rows.push(Array.from({ length: s.run }, (_, k) => a + k))
+        if (rowGap) for (let a = 1; a + s.run <= 6; a++) for (let skip = 1; skip < s.run; skip++) rows.push(Array.from({ length: s.run }, (_, k) => a + k + (k >= skip ? 1 : 0)))
+        for (const row of rows) {
           const need: [number, number][] = []
-          for (let k = 0; k < s.run; k++) {
-            const f = face(a + k), was = need.find((x) => x[0] === f)
+          for (const p of row) {
+            const f = face(p), was = need.find((x) => x[0] === f)
             if (was) was[1]++
             else need.push([f, 1])
           }

@@ -29,4 +29,29 @@ export const STEPS: readonly StepDef[] = [
     effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 15 } }],
     doubleLastTrial: true,
   },
+  {
+    step: 6, name: 'Жадные мастера',
+    text: 'Всё в лавке дороже ещё на 1 монету.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'shopPrice', add: 1 } }],
+  },
+  {
+    step: 7, name: 'Усталые кубики',
+    text: 'Запас хода каждого кубика меньше на 2.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -2 } }],
+  },
+  {
+    step: 8, name: 'Пустая казна',
+    text: 'Раунд приносит на 2 монеты меньше.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'roundCoins', add: -2 } }],
+  },
+  {
+    step: 9, name: 'Тесный лоток',
+    text: 'В лотке на одно место меньше.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'trayMax', add: -1 } }],
+  },
+  {
+    step: 10, name: 'Королевская дань',
+    text: 'Каждый раунд требует ещё на 30% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 30 } }],
+  },
 ]

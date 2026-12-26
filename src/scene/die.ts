@@ -41,6 +41,16 @@ const specks = (color: string, count: number, size: number) => (c: CanvasRenderi
   c.globalAlpha = 1
 }
 
+/** Три краски кляксами по краям грани. */
+function blots(c: CanvasRenderingContext2D, s: number, rnd: () => number) {
+  for (const [i, color] of ['#c8392f', '#3478b8', '#e6b422'].entries()) for (let k = 0; k < 3; k++) {
+    const a = ((i + k * 0.31) / 3) * Math.PI * 2 + rnd() * 0.5, r = s * (0.44 + rnd() * 0.1)
+    c.globalAlpha = 0.85; c.fillStyle = color
+    c.beginPath(); c.arc(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r, s * (0.1 + rnd() * 0.09), 0, 7); c.fill()
+  }
+  c.globalAlpha = 1
+}
+
 const LOOKS: Record<DieKindId, Look> = {
   bone: { base: '#f2e6cf', pip: '#2a1a10', rough: 0.42, metal: 0, grain: streaks('#d9c49c', 9, 2.4, 26) },
   wood: { base: '#a8713f', pip: '#2a1509', rough: 0.72, metal: 0, grain: streaks('#6b4020', 20, 3.4, 22) },
@@ -54,6 +64,10 @@ const LOOKS: Record<DieKindId, Look> = {
   glass: { base: '#f2a033', pip: '#fff3d6', rough: 0.06, metal: 0, alpha: 0.62, glow: '#c25a00' },
   ice: { base: '#c9ecf8', pip: '#1f4c6b', rough: 0.1, metal: 0, alpha: 0.6, grain: streaks('#ffffff', 12, 3, 90), glow: '#2d7ea8' },
   double: { base: '#f0dcc4', pip: '#8a2f1d', rough: 0.42, metal: 0, grain: streaks('#d2ab84', 9, 2.4, 26) },
+  snowball: { base: '#f3f8fd', pip: '#5f87ad', rough: 0.85, metal: 0, radius: 0.1, grain: specks('#c3d9ec', 60, 5) },
+  marble: { base: '#ece9e4', pip: '#3a3f4a', rough: 0.18, metal: 0, grain: streaks('#9aa0aa', 7, 3.2, 120) },
+  bellDie: { base: '#c98a3a', pip: '#3a1c08', rough: 0.22, metal: 0.9, grain: specks('#ffe0a0', 30, 4) },
+  painted: { base: '#f4ead2', pip: '#2a1a10', rough: 0.35, metal: 0, grain: blots },
 }
 
 export const DIE_KINDS = Object.keys(LOOKS)

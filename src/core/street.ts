@@ -8,8 +8,8 @@ const sizeOf = (board: Board) => new Set(board.streets.flatMap((s) => s.cells.ma
 export const isBridge = (p: PlacedPiece) => !!pieceDef(p.def).bridge
 export const pavedAt = (board: Board, c: Cell) => board.streets.some((s) => s.cells.some((x) => same(x, c)))
 
-/** Улица вместе с клетками, к которым она привязана. У главной концы свои, у боковой это указатель и слияние. */
-const lineOf = (s: Street): readonly Cell[] => (s.from && s.into ? [s.from, ...s.cells, s.into] : s.cells)
+/** Улица вместе с клетками, к которым она привязана: указатель впереди, слияние в конце. У главной концы свои. */
+const lineOf = (s: Street): readonly Cell[] => (s.from || s.into ? [...(s.from ? [s.from] : []), ...s.cells, ...(s.into ? [s.into] : [])] : s.cells)
 
 // ───────── Проверка ─────────
 
@@ -23,8 +23,9 @@ export function checkStreets(landId: LandId, board: Board): Refusal | null {
   const worse = (r: Refusal) => { bad ??= r }
 
   for (const s of board.streets) {
-    const main = !s.from || !s.into
+    const main = !s.from && !s.into, second = !s.from && !!s.into
     if (main && (!s.cells.length || !same(s.cells[0]!, def.street[0]!) || !same(s.cells.at(-1)!, def.street.at(-1)!))) return 'streetBroken'
+    if (second && (!s.cells.length || !same(s.cells[0]!, def.second!.cells[0]!))) return 'streetBroken'
     const line = lineOf(s)
     for (let i = 1; i < line.length; i++) if (!adjacent(line[i - 1]!, line[i]!)) return 'streetBroken'
     s.cells.forEach((c, i) => {
@@ -34,7 +35,7 @@ export function checkStreets(landId: LandId, board: Board): Refusal | null {
       if (built.has(at) || ground === 'grove' || ground === 'rock') return worse('cellTaken')
       if (ground === 'water' && !bridges.has(at)) return worse('needsBridge')
       // Ворота слева от первой клетки, казна справа от последней.
-      const k = main ? i : i + 1
+      const k = s.from ? i + 1 : i
       const a = line[k - 1] ?? [c[0] - 1, c[1]], b = line[k + 1] ?? [c[0] + 1, c[1]]
       const axis = a[1] === b[1] ? 'h' : a[0] === b[0] ? 'v' : 'turn'
       passes.set(at, [...(passes.get(at) ?? []), axis])
@@ -44,9 +45,9 @@ export function checkStreets(landId: LandId, board: Board): Refusal | null {
   for (const [at, axes] of passes) if (axes.length > 1) {
     if (!bridges.has(at) || axes.length > 2 || axes[0] === axes[1] || axes.includes('turn')) return 'streetCrosses'
   }
-  for (const s of board.streets) if (s.from && s.into) {
-    if (same(s.from, s.into) || same(s.from, def.street.at(-1)!)) return 'streetBroken'
-    for (const c of [s.from, s.into]) {
+  for (const s of board.streets) if (s.into) {
+    if (s.from && (same(s.from, s.into) || same(s.from, def.street.at(-1)!))) return 'streetBroken'
+    for (const c of s.from ? [s.from, s.into] : [s.into]) {
       const n = passes.get(idx(land, c))?.length ?? 0
       if (!n) return 'streetBroken'
       if (n > 1) return 'streetCrosses'
@@ -66,17 +67,16 @@ function occupied(land: Land, board: Board, skip: Street | null, keep: readonly 
   land.ground.forEach((g, i) => { if (g !== 'grass' && !(g === 'water' && bridges.has(i))) map[i] = TAKEN })
   for (const b of board.buildings) map[idx(land, b.cell)] = TAKEN
   for (const s of board.streets) if (s !== skip) {
-    const line = lineOf(s), main = line === s.cells
+    const line = lineOf(s)
     s.cells.forEach((c, i) => {
-      const at = idx(land, c), k = main ? i : i + 1, a = line[k - 1], b = line[k + 1]
+      const at = idx(land, c), k = s.from ? i + 1 : i, a = line[k - 1], b = line[k + 1]
       const straight = a && b ? (a[1] === b[1] ? OVER_H : a[0] === b[0] ? OVER_V : TAKEN) : TAKEN
       map[at] = map[at] === FREE && bridges.has(at) ? straight : TAKEN
     })
   }
-  for (const c of keep) {
-    const at = idx(land, c)
-    map[at] = TAKEN
-  }
+  // Под мостом, куда вливается другая улица или где стоит указатель, пройти поперёк уже нельзя.
+  for (const s of board.streets) for (const c of [s.from, s.into]) if (c) map[idx(land, c)] = TAKEN
+  for (const c of keep) map[idx(land, c)] = TAKEN
   return map
 }
 /** Свои оставленные клетки под мостом тоже можно пересечь поперёк. */
@@ -134,7 +134,7 @@ function route(land: Land, map: Uint8Array, from: number, to: number, order = OR
 const cellsOf = (land: Land, path: readonly number[]) => path.map((i) => land.cells[i]!)
 const bridgesOf = (land: Land, board: Board) => new Set(board.pieces.filter(isBridge).map((p) => idx(land, p.cell)))
 /** Клетки улицы без чужих концов. */
-const ownCells = (s: Street, line: readonly Cell[]) => (s.from && s.into ? line.slice(1, -1) : line)
+const ownCells = (s: Street, line: readonly Cell[]) => line.slice(s.from ? 1 : 0, s.into ? -1 : undefined)
 
 interface Found { line: Cell[]; cost: number; length: number; span: number }
 /** Лучше та линия, что короче и меняет меньше клеток: дальние изгибы остаются на месте. */
@@ -158,7 +158,7 @@ function spans(k: number, n: number): [number, number][] {
 /** Обвести улицу вокруг здания, которое встаёт на её клетку. В `board` этого здания ещё нет. */
 export function detour(landId: LandId, board: Board, at: Cell, side?: 'left' | 'right'): { street: Street; cells: Cell[] } | Refusal {
   const land = landOf(landId), street = board.streets.find((s) => s.cells.some((c) => same(c, at)))!
-  const line = lineOf(street), k = line.findIndex((c, i) => same(c, at) && (line === street.cells || (i > 0 && i < line.length - 1)))
+  const line = lineOf(street), k = line.findIndex((c, i) => same(c, at) && i >= (street.from ? 1 : 0) && i < line.length - (street.into ? 1 : 0))
   const taken = board.pieces.some((p) => same(p.cell, at)) || board.streets.some((s) => (s.from && same(s.from, at)) || (s.into && same(s.into, at)))
   if (k <= 0 || k >= line.length - 1 || taken) return 'cellTaken'
   const [x, y] = at, a = line[k - 1]!, b = line[k + 1]!
@@ -198,6 +198,8 @@ export function bendStreet(state: RunState, streetId: string, grab: Cell, to: Ce
   const base = occupied(land, board, street), bridges = bridgesOf(land, board)
   if (base[goal] !== FREE) return null
   const inside = (k: number) => k > 0 && k < n - 1
+  // Улица от вторых ворот вливается в эту клетку: уйти с неё нельзя, иначе та улица повиснет в воздухе.
+  const held = board.streets.flatMap((s) => (!s.from && s.into && line.some((c) => same(c, s.into!)) ? [s.into] : []))
   let best: Found | null = null
   line.forEach((c, k) => {
     if (!inside(k) || !same(c, grab)) return
@@ -227,7 +229,7 @@ export function bendStreet(state: RunState, streetId: string, grab: Cell, to: Ce
         }
         for (const path of tries) if (path) {
           const line2 = [...line.slice(0, i + 1), ...cellsOf(land, path), ...line.slice(j + 1)]
-          best = better(line, line2, j - i, best, path.includes(from) ? STAY_FINE : 0)
+          if (held.every((h) => line2.some((c) => same(c, h)))) best = better(line, line2, j - i, best, path.includes(from) ? STAY_FINE : 0)
         }
       }
     }

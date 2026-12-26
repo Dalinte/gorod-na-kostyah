@@ -150,4 +150,81 @@ export const AMULETS: readonly AmuletDef[] = [
     effects: [{ on: 'always', do: { op: 'rule', rule: 'twinsInCombo', add: 'a' } }],
     text: '[[twin|Двойники]] входят в комбинацию вместе с остальными кубиками.',
   },
+
+  // ───────── Вторая волна ─────────
+  {
+    id: 'brush', name: 'Кисточка', rarity: 'common', num: { a: 7 },
+    effects: [{ on: 'arrive', if: { painted: true }, do: { op: 'points', add: 'a' } }],
+    text: '[[paint|Крашеный]] кубик получает в казне {a} очков.',
+  },
+  {
+    id: 'censer', name: 'Кадило', rarity: 'common', num: { a: 9 },
+    effects: [{ on: 'arrive', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
+    text: 'Шестёрка получает в казне {a} очков.',
+  },
+  {
+    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 30 },
+    effects: [{ on: 'broken', do: { op: 'sum', add: 'a' } }],
+    text: 'Когда разбивается кубик, добавляет в казну {a} очков.',
+  },
+  {
+    id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 2 },
+    effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'coins', add: 1 } }],
+    text: 'Приносит монету за новую [[grave|могилу]], но не больше {a} за запуск.',
+  },
+  {
+    id: 'needle', name: 'Игла', rarity: 'common', num: { a: 22 },
+    effects: [{ on: 'depart', if: { order: 'last' }, do: { op: 'points', add: 'a' } }],
+    text: '[[last|Последний кубик]] выезжает с {a} лишними очками.',
+  },
+  {
+    id: 'luckyCoin', name: 'Счастливая монета', rarity: 'common', num: { a: 3 },
+    effects: [{ on: 'roundEnd', do: { op: 'coins', add: 'a' } }],
+    text: 'После раунда приносит {a:монету|монеты|монет}.',
+  },
+  {
+    id: 'ribbon', name: 'Радужная лента', rarity: 'uncommon', num: { a: 1 },
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'paintGain', add: 'a' } }],
+    text: 'Набор одной [[paint|краски]] прибавляет к множителю вдвое больше.',
+  },
+  {
+    id: 'rosary', name: 'Чётки', rarity: 'uncommon', num: { a: 24, b: 4 },
+    effects: [{ on: 'arrive', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
+    text: 'Кубик, на котором сработало не больше {b} зданий, получает в казне {a} очка.',
+  },
+  {
+    id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 5 },
+    effects: [{ on: 'score', do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
+    text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} [[grave|могил]] в городе.',
+  },
+  {
+    id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 16 },
+    effects: [{ on: 'depart', if: { buried: true }, do: { op: 'points', add: 'a' } }],
+    text: 'Кубик, который лежал в [[grave|могиле]], выезжает с {a} лишними очками.',
+  },
+  {
+    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 14 },
+    effects: [{ on: 'act', if: { nth: 'a' }, do: { op: 'mult', add: 1 } }],
+    text: 'Каждое {a}-е срабатывание зданий увеличивает [[mult|множитель]] на 1.',
+  },
+  {
+    id: 'dominoes', name: 'Домино', rarity: 'uncommon', num: { a: 2 },
+    effects: [{ on: 'arrive', if: { order: 'last' }, do: { op: 'points', mul: 'a' } }],
+    text: '[[last|Последний кубик]] удваивает свои очки в казне.',
+  },
+  {
+    id: 'spyglass', name: 'Подзорная труба', rarity: 'uncommon', num: { a: 2 },
+    effects: [{ on: 'arrive', do: { op: 'points', add: { per: 'steps', each: 'a' } } }],
+    text: 'Кубик получает в казне по 1 очку за каждые {a} клетки, которые проехал.',
+  },
+  {
+    id: 'comb', name: 'Щербатый гребень', rarity: 'rare', num: { a: 1 },
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'rowGap', add: 'a' } }],
+    text: 'В ряду можно пропустить одну грань.',
+  },
+  {
+    id: 'hourglass', name: 'Песочные часы', rarity: 'rare', num: { a: 1 },
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'launches', add: 'a' } }],
+    text: 'Даёт ещё один запуск в каждом раунде.',
+  },
 ]

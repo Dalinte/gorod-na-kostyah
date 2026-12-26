@@ -6,7 +6,7 @@ import { LANDS, OLD_CITY } from '../src/content/index.ts'
 import type { Building, Cell, Command, Die, GuildId, Level, NewRun, PlacedPiece, RunState, Street } from '../src/core/types.ts'
 
 export const ALL_NODES: readonly string[] = OLD_CITY.map((n) => n.id)
-const GUILD: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road']
+const GUILD: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road', 'painter', 'monk', 'glass', 'grave']
 
 export function freeze<T>(x: T): T {
   if (x && typeof x === 'object' && !Object.isFrozen(x)) {
@@ -19,7 +19,7 @@ export function freeze<T>(x: T): T {
 export function anySetup(r: RngState, seed: string): NewRun {
   const guilds = shuffle(r, GUILD).slice(0, 2) as [GuildId, GuildId]
   return {
-    land: pick(r, LANDS).id, step: int(r, 0, 5), guilds, seed, tutorial: false,
+    land: pick(r, LANDS).id, step: int(r, 0, 10), guilds, seed, tutorial: false,
     unlocked: rand(r) < 0.3 ? ['lampSquare'] : rand(r) < 0.5 ? ALL_NODES : ALL_NODES.filter(() => rand(r) < 0.6),
   }
 }
@@ -124,7 +124,7 @@ export function anyRun(seed: string, watch?: (before: RunState, command: Command
 }
 
 export interface Town {
-  land?: 'suburb' | 'river' | 'hill'
+  land?: 'suburb' | 'river' | 'hill' | 'harbor'
   street?: readonly Cell[]
   sides?: readonly Street[]
   pieces?: readonly PlacedPiece[]
@@ -149,7 +149,7 @@ export function town(t: Town): RunState {
     ...state, phase: 'tray', offers: null, picksLeft: 0, rewards: [], dice, tray, sample: tray, nextId: id,
     extraRules: { range: t.range ?? 0 }, amulets: (t.amulets ?? []).map((a) => ({ id: a, charge: 0 })),
     board: {
-      streets: [{ id: 'main', cells: t.street ?? state.board.streets[0]!.cells }, ...(t.sides ?? [])],
+      streets: [...(t.street ? [{ id: 'main', cells: t.street }] : state.board.streets), ...(t.sides ?? [])],
       buildings, pieces: [...state.board.pieces, ...(t.pieces ?? [])],
     },
     ...t.more,
@@ -161,9 +161,9 @@ export function anyTown(r: RngState, defs: { buildings: readonly string[]; dice:
   const land = pick(r, LANDS)
   let s = town({
     land: land.id as 'hill', range: int(r, 0, 12), dice: Array.from({ length: int(r, 1, 8) }, () => [pick(r, defs.dice), pick(r, [1, 6])] as const),
-    amulets: shuffle(r, defs.amulets).slice(0, int(r, 0, 6)), more: { stones: 40, phase: 'build', coins: int(r, 0, 20), rerollsLeft: int(r, 0, 2), launchesLeft: int(r, 1, 3) },
+    amulets: shuffle(r, defs.amulets).slice(0, int(r, 0, 6)), more: { graves: int(r, 0, 24), stones: 40, phase: 'build', coins: int(r, 0, 20), rerollsLeft: int(r, 0, 2), launchesLeft: int(r, 1, 3) },
   })
-  s = { ...s, tray: s.tray.map((q) => ({ ...q, face: int(r, 0, 5) })), pieceBox: Array.from({ length: 5 }, () => pick(r, defs.pieces)) }
+  s = { ...s, dice: s.dice.map((d) => (rand(r) < 0.3 ? { ...d, buried: true as const } : d)), tray: s.tray.map((q) => ({ ...q, face: int(r, 0, 5) })), pieceBox: Array.from({ length: 5 }, () => pick(r, defs.pieces)) }
   const go = (c: Command) => { const x = core.apply(s, c); if (x.ok) s = x.state }
   const cell = (): Cell => [int(r, 0, land.size[0] - 1), int(r, 0, land.size[1] - 1)]
   const road = () => pick(r, s.board.streets.flatMap((x) => x.cells))

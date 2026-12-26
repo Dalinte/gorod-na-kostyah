@@ -87,4 +87,31 @@ export const DICE: readonly DieKindDef[] = [
     text: 'В комбинации считается за два кубика.',
     tip: 'С ним любая грань сразу становится парой.',
   },
+  {
+    id: 'snowball', name: 'Снежный кубик', rarity: 'common', num: { a: 1 },
+    effects: [{ on: 'step', do: { op: 'points', add: 'a' } }],
+    text: 'Получает {a:очко|очка|очков} на каждой клетке улицы.',
+    tip: 'Чем длиннее улица и чем больше кругов, тем больше он вырастет.',
+  },
+  {
+    id: 'marble', name: 'Мраморный кубик', rarity: 'common', num: { a: 12, b: 1 },
+    effects: [
+      { on: 'always', do: { op: 'rule', rule: 'firm', add: 'b' } },
+      { on: 'depart', do: { op: 'points', add: 'a' } },
+    ],
+    text: 'Выезжает с {a} лишними очками. Здания не меняют его грань.',
+    tip: 'Доедет той гранью, которой выпал: опора для комбинации среди кувырков и точилен.',
+  },
+  {
+    id: 'bellDie', name: 'Звонкий кубик', rarity: 'uncommon', num: { a: 5 },
+    effects: [{ on: 'arrive', to: 'street', do: { op: 'points', add: 'a' } }],
+    text: 'Когда въезжает в казну, все кубики на улице получают {a:очко|очка|очков}.',
+    tip: 'Ставь его первым, а за ним всю толпу.',
+  },
+  {
+    id: 'painted', name: 'Крашеный кубик', rarity: 'uncommon', num: {},
+    effects: [{ on: 'depart', do: { op: 'paint', color: 'all' } }],
+    text: 'Выезжает сразу в трёх [[paint|красках]].',
+    tip: 'Подходит в набор любой краски и кормит Палитру.',
+  },
 ]

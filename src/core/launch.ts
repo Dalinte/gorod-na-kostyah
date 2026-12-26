@@ -1,14 +1,14 @@
 // Запуск: кубики едут по улице такт за тактом, казна считает итог. Случайности внутри нет.
-import { RUN } from '../content/index.ts'
+import { PAINT_SETS, RUN } from '../content/index.ts'
 import { climb, graphOf } from './board.ts'
 import { combosOf } from './combos.ts'
-import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, type CEffect, type Compiled } from './defs.ts'
+import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
 import {
-  ARRIVED, BROKEN, MOVING, PENDING, STALLED, cellAt, context, emit, fire, fireAll, fireGlobals, gain, lose, pass, stalledNear,
+  ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
   type BuildingOwner, type Owner, type Runner, type World,
 } from './effects.ts'
 import { rulesOf } from './rules.ts'
-import type { Amulet, ComboId, Die, LaunchEvent, RunState, Source, TrayDie } from './types.ts'
+import type { Amulet, ComboId, Die, LaunchEvent, NumKey, RunState, Source, TrayDie } from './types.ts'
 
 const NOTHING: Compiled = { all: [], on: {}, repeats: false }
 /** Страховка от будущих таблиц: столько клеток не проедет ни один кубик. */
@@ -32,6 +32,7 @@ export interface Launched {
   stalled: number
   bestDie: number
   lost: readonly number[]
+  graves: number
 }
 
 export interface LaunchOptions {
@@ -67,8 +68,8 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
     }
     return {
       ...own('building', i, { by: 'building', id: b.id }, compiled(def, b.level), 0, b.counters),
-      id: b.id, cell, tags: def.tags ?? [], closed, boost: 0, encores: [], near, emptySides, terrain, first: -1,
-      lastId: -1, lastPips: 0, otherId: -1, otherPips: 0, seen: 0, doubled: 0, acts: 0, points: 0,
+      id: b.id, cell, tags: def.tags ?? [], gentle: !!def.gentle, closed, boost: 0, encores: [], near, emptySides, terrain, first: -1,
+      lastId: -1, lastPips: 0, otherId: -1, otherPips: 0, lastPaints: 0, otherPaints: 0, seen: 0, doubled: 0, acts: 0, points: 0,
     }
   })
   const pieces = board.pieces.map((p) => own('piece', -1, { by: 'piece', cell: p.cell }, compiled(pieceDef(p.def))))
@@ -79,6 +80,7 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
   ]
   // Постоянная помощь: добавки и повторы.
   const help = (o: Owner, targets: (e: CEffect) => BuildingOwner[]) => {
+    if (rules.noHelp > 0 && o.type === 'building') return
     for (const e of o.effects.on.always ?? []) for (const a of e.actions) {
       if (a.op === 'boost') { for (const b of targets(e)) if (!a.tag || b.tags.includes(a.tag)) b.boost += a.amount as number }
       if (a.op === 'encore') for (const b of targets(e)) b.encores.push({ owner: o, effect: e.i, nth: a.amount as number })
@@ -93,30 +95,49 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
   })
 
   const dice = new Map(state.dice.map((d) => [d.id, d]))
-  const kinds = new Map<string, Owner>()
+  // Поправки к видам кубиков и виды, в которые кубик может превратиться по дороге.
+  const tunes = new Map<string, Partial<Record<NumKey, number>>>(), needed = new Set<string>()
+  const helpers: Owner[] = [...buildings.filter((b) => !b.closed), ...globals]
+  for (const o of helpers) for (const e of o.effects.all) for (const a of e.actions) {
+    if (a.op === 'kind') needed.add(a.kind!)
+    if (a.op !== 'tune' || e.on !== 'always') continue
+    const t = tunes.get(a.kind!) ?? {}
+    t[a.key!] = (t[a.key!] ?? 0) + (a.amount as number)
+    tunes.set(a.kind!, t)
+  }
+  const kinds: World['kinds'] = new Map()
+  const kindOf = (id: string) => {
+    let k = kinds.get(id)
+    if (!k) {
+      const def = dieDef(id), effects = def.effects.length ? tunedKind(def, tunes.get(id)) : NOTHING
+      const own1: Record<string, number> = {}
+      for (const e of effects.on.always ?? []) for (const a of e.actions) if (a.op === 'rule') own1[a.rule!] = (own1[a.rule!] ?? 0) + (a.amount as number)
+      k = { effects, owner: own('die', -1, { by: 'die', runner: -1 }, effects), immune: (own1.immune ?? 0) > 0, firm: (own1.firm ?? 0) > 0, gain: own1.gain ?? 0, weight: 1 + (own1.comboWeight ?? 0), range: own1.range ?? 0 }
+      kinds.set(id, k)
+    }
+    return k
+  }
+  for (const id of needed) kindOf(id)
   const runners: Runner[] = []
   for (const q of queue.slice(0, Math.max(0, rules.departMax))) {
     const die = dice.get(q.die)
     if (!die) continue
-    const def = dieDef(die.kind), effects = def.effects.length ? compiled(def) : NOTHING, id = runners.length
-    if (!kinds.has(die.kind)) kinds.set(die.kind, own('die', -1, { by: 'die', runner: -1 }, effects))
-    const own1 = { range: 0, immune: 0, gain: 0, comboWeight: 0 } as Record<string, number>
-    for (const e of effects.on.always ?? []) for (const a of e.actions) if (a.op === 'rule') own1[a.rule!] = (own1[a.rule!] ?? 0) + (a.amount as number)
-    const face = die.faces[q.face]!
+    const kind = kindOf(die.kind), id = runners.length
+    const face = die.faces[q.face]!, engraved = rules.rain > 0 ? 0 : face.engraved
     runners.push({
-      id, die, of: null, face: q.face, kind: die.kind, effects, owner: { ...kinds.get(die.kind)!, source: { by: 'die', runner: id } },
-      pips: face.pips, points: face.pips + face.engraved + die.kept, range: Math.max(0, rules.range + own1.range!), state: PENDING, queue: id,
+      id, die, of: null, face: q.face, kind: die.kind, effects: kind.effects, owner: { ...kind.owner, source: { by: 'die', runner: id } },
+      pips: face.pips, points: face.pips + engraved + die.kept, range: Math.max(0, rules.range + kind.range), state: PENDING, queue: id,
       node: -1, next: 0, freeAt: id * RUN.departGap, born: -1, dx: 1, dy: 0, steps: 0, trail: [],
       once: new Uint8Array(0), visits: new Uint16Array(buildings.length), acts: 0, last: null, wild: false, burns: false,
       hadKept: die.kept > 0, kept: null, departPips: null, jumped: false, twinsNow: 0, twinsAt: -1,
-      immune: own1.immune! > 0, gain: own1.gain!, weight: 1 + own1.comboWeight!,
+      paints: 0, borrowed: false, buried: !!die.buried, immune: kind.immune, firm: kind.firm, gain: kind.gain, weight: kind.weight,
     })
   }
   for (const r of runners) r.once = new Uint8Array(slots)
 
   return {
     t: 0, rules, graph, board, events: log ? [] : null, runners, order: runners.slice(), originals: runners.slice(), buildings, pieces, pieceHelp,
-    globals, perLaunch: new Uint16Array(slots), twins: 0, total: runners.length, coins: state.coins, stones: state.stones, sum: 0, mult: 0,
+    globals, perLaunch: new Uint16Array(slots), twins: 0, broken: 0, graves: state.graves ?? 0, kinds, total: runners.length, coins: state.coins, stones: state.stones, sum: 0, mult: 0,
     scoring: false, dice, lost: [], rerollsLeft: state.rerollsLeft, rerollsUsed: state.rerollsUsed,
     lastLaunch: state.launchesLeft <= 1, maxRunners: RUN.maxRunners,
   }
@@ -150,8 +171,10 @@ function depart(w: World, r: Runner) {
   fireGlobals(w, 'depart', context(r))
   r.departPips = r.pips
   if (r.state !== MOVING) return
-  if (r.range < 1) return stall(w, r, 0)
-  enter(w, r, 0, 1)
+  // Из двух ворот кубики выезжают по очереди.
+  const gate = w.graph.gates[r.queue % w.graph.gates.length]!
+  if (r.range < 1) return stall(w, r, gate)
+  enter(w, r, gate, 1)
 }
 
 function move(w: World, r: Runner) {
@@ -243,6 +266,7 @@ function arrive(w: World, r: Runner) {
   if (r.die?.faces[r.face]!.gold) gain(w, 'coins', 1, { by: 'rule' })
   if (w.events) emit(w, { t: w.t, e: 'arrive', runner: r.id, pips: r.pips, points: r.points })
   fireGlobals(w, 'arrive', context(r))
+  everyone(w, 'arrive', r)
 }
 
 // ───────── Счёт ─────────
@@ -250,14 +274,15 @@ function arrive(w: World, r: Runner) {
 function finish(w: World, state: RunState): Launched {
   const home = w.runners.filter((r) => r.state === ARRIVED)
   let points = 0, bestDie = 0
-  for (const r of home) if (r.pips !== w.rules.worthlessPips) {
+  for (const r of home) if (r.pips !== w.rules.worthlessPips && !(r.of !== null && w.rules.paleTwins > 0)) {
     points += r.points
     bestDie = Math.max(bestDie, r.points)
   }
   const hand = home.filter((r) => r.of === null || w.rules.twinsInCombo > 0)
     .map((r) => ({ id: r.id, pips: r.pips, kind: r.kind, wild: r.wild, weight: r.weight }))
-  const made = combosOf(hand, openOf(state.unlocked).combos, w.rules.oneIsSix > 0)
-  const start = { sum: w.sum + points, mult: w.mult }
+  const made = combosOf(hand, openOf(state.unlocked).combos, w.rules.oneIsSix > 0, w.rules.rowGap > 0)
+  const paint = paintSet(w, home)
+  const start = { sum: w.sum + points, mult: w.mult + (paint?.add ?? 0) }
   const multOf = (m: (typeof made)[number]) =>
     start.mult + (w.rules.comboOnce > 0 && state.usedCombos.includes(m.def.id) ? 1 : m.def.mult + m.def.up * (state.comboLevels[m.def.id] ?? 0))
 
@@ -273,13 +298,14 @@ function finish(w: World, state: RunState): Launched {
   }
   w.sum = start.sum
   w.mult = multOf(best)
-  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: w.mult })
+  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: w.mult - (paint?.add ?? 0) })
+  if (paint) emit(w, { t: w.t, e: 'paintSet', ...paint, mult: w.mult })
   score(w, best.def.id, true)
   const total = Math.max(0, Math.floor(w.sum * w.mult)), { sum, mult } = w
   emit(w, { t: w.t, e: 'total', sum, mult, total, gathered: state.gathered + total, tribute: state.tribute })
   w.scoring = false
 
-  for (const r of w.runners) if (r.burns && r.die && r.state !== BROKEN) lose(w, r.die.id, 'burn')
+  for (const r of w.runners) if (r.burns && r.die && !gone(r)) lose(w, r, 'burn')
   fireGlobals(w, 'launchEnd', context(null))
   for (const b of w.buildings) if (!b.closed) fireAll(w, b, 'launchEnd', context(null))
 
@@ -297,8 +323,21 @@ function finish(w: World, state: RunState): Launched {
       return { ...a, charge: o.charge, ...(o.effects.all.some((e) => e.nth) ? { counters: o.counters } : null) }
     }),
     counters: w.buildings.map((b) => b.counters), acts: w.buildings.map((b) => b.acts), points: w.buildings.map((b) => b.points),
-    arrived: home.length, stalled: w.runners.filter((r) => r.state === STALLED).length, bestDie, lost: [...lost],
+    arrived: home.length, stalled: w.runners.filter((r) => r.state === STALLED).length, bestDie, lost: [...lost], graves: w.graves,
   }
+}
+
+/** Самый большой набор одной краски среди доехавших кубиков. Двойники, как и в комбинацию, в него не входят. */
+function paintSet(w: World, home: readonly Runner[]) {
+  if (w.rules.rain > 0) return null
+  let best: { color: (typeof PAINTS)[number]; runners: number[]; add: number } | null = null
+  PAINTS.forEach((color, i) => {
+    const runners = home.filter((r) => r.paints & (1 << i) && (r.of === null || w.rules.twinsInCombo > 0)).map((r) => r.id)
+    const set = PAINT_SETS.findLast((s) => runners.length >= s.count)
+    const add = set ? set.mult * (1 + w.rules.paintGain) : 0
+    if (add > (best?.add ?? 0)) best = { color, runners, add }
+  })
+  return best as { color: (typeof PAINTS)[number]; runners: number[]; add: number } | null
 }
 
 /** Амулеты считают слева направо. Примерка (`commit` false) ничего не тратит и не пишет в журнал. */

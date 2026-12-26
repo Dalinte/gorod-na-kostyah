@@ -55,6 +55,8 @@ export interface Graph {
   next: readonly number[]
   /** Первый узел боковой улицы от указателя в этой клетке, -1 нет. */
   side: readonly number[]
+  /** Первые узлы улиц от ворот: у Гавани их двое. */
+  gates: readonly number[]
   end: number
   /** Самая короткая дорога от узла до казны в ходах. */
   dist: readonly number[]
@@ -143,5 +145,6 @@ function build(land: Land, board: Board): Graph {
     }
     return cost + dist[node]!
   })
-  return { land, cell, street, next, side, end, dist, sideCost, pieceAt, buildingAt, paved, size }
+  const gates = board.streets.flatMap((s, si) => (s.from ? [] : [start[si]!]))
+  return { land, cell, street, next, side, gates, end, dist, sideCost, pieceAt, buildingAt, paved, size }
 }

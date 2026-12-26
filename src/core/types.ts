@@ -27,6 +27,9 @@ export type GuildId =
   | 'smith' | 'mirror' | 'cheat' | 'road'        // первая волна
   | 'painter' | 'monk' | 'glass' | 'grave'       // вторая волна
 
+/** Краска на кубике. Держится до конца запуска, на кубике бывает несколько красок сразу. */
+export type Paint = 'red' | 'blue' | 'yellow'
+
 /** Метка здания, на которую смотрят чужие эффекты. */
 export type BuildingTag = 'fire' | 'trade'
 
@@ -66,9 +69,12 @@ export type Counter =
   // про владельца эффекта
   | 'charge'          // накопленный заряд: у здания до конца запуска, у амулета до конца забега
   | 'emptySides'      // пустые клетки со стороны здания: без улицы, здания и преграды
+  | 'paints'          // сколько красок на кубике
   // про город
   | 'buildings' | 'streetCells'
   | 'twins'           // сколько двойников появилось в этом запуске
+  | 'broken'          // сколько кубиков разбилось в этом запуске, двойники тоже
+  | 'graves'          // сколько могил в городе: кубики из запаса, которые за забег сгорели, разбились или остались на улице
   // про казну и запас
   | 'arrived'         // сколько кубиков доехало, двойники тоже
   | 'arrivedKinds'    // сколько разных видов кубиков доехало
@@ -101,7 +107,9 @@ export type Trigger =
   | 'twin'       // появился двойник
   | 'stall'      // у кубика кончился ход. Для здания: он застрял рядом
   | 'lost'       // кубик из запаса сгорел или разбился, его больше нет
-  | 'arrive'     // кубик въехал в казну
+  | 'broken'     // кубик разбился где угодно в городе
+  | 'grave'      // в городе стало на одну могилу больше
+  | 'arrive'     // кубик въехал в казну. Здание слышит все кубики
   | 'score'      // казна считает итог, амулеты по порядку слева направо
   | 'launchEnd'  // итог посчитан
   | 'roundEnd'   // дань собрана
@@ -111,7 +119,15 @@ export interface Condition {
   /** Верхняя грань одна из перечисленных. */
   pips?: readonly Pips[]
   twin?: boolean
+  kind?: DieKindId
+  /** На кубике есть хоть одна краска. */
+  painted?: boolean
+  /** На кубике нет этой краски. */
+  lacks?: Paint
+  /** Кубик уже лежал в могиле. */
+  buried?: true
   minPoints?: Num
+  maxPoints?: Num
   /**
    * Порядок. Для здания `first` это первый кубик, который проехал мимо в этом запуске (все его проезды),
    * для остальных владельцев это первый кубик очереди. `last` всегда последний кубик очереди.
@@ -121,9 +137,9 @@ export interface Condition {
   /**
    * Сравнение с предыдущим кубиком. Это последний ДРУГОЙ кубик, который проехал мимо этого здания
    * в этом запуске; берётся грань, с которой он отсюда уехал.
-   * same: грани равны; lower: эта меньше; next: эта больше ровно на 1; seven: в сумме 7.
+   * same: грани равны; lower: эта меньше; next: эта больше ровно на 1; seven: в сумме 7; paint: есть общая краска.
    */
-  prev?: 'same' | 'lower' | 'next' | 'seven'
+  prev?: 'same' | 'lower' | 'next' | 'seven' | 'paint'
   /** Такой грани у этого здания в этом запуске ещё не было. */
   newFace?: true
   /** Ровно этот по счёту проезд кубика мимо здания. */
@@ -134,8 +150,11 @@ export interface Condition {
   terrain?: Terrain
   /** Для `act`: метка сработавшего здания. */
   tag?: BuildingTag
-  /** На кубике за этот запуск сработало не меньше стольких зданий. */
+  /** Рядом со зданием нет других зданий. */
+  alone?: true
+  /** На кубике за этот запуск сработало не меньше или не больше стольких зданий. */
   minActs?: Num
+  maxActs?: Num
   /** Для `score`: какая комбинация считается. */
   combo?: readonly ComboId[]
   /** Для `score`: доехало не больше стольких кубиков. */
@@ -171,15 +190,25 @@ export type Action =
    * Двойник: копия с той же гранью, видом, остатком хода и отметками «однажды», но с половиной очков
    * (не меньше грани). Появляется на той же клетке и трогается на такт позже.
    */
-  | { op: 'twin'; flip?: true; evenTwins?: true }
+  | { op: 'twin'; flip?: true; evenTwins?: true; count?: Num }
   /** Ещё раз действует здание, которое сработало на этом кубике последним (кроме домов с `repeat`). */
   | { op: 'repeat' }
   /** Возвращает кубик по его следу. Невозможно, если потом не хватит хода до казны. */
   | { op: 'back'; cells: Num }
   /** В комбинации кубик заменяет любую грань. */
   | { op: 'wild' }
-  /** Навсегда меняет выпавшую грань кубика из запаса: добавляет очки, задаёт точки. */
-  | { op: 'engrave'; add: Num; pips?: Pips }
+  /** Навсегда меняет выпавшую грань кубика из запаса: добавляет очки, задаёт точки. `prev`: точки предыдущего. */
+  | { op: 'engrave'; add: Num; pips?: Pips | 'prev' }
+  /** Красит кубик. `prev`: в краски предыдущего у этого здания. */
+  | { op: 'paint'; color: Paint | 'all' | 'prev' }
+  /** Кубик становится другим видом до конца запуска. Такой кубик, даже разбившись, возвращается в лоток прежним. */
+  | { op: 'kind'; to: DieKindId }
+  /** Кубик остаётся здесь: до казны не доедет, а она получает `give` от его очков. Из запаса он не пропадает. */
+  | { op: 'leave'; give: Num }
+  /** Для `grave`: сгоревший или разбитый кубик возвращается в лоток. */
+  | { op: 'revive' }
+  /** Меняет число в таблице вида кубика `of` на весь забег (для `always`). */
+  | { op: 'tune'; of: DieKindId; key: NumKey; add: Num }
   /** Кубик сохранит набранные очки до следующего запуска. Две ночи подряд нельзя. */
   | { op: 'keep'; add: Num }
   /** Доедет, но после запуска исчезнет. */
@@ -239,11 +268,17 @@ export type RuleId =
   | 'twinsInCombo'     // двойники входят в комбинацию
   | 'oneIsSix'         // в комбинации 1 и 6 это одна грань
   | 'firstActTwice'    // первое за запуск срабатывание каждого здания повторяется
+  | 'rowGap'           // ряду можно пропустить одну грань
+  | 'paintGain'        // набор краски приносит больше: множитель набора умножается на 1 + paintGain
+  | 'noHelp'           // здания не помогают соседям и не отвечают им
+  | 'paleTwins'        // двойники не приносят очков
+  | 'rain'             // гравировка и краска ничего не дают
   | 'hideForecast'     // прогноз скрыт
   | 'comboOnce'        // комбинация, которая уже была в раунде, даёт множитель 1
   | 'strikeTop'        // здание, сработавшее чаще всех, закрыто на следующий запуск
   // только у вида кубика
   | 'immune'           // здания его не замечают
+  | 'firm'             // грань не меняется по дороге
   | 'gain'             // добавки зданий умножаются на 1 + gain
   | 'comboWeight'      // лишний вес в комбинации
   | 'freeRerolls'      // бесплатные перебросы этого кубика, если перебрасывают его одного
@@ -269,6 +304,8 @@ export interface BuildingDef {
   guild: GuildId | null
   rarity: Rarity
   tags?: readonly BuildingTag[]
+  /** Срабатывает бережно: стеклянный кубик от него не трескается. */
+  gentle?: true
   num: NumTable
   effects: readonly Effect[]
   text: Text
@@ -361,6 +398,7 @@ export interface GuildDef {
     pieces?: readonly PieceId[]
     stones?: number
     engrave?: { pips: Pips; add: number }       // на всех стартовых кубиках
+    engraveAll?: number                         // на каждой их грани
   }
   /** Во столько раз чаще третьей картой выпадает деталь улицы. */
   pieceWeight?: number
@@ -488,6 +526,8 @@ export interface Die {
   faces: readonly Face[]     // всегда шесть
   /** Очки, сохранённые на постоялом дворе. Прибавляются при следующем выезде. */
   kept: number
+  /** Кубик хоть раз остался на улице, сгорел или разбился и вернулся. */
+  buried?: true
 }
 
 /** Кубик в лотке. Порядок массива `tray` это порядок выезда. */
@@ -506,12 +546,13 @@ export interface Building {
   counters: readonly number[]
 }
 
-export type StreetId = string   // 'main', дальше 's1', 's2'
+export type StreetId = string   // 'main', 'second' от вторых ворот, дальше 's1', 's2'
 
 /**
  * Улица это клетки по порядку движения.
  * Главная идёт от клетки у ворот до клетки у казны включительно.
  * Боковая начинается после клетки указателя `from` и кончается перед клеткой `into`; может быть пустой.
+ * У улицы от вторых ворот есть только `into`.
  */
 export interface Street {
   id: StreetId
@@ -607,6 +648,8 @@ export interface RunState {
 
   coins: number
   stones: number                     // булыжники в запасе, без тех, что лежат на улице
+  /** Могилы за забег: см. счётчик `graves`. */
+  graves?: number
   extraRules: Partial<Rules>         // куплено навсегда: воск, места в лотке
   /** Сколько работ мастер сделал за забег: от этого растёт цена воска и мест в лотке. */
   servicesDone?: Partial<Record<ServiceId, number>>
@@ -784,6 +827,10 @@ export type LaunchEvent = { t: number } & (
   | { e: 'burn'; runner: number; source: Source }
   | { e: 'break'; runner: number; die: number | null; source: Source }
   | { e: 'stall'; runner: number; cell: Cell; kept: number | null }
+  | { e: 'paint'; runner: number; paints: readonly Paint[]; source: Source }
+  | { e: 'kind'; runner: number; to: DieKindId; source: Source }
+  /** Кубик остался у здания: жертва или похороны. `given`: сколько очков получила казна. */
+  | { e: 'leave'; runner: number; cell: Cell; given: number; source: Source }
   | { e: 'arrive'; runner: number; pips: Pips; points: number }
   /** Казна во время запуска: копятся очки и множитель. */
   | { e: 'treasury'; sum: number; mult: number; source: Source }
@@ -792,9 +839,13 @@ export type LaunchEvent = { t: number } & (
   // подсчёт
   | { e: 'combo'; combo: ComboId; runners: readonly number[]; sum: number; mult: number }
   | { e: 'scoreStep'; source: Source; sum: number; mult: number }
+  /** Набор одной краски среди доехавших: идёт после комбинации, до амулетов. */
+  | { e: 'paintSet'; color: Paint; runners: readonly number[]; add: number; mult: number }
   | { e: 'total'; sum: number; mult: number; total: number; gathered: number; tribute: number }
   /** Кубик из запаса пропал насовсем. */
   | { e: 'dieLost'; die: number; why: 'burn' | 'break' }
+  /** Погибший кубик вернулся в лоток. */
+  | { e: 'revive'; die: number; source: Source }
 )
 
 /** События вне запуска: у них нет такта, сцена проигрывает их подряд. */
@@ -840,8 +891,9 @@ export interface LaunchForecast {
   runners: readonly {
     runner: number
     die: number | null                      // null у двойника
-    fate: 'arrived' | 'stalled' | 'broken'
+    fate: 'arrived' | 'stalled' | 'broken' | 'left'
     burns: boolean
+    paints: readonly Paint[]
     pips: Pips
     points: number
     acts: number

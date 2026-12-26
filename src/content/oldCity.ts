@@ -45,8 +45,23 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'changers', name: 'Меняльный ряд', text: 'Ты можешь сменить предложение за монеты.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { feature: 'refreshOffers' } },
   { id: 'threeRoads', name: 'Дом у трёх дорог', text: 'На развилке три дороги вместо двух.', cost: 6, needs: ['changers'], at: [930, 420], opens: { feature: 'thirdRoad' } },
 
+  // ───────── Дальние кварталы: четыре молодые гильдии ─────────
+  { id: 'painterHouse', name: 'Дом красильщиков', text: 'Открывает гильдию красильщиков, а в лавке Кисточку и Радужную ленту.', cost: 8, needs: ['cheatLoft', 'roadLoft', 'roadHouse'], at: [440, 45], opens: { guild: 'painter', amulets: ['brush', 'ribbon'] } },
+  { id: 'painterLoft', name: 'Чердак с красками', text: 'Красильщики строят Вывесочника, Радужный дом и Гобеленовую.', cost: 6, needs: ['painterHouse'], at: [330, 40], opens: { buildings: ['signpainter', 'rainbowHouse', 'tapestry'] } },
+  { id: 'monkHouse', name: 'Дом монахов', text: 'Открывает гильдию монахов, а в лавке Кадило и Чётки.', cost: 8, needs: ['cheatLoft', 'iceHouse'], at: [230, 170], opens: { guild: 'monk', amulets: ['censer', 'rosary'] } },
+  { id: 'monkLoft', name: 'Келья под крышей', text: 'Монахи строят Дом обета, Собор и Реликварий.', cost: 6, needs: ['monkHouse'], at: [220, 70], opens: { buildings: ['vow', 'cathedral', 'reliquary'] } },
+  { id: 'glassHouse', name: 'Дом стеклодувов', text: 'Открывает гильдию стеклодувов, а в лавке Стеклянный глаз.', cost: 8, needs: ['mirrorLoft', 'antiquary'], at: [780, 180], opens: { guild: 'glass', amulets: ['glassEye'] } },
+  { id: 'glassLoft', name: 'Стеклянная мансарда', text: 'Стеклодувы строят Меха, Хрустальный дворец и Калейдоскоп.', cost: 6, needs: ['glassHouse'], at: [790, 80], opens: { buildings: ['bellows', 'crystalPalace', 'kaleidoscope'] } },
+  { id: 'graveHouse', name: 'Дом могильщиков', text: 'Открывает гильдию могильщиков, а в лавке Лопатку, Черепок и Вороново перо.', cost: 8, needs: ['snakePit', 'foundry'], at: [270, 500], opens: { guild: 'grave', amulets: ['shovel', 'skull', 'raven'] } },
+  { id: 'graveLoft', name: 'Склеп под домом', text: 'Могильщики строят Костяную мастерскую, Мавзолей и Катафалк.', cost: 6, needs: ['graveHouse'], at: [260, 580], opens: { buildings: ['bonecarver', 'mausoleum', 'hearse'] } },
+  { id: 'snowYard', name: 'Снежный двор', text: 'В предложениях появляются снежный и мраморный кубики.', cost: 4, needs: ['cradle', 'iceHouse'], at: [150, 240], opens: { dice: ['snowball', 'marble'] } },
+  { id: 'dyedChest', name: 'Крашеный сундук', text: 'В предложениях появляются звонкий и крашеный кубики.', cost: 5, needs: ['snowYard', 'cradle', 'diceChest'], at: [60, 390], opens: { dice: ['bellDie', 'painted'] } },
+  { id: 'curio', name: 'Кунсткамера', text: 'В лавке появляются Игла, Счастливая монета, Бубен, Домино и Подзорная труба.', cost: 6, needs: ['jewelBox', 'cellar', 'glassHouse'], at: [930, 160], opens: { amulets: ['needle', 'luckyCoin', 'tambourine', 'dominoes', 'spyglass'] } },
+  { id: 'deepCellar', name: 'Нижнее подземелье', text: 'В лавке появляются легендарные амулеты: Щербатый гребень и Песочные часы.', cost: 8, needs: ['curio', 'forgedRack'], at: [950, 60], opens: { amulets: ['comb', 'hourglass'] } },
+
   // ───────── Ворота в другие земли: зажигаются сами после победы ─────────
   { id: 'riverGate', name: 'Речные ворота', text: 'Открывает Речной город и развилки между раундами.', cost: 0, needs: [], afterWin: 'suburb', at: [180, 480], opens: { land: 'river' } },
+  { id: 'harborGate', name: 'Ворота в гавань', text: 'Открывает Гавань с двумя воротами.', cost: 0, needs: [], afterWin: 'hill', at: [70, 540], opens: { land: 'harbor' } },
   { id: 'hillGate', name: 'Ворота на холм', text: 'Открывает Холм.', cost: 0, needs: [], afterWin: 'river', at: [150, 150], opens: { land: 'hill' } },
 ]
 
@@ -60,6 +75,10 @@ export const OPEN_FROM_START = {
     'mirrorshop', 'twinhouse', 'gallery', 'portraitist', 'crooked', 'optician',
     'den', 'tumbler', 'grinder', 'cardtable', 'gambling', 'pawnshop',
     'stable', 'milestone', 'tavern', 'pavers', 'fountain', 'post',
+    'redDye', 'blueDye', 'yellowDye', 'dryer', 'palette', 'pattern',
+    'candleshop', 'oratory', 'hermitage', 'cloister', 'altar', 'vespers',
+    'glassworks', 'annealer', 'shardshop', 'bottlery', 'chandelier', 'stainedglass',
+    'graveyard', 'gravedigger', 'coffinmaker', 'wake', 'crypt', 'chapelOfRest',
   ],
   dice: ['wood', 'gold', 'jade', 'mirror'],
   pieces: ['ramp', 'bump'],

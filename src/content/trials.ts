@@ -42,4 +42,24 @@ export const TRIALS: readonly TrialDef[] = [
     effects: [{ on: 'always', do: { op: 'rule', rule: 'visitLimit', add: -97 } }],
     text: 'Здание замечает один и тот же кубик не больше двух раз за запуск.',
   },
+  {
+    id: 'heavyHand', name: 'Тяжёлая рука', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'rerolls', add: -99 } }],
+    text: 'Перебрасывать кубики нельзя.',
+  },
+  {
+    id: 'rain', name: 'Ливень', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'rain', add: 1 } }],
+    text: 'Гравировка и наборы краски ничего не приносят.',
+  },
+  {
+    id: 'feud', name: 'Раздор', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'noHelp', add: 1 } }],
+    text: 'Здания не помогают соседям и не отвечают им.',
+  },
+  {
+    id: 'paleMoon', name: 'Бледная луна', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'paleTwins', add: 1 } }],
+    text: 'Двойники не приносят очков.',
+  },
 ]

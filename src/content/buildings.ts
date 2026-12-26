@@ -1,7 +1,8 @@
 import type { BuildingDef } from '../core/types.ts'
+import { BUILDINGS_2 } from './buildings2.ts'
 
 /**
- * Здания первой волны: 14 общих и 4 гильдии по 9.
+ * Здания первой волны: 14 общих и 4 гильдии по 9. Вторая волна лежит в `buildings2.ts`.
  * Новое здание это новая строка. Числа в тексте берутся из `num`.
  */
 
@@ -435,4 +436,4 @@ const road: BuildingDef[] = [
   },
 ]
 
-export const BUILDINGS: readonly BuildingDef[] = [...town, ...smith, ...mirror, ...cheat, ...road]
+export const BUILDINGS: readonly BuildingDef[] = [...town, ...smith, ...mirror, ...cheat, ...road, ...BUILDINGS_2]

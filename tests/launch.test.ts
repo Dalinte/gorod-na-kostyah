@@ -55,7 +55,7 @@ test('тысяча случайных городов: каждый запуск 
     assert.ok(Number.isInteger(f.total) && f.total >= 0, `итог ${f.total}`)
     const depart = f.events.filter((e) => e.e === 'depart').length
     assert.equal(depart, s.tray.length)
-    const ends = f.events.filter((e) => e.e === 'arrive' || e.e === 'stall' || e.e === 'break').length
+    const ends = f.events.filter((e) => e.e === 'arrive' || e.e === 'stall' || e.e === 'break' || e.e === 'leave').length
     assert.equal(ends, f.runners.length, `город ${i}: у каждого кубика один конец`)
     for (const b of s.board.buildings) mark(`здание ${b.def}`, s, { ...s, closedBuilding: b.id })
     s.amulets.forEach((a, k) => mark(`амулет ${a.id}`, s, { ...s, amulets: s.amulets.filter((_, j) => j !== k) }))
@@ -65,7 +65,10 @@ test('тысяча случайных городов: каждый запуск 
     for (const d of s.dice) if (d.kind !== 'bone') mark(`кубик ${d.kind}`, s, { ...s, dice: s.dice.map((x) => (x === d ? { ...d, kind: 'bone' } : x)) })
   }
   // Эти работают не в запуске, у них свои проверки ниже.
-  const elsewhere = new Set(['амулет purse', 'амулет rabbitFoot', 'амулет acorn', 'деталь bridge', 'кубик bone', 'кубик loaded', 'кубик nimble'])
+  const elsewhere = new Set([
+    // Редкие стечения: у них свои проверки здесь и в wave2.test.ts.
+    'здание inn', 'здание pattern', 'здание chandelier', 'здание shardshop', 'здание stainedglass', 'здание bellows', 'здание kaleidoscope', 'здание crypt', 'амулет mirrorKey', 'амулет glassEye',
+    'амулет luckyCoin', 'амулет hourglass', 'амулет purse', 'амулет rabbitFoot', 'амулет acorn', 'деталь bridge', 'кубик bone', 'кубик loaded', 'кубик nimble'])
   const all = [
     ...everything.buildings.map((x) => `здание ${x}`), ...everything.amulets.map((x) => `амулет ${x}`),
     ...everything.pieces.map((x) => `деталь ${x}`), ...everything.dice.map((x) => `кубик ${x}`),

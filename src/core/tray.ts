@@ -1,6 +1,7 @@
 // Лоток: бросок, перебросы, очередь и запуск.
 import { RUN, TUTORIAL_RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
+import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, type Launched } from './launch.ts'
 import { nextOffers } from './offers.ts'
 import { int } from './rng.ts'
@@ -78,8 +79,8 @@ export function forecast(state: RunState): LaunchForecast {
   const l = launched(state)
   return {
     runners: l.runners.map((r) => ({
-      runner: r.id, die: r.die?.id ?? null, fate: r.state === 2 ? 'arrived' : r.state === 3 ? 'stalled' : 'broken',
-      burns: r.burns, pips: r.pips, points: r.points, acts: r.acts,
+      runner: r.id, die: r.die?.id ?? null, fate: r.state === ARRIVED ? 'arrived' : r.state === STALLED ? 'stalled' : r.state === LEFT ? 'left' : 'broken',
+      burns: r.burns, paints: paintsOf(r.paints), pips: r.pips, points: r.points, acts: r.acts,
     })),
     combo: l.combo, sum: l.sum, mult: l.mult, total: l.total, enough: state.gathered + l.total >= state.tribute,
     coins: l.coins - state.coins, events: l.events,
@@ -94,6 +95,7 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   s.dice = l.dice
   s.coins = l.coins
   s.stones = l.stones
+  s.graves = l.graves
   s.amulets = l.amulets
   s.board = { ...s.board, buildings: s.board.buildings.map((b, i) => (same(b.counters, l.counters[i]!) ? b : { ...b, counters: l.counters[i]! })) }
   const lastActs: Record<number, number> = {}, byBuilding = { ...s.stats.byBuilding }

@@ -19,19 +19,23 @@ const actions = (e: Effect): readonly Action[] => (Array.isArray(e.do) ? e.do : 
 function letters(value: unknown, out: Set<string>): Set<string> {
   if (typeof value === 'string' && /^[abc]$/.test(value)) out.add(value)
   else if (Array.isArray(value)) for (const v of value) letters(v, out)
-  else if (value && typeof value === 'object') for (const v of Object.values(value)) letters(v, out)
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (k !== 'key') letters(v, out)
   return out
 }
 
-test('объём первой волны совпадает с замыслом', () => {
+test('объём содержимого совпадает с замыслом', () => {
   const guild = (g: string | null) => BUILDINGS.filter((b) => b.guild === g).length
   assert.equal(guild(null), 14)
-  for (const g of GUILDS) if (g.wave === 1) assert.equal(guild(g.id), 9, g.id)
-  assert.equal(DICE.length, 12)
-  assert.equal(AMULETS.length, 28)
-  assert.equal(TRIALS.length, 8)
-  assert.equal(LANDS.filter((l) => l.wave === 1).length, 3)
-  assert.equal(STEPS.length, 5)
+  assert.equal(GUILDS.length, 8)
+  for (const g of GUILDS) {
+    const list = BUILDINGS.filter((b) => b.guild === g.id)
+    assert.deepEqual(['common', 'uncommon', 'rare'].map((k) => list.filter((b) => b.rarity === k).length), [4, 3, 2], g.id)
+  }
+  assert.equal(DICE.length, 16)
+  assert.equal(AMULETS.length, 43)
+  assert.equal(TRIALS.length, 12)
+  assert.equal(LANDS.length, 4)
+  assert.equal(STEPS.length, 10)
 })
 
 test('коды не повторяются', () => {
@@ -78,7 +82,7 @@ test('тексты для игрока: законченные фразы без
     ...BUILDINGS.map((x) => x.tip), ...DICE.map((x) => x.tip), ...PIECES.map((x) => x.tip), ...TRIALS.map((x) => x.text),
     ...STEPS.map((x) => x.text), ...ROADS.map((x) => x.text), ...OLD_CITY.map((x) => x.text), ...TERMS.map((x) => x.text),
     ...LANDS.map((x) => x.text), ...TUTORIAL.map((x) => x.text), ...Object.values(REFUSALS),
-    ...GUILDS.filter((x) => x.wave === 1).flatMap((x) => [x.motto, x.gift.text]),
+    ...GUILDS.flatMap((x) => [x.motto, x.gift.text]),
   ]
   for (const t of all) {
     assert.ok(/[.!?]$/.test(t), t)

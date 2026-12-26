@@ -74,7 +74,7 @@ function ride(state: RunState): { events: LaunchEvent[]; forecast: LaunchForecas
       }
     })
     events.push({ t: at + street.length - 1, e: 'arrive', runner, pips: f.pips, points })
-    return { runner, die: d.id, fate: 'arrived' as const, burns: false, pips: f.pips, points, acts }
+    return { runner, die: d.id, fate: 'arrived' as const, burns: false, paints: [], pips: f.pips, points, acts }
   })
   events.sort((a, b) => a.t - b.t)
   const t = events.at(-1)!.t + 1, sum = runners.reduce((s, r) => s + r.points, 0), total = sum * 6

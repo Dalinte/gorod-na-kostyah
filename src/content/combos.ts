@@ -1,5 +1,10 @@
 import type { ComboDef } from '../core/types.ts'
 
+/** Набор одной краски среди доехавших кубиков прибавляет к множителю. Берётся самый большой. */
+export const PAINT_SETS: readonly { count: number; mult: number }[] = [
+  { count: 3, mult: 2 }, { count: 4, mult: 4 }, { count: 5, mult: 7 }, { count: 6, mult: 11 }, { count: 7, mult: 16 }, { count: 8, mult: 22 },
+]
+
 /**
  * Комбинации от слабой к сильной. Казна сама берёт ту, что даёт больше очков.
  * Имена не совпадают с гранями: «тройка» это грань, «Тройня» это три одинаковые.

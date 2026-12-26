@@ -21,7 +21,7 @@ export function newRun(setup: NewRun): { state: RunState; events: readonly GameE
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: RUN.startCoins, stones: land.stones, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
     board: {
-      streets: [{ id: 'main', cells: land.street }], buildings: [],
+      streets: [{ id: 'main', cells: land.street }, ...(land.second ? [{ id: 'second', cells: land.second.cells, into: land.second.into }] : [])], buildings: [],
       pieces: (land.bridges ?? []).map((cell) => ({ def: 'bridge', cell, fixed: true as const })),
     },
     pieceBox: [], amulets: [], comboLevels: {}, offers: null, picksLeft: 0, offerRefreshes: 0, shop: null, roads: null, rewards: [],
@@ -36,7 +36,7 @@ export function newRun(setup: NewRun): { state: RunState; events: readonly GameE
   const special = gifts.flatMap((g) => g.dice ?? [])
   const dice = Array.from({ length: count }, (_, i) => makeDie(s, special[count - 1 - i] ?? 'bone'))
   s.dice = dice.map((d) => ({
-    ...d, faces: d.faces.map((f) => ({ ...f, engraved: gifts.reduce((n, g) => n + (g.engrave?.pips === f.pips ? g.engrave.add : 0), 0) })),
+    ...d, faces: d.faces.map((f) => ({ ...f, engraved: gifts.reduce((n, g) => n + (g.engraveAll ?? 0) + (g.engrave?.pips === f.pips ? g.engrave.add : 0), 0) })),
   }))
   s.pieceBox = gifts.flatMap((g) => g.pieces ?? [])
   for (const g of gifts) s.stones += g.stones ?? 0

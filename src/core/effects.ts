@@ -2,10 +2,14 @@
 import type { Graph } from './board.ts'
 import type { CAction, CAmount, CCondition, CEffect, Compiled } from './defs.ts'
 import type {
-  Board, BuildingTag, Cell, ComboId, Die, DieKindId, Face, GameEvent, LaunchEvent, Pips, Rules, Source, Trigger,
+  Board, BuildingTag, Cell, ComboId, Die, DieKindId, Face, GameEvent, LaunchEvent, Paint, Pips, Rules, Source, Trigger,
 } from './types.ts'
 
-export const PENDING = 0, MOVING = 1, ARRIVED = 2, STALLED = 3, BROKEN = 4
+export const PENDING = 0, MOVING = 1, ARRIVED = 2, STALLED = 3, BROKEN = 4, LEFT = 5
+
+/** Краски лежат битами: общую ищем одним «и». */
+export const PAINTS: readonly Paint[] = ['red', 'blue', 'yellow']
+export const paintsOf = (bits: number): Paint[] => PAINTS.filter((_, i) => bits & (1 << i))
 
 export interface Runner {
   id: number
@@ -43,11 +47,16 @@ export interface Runner {
   kept: number | null
   departPips: Pips | null
   jumped: boolean
+  paints: number
+  /** Стал другим видом до конца запуска: разбившись, вернётся в лоток. */
+  borrowed: boolean
+  buried: boolean
   /** Сколько двойников он уже родил в этом такте. */
   twinsNow: number
   twinsAt: number
   // правила вида кубика
   immune: boolean
+  firm: boolean
   gain: number
   weight: number
 }
@@ -68,6 +77,7 @@ export interface BuildingOwner extends Owner {
   id: number
   cell: number
   tags: readonly BuildingTag[]
+  gentle: boolean
   closed: boolean
   boost: number
   /** Дома, которые повторяют его срабатывания. */
@@ -81,6 +91,8 @@ export interface BuildingOwner extends Owner {
   lastPips: number
   otherId: number
   otherPips: number
+  lastPaints: number
+  otherPaints: number
   seen: number
   doubled: number
   acts: number
@@ -96,6 +108,10 @@ export interface Ctx {
   turning: boolean
   first: boolean
   prev: number
+  /** Краски предыдущего кубика. */
+  prevPaints: number
+  /** Для `grave`: кубик, который пропадёт насовсем, если его не вернут. */
+  lost: number
   tags: readonly BuildingTag[] | null
   combo: ComboId | null
   /** Какие эффекты с «каждым n-м» сработали в этом проезде: их повторит повтор. */
@@ -122,6 +138,10 @@ export interface World {
   globals: Owner[]
   perLaunch: Uint16Array
   twins: number
+  broken: number
+  graves: number
+  /** Виды кубиков этого запуска вместе с поправками. */
+  kinds: Map<DieKindId, { effects: Compiled; owner: Owner; immune: boolean; firm: boolean; gain: number; weight: number; range: number }>
   total: number
   coins: number
   stones: number
@@ -141,7 +161,7 @@ export const cellAt = (w: World, i: number): Cell => w.graph.land.cells[i]!
 
 export function context(r: Runner | null, more?: Partial<Ctx>): Ctx {
   return {
-    r, cell: r && r.node >= 0 ? r.node : -1, visit: 0, seen: 0, turning: false, first: false, prev: 0, tags: null, combo: null,
+    r, cell: r && r.node >= 0 ? r.node : -1, visit: 0, seen: 0, turning: false, first: false, prev: 0, prevPaints: 0, lost: -1, tags: null, combo: null,
     fired: 0, again: false, act: null, ...more,
   }
 }
@@ -161,6 +181,9 @@ function count(w: World, o: Owner, ctx: Ctx, what: string): number {
     case 'buildings': return w.buildings.length
     case 'streetCells': return w.graph.size
     case 'twins': return w.twins
+    case 'broken': return w.broken
+    case 'graves': return w.graves
+    case 'paints': return r ? paintsOf(r.paints).length : 0
     case 'arrived': return arrived(w)
     case 'arrivedKinds': return new Set(w.runners.filter((x) => x.state === ARRIVED).map((x) => x.kind)).size
     case 'coins': return w.coins
@@ -183,7 +206,12 @@ function test(w: World, o: Owner, c: CCondition | null, ctx: Ctx): boolean {
   const r = ctx.r
   if (c.pips && !(r && c.pips.includes(r.pips))) return false
   if (c.twin !== null && !(r && (r.of !== null) === c.twin)) return false
-  if (r ? r.points < c.minPoints : c.minPoints > -Infinity) return false
+  if (c.kind && r?.kind !== c.kind) return false
+  if (c.painted !== null && !(r && (r.paints !== 0) === c.painted)) return false
+  if (c.lacks && !(r && !(r.paints & (1 << PAINTS.indexOf(c.lacks))))) return false
+  if (c.buried && !r?.buried) return false
+  if (c.alone && !(o.b >= 0 && !w.buildings[o.b]!.near.length)) return false
+  if (r ? r.points < c.minPoints || r.points > c.maxPoints : c.minPoints > -Infinity || c.maxPoints < Infinity) return false
   if (c.order) {
     if (!r || r.of !== null) return false
     if (c.order === 'last' ? r.queue !== w.originals.length - 1 : o.b >= 0 ? !ctx.first : r.queue !== 0) return false
@@ -191,7 +219,7 @@ function test(w: World, o: Owner, c: CCondition | null, ctx: Ctx): boolean {
   if (c.prev) {
     const p = ctx.prev
     if (!r || !p) return false
-    if (c.prev === 'same' ? r.pips !== p : c.prev === 'lower' ? r.pips >= p : c.prev === 'next' ? r.pips !== p + 1 : r.pips + p !== 7) return false
+    if (c.prev === 'paint') { if (!(r.paints & ctx.prevPaints)) return false } else if (c.prev === 'same' ? r.pips !== p : c.prev === 'lower' ? r.pips >= p : c.prev === 'next' ? r.pips !== p + 1 : r.pips + p !== 7) return false
   }
   if (c.newFace && !(r && (ctx.seen & (1 << r.pips)) === 0)) return false
   if (c.visit && ctx.visit !== c.visit) return false
@@ -199,6 +227,7 @@ function test(w: World, o: Owner, c: CCondition | null, ctx: Ctx): boolean {
   if (c.terrain && !(o.b >= 0 && w.buildings[o.b]!.terrain.has(c.terrain))) return false
   if (c.tag && !ctx.tags?.includes(c.tag)) return false
   if (c.minActs && !(r && r.acts >= c.minActs)) return false
+  if (c.maxActs < Infinity && !(r && r.acts <= c.maxActs)) return false
   if (c.combo && !(ctx.combo && c.combo.includes(ctx.combo))) return false
   if (c.maxArrived < Infinity && arrived(w) > c.maxArrived) return false
   if (w.graph.size > c.maxStreet) return false
@@ -240,16 +269,25 @@ function possible(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx): boolean
       const add = amount(w, o, ctx, a.amount)
       return add > 0 || (add < 0 && (e.to === 'street' || r!.points > 0))
     }
-    case 'face': return r !== null && newPips(w, a, ctx) !== 0
+    case 'face': return r !== null && !r.firm && newPips(w, a, ctx) !== 0
     case 'range': return r !== null && ((a.amount as number) > 0 || (a.amount !== 0 && r.range > 0))
-    case 'twin': return r !== null && (!twin || a.evenTwins || w.rules.twinsCanTwin > 0)
+    case 'twin': return r !== null && r.node >= 0 && (!twin || a.evenTwins || w.rules.twinsCanTwin > 0)
+    case 'paint': return r !== null && (r.paints | bitsOf(a, ctx)) !== r.paints
+    case 'kind': return r !== null && r.kind !== a.kind && w.kinds.has(a.kind!)
+    case 'leave': return r !== null && r.state === MOVING
+    case 'revive': return ctx.lost >= 0 && w.lost.some((x) => x.die === ctx.lost)
     case 'repeat': return r !== null && r.last !== null && canAct(w, r.last.b, { ...r.last.ctx, again: true })
     case 'back': {
       if (!r || r.trail.length < 2) return false
       return r.range >= w.graph.dist[backTo(r, a)]!
     }
     case 'wild': return r !== null && !r.wild
-    case 'engrave': return !twin && r !== null && (a.amount !== 0 || (a.pips !== null && w.dice.get(r.die!.id)!.faces[r.face]!.pips !== a.pips))
+    case 'engrave': {
+      if (twin || !r) return false
+      const to = a.pips === 'prev' ? ctx.prev : a.pips
+      if (a.pips === 'prev' && !to) return false
+      return a.amount !== 0 || (!!to && w.dice.get(r.die!.id)!.faces[r.face]!.pips !== to)
+    }
     case 'keep': return !twin && r !== null && !r.hadKept && r.kept === null
     case 'burn': return r !== null && !r.burns
     case 'break': return r !== null && r.state !== BROKEN
@@ -262,6 +300,7 @@ function possible(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx): boolean
     default: return false
   }
 }
+const bitsOf = (a: CAction, ctx: Ctx) => (a.color === 'all' ? 7 : a.color === 'prev' ? ctx.prevPaints : 1 << PAINTS.indexOf(a.color as Paint))
 const backTo = (r: Runner, a: CAction) => r.trail[Math.max(0, r.trail.length - 1 - (a.amount as number))]!
 
 // ───────── Срабатывание ─────────
@@ -306,11 +345,14 @@ export function fire(w: World, o: Owner, e: CEffect, ctx: Ctx): boolean {
   return true
 }
 
+/** Кубика на улице больше нет. */
+export const gone = (r: Runner) => r.state === BROKEN || r.state === LEFT
+
 export function fireAll(w: World, o: Owner, on: Trigger, ctx: Ctx): boolean {
   const list = o.effects.on[on]
   let any = false
   if (list) for (const e of list) {
-    if (ctx.r && ctx.r.state === BROKEN) break
+    if (ctx.r && gone(ctx.r) && on !== 'broken' && on !== 'grave') break
     if (fire(w, o, e, ctx)) any = true
   }
   return any
@@ -352,7 +394,31 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
       r.range = to
       return
     }
-    case 'twin': return twin(w, r, a.flip, source)
+    case 'twin': { for (let i = 0; i < (a.amount as number); i++) twin(w, r, a.flip, source); return }
+    case 'paint': {
+      r.paints |= bitsOf(a, ctx)
+      if (w.events) emit(w, { t, e: 'paint', runner: r.id, paints: paintsOf(r.paints), source })
+      return
+    }
+    case 'kind': {
+      const k = w.kinds.get(a.kind!)!
+      Object.assign(r, { kind: a.kind!, effects: k.effects, owner: { ...k.owner, source: r.owner.source }, immune: k.immune, firm: k.firm, gain: k.gain, weight: k.weight, borrowed: true, acts: 0 })
+      emit(w, { t, e: 'kind', runner: r.id, to: a.kind!, source })
+      return
+    }
+    case 'leave': {
+      const given = Math.floor(r.points * a.mul)
+      r.state = LEFT
+      emit(w, { t, e: 'leave', runner: r.id, cell: cellAt(w, w.graph.cell[r.node]!), given, source })
+      if (given) { w.sum += given; emit(w, { t, e: 'treasury', sum: w.sum, mult: w.mult, source }) }
+      if (r.die) grave(w, r, false)
+      return
+    }
+    case 'revive': {
+      w.lost = w.lost.filter((x) => x.die !== ctx.lost)
+      emit(w, { t, e: 'revive', die: ctx.lost, source })
+      return
+    }
     case 'repeat': {
       const { b, ctx: was } = r.last!
       buildingActs(w, b, { ...was, again: true }, 'pass', 'repeat')
@@ -369,11 +435,11 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
     }
     case 'wild': r.wild = true; emit(w, { t, e: 'wild', runner: r.id, source }); return
     case 'engrave': {
-      const die = w.dice.get(r.die!.id)!, was = die.faces[r.face]!
-      const face: Face = { ...was, engraved: was.engraved + (a.amount as number), pips: a.pips ?? was.pips }
+      const die = w.dice.get(r.die!.id)!, was = die.faces[r.face]!, to = a.pips === 'prev' ? (ctx.prev as Pips) : a.pips
+      const face: Face = { ...was, engraved: was.engraved + (a.amount as number), pips: to ?? was.pips }
       w.dice.set(die.id, { ...die, faces: die.faces.map((f, i) => (i === r.face ? face : f)) })
       emit(w, { t, e: 'engrave', runner: r.id, die: die.id, face: r.face, engraved: face.engraved, pips: face.pips, source })
-      if (a.pips) setPips(w, r, a.pips, source)
+      if (to) setPips(w, r, to, source)
       return
     }
     // Точки грани и её гравировка прибавятся на следующем выезде сами, поэтому сохраняются очки сверх точек.
@@ -382,7 +448,10 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
     case 'break': {
       r.state = BROKEN
       emit(w, { t, e: 'break', runner: r.id, die: r.die?.id ?? null, source })
-      if (r.die) lose(w, r.die.id, 'break')
+      w.broken++
+      everyone(w, 'broken', r)
+      if (r.die && r.borrowed) grave(w, r, false)
+      else if (r.die) lose(w, r, 'break')
       return
     }
     case 'charge': case 'discharge':
@@ -406,11 +475,30 @@ export function gain(w: World, what: 'coins' | 'stones', add: number, source: So
   w[what] = to
 }
 
-/** Кубик из запаса пропал насовсем. */
-export function lose(w: World, die: number, why: 'burn' | 'break') {
+/** Кубик из запаса пропал насовсем, если его никто не вернёт. */
+export function lose(w: World, r: Runner, why: 'burn' | 'break') {
+  const die = r.die!.id
   w.lost.push({ die, why })
   emit(w, { t: w.t, e: 'dieLost', die, why })
   fireGlobals(w, 'lost', context(null))
+  grave(w, r, true)
+}
+
+/** Могила: кубик из запаса остался на улице, сгорел или разбился. */
+function grave(w: World, r: Runner, lost: boolean) {
+  const id = r.die!.id
+  w.graves++
+  w.dice.set(id, { ...w.dice.get(id)!, buried: true })
+  everyone(w, 'grave', r, lost ? id : -1)
+}
+
+/** Событие слышат все здания города, потом амулеты. Здание отвечает, даже если кубика рядом с ним нет. */
+export function everyone(w: World, on: Trigger, r: Runner, lost = -1) {
+  for (let b = 0; b < w.buildings.length; b++) {
+    const o = w.buildings[b]!
+    if (!o.closed && o.effects.on[on]) buildingActs(w, b, context(r, { lost }), on, 'answer')
+  }
+  if (on !== 'arrive') fireGlobals(w, on, context(r, { lost }))
 }
 
 function twin(w: World, r: Runner, flip: boolean, source: Source) {
@@ -426,7 +514,7 @@ function twin(w: World, r: Runner, flip: boolean, source: Source) {
   r.twinsNow++
   const id = w.runners.length
   const t: Runner = {
-    ...r, id, die: null, of: r.id, pips, points, trail: r.trail.slice(), once: r.once.slice(), visits: r.visits.slice(), born: w.t,
+    ...r, id, die: null, of: r.id, state: MOVING, acts: r.state === BROKEN ? 0 : r.acts, pips, points, trail: r.trail.slice(), once: r.once.slice(), visits: r.visits.slice(), born: w.t,
     freeAt: w.t + 1 + r.twinsNow, hadKept: false, kept: null, jumped: false, twinsNow: 0, twinsAt: -1,
     owner: { ...r.owner, source: { by: 'die', runner: id } },
   }
@@ -442,6 +530,7 @@ function twin(w: World, r: Runner, flip: boolean, source: Source) {
 // ───────── Здания ─────────
 
 const prevOf = (b: BuildingOwner, r: Runner) => (b.lastId >= 0 && b.lastId !== r.id ? b.lastPips : b.otherId >= 0 ? b.otherPips : 0)
+const prevPaintsOf = (b: BuildingOwner, r: Runner) => (b.lastId >= 0 && b.lastId !== r.id ? b.lastPaints : b.otherId >= 0 ? b.otherPaints : 0)
 
 /** Здание действует на кубик. Ответы и повторы добавляет вызвавший. */
 export function buildingActs(w: World, b: number, ctx: Ctx, on: Trigger, again?: 'encore' | 'repeat' | 'answer'): boolean {
@@ -451,7 +540,7 @@ export function buildingActs(w: World, b: number, ctx: Ctx, on: Trigger, again?:
     : null
   const any = fireAll(w, o, on, ctx)
   ctx.act = null
-  if (any) { o.acts++; r.acts++ }
+  if (any) { o.acts++; if (!o.gentle) r.acts++ }
   return any
 }
 
@@ -460,8 +549,9 @@ function answers(w: World, b: number, r: Runner) {
   const o = w.buildings[b]!
   if (r.effects.on.act) fireAll(w, r.owner, 'act', context(r, { tags: o.tags }))
   fireGlobals(w, 'act', context(r, { tags: o.tags }))
+  if (w.rules.noHelp > 0) return
   for (const n of o.near) {
-    if (r.state === BROKEN) return
+    if (gone(r)) return
     const x = w.buildings[n]!
     if (x.closed || !x.effects.on.act) continue
     buildingActs(w, n, context(r, { tags: o.tags, visit: r.visits[n]!, first: x.first === r.id, prev: prevOf(x, r), seen: x.seen }), 'act', 'answer')
@@ -473,11 +563,11 @@ export function pass(w: World, b: number, r: Runner, turning: boolean) {
   const o = w.buildings[b]!
   if (r.effects.on.pass) fireAll(w, r.owner, 'pass', context(r, { tags: o.tags, turning }))
   fireGlobals(w, 'pass', context(r, { tags: o.tags, turning }))
-  if (o.closed || r.immune || r.state === BROKEN) return
+  if (o.closed || r.immune || gone(r)) return
   if (++r.visits[b]! > w.rules.visitLimit) return
   if (o.first < 0 && r.of === null) o.first = r.id
   const entered = r.pips
-  const ctx = context(r, { visit: r.visits[b]!, seen: o.seen, turning, first: o.first === r.id, prev: prevOf(o, r) })
+  const ctx = context(r, { visit: r.visits[b]!, seen: o.seen, turning, first: o.first === r.id, prev: prevOf(o, r), prevPaints: prevPaintsOf(o, r) })
 
   if (buildingActs(w, b, ctx, 'pass')) {
     if (!o.effects.repeats) r.last = { b, ctx }
@@ -486,7 +576,7 @@ export function pass(w: World, b: number, r: Runner, turning: boolean) {
       buildingActs(w, b, { ...ctx, again: true }, 'pass', 'encore')
       answers(w, b, r)
     }
-    const can = () => r.state !== BROKEN && canAct(w, b, { ...ctx, again: true })
+    const can = () => !gone(r) && canAct(w, b, { ...ctx, again: true })
     while (o.doubled < w.rules.firstActTwice && can()) { o.doubled++; again() }
     for (const x of o.encores) if (can()) {
       const n = (x.owner.counters[x.effect] ?? 0) + 1
@@ -502,8 +592,9 @@ export function pass(w: World, b: number, r: Runner, turning: boolean) {
   }
   // Память здания обновляется после всех повторов.
   o.seen |= 1 << entered
-  if (o.lastId !== r.id) { o.otherId = o.lastId; o.otherPips = o.lastPips; o.lastId = r.id }
+  if (o.lastId !== r.id) { o.otherId = o.lastId; o.otherPips = o.lastPips; o.otherPaints = o.lastPaints; o.lastId = r.id }
   o.lastPips = r.pips
+  o.lastPaints = r.paints
 }
 
 /** Кубик застрял: слышат здания рядом с его клеткой. */

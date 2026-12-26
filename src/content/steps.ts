@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 40%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 40 } }],
+    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 50%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 50 } }],
     doubleLastTrial: true,
   },
   {

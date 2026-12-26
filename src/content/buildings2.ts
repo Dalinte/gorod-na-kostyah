@@ -178,7 +178,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'chandelier', name: 'Люстра', guild: 'glass', rarity: 'uncommon',
-    num: { a: [4, 7, 11] },
+    num: { a: [3, 6, 10] },
     effects: [
       { on: 'arrive', if: { kind: 'glass' }, to: 'street', do: { op: 'points', add: 'a' } },
       { on: 'broken', to: 'street', do: { op: 'points', add: 'a' } },

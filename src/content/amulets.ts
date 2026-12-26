@@ -172,12 +172,12 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Шестёрка получает в казне {a} очков.',
   },
   {
-    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 1 },
+    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 1, b: 3 },
     effects: [
-      { on: 'arrive', if: { kind: 'glass' }, do: { op: 'mult', add: 'a' } },
+      { on: 'arrive', if: { kind: 'glass' }, perLaunch: 'b', do: { op: 'mult', add: 'a' } },
       { on: 'broken', do: { op: 'mult', add: 'a' } },
     ],
-    text: 'Когда [[glass|стеклянный]] кубик доезжает или разбивается, увеличивает [[mult|множитель]] на {a}.',
+    text: 'Первые {b} доехавших [[glass|стеклянных]] кубика и каждый разбитый увеличивают [[mult|множитель]] на {a}.',
   },
   {
     id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 2 },

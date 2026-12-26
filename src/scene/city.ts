@@ -3,7 +3,7 @@ import type { Building, Cell, PlacedPiece, RunState } from '../core/types.ts'
 import type { Models } from './models.ts'
 import type { Stage } from './stage.ts'
 import { ease, tween } from './motion.ts'
-import { between, flip, key, lineOf, NORTH, same, SOUTH, STEP, step, tileModel, tilesOf, yawTo, type Dir, type Ground, type Tile } from './path.ts'
+import { between, key, lineOf, NORTH, same, SOUTH, step, tileModel, tilesOf, yawTo, type Dir, type Ground, type Tile } from './path.ts'
 
 export interface House { id: number; def: string; level: number; cell: Cell; group: THREE.Group; body: THREE.Object3D }
 
@@ -11,7 +11,8 @@ export interface House { id: number; def: string; level: number; cell: Cell; gro
 export class City {
   readonly group = new THREE.Group()
   readonly houses = new Map<number, House>()
-  private readonly street = new THREE.Group()
+  /** Мостовая и детали: на время примерки новой улицы призрак прячет её. */
+  readonly street = new THREE.Group()
   private readonly stage: Stage
   private readonly models: Models
   private ground!: Ground
@@ -97,8 +98,8 @@ export class City {
   }
 }
 
-/** Мостовая из готовых кусков. Нужна и городу, и призраку новой улицы под мышью. */
-export function roadObjects(board: Pick<RunState['board'], 'streets' | 'pieces'>, ground: Ground, models: Models): THREE.Object3D[] {
+/** Мостовая из готовых кусков. Нужна и городу, и призраку новой улицы под мышью: `mark` красит кусок по его клетке. */
+export function roadObjects(board: Pick<RunState['board'], 'streets' | 'pieces'>, ground: Ground, models: Models, mark?: (o: THREE.Object3D, cell: Cell) => void): THREE.Object3D[] {
   const { tiles, over } = tilesOf(board), out: THREE.Object3D[] = []
   const bridges = new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
   const put = (name: string, cell: Cell, yaw: number, offset?: Dir, length = 1) => {
@@ -107,6 +108,7 @@ export function roadObjects(board: Pick<RunState['board'], 'streets' | 'pieces'>
     if (offset) { o.position.x += offset[0] * 0.25; o.position.z += offset[1] * 0.25 }
     o.rotation.y = yaw
     o.scale.z = length
+    mark?.(o, cell)
     out.push(o)
   }
   const flat = (tile: Tile) => {
@@ -128,4 +130,3 @@ export function roadObjects(board: Pick<RunState['board'], 'streets' | 'pieces'>
 
 /** На сколько кубик выше мостовой на клетке: горб моста. */
 export const hump = (bridge: boolean) => (bridge ? 0.23 : 0)
-export { flip, STEP }

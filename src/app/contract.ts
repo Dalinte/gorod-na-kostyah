@@ -30,6 +30,8 @@ export interface AppEvents {
   city: CityEvent
   /** Идёт анимация: команды не принимаются, кнопки неактивны. */
   busy: boolean
+  /** Пауза: запуск замирает, пока её не снимут. */
+  paused: boolean
   hand: Hand
   profile: ProfileState
   /** Команда не принята. Текст отказа лежит в REFUSALS. */
@@ -47,6 +49,7 @@ export interface App {
   readonly profile: ProfileState
   readonly hand: Hand
   readonly busy: boolean
+  readonly paused: boolean
   readonly canUndo: boolean
 
   /** Передать команду ядру. false: команда не принята, причина ушла в `refused`. */
@@ -56,6 +59,7 @@ export interface App {
   hold(hand: Hand): void
   hover(what: Hover): void
   pick(building: number): void
+  pause(on: boolean): void
   /** Занять игру на время своей анимации, например броска в лотке. */
   lock(until: Promise<unknown>): void
 
@@ -69,6 +73,8 @@ export interface App {
 
   /** Забег и профиль. */
   startRun(setup: Omit<NewRun, 'unlocked' | 'seed'> & { seed?: string }): void
+  /** Сколько свечей даст забег, если закончить его сейчас. */
+  candles(): number
   /** Закончить забег: отдать свечи и вернуться к карте города. */
   leaveRun(): void
   sendProfile(command: ProfileCommand): void

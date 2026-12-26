@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { CreateScene, Scene } from '../app/contract.ts'
 import type { RunState } from '../core/types.ts'
 import { LANDS } from '../content/index.ts'
-import { onSettings } from '../app/settings.ts'
+import { onSettings, settings } from '../app/settings.ts'
+import { Build } from './build.ts'
 import { City } from './city.ts'
 import { Labels } from './labels.ts'
 import { Models } from './models.ts'
@@ -21,7 +22,10 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
   const world = new World(stage, models), city = new City(stage, models)
   stage.scene.add(city.group)
   const labels = new Labels(stage, overlay), scales = new Scales(labels), ride = new Ride(stage, city, labels)
-  onSettings((s) => { stage.speed = s.speed })
+  const build = new Build(app, stage, models, city, overlay)
+  const pace = () => { stage.speed = app.paused ? 0 : settings.speed }
+  onSettings(pace)
+  app.on('paused', pace)
 
   let shown: RunState | null = null, ready: Promise<void> = Promise.resolve()
 
@@ -41,7 +45,8 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
         const land = run ? LANDS.find((l) => l.id === run.land)! : null
         if (world.ground?.land.id !== land?.id) city.clear()
         await world.show(land)
-        if (!run || !world.ground) { city.clear(); scales.at = null; return }
+        build.enter(world.ground)
+        if (!run || !world.ground) { city.clear(); scales.at = null; scales.hide(); return }
         const [x, y] = land!.treasuries[0]!
         scales.at = world.ground.at([x + 1, y], 1.5)
         city.sync(run, world.ground, false)

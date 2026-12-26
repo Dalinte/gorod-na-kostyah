@@ -12,3 +12,7 @@
 .scales-row b{display:inline-block;min-width:1ch}.scales-row i{font-style:normal;font-size:1.9rem;color:#e8c98a}
 .scales-mult{color:#ff7a57}
 .scales-total{font-size:3.6rem;line-height:1.1;font-weight:800;min-height:4rem;color:#ffe9b0;-webkit-text-stroke:.5rem #2a1a10;paint-order:stroke fill}
+/* Примерка у мыши: сколько проездов, что станет с очками, сколько уйдёт булыжников. */
+.plan{display:grid;gap:.1rem;margin:1.6rem 0 0 1.8rem;padding:.6rem 1rem;border-radius:.6rem;background:#f0ddb4;color:#2a1a10;font-size:max(14px,1.2rem);line-height:1.25;box-shadow:0 .3rem 1.1rem #0009;opacity:0;transition:opacity .1s}
+.plan.on{opacity:1}.plan[data-ok=false]{background:#5b1f18;color:#ffe3d6}
+.plan>:first-child{font-weight:800}.plan .up b{color:#2c6b2f}.plan .down{color:#a5301b;font-weight:700}

@@ -16,6 +16,7 @@ export class Game implements App {
   profile: ProfileState
   hand: Hand = { kind: 'empty' }
   busy = false
+  paused = false
   private scene: Scene | null = null
   private readonly core: CoreApi
   private readonly keep: boolean
@@ -87,6 +88,12 @@ export class Game implements App {
   hover(what: AppEvents['hover']) { this.emit('hover', what) }
   pick(building: number) { this.emit('pick', { building }) }
 
+  pause(on: boolean) {
+    if (this.paused === on) return
+    this.paused = on
+    this.emit('paused', on)
+  }
+
   lock(until: Promise<unknown>) {
     if (this.locks++ === 0) { this.busy = true; this.emit('busy', true) }
     void until.finally(() => { if (--this.locks === 0) { this.busy = false; this.emit('busy', false) } })
@@ -112,6 +119,8 @@ export class Game implements App {
     this.scene!.show(state)
     this.emit('state', { run: state, events })
   }
+
+  candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run }).candles : 0 }
 
   leaveRun() {
     if (!this.run) return

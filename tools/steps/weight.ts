@@ -29,7 +29,9 @@ export default async (page: Page) => {
     const a = await busy(); await run('frames = 0'); await page.waitForTimeout(seconds * 1000)
     console.log(`${what}: ${((await run<number>('frames')) / seconds).toFixed(1)} кадра в секунду, страница занята ${(((await busy()) - a) / seconds * 100).toFixed(1)}% времени`)
   }
-  await watch('заставка', 3)
+  await watch('заставка, картинки готовятся', 3)
+  await page.waitForTimeout(6000)
+  await watch('заставка, всё готово', 2)
   await run('game.startRun({ land: "harbor", step: 0, guilds: ["painter", "glass"], tutorial: false, seed: "вес" })')
   await page.getByRole('button', { name: 'Продолжить забег' }).click().catch(() => {})
   await page.waitForTimeout(1500)

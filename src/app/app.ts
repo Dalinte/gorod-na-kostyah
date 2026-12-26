@@ -99,6 +99,7 @@ export class Game implements App {
   }
   preview(command: Command) { return this.core.previewBuild(this.run!, command) }
   bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)
+  sideStreet: App['sideStreet'] = (from, into) => (this.run ? this.core.sideStreet(this.run, from, into) : null)
   rules() { return this.core.rulesOf(this.run!) }
   price: App['price'] = (what) => this.core.priceOf(this.run!, what)
 

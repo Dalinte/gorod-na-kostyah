@@ -536,6 +536,8 @@ export interface Board {
 export interface Amulet {
   id: AmuletId
   charge: number
+  /** Счётчики `nth` по номеру эффекта. Есть только у амулетов, которые считают. */
+  counters?: readonly number[]
 }
 
 export type Phase =
@@ -855,6 +857,8 @@ export interface BuildPreview {
   stalled: number
   before: number
   after: number
+  /** Город после команды: по нему сцена рисует призрак новой улицы и здания. Нет поля: команда невозможна. */
+  board?: Board
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -868,6 +872,11 @@ export interface CoreApi {
   previewBuild(state: RunState, command: Command): BuildPreview
   /** Потянуть улицу: клетка `grab` едет к клетке `to`. Возвращает новую линию или null. */
   bendStreet(state: RunState, street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
+  /**
+   * Подобрать боковую улицу от клетки указателя `from` до клетки улицы `into` через свободные клетки.
+   * Самая короткая, без концов; пустая, если клетки соседние. null: дороги нет.
+   */
+  sideStreet(state: RunState, from: Cell, into: Cell): readonly Cell[] | null
   /** Все правила забега с прибавками амулетов, испытаний, зданий и ступени. */
   rulesOf(state: RunState): Rules
   /** Во что сейчас обходится любая покупка. */

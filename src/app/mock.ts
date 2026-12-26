@@ -106,6 +106,7 @@ export const mockCore: CoreApi = {
   forecast: (state) => ride(state).forecast,
   previewBuild: () => ({ ok: true, touches: [], streetCells: 13, stonesLeft: 3, stalled: 0, before: 1200, after: 1640 }),
   bendStreet: () => null,
+  sideStreet: () => null,
   rulesOf: (state) => ({ ...BASE_RULES, range: BASE_RULES.range + (state.extraRules.range ?? 0) }),
   priceOf: (_, what) => (typeof what === 'string' ? 1 : 'item' in what ? 4 : 5),
   applyProfile: (profile) => ({ profile, candles: 0 }),

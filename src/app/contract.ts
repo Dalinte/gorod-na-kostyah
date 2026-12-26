@@ -63,6 +63,7 @@ export interface App {
   forecast(): LaunchForecast | null
   preview(command: Command): BuildPreview
   bend(street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
+  sideStreet(from: Cell, into: Cell): readonly Cell[] | null
   rules(): Rules
   price(what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number
 

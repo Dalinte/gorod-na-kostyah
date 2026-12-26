@@ -83,13 +83,13 @@ class Model:
             with self.move((math.cos(math.radians(a - 90)) * radius, math.sin(math.radians(a - 90)) * radius, 0), rot=a): yield i, a
 
     # --- основа ----------------------------------------------------------------
-    def poly(self, paint, verts, faces, at=(0, 0, 0), rot=0, bevel=0, jitter=.03, smooth=False, tilt=(0, 0)):
-        """Любая форма из вершин и граней. paint: имя цвета, '#hex' или 'metal:имя'."""
+    def poly(self, paint, verts, faces, at=(0, 0, 0), rot=0, bevel=0, jitter=.03, smooth=False, tilt=(0, 0), recalc=True):
+        """Любая форма из вершин и граней. paint: имя цвета, '#hex' или 'metal:имя'. recalc=False для незамкнутых листов."""
         slot, _, c = paint.rpartition(':') if isinstance(paint, str) else ('', '', paint); slot = slot or 'matte'; base = color(c)
         with self.move(at, rot, tilt): M = self.stack[-1].copy()
         tmp = bmesh.new(); vs = [tmp.verts.new(v) for v in verts]
         for f in faces: tmp.faces.new([vs[i] for i in f])
-        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        if recalc: bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
         if bevel:
             sharp = [e for e in tmp.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5]
             bmesh.ops.bevel(tmp, geom=sharp, offset=bevel, segments=1, affect='EDGES', clamp_overlap=True)

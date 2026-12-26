@@ -40,7 +40,7 @@ export function openPause(app: App, screens: Screens, go: { codex: () => void; b
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu' }, h('h2', null, 'Игра ждёт'),
     item('Продолжить', () => screens.close(el), 'plate', true), item('Комбинации', () => { screens.close(el); go.board() }), item('Справочник', go.codex), item('Настройки', () => openSettings(screens)),
     item('На заставку', () => { screens.close(el); go.title() }),
-    item('Сдаться', () => confirm(screens, 'Закончить забег?', `Город разберут. Ты получишь ${candlesFor(app.candles())} за пройденные раунды.`, 'Сдаться', () => { screens.close(el); app.send({ type: 'giveUp' }) }))))
+    item('Сдаться', () => confirm(screens, 'Закончить забег?', app.candles() ? `Город разберут. Ты получишь ${candlesFor(app.candles())} за пройденные раунды.` : 'Город разберут. Свечей за него пока не положено.', 'Сдаться', () => { screens.close(el); app.send({ type: 'giveUp' }) }))))
   const was = app.paused
   screens.show(el, { onClose: () => app.pause(was) })
   app.pause(true)

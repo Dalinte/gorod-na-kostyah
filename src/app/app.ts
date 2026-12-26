@@ -111,6 +111,8 @@ export class Game implements App {
     if (this.guess?.of !== this.run) this.guess = { of: this.run, value: this.core.forecast(this.run) }
     return this.guess.value
   }
+  tryOrder: App['tryOrder'] = (dice) => { const r = this.core.apply(this.run!, { type: 'order', dice }); return r.ok ? this.core.totalOf(r.state) : 0 }
+  tribute: App['tribute'] = (round, road) => this.core.tributeOf(this.run!, round, road ?? null)
   preview(command: Command) { return this.core.previewBuild(this.run!, command) }
   bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)
   sideStreet: App['sideStreet'] = (from, into) => (this.run ? this.core.sideStreet(this.run, from, into) : null)

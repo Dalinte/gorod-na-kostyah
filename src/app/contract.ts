@@ -7,7 +7,7 @@
  */
 import type {
   BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
-  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor,
+  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
 
@@ -74,6 +74,10 @@ export interface App {
 
   /** Прогнозы. Считает ядро, результат запоминается до смены состояния. */
   forecast(): LaunchForecast | null
+  /** Сколько принёс бы запуск, если кубики поедут в таком порядке. Только в лотке. */
+  tryOrder(dice: readonly number[]): number
+  /** Дань раунда: следующего на выбранной дороге или любого будущего. */
+  tribute(round: number, road?: RoadId): number
   preview(command: Command): BuildPreview
   bend(street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
   sideStreet(from: Cell, into: Cell): readonly Cell[] | null

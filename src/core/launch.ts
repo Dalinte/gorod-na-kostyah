@@ -8,7 +8,7 @@ import {
   type BuildingOwner, type Owner, type Runner, type World,
 } from './effects.ts'
 import { rulesOf } from './rules.ts'
-import type { Amulet, ComboId, Die, LaunchEvent, NumKey, RunState, Source, TrayDie } from './types.ts'
+import type { Amulet, ComboId, Die, LaunchEvent, NumKey, Rules, RunState, Source, TrayDie } from './types.ts'
 
 const NOTHING: Compiled = { all: [], on: {}, repeats: false }
 /** Страховка от будущих таблиц: столько клеток не проедет ни один кубик. */
@@ -264,17 +264,20 @@ function arrive(w: World, r: Runner) {
   r.state = ARRIVED
   if (r.effects.on.arrive) fireAll(w, r.owner, 'arrive', context(r))
   if (r.die?.faces[r.face]!.gold) gain(w, 'coins', 1, { by: 'rule' })
-  if (w.events) emit(w, { t: w.t, e: 'arrive', runner: r.id, pips: r.pips, points: r.points })
+  if (w.events) emit(w, { t: w.t, e: 'arrive', runner: r.id, pips: r.pips, points: r.points, pays: paid(w.rules, r) ? r.points : 0 })
   fireGlobals(w, 'arrive', context(r))
   everyone(w, 'arrive', r)
 }
 
 // ───────── Счёт ─────────
 
+/** Зачтёт ли казна очки кубика: испытание может обесценить грань или двойников. */
+export const paid = (rules: Rules, r: Runner) => r.pips !== rules.worthlessPips && !(r.of !== null && rules.paleTwins > 0)
+
 function finish(w: World, state: RunState): Launched {
   const home = w.runners.filter((r) => r.state === ARRIVED)
   let points = 0, bestDie = 0
-  for (const r of home) if (r.pips !== w.rules.worthlessPips && !(r.of !== null && w.rules.paleTwins > 0)) {
+  for (const r of home) if (paid(w.rules, r)) {
     points += r.points
     bestDie = Math.max(bestDie, r.points)
   }

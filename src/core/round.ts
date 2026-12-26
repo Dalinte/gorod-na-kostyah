@@ -3,7 +3,7 @@ import { TRIALS, TUTORIAL_RUN } from '../content/index.ts'
 import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
-import { rulesNow } from './rules.ts'
+import { rulesNow, rulesOf } from './rules.ts'
 import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
 import type { Reward, RoadId, RunState, TrialId } from './types.ts'
 
@@ -28,6 +28,14 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   }
 }
 
+const tributeFor = (s: Pick<RunState, 'tutorial' | 'land'>, round: number, road: RoadId | null, pct: number) => {
+  const base = (s.tutorial ? TUTORIAL_RUN.tributes : landDef(s.land).tributes)[round - 1]!
+  return Math.round((base * (100 + pct + (road ? roadDef(road).tributePct : 0))) / 1000) * 10
+}
+/** Дань будущего раунда. Испытание прошлого раунда на неё уже не действует. */
+export const tributeOf = (s: RunState, round: number, road: RoadId | null): number =>
+  tributeFor(s, round, road, rulesOf({ ...s, round, trials: trialsOf(s, round) }).tributePct)
+
 export function startRound(s: Draft, ev: Events, round: number, road: RoadId | null) {
   s.round = round
   s.road = road
@@ -36,9 +44,7 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   s.nextTrials = isTrialRound(round) ? [] : trialsOf(s, Math.ceil(round / 3) * 3)
   s.closedBuilding = null
   const rules = rulesNow(s)
-  const base = (s.tutorial ? TUTORIAL_RUN.tributes : landDef(s.land).tributes)[round - 1]!
-  const pct = rules.tributePct + (road ? roadDef(road).tributePct : 0)
-  s.tribute = Math.round((base * (100 + pct)) / 1000) * 10
+  s.tribute = tributeFor(s, round, road, rules.tributePct)
   s.gathered = 0
   s.launch = 1
   s.launchesLeft = rules.launches

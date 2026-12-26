@@ -841,7 +841,8 @@ export type LaunchEvent = { t: number } & (
   | { e: 'kind'; runner: number; to: DieKindId; source: Source }
   /** Кубик остался у здания: жертва или похороны. `given`: сколько очков получила казна. */
   | { e: 'leave'; runner: number; cell: Cell; given: number; source: Source }
-  | { e: 'arrive'; runner: number; pips: Pips; points: number }
+  /** `pays` это сколько из очков казна зачтёт: испытание может обесценить грань или двойников. Здание может доплатить и после приезда. */
+  | { e: 'arrive'; runner: number; pips: Pips; points: number; pays: number }
   /** Казна во время запуска: копятся очки и множитель. */
   | { e: 'treasury'; sum: number; mult: number; source: Source }
   | { e: 'coins'; add: number; to: number; source: Source }
@@ -906,6 +907,8 @@ export interface LaunchForecast {
     paints: readonly Paint[]
     pips: Pips
     points: number
+    /** Сколько из этих очков зачтёт казна: у доехавшего кубика обычно всё, у остальных ноль. */
+    pays: number
     acts: number
   }[]
   combo: ComboId
@@ -952,6 +955,10 @@ export interface CoreApi {
   sideStreet(state: RunState, from: Cell, into: Cell): readonly Cell[] | null
   /** Все правила забега с прибавками амулетов, испытаний, зданий и ступени. */
   rulesOf(state: RunState): Rules
+  /** Итог запуска без журнала: быстрый ответ, чтобы сравнить несколько очередей. */
+  totalOf(state: RunState): number
+  /** Дань раунда, если пойти этой дорогой. Амулеты и ступень учтены. */
+  tributeOf(state: RunState, round: number, road: RoadId | null): number
   /** Во что сейчас обходится любая покупка. */
   priceOf(state: RunState, what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number
   applyProfile(profile: ProfileState, command: ProfileCommand): { profile: ProfileState; candles: number }

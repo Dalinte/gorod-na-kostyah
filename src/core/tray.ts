@@ -2,7 +2,7 @@
 import { RUN, TUTORIAL_RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
-import { launch, type Launched } from './launch.ts'
+import { launch, paid, type Launched } from './launch.ts'
 import { nextOffers } from './offers.ts'
 import { int } from './rng.ts'
 import { roundsIn, strike } from './round.ts'
@@ -76,11 +76,11 @@ export function outcome(state: RunState): { total: number; stalled: number } {
 }
 
 export function forecast(state: RunState): LaunchForecast {
-  const l = launched(state)
+  const l = launched(state), rules = rulesOf(state)
   return {
     runners: l.runners.map((r) => ({
       runner: r.id, die: r.die?.id ?? null, fate: r.state === ARRIVED ? 'arrived' : r.state === STALLED ? 'stalled' : r.state === LEFT ? 'left' : 'broken',
-      burns: r.burns, paints: paintsOf(r.paints), pips: r.pips, points: r.points, acts: r.acts,
+      burns: r.burns, paints: paintsOf(r.paints), pips: r.pips, points: r.points, pays: r.state === ARRIVED && paid(rules, r) ? r.points : 0, acts: r.acts,
     })),
     combo: l.combo, sum: l.sum, mult: l.mult, total: l.total, enough: state.gathered + l.total >= state.tribute,
     coins: l.coins - state.coins, events: l.events,

@@ -10,10 +10,14 @@ export class ComboBoard {
   readonly el: HTMLElement
   private readonly grid = h('div', { class: 'combo-grid' })
   private readonly rows = new Map<ComboId, HTMLElement>()
+  private key = ''
 
   constructor(cls = '') { this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
 
   update(unlocked: readonly NodeId[], levels: Partial<Record<ComboId, number>>, used: readonly ComboId[] = [], once = false) {
+    const key = JSON.stringify([unlocked, levels, used, once])
+    if (key === this.key) return
+    this.key = key
     const list = openCombos(unlocked)
     this.rows.clear()
     this.grid.replaceChildren(...list.map((c) => {

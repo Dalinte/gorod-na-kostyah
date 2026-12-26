@@ -75,10 +75,14 @@ export class PieceBox {
   readonly el: HTMLElement
   private readonly app: App
   private readonly cells = h('div', { class: 'cells' })
+  private key = ''
 
   constructor(app: App) { this.app = app; this.el = h('section', { class: 'piecebox', 'aria-label': 'Детали улицы' }, this.cells) }
 
   update(run: RunState, hand: Hand) {
+    const key = JSON.stringify([run.pieceBox, run.phase, this.app.busy, hand.kind === 'piece' && hand.piece])
+    if (key === this.key) return
+    this.key = key
     const counts = new Map<PieceId, number>()
     for (const id of run.pieceBox) counts.set(id, (counts.get(id) ?? 0) + 1)
     const usable = run.phase === 'build' && !this.app.busy

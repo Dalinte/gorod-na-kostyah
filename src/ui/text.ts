@@ -22,7 +22,10 @@ function fillMarked(def: Described, level: Level, was?: Level): string {
   return raw.replace(/\{([abc])(?::([^|}]+)\|([^|}]+)\|([^}]+))?\}/g, (_, key: NumKey, one?: string, few?: string, many?: string) => {
     const n = numAt(def.num, key, level), old = was ? numAt(def.num, key, was) : n
     const shown = OPEN + (old === n ? amount(n) : `${amount(old)} → ${amount(n)}`) + SHUT
-    return one ? `${shown} ${plural(n, one, few!, many!)}` : shown
+    if (!one) return shown
+    // Впереди всегда стоит число, поэтому слово пишется с маленькой буквы, даже когда с него начинается описание: «1 раз за запуск».
+    const word = plural(n, one, few!, many!)
+    return `${shown} ${word[0]!.toLowerCase()}${word.slice(1)}`
   })
 }
 

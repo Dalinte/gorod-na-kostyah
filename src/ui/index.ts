@@ -181,7 +181,8 @@ export const mountUi: MountUi = (app, root, scene) => {
       if (swap !== null) app.send({ ...command, swap })
       return
     }
-    sayNo(REFUSALS[refusal])
+    // Пока вещь в руке, причину отказа уже показывает примерка у мыши: вторую такую же фразу не пишем.
+    if (app.hand.kind === 'empty') sayNo(REFUSALS[refusal])
   })
   app.on('paused', (on) => frozen.classList.toggle('on', on && !screens.open))
   tray.onChoice = paintBar

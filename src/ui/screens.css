@@ -207,3 +207,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
 .page .kind{color:var(--ink-2)}.page-right p{font-size:max(16px,1.4rem)}.codex-level{width:100%;display:grid;grid-template-columns:8rem 1fr;gap:.8rem;text-align:left;padding:.35rem 0;border-top:.12rem dotted #8a643d88}.codex-level b{color:#6b2a16}
 .codex-tip{margin-top:auto;padding-top:.7rem;color:#4a2c16}.codex-faces{display:flex;gap:.4rem;justify-content:center}.codex-faces .pip{width:2.4rem;height:2.4rem}.codex-empty{margin:auto}
 .codex-close{margin-top:.5rem}
+
+/* Нажатие: вещь на миг проседает под пальцем */
+.pick-die:active,.pick-face:active,.pick-work:active:not(:disabled),.codex-item:active,.crest-pick:active:not([aria-disabled=true]),.switch:active{transform:scale(.96)}
+.pick-house:active:not(:disabled) .fig,.ware:active:not(:disabled) .fig{transform:scale(.97)}.codex-tab:active{transform:translateY(0)}

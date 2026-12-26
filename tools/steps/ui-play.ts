@@ -33,8 +33,12 @@ export default async (p: Page) => {
       if (best.at) {
         const spot = await p.evaluate((cell) => (window as unknown as { scene: { place(w: object): { x: number; y: number; w?: number; h?: number } | null } }).scene.place({ cell }), best.at)
         if (!spot) { log('НЕТ МЕСТА НА ЭКРАНЕ', best); break }
-        const x = spot.x + (spot.w ?? 0) / 2, y = spot.y + (spot.h ?? 0) / 2
-        await p.mouse.move(x - 30, y - 20); await p.mouse.move(x, y, { steps: 3 }); await p.waitForTimeout(250); await once('placing'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(350); await once('placed')
+        // Прямоугольник клетки включает высоту дома, земля лежит у его нижнего края.
+        const x = spot.x + (spot.w ?? 0) / 2, y = spot.y + (spot.h ?? 0) - 3
+        await p.mouse.move(x - 30, y - 20); await p.mouse.move(x, y, { steps: 3 }); await p.waitForTimeout(250); await once('placing'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(350)
+        // Сторону обхода улицы выбирает мышь: с занятой стороны не вышло, пробуем остальные края клетки.
+        for (const [dx, dy] of [[0, -22], [30, -10], [-30, -10]]) { if ((await game(p, (g) => g.hand.kind)) === 'empty') break; await p.mouse.move(x + dx!, y + dy!, { steps: 2 }); await p.waitForTimeout(120); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250) }
+        await once('placed')
         if ((await game(p, (g) => g.hand.kind)) !== 'empty') { log('ЗДАНИЕ ОСТАЛОСЬ В РУКЕ', best); await p.keyboard.press('Escape') }
       } else { await p.waitForTimeout(250); if (await p.locator('.tray.asking').count()) { await once('asking'); await p.locator('.seat').first().click() } }
       continue

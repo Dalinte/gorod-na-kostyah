@@ -29,7 +29,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
   { id: 'score', run: 1, when: 'scored', at: 'scales', text: 'Казна складывает очки кубиков и умножает сумму на комбинацию.', until: 'closed' },
   { id: 'tribute', run: 1, when: 'scored', at: 'rounds', brings: ['rounds'], text: 'За три запуска собери дань. Счёты показывают, сколько осталось.', until: 'closed' },
   { id: 'build', run: 1, scripted: true, when: 'offered', at: 'offers', brings: ['offers', 'stones'], text: 'Возьми Кузницу и поставь прямо на улицу. Улица обойдёт её сама.', until: 'taken' },
-  { id: 'touch', run: 1, scripted: true, when: 'taken', at: 'street', text: 'Теперь каждый кубик проедет мимо Кузницы три раза и три раза получит очки.', until: 'rolled' },
+  { id: 'touch', run: 1, scripted: true, when: 'taken', at: 'street', text: 'Улица касается Кузницы тремя клетками, поэтому каждый кубик получит её очки три раза.', until: 'rolled' },
   { id: 'why', run: 1, when: 'worked', at: 'scales', text: 'Наведи курсор на табличку казны, чтобы увидеть, откуда взялись очки.', until: 'closed' },
   { id: 'bend', run: 1, when: 'takenAgain', at: 'street', brings: ['range'], text: 'Потяни улицу мышью, чтобы изогнуть её. Новая клетка берёт булыжник из запаса, снятая возвращает.', until: 'bent' },
   { id: 'orderTwin', run: 1, when: 'rolled', has: 'mirrorshop', at: 'tray', text: 'Первый кубик получит двойника. Перетащи вперёд тот, который хочешь удвоить.', until: 'ordered' },

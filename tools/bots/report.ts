@@ -138,6 +138,12 @@ export function pairs(all: readonly Outcome[]) {
   }
 }
 
+/** Амулеты, которые нужны одной гильдии: без неё от них отказываются по делу, поэтому у них своя доля. */
+const TIED: Record<string, string> = {
+  handMirror: 'mirror', mirrorKey: 'mirror', crookedCrown: 'mirror', jesterCap: 'cheat', brush: 'painter', ribbon: 'painter', censer: 'monk', glassEye: 'glass',
+  shovel: 'grave', skull: 'grave', raven: 'grave',
+}
+
 /** Что берут из предложенного и как часто с этим выигрывают. */
 export function items(all: readonly Outcome[], kinds = 'badpsrc', only = 0) {
   const seen = new Map<string, number>(), took = new Map<string, number>()
@@ -151,7 +157,10 @@ export function items(all: readonly Outcome[], kinds = 'badpsrc', only = 0) {
     const list = [...seen].filter(([k, n]) => k[0] === kind && n >= 5).map(([k, n]) => {
       const have = all.filter((x) => own(x, k)), share = (took.get(k) ?? 0) / n
       const gains = have.flatMap((x) => (kind === 'b' ? x.buildings : kind === 'a' ? x.amulets : kind === 'd' ? x.dice : []).filter((b) => `${kind}:${b.def}` === k).map((b) => b.gain))
-      return { k, n, share, row: [NAMES.get(k) ?? k, `\`${k.slice(2)}\``, guildOf(k), n, pct(share), have.length, have.length ? `${pct(have.filter((x) => x.win).length / have.length)}` : '', 'bad'.includes(kind) && gains.length ? pct(1 - Math.exp(-mean(gains))) : ''] }
+      const tied = kind === 'a' ? TIED[k.slice(2)] : undefined, own1 = all.filter((x) => tied && x.order.guilds.includes(tied as never))
+      const at = (f: 'seen' | 'took') => own1.reduce((s, x) => s + (x[f][k] ?? 0), 0)
+      const home = tied ? `${GUILDS.find((g) => g.id === tied)!.name.toLowerCase()}, ${pct(at('took') / Math.max(1, at('seen')))}` : guildOf(k)
+      return { k, n, share, row: [NAMES.get(k) ?? k, `\`${k.slice(2)}\``, home, n, pct(share), have.length, have.length ? `${pct(have.filter((x) => x.win).length / have.length)}` : '', 'bad'.includes(kind) && gains.length ? pct(1 - Math.exp(-mean(gains))) : ''] }
     }).sort((a, b) => b.share - a.share)
     if (!list.length) continue
     const title = { b: 'Здания', a: 'Амулеты', d: 'Кубики', p: 'Детали', s: 'Мастера', r: 'Дороги', c: 'Указы' }[kind]

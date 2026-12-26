@@ -331,7 +331,7 @@ export class Brain implements Bot {
 
   /** Вести улицу мимо зданий, пока это помогает. Если кто-то застревает, улица укорачивается. */
   private improve() {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 9; i++) {
       const { s } = this.g, { w, next, slack, stalled } = this.survey(s)
       if (i > 0 && stalled === 0) break
       const cuts = stalled > 0 ? [...bends(s, cellValues(s, w), 1).filter((b) => b.more < 0).slice(0, this.k.bends).map((b) => b.command), ...shorter(s, this.r, 30).slice(0, 3)] : []
@@ -343,8 +343,20 @@ export class Brain implements Bot {
         const u = this.quick(next, 3)
         if (u > top) { top = u; best = c }
       }
+      // Застряли почти все, и одного сокращения мало: режем дальше, хотя очков пока не прибавилось.
+      if (!best && stalled * 2 > s.dice.length) best = shorter(s, this.r, 60)[0] ?? cuts[0] ?? null
+      if (!best && stalled * 2 > s.dice.length && this.breach(s, w)) continue
       if (!best || !this.g.do(best)) break
     }
+  }
+
+  /** Улица зажата зданиями со всех сторон: снести самое слабое из тех, что мешают срезать путь. */
+  private breach(s: RunState, w: readonly number[]): boolean {
+    for (const { b } of s.board.buildings.map((b, i) => ({ b, w: w[i]! })).sort((x, y) => x.w - y.w)) {
+      const open = Game.try(s, { type: 'razeBuilding', building: b.id }), c = typeof open === 'string' ? undefined : shorter(open, this.r, 60)[0]
+      if (c && this.g.do({ type: 'razeBuilding', building: b.id })) return this.g.do(c)
+    }
+    return false
   }
 
   /** Переложить кольцо: город вырос, и лучшее место для него могло смениться. */

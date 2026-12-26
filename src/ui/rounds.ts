@@ -19,19 +19,20 @@ export class Rounds {
     tip(this.shots, () => ({ title: 'Запуски', text: 'Собери дань раньше, и за каждый неистраченный запуск получишь монеты.' }))
   }
 
-  update(run: RunState) {
+  /** `trials`: игрок уже знает об испытаниях, их печати видны на прутке. */
+  update(run: RunState, trials: boolean) {
     const all = land(run.land).tributes.length, launches = Math.max(this.app.rules().launches, run.launchesLeft)
     this.title.textContent = `Раунд ${run.round} из ${all}`
     this.shots.replaceChildren(
       h('span', null, run.launchesLeft ? `${plural(run.launchesLeft, 'Остался', 'Осталось', 'Осталось')} ${run.launchesLeft} ${plural(run.launchesLeft, 'запуск', 'запуска', 'запусков')}` : 'Запуски кончились'),
       ...Array.from({ length: launches }, (_, i) => icon('gate', i < run.launchesLeft ? 'on' : 'off')))
-    const key = [run.round, all, run.trials, run.nextTrials].join()
+    const key = [run.round, all, run.trials, run.nextTrials, trials].join()
     if (key === this.key) return
     this.key = key
     const next = Math.ceil(run.round / 3) * 3
     this.path.replaceChildren(...Array.from({ length: all }, (_, i) => {
       const n = i + 1, state = n < run.round ? 'done' : n === run.round ? 'now' : 'later'
-      if (n % 3) return h('i', { class: `peg ${state}` }, prop(n < run.round ? 'bead' : 'darkBead'))
+      if (n % 3 || !trials) return h('i', { class: `peg ${state}` }, prop(n < run.round ? 'bead' : 'darkBead'))
       const known = n === run.round ? run.trials[0] : n === next ? run.nextTrials[0] : undefined
       const el = h('i', { class: `peg trial-peg ${state}` }, known ? seal(known) : prop('scroll'))
       tip(el, () => (known ? { title: trial(known).name, text: trial(known).text, foot: n === run.round ? 'Действует сейчас' : `Ждёт в ${n}-м раунде` } : { title: 'Испытание', text: state === 'done' ? 'Это испытание пройдено.' : 'Каждый третий раунд приносит особое правило. Печать откроется за два раунда.' }))

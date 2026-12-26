@@ -4,7 +4,8 @@ import { RUN } from '../content/index.ts'
 import { h } from './dom.ts'
 import { RARITY, building, guild } from './look.ts'
 import { closePop, showPop } from './pop.ts'
-import { coinsFor, describe, fill, numAt } from './text.ts'
+import { numAt } from './num.ts'
+import { coinsFor, describe, fill } from './text.ts'
 import { hideTip, showTip, type Place } from './tip.ts'
 
 /** Счётчики «каждый n-й»: сколько проездов уже было. */

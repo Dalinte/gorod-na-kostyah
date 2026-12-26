@@ -1,66 +1,123 @@
 import { PIECES, TUTORIAL } from '../content/index.ts'
-import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
+import type { DeskItem, RunState, TutorialMoment, TutorialStep } from '../core/types.ts'
+import { cardsDone, mastersOf } from '../ui/desk.ts'
 import { Guide } from '../ui/guide.ts'
 import type { App, Ui } from './contract.ts'
-import { onSettings } from './settings.ts'
+import { onSettings, settings } from './settings.ts'
+
+/** Столько миллисекунд подсказка должна пробыть на экране, чтобы считаться прочитанной. */
+const READ = 1200
+/** Пауза между двумя подсказками. */
+const BREATH = 260
+
+const isSign = (id: string) => !!PIECES.find((p) => p.id === id)?.sign
 
 /**
- * Обучение: слушает игру, называет её моменты и показывает подсказки из src/content/tutorial.ts.
- * Подсказка ждёт, пока её предмет окажется на экране, и уходит, когда игрок сделал нужное или пошёл дальше.
+ * Обучение. Шаг стоит в очереди, пока верно его условие `when`, а условие считается из забега: поэтому шаг нельзя
+ * ни пропустить из-за соседа, ни потерять при перезагрузке. На экране одна подсказка, первая по списку из src/content/tutorial.ts.
  */
-export function mountTutorial(app: App, ui: Ui): Guide {
-  const guide = new Guide([...app.profile.hints], (seen) => {
-    for (const id of seen) if (!app.profile.hints.includes(id)) app.sendProfile({ type: 'hint', id })
+export function mountTutorial(app: App, ui: Ui): void {
+  /** Что случилось в последнем запуске: из состояния этого не узнать. Живёт до следующего броска. */
+  const lately = new Set<TutorialMoment>()
+  const known = (id: string) => app.profile.hints.includes(id)
+  const learn = (id: string) => { if (!known(id)) app.sendProfile({ type: 'hint', id }) }
+
+  /** Верно ли условие шага прямо сейчас. */
+  const holds = (s: TutorialStep, run: RunState | null): boolean => {
+    if (s.when === 'runEnded') return !run && app.profile.runs > 0 && app.profile.candles > 0
+    if (!run) return false
+    const build = run.phase === 'build', tray = run.phase === 'tray', launches = run.stats.launches
+    // Вне обучения счёт карт другой, там хватает числа домов.
+    const cards = run.tutorial ? cardsDone(run) : run.board.buildings.length
+    switch (s.when) {
+      case 'runStart': return build && launches === 0
+      case 'rolled': return tray && (!s.scripted || (launches === 0 && run.rerollsUsed === 0))
+      case 'rerolled': return tray && run.rerollsUsed > 0
+      case 'scored': return build && launches > 0
+      case 'offered': return !!run.offers && (!s.scripted || cards === 0)
+      case 'taken': return build && cards > 0
+      case 'takenAgain': return build && cards > 1
+      case 'shopOpened': return run.phase === 'shop' && !run.rewards.length
+      case 'roadsShown': return run.phase === 'roads'
+      case 'hung': return run.amulets.length > 0
+      case 'trialShown': return run.trials.length > 0 && (build || tray)
+      case 'pieceTaken': return build && run.pieceBox.length > 0
+      case 'signLaid': return build && run.board.pieces.some((p) => isSign(p.def) && !p.street)
+      default: return lately.has(s.when) && build
+    }
+  }
+  const stands = (s: TutorialStep): boolean => {
+    const run = app.run
+    return !known(s.id) && s.run <= Math.min(3, app.profile.runs + 1) && (!s.scripted || !!run?.tutorial)
+      && (!s.has || !!run?.board.buildings.some((b) => b.def === s.has)) && (!s.master || (!!run && mastersOf(run, app.profile).fresh.includes(s.master)))
+      && holds(s, run)
+  }
+  /** Предмет такого шага приедет вместе с ним, поэтому ждать его на экране не надо: хватит свободного стола. */
+  const ready = (s: TutorialStep) => !app.busy && (ui.place(s.at) !== null || (!!s.brings && ui.place('abacus') !== null))
+
+  const guide = new Guide(() => { const id = guide.now?.id; if (id) learn(id); finish() })
+  let timer = 0
+  const finish = () => { guide.hide(); refresh(); clearTimeout(timer); timer = window.setTimeout(turn, BREATH) }
+
+  /** Выбрать, что сказать сейчас. */
+  const turn = () => {
+    clearTimeout(timer)
+    const now = guide.now && TUTORIAL.find((s) => s.id === guide.now!.id)
+    if (now && !known(now.id) && stands(now) && settings.hints) return
+    if (now) {
+      // Условие кончилось. Прочитанный шаг больше не нужен, непрочитанный вернётся в следующий раз.
+      if (settings.hints && guide.seenFor > READ) learn(now.id)
+      finish()
+      return
+    }
+    if (!settings.hints) return
+    const waiting = TUTORIAL.filter(stands), next = waiting.find(ready)
+    if (next) { guide.show({ id: next.id, text: next.text, at: () => (app.busy ? null : ui.place(next.at)), closes: next.until === 'closed' }); refresh() }
+    // Место подсказки может освободиться без событий игры: закрылось меню, доехала анимация.
+    else if (waiting.length) timer = window.setTimeout(turn, 300)
+  }
+
+  /** Игрок сделал то, о чём говорит шаг: он больше не нужен, даже если его не успели показать. */
+  const did = (moment: TutorialMoment) => {
+    for (const s of TUTORIAL) if (s.until === moment && (stands(s) || moment === 'bent' || moment === 'nodeLit')) learn(s.id)
+  }
+
+  const refresh = ui.follow({
+    waits() {
+      const run = app.run, items = new Set<DeskItem>()
+      if (run?.tutorial && run.round === 1 && settings.hints) for (const s of TUTORIAL) if (s.brings && s.id !== guide.now?.id && stands(s)) for (const item of s.brings) items.add(item)
+      return items
+    },
+    nod() { if (guide.now?.closes) { learn(guide.now.id); finish() } },
+    explained() { learn('why'); lately.delete('worked'); turn() },
   })
-  onSettings((s) => { guide.enabled = s.hints })
 
-  const phaseOf: Partial<Record<TutorialAnchor, readonly RunState['phase'][]>> = {
-    tray: ['tray'], rollButton: ['build'], launchButton: ['tray'], street: ['build'], offers: ['build'], pieceBox: ['build'], shop: ['shop'], roads: ['roads'],
-  }
-  const at = (step: TutorialStep) => () => {
-    const run = app.run, phases = phaseOf[step.at]
-    if (app.busy || (phases && !(run && phases.includes(run.phase)))) return null
-    return ui.place(step.at)
-  }
-  const has = (id: string) => !!app.run && (app.run.board.buildings.some((b) => b.def === id) || app.run.amulets.some((a) => a.id === id))
-
-  const say = (moment: TutorialMoment) => {
-    guide.did(moment)
-    // Игрок бросил кубики, не потянув улицу: подсказка о ней уже отслужила.
-    if (moment === 'rolled') guide.did('bent')
-    if (moment === 'launched') guide.did('ordered')
-    const run = Math.min(3, app.profile.runs + 1)
-    guide.add(...TUTORIAL.filter((s) => s.when === moment && s.run <= run && (!s.scripted || app.run?.tutorial) && (!s.has || has(s.has)))
-      .map((s) => ({ id: s.id, text: s.text, at: at(s), until: s.until === 'closed' ? undefined : s.until })))
-  }
-
-  let last: RunState | null = app.run
+  let worked = false
   app.on('beat', ({ event }) => {
-    if (event.e === 'depart' && event.t === 0) say('launched')
-    if (event.e === 'stall') say('firstStall')
-    if (event.e === 'total') say('scored')
+    if (event.e === 'depart' && event.t === 0) { did('launched'); worked = false }
+    if (event.e === 'act') worked = true
+    if (event.e === 'stall') lately.add('firstStall')
+    if (event.e === 'total' && worked) lately.add('worked')
   })
   app.on('city', (e) => {
-    if (e.e === 'rolled') say(e.rerolled.length ? 'rerolled' : 'rolled')
-    if (e.e === 'built' || e.e === 'raised' || e.e === 'dieGained') say('taken')
-    if (e.e === 'paved' && last?.board.buildings.length === app.run?.board.buildings.length) say('bent')
-    if (e.e === 'pieceGained') { say('taken'); say('pieceTaken') }
-    if (e.e === 'pieceLaid' && PIECES.find((p) => p.id === e.piece.def)?.sign) say('signLaid')
-    if (e.e === 'amuletHung') { say('bought'); say('hung') }
-    if (e.e === 'shopOpened') say('shopOpened')
-    if (e.e === 'roadsShown') say('roadsShown')
-    if (e.e === 'roundStarted') { if (e.trials.length) say('trialShown'); if (e.round > 1) say('roadChosen') }
+    if (e.e === 'rolled') { did(e.rerolled.length ? 'rerolled' : 'rolled'); lately.clear() }
+    if (e.e === 'built' || e.e === 'raised' || e.e === 'dieGained' || e.e === 'pieceGained') did('taken')
+    // Игрок пошёл дальше и взял карту: рассказ о прошлом запуске уступает место следующему.
+    if (e.e === 'built' || e.e === 'raised' || e.e === 'dieGained' || e.e === 'pieceGained' || e.e === 'money') lately.delete('worked')
+    if (e.e === 'amuletHung') did('bought')
+    if (e.e === 'roundStarted' && e.round > 1) did('roadChosen')
   })
+  let last: RunState | null = app.run
   app.on('state', ({ run }) => {
-    if (run && !last) say('runStart')
-    if (run?.phase === 'tray' && last?.phase === 'tray' && run.tray.map((t) => t.die).join() !== last.tray.map((t) => t.die).join()) say('ordered')
-    if (run?.offers && run.offers !== last?.offers) say('offered')
-    if (run && run.gathered >= run.tribute && last && last.gathered < last.tribute) say('tributeDone')
-    if ((run?.phase === 'won' || run?.phase === 'lost') && run.phase !== last?.phase) say('runEnded')
+    // Улица изменилась, а дома стоят где стояли: игрок потянул её сам.
+    const street = (r: RunState) => JSON.stringify(r.board.streets.map((s) => s.cells)), houses = (r: RunState) => JSON.stringify(r.board.buildings.map((b) => b.cell))
+    if (run && last?.phase === 'build' && run.phase === 'build' && houses(run) === houses(last) && street(run) !== street(last)) did('bent')
+    if (run?.phase === 'tray' && last?.phase === 'tray' && run.tray.map((t) => t.die).join() !== last.tray.map((t) => t.die).join()) did('ordered')
     last = run
+    turn()
   })
   let lit = app.profile.lit.length
-  app.on('profile', (p) => { if (p.lit.length > lit) say('nodeLit'); lit = p.lit.length })
-  if (app.run?.round === 1 && app.run.launch === 1) say('runStart')
-  return guide
+  app.on('profile', (p) => { if (p.lit.length > lit) { lit = p.lit.length; did('nodeLit') } })
+  app.on('busy', (on) => { if (!on) turn() })
+  onSettings(() => turn())
 }

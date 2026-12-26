@@ -48,8 +48,9 @@ export class Offers {
     this.el = h('section', { class: 'box', 'aria-label': 'Предложение' }, h('div', { class: 'box-body' }), this.tools, this.cards)
   }
 
-  update(run: RunState) {
-    const offers = run.offers
+  /** `held`: карты уже ждут, но коробка приедет позже, вместе со своей подсказкой. */
+  update(run: RunState, held = false) {
+    const offers = held ? null : run.offers
     this.el.classList.toggle('in', !!offers)
     this.el.toggleAttribute('inert', !offers)
     if (!offers) { this.shown = null; return }
@@ -65,14 +66,15 @@ export class Offers {
     this.tools.replaceChildren(
       this.say,
       ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, `Сменить за ${coinsFor(change)}`)]),
-      h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, `Отказаться и взять ${coinsFor(RUN.skipCoins)}`))
+      // Единственную карту первого урока берут, от неё не отказываются.
+      offers.length > 1 && h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, `Отказаться и взять ${coinsFor(RUN.skipCoins)}`) || '')
     this.hand(this.app.hand)
   }
 
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
     const left = this.app.run?.picksLeft ?? 0, holding = hand.kind === 'offer'
-    this.say.textContent = holding ? 'Выбери место в городе. Правая кнопка вернёт карту' : left ? `Впереди ещё ${left} ${plural(left, 'предложение', 'предложения', 'предложений')}` : 'Возьми одну карту'
+    this.say.textContent = holding ? 'Выбери место в городе. Правая кнопка вернёт карту' : left ? `Впереди ещё ${left} ${plural(left, 'предложение', 'предложения', 'предложений')}` : (this.app.run?.offers?.length ?? 0) > 1 ? 'Возьми одну карту' : 'Возьми карту'
     this.say.classList.toggle('call', holding)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))
   }

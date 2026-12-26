@@ -6,7 +6,7 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  BuildPreview, Cell, CityEvent, Command, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
+  BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
@@ -107,10 +107,22 @@ export interface Scene {
 }
 export type CreateScene = (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement) => Promise<Scene>
 
+/** Обучение глазами стола. */
+export interface Lesson {
+  /** Предметы, которые приедут позже, вместе со своей подсказкой. */
+  waits(): ReadonlySet<DeskItem>
+  /** Закрыть нынешнюю подсказку, если её закрывают словом «Понятно». */
+  nod(): void
+  /** Игрок развернул свиток с разбором запуска. */
+  explained(): void
+}
+
 /** Интерфейс: `src/ui/index.ts` отдаёт `mountUi: MountUi`. */
 export interface Ui {
   /** Где на экране предмет, о котором говорит обучение. */
   place(anchor: TutorialAnchor): Place | null
+  /** Обучение подключается к столу. Возвращает просьбу перерисовать стол: сменилась подсказка, и за ней приезжает предмет. */
+  follow(lesson: Lesson): () => void
 }
 export type MountUi = (app: App, root: HTMLElement, scene: Scene) => Ui
 

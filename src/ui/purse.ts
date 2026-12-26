@@ -12,6 +12,7 @@ export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
   readonly stones: HTMLElement
+  readonly coins: HTMLElement
   private readonly app: App
   private readonly notes = h('div', { class: 'gains', role: 'status' })
   private readonly rows: Record<'coins' | 'stones' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
@@ -31,6 +32,7 @@ export class Purse {
     }
     this.range = this.rows.range.row
     this.stones = this.rows.stones.row
+    this.coins = this.rows.coins.row
     this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.rows.graves.row, this.notes)
   }
 

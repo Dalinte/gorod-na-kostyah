@@ -1,20 +1,24 @@
 import './theme.css'
 import './hud.css'
 import './screens.css'
-import type { MountUi } from '../app/contract.ts'
-import type { TutorialAnchor } from '../core/types.ts'
+import type { Lesson, MountUi } from '../app/contract.ts'
+import type { DeskItem, GameEvent, RunState, ServiceId, TutorialAnchor } from '../core/types.ts'
 import { onSettings } from '../app/settings.ts'
 import { REFUSALS } from '../content/index.ts'
 import { Abacus } from './abacus.ts'
+import { accountOf } from './account.ts'
 import { mainAction } from './action.ts'
+import { Arrivals } from './arrive.ts'
 import { BuildingCard } from './buildingcard.ts'
 import { chooseDie } from './choose.ts'
 import { openCodex } from './codex.ts'
+import { onDesk } from './desk.ts'
 import { ComboBoard } from './combos.ts'
 import { h, plural } from './dom.ts'
 import { End } from './end.ts'
 import type { Spots } from './fly.ts'
 import { Hooks } from './hooks.ts'
+import { Ledger } from './ledger.ts'
 import { icon } from './look.ts'
 import { confirm, openPause, openSettings } from './menus.ts'
 import { Offers } from './offers.ts'
@@ -44,14 +48,34 @@ export const mountUi: MountUi = (app, root, scene) => {
   new BuildingCard(app, scene)
   const tools = new Tools(app, { board: () => toggleBoard(), menu: () => screens.onEscape() })
   const spots: Spots = { tray: () => tray.el, pieces: () => pieces.el, stones: () => purse.stones, hooks: () => hooks.newest, board: () => tools.el }
-  const offers = new Offers(app, tray, spots)
+  const offers = new Offers(app, tray, spots), ledger = new Ledger(app, scene)
+  ledger.onOpen = () => lesson?.explained()
 
   const again = h('button', { class: 'patch again', type: 'button', onclick: () => reroll() })
   const left = h('div', { class: 'rerolls' })
   const go = h('button', { class: 'plate go', type: 'button', onclick: () => act() })
   tray.bar.append(left, again, go)
   tip(left, () => ({ title: 'Перебросы', text: 'Щёлкни кубики, которые хочешь бросить заново, и перебрось их вместе.' }))
-  tip(go, () => { const wait = mainAction(app, scene)?.wait; return wait ? { text: wait } : null })
+  tip(go, () => { const wait = action()?.wait; return wait ? { text: wait } : null })
+
+  // ───────── Что стоит на столе ─────────
+  const arrivals = new Arrivals(app)
+  let lesson: Lesson | null = null
+  /** Что на столе прямо сейчас. Обучение придерживает предмет, чья подсказка ещё впереди. */
+  let here: ReadonlySet<DeskItem> = new Set()
+  /** Забег, для которого стол уже разложен: новый и загруженный раскладываются сразу, без движения. */
+  let laid = ''
+  function lay(run: RunState) {
+    const held = lesson?.waits(), still = laid !== run.seed || !!away
+    laid = run.seed
+    here = new Set([...onDesk(run)].filter((item) => !held?.has(item)))
+    const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, still, label)
+    put(rounds.el, 'rounds', 'top'); put(hooks.el, 'hooks', 'top'); put(seal.el, 'trial', 'right')
+    put(purse.coins, 'coins', 'left', 'Ими платят в лавке'); put(purse.stones, 'stones', 'left', 'Из них сложена улица'); put(purse.range, 'range', 'left', 'Столько клеток проедет кубик')
+    put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.pause, 'pace', 'right', 'Остановит кубики'); put(tools.board, 'board', 'right')
+  }
+  /** Карты ждут за краем стола, пока игрок дочитывает подсказку: большая кнопка тогда закрывает её. */
+  const action = () => mainAction(app, scene, app.run?.offers && !here.has('offers') ? () => lesson?.nod() : null)
 
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
   const codex = () => openCodex(app, screens), options = () => openSettings(screens)
@@ -101,11 +125,11 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
 
   const frozen = h('div', { class: 'frozen', role: 'status' }, h('b', null, 'Пауза'), 'Нажми P, и кубики поедут дальше.')
-  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el, frozen)
+  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el, ledger.el, frozen)
   root.append(desk)
 
   function act() {
-    const next = mainAction(app, scene)
+    const next = action()
     if (!next) return
     if (next.wait) { sayNo(next.wait); offers.nudge(); return }
     next.run()
@@ -120,7 +144,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   function paintBar() {
     const run = app.run
     if (!run) return
-    const next = mainAction(app, scene), inTray = run.phase === 'tray' && !app.busy, many = tray.chosen.size
+    const next = action(), inTray = run.phase === 'tray' && !app.busy, many = tray.chosen.size
     go.classList.toggle('hide', !next)
     go.setAttribute('aria-disabled', String(!!next?.wait))
     go.classList.toggle('glow', !!next?.glow)
@@ -140,7 +164,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   function toggleBoard() {
     if (board.el.isConnected) { screens.close(board.el.parentElement!); return }
     const run = app.run
-    board.update(run ? run.unlocked : app.profile.lit, run?.comboLevels ?? {}, run?.usedCombos, !!run && app.rules().comboOnce > 0)
+    board.update(run ? run.unlocked : app.profile.lit, run?.comboLevels ?? {}, run?.usedCombos, !!run && app.rules().comboOnce > 0, !!run?.tutorial)
     board.follow(app)
     screens.show(h('div', { class: 'veil', onclick: () => toggleBoard() }, board.el))
   }
@@ -152,17 +176,35 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (!run) return
     desk.dataset.phase = run.phase
     desk.classList.toggle('busy', app.busy)
-    abacus.update(run); rounds.update(run); seal.update(run); hooks.update(run); purse.update(run); pieces.update(run, app.hand); offers.update(run); tools.update()
-    dock.update(run.unlocked, run.comboLevels, run.usedCombos, app.rules().comboOnce > 0)
-    dock.el.classList.toggle('in', !run.offers && (run.phase === 'tray' || app.busy))
+    abacus.update(run); seal.update(run); hooks.update(run); purse.update(run); pieces.update(run, app.hand); tools.update()
+    arrange(run)
+  }
+  /** То, что зависит от нынешней подсказки: какие предметы уже приехали. */
+  function arrange(run: RunState) {
+    lay(run)
+    rounds.update(run, here.has('trial')); offers.update(run, !here.has('offers'))
+    dock.update(run.unlocked, run.comboLevels, run.usedCombos, app.rules().comboOnce > 0, run.tutorial)
+    dock.el.classList.toggle('in', here.has('board') && !run.offers && (run.phase === 'tray' || app.busy))
     dock.follow(app)
     paintBar()
   }
+  /** Забег, каким он был до последней перемены: с ним сверяется разбор запуска. */
+  let past: RunState | null = null
+  function explain(run: RunState | null, events: readonly GameEvent[]) {
+    const account = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
+    // Разбор живёт до следующего броска. В обучении он появляется, когда уже есть что разбирать: сработало здание.
+    if (account) ledger.show(run!.tutorial && !account.helpers.length ? null : account)
+    else if (!run || run.phase === 'tray' || run.seed !== past?.seed) ledger.show(null)
+    else ledger.close()
+    past = run
+  }
   app.on('state', ({ run, events }) => {
     closePop()
+    explain(run, events)
     // Новый забег начался или старый закончился: уходим с заставки и сборов, после конца идём в старый город.
     if (run && events.length) away = null
     else if (!run && away === null) away = 'city'
+    if (events.some((e) => e.e === 'shopOpened')) shop.open()
     tray.update(run, events)
     paint()
   })
@@ -189,10 +231,10 @@ export const mountUi: MountUi = (app, root, scene) => {
   tray.onChoice = paintBar
 
   // ───────── Клавиши ─────────
-  const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place) void offers.pick(i) }
+  const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place && here.has('offers')) void offers.pick(i) }
   const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title') })
   screens.onEscape = () => {
-    if (closePop() || tray.cancel()) return
+    if (closePop() || ledger.close() || tray.cancel()) return
     if (away === 'setup') go2(app.profile.runs ? 'city' : 'title')
     else if (away === 'city') go2('title')
     else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
@@ -204,11 +246,11 @@ export const mountUi: MountUi = (app, root, scene) => {
   addEventListener('keyup', swallow)
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
-    if (e.code === 'Tab' && !e.shiftKey && app.run && !away && !place && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat) toggleBoard(); return }
+    if (e.code === 'Tab' && !e.shiftKey && app.run && !away && !place && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat && here.has('board')) toggleBoard(); return }
     if (!playing()) return
     // Клавиши берём по месту на клавиатуре: раскладка у игрока русская.
     const keys: Record<string, () => void> = {
-      Space: act, KeyR: reroll, KeyZ: () => app.undo(), KeyF: () => tools.nextSpeed(), KeyP: () => tools.togglePause(),
+      Space: act, KeyR: reroll, KeyE: () => { if (!place) ledger.toggle() }, ...(here.has('undo') ? { KeyZ: () => app.undo() } : {}), ...(here.has('pace') ? { KeyF: () => tools.nextSpeed(), KeyP: () => tools.togglePause() } : {}),
       Digit1: () => pick(0), Digit2: () => pick(1), Digit3: () => pick(2), ArrowLeft: () => tray.focusBy(-1), ArrowRight: () => tray.focusBy(1),
     }
     const run = keys[e.code]
@@ -229,15 +271,26 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
   // Над большой кнопкой лежат кубики, поэтому подсказка о ней стоит справа.
   const beside = (el: Element): Place | null => { const r = rect(el); return r && { ...r, side: 'right' } }
-  // Над улицей только что встал дом, поэтому подсказка о ней стоит снизу и дома не закрывает.
-  const under = (p: Place | null): Place | null => p && { ...p, side: 'bottom' }
+  /** Подсказка об улице встаёт с той стороны, где нет дома: он только что построен, и смотреть надо на него. */
+  const street = (): Place | null => {
+    const p = scene.place('street'), run = app.run
+    if (!p || !run) return null
+    const cells = run.board.streets[0]!.cells, [x, y] = cells[Math.floor(cells.length / 2)]!
+    return run.board.buildings.some((b) => b.cell[0] === x && b.cell[1] === y + 1) ? p : { ...p, side: 'bottom' }
+  }
+  // Справа от крайнего мастера свободно, а над ним стоят товары.
+  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`); return el && (el.nextElementSibling ? rect(el) : beside(el)) }
   const places: Record<TutorialAnchor, () => Place | null> = {
-    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street: () => under(scene.place('street')), scales: () => around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
-    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shelf')),
+    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
+    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
+    architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }
   // Пока открыта доска поверх стола, подсказки обучения ждут.
-  return { place: (anchor) => (screens.open ? null : places[anchor]()) }
+  return {
+    place: (anchor) => (screens.open ? null : places[anchor]()),
+    follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },
+  }
 }
 
 const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement

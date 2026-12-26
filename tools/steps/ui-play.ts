@@ -12,13 +12,15 @@ export default async (p: Page) => {
   await p.goto(new URL(p.url()).origin + '/'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(500)
   if (process.env.RUN) { await p.evaluate(([land, pair]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: 3 }); g.startRun({ land, step: 0, guilds: pair!.split(','), tutorial: false, seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror']); await p.waitForTimeout(400) }
   else await p.getByRole('button', { name: 'Начать игру' }).click()
-  await p.waitForTimeout(500); await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF')
-  let stuck = 0, last = ''
+  await p.waitForTimeout(500)
+  let stuck = 0, last = '', fast = false
   for (let step = 0; step < 260 && Date.now() - t0 < 100_000; step++) {
     await p.waitForFunction(() => !(window as unknown as { game: G }).game.busy, undefined, { timeout: 20000 })
     for (const ok of await p.locator('.hint.on .hint-ok').all()) await ok.click({ timeout: 800 }).catch(() => {})
     const now = await game(p, (g) => { const r = g.run!; return { key: [r.phase, r.round, r.launch, r.picksLeft, r.offers?.length, r.rewards.length, r.coins, r.board.buildings.length, r.rerollsLeft, r.tray.length, r.dice.length].join(), phase: r.phase, offers: r.offers, rewards: r.rewards.length, coins: r.coins, won: r.gathered >= r.tribute, round: r.round, gathered: r.gathered, tribute: r.tribute, amulets: r.amulets.length, trial: r.trials.length } })
     stuck = now.key === last ? stuck + 1 : 0; last = now.key
+    // В обучении ручка скорости приезжает ко второму запуску.
+    if (!fast && await p.locator('.knob[aria-label=Скорость]').isVisible()) { fast = true; await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF') }
     if (stuck > 5) { log('ЗАСТРЯЛ', now); await p.screenshot({ path: '.shots/play-stuck.png' }); break }
     // Один раз посреди забега перезагружаем страницу: заставка предлагает продолжить, и всё стоит на своих местах.
     if (seen.has('placed') && !seen.has('resume')) {
@@ -33,6 +35,8 @@ export default async (p: Page) => {
     if (now.rewards) { await once('reward'); const gift = p.locator('.gift'); if (await gift.count()) await gift.first().click(); else { await p.locator('.gifts .plate').click(); await p.waitForTimeout(300); await once('upgrade'); await p.locator('.pick-house:not(:disabled)').first().click() } await p.waitForTimeout(350); if (await p.locator('.pick-die').count()) await p.locator('.pick-die').first().click(); await p.waitForTimeout(200); continue }
     if (now.phase === 'shop') { await once('shop'); const ware = p.locator('.ware:not(.dear):not(:disabled)'); if (now.amulets < 5 && (await ware.count())) { await ware.first().click(); await p.waitForTimeout(300); if (await p.locator('.pick-die').count()) { await once('swap'); await p.locator('.pick-die').first().click() } await p.waitForTimeout(200); await once('bought') } else { await p.keyboard.press('Space'); await p.waitForTimeout(450) } continue }
     if (now.phase === 'roads') { await once('roads'); await p.locator('.sign').last().click(); await p.waitForTimeout(400); continue }
+    // В обучении коробка с картами приезжает, когда игрок дочитал прошлые подсказки: большая кнопка листает их.
+    if (now.phase === 'build' && now.offers && !(await p.locator('.box.in').count())) { await p.keyboard.press('Space'); await p.waitForTimeout(450); continue }
     if (now.phase === 'build' && now.offers) {
       await once(`offers-${now.round > 1 ? 'later' : 'first'}`)
       const best = await game(p, (g) => { const r = g.run!; let out: { i: number; at: number[] | null; after: number } | null = null; r.offers!.forEach((o, i) => { if (o.kind !== 'building') { if (!out) out = { i, at: null, after: 0 }; return } for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) { const v = g.preview({ type: 'take', offer: i, at: [x, y] }); if (v.ok && (!out || v.after > out.after)) out = { i, at: [x, y], after: v.after } } }); return out as { i: number; at: number[] | null; after: number } | null })

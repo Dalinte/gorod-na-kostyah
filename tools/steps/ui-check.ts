@@ -1,6 +1,8 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   npm run shot -- --steps tools/steps/ui-check.ts --wait 0
+import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { accountOf } from '../../src/ui/account.ts'
 
 export default async (first: Page) => {
   const base = new URL(first.url()).origin, bad: string[] = []
@@ -87,6 +89,13 @@ export default async (first: Page) => {
     check('грань вырезана', (await run<number>(p, 'r.shop.servicesUsed.length')) > 0, await run(p, 'r.shop.servicesUsed'))
     await p.locator('.smith').nth(0).click(); await p.waitForTimeout(350); check('Зодчий просит здание', (await p.locator('.pick-house').count()) === (await run<number>(p, 'r.board.buildings.length'))); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
     await p.keyboard.press('Space'); await p.waitForTimeout(500); check('пробел уводит из лавки', (await run(p, 'r.phase')) !== 'shop')
+    // Второй забег: мастера приходят по одному, с третьего все на месте. Профиль и номер раунда подменяем.
+    const counter = async (runs: number, round: number) => {
+      await p.evaluate(([n, r]) => { const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: n }); g.run = { ...g.run, round: r }; g.emit('state', { run: g.run, events: [{ e: 'shopOpened' }] }) }, [runs, round])
+      return p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id + (e.classList.contains('comes') ? '+' : '')).join())
+    }
+    await open(p, 'shop')
+    for (const [runs, round, who] of [[1, 1, 'architect,engraver,mason,wax+'], [1, 2, 'architect,engraver,mason,wax,joiner+'], [1, 3, 'architect,engraver,mason,wax,joiner,buyer+'], [1, 4, 'architect,engraver,mason,wax,joiner,buyer'], [2, 1, 'architect,engraver,mason,wax,joiner,buyer']] as const) { const now = await counter(runs, round); check(`забег ${runs + 1}, лавка ${round}: ${who}`, now === who, now) }
     await open(p, 'reward'); await p.keyboard.press('Space'); await p.waitForTimeout(200); check('пробел не уводит мимо награды', (await run<number>(p, 'r.rewards.length')) === 1 && (await p.locator('.reward.on').isVisible())); await p.locator('.gift').first().click(); await p.waitForTimeout(400); check('награда взята, открылась лавка', (await run<number>(p, 'r.rewards.length')) === 0 && (await p.locator('.shop.on').isVisible()))
     await open(p, 'roads'); await p.keyboard.press('Digit2'); await p.waitForTimeout(400); check('2 выбирает дорогу', (await run(p, 'r.phase')) === 'build' && (await run(p, 'r.road')) !== null)
     await open(p, 'lost'); check('итог назван', (await p.locator('.end h1').textContent()) === 'Дань не собрана'); await p.getByRole('button', { name: 'В старый город' }).click(); await p.waitForTimeout(600); check('после итога открыт старый город', await p.locator('.oldcity.on').isVisible())
@@ -114,6 +123,13 @@ export default async (first: Page) => {
     for (let i = 0; i < 8 && !(await p.locator('.hint.on', { hasText: 'Возьми Кузницу' }).count()); i++) { const ok = p.locator('.hint.on .hint-ok'); if (await ok.count()) await ok.click(); await p.waitForTimeout(600) }
     await hint('Возьми Кузницу'); check('подсказка о картах не закрывает плашку', await apart('.hint', '.box-tools')); await p.screenshot({ path: '.shots/ui-lesson-offers.png' })
     await p.keyboard.press('Digit1'); await p.waitForTimeout(350); check('и с картой в руке не закрывает', (await apart('.hint', '.box-tools')) && (await p.locator('.box-left.call').isVisible())); await p.screenshot({ path: '.shots/ui-lesson-hand.png' })
+  }
+  // Разбор запуска складывается ровно в те числа, которые посчитала казна. Браузер для этого не нужен.
+  for (const name of ['simple', 'rich', 'crowd', 'rare', 'wave2']) {
+    const tape = JSON.parse(readFileSync(`tests/fixtures/launch-${name}.json`, 'utf8')), a = accountOf(tape.before, tape.events, tape.after)
+    const sum = a ? a.loads.reduce((n, d) => n + d.points, 0) + a.twins.points + a.gifts.reduce((n, g) => n + g.amount, 0) : 0
+    const mult = a ? a.steps.reduce((m, s) => (s.how === 'mul' ? Math.floor(m * s.amount) : m + s.amount), a.combo.mult) : 0
+    check(`разбор ${name}: очки и множитель сходятся с казной`, a && sum === a.sum && Math.abs(mult - a.mult) < 0.02, a && [sum, a.sum, mult, a.mult])
   }
   // Две вкладки разом: больше сцен на одной видеокарте только мешают друг другу.
   const second = await first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })

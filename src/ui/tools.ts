@@ -16,8 +16,10 @@ const glyph = (name: keyof typeof ICONS) => { const el = h('span', { class: 'gly
 export class Tools {
   readonly el: HTMLElement
   private readonly app: App
-  private readonly undo: HTMLButtonElement
-  private readonly pause: HTMLButtonElement
+  readonly undo: HTMLButtonElement
+  readonly speed: HTMLButtonElement
+  readonly pause: HTMLButtonElement
+  readonly board: HTMLButtonElement
 
   constructor(app: App, open: { board: () => void; menu: () => void }) {
     this.app = app
@@ -29,9 +31,9 @@ export class Tools {
     const speed = h('span', { class: 'speed' })
     this.undo = button('Отменить', 'Z', glyph('undo'), () => app.undo(), 'Возвращает прошлый шаг стройки или лавки. Бросок и запуск отменить нельзя.')
     this.pause = button('Пауза', 'P', glyph('pause'), () => this.togglePause(), 'Останавливает кубики на улице.')
-    this.el = h('section', { class: 'tools', 'aria-label': 'Управление' }, this.undo,
-      button('Скорость', 'F', speed, () => this.nextSpeed(), 'Меняет скорость запуска.'), this.pause,
-      button('Комбинации', 'Tab', glyph('board'), open.board, 'Открывает доску со всеми комбинациями и их множителями.'), button('Меню', 'Esc', glyph('menu'), open.menu))
+    this.speed = button('Скорость', 'F', speed, () => this.nextSpeed(), 'Меняет скорость запуска.')
+    this.board = button('Комбинации', 'Tab', glyph('board'), open.board, 'Открывает доску со всеми комбинациями и их множителями.')
+    this.el = h('section', { class: 'tools', 'aria-label': 'Управление' }, this.undo, this.speed, this.pause, this.board, button('Меню', 'Esc', glyph('menu'), open.menu))
     onSettings((s) => { speed.textContent = `×${s.speed}` })
     app.on('paused', () => this.update())
     this.update()
@@ -42,7 +44,7 @@ export class Tools {
 
   update() {
     this.undo.disabled = !this.app.canUndo
-    this.pause.replaceChildren(glyph(this.app.paused ? 'play' : 'pause'))
+    this.pause.querySelector('.glyph')!.replaceWith(glyph(this.app.paused ? 'play' : 'pause'))
     this.pause.setAttribute('aria-pressed', String(this.app.paused))
   }
 }

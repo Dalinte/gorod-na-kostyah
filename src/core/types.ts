@@ -489,7 +489,7 @@ export interface TermDef {
   text: string
 }
 
-/** Шаг обучения: показать, когда сбылось `when`, убрать, когда сбылось `until`. */
+/** Шаг обучения: его показывают, пока верно `when`. Кончается, когда игрок сделал `until` или прочитал и пошёл дальше. */
 export interface TutorialStep {
   id: string
   /** Забег, в котором появляется: 1 это обучение, 2 и 3 следующие забеги. */
@@ -499,18 +499,24 @@ export interface TutorialStep {
   scripted?: true
   /** Показать, только если этот предмет есть у игрока. */
   has?: string
+  /** Говорит о мастере, который впервые пришёл в лавку. */
+  master?: ServiceId
+  /** Предметы, которые ждут этой подсказки и въезжают на стол вместе с ней. */
+  brings?: readonly DeskItem[]
   /** Предмет, рядом с которым стоит подсказка. */
   at: TutorialAnchor
   text: string
   until: TutorialMoment
 }
+/** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
+export type DeskItem = 'board' | 'rounds' | 'offers' | 'stones' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
 export type TutorialMoment =
-  | 'runStart' | 'rolled' | 'rerolled' | 'launched' | 'scored' | 'offered' | 'taken' | 'bent'
-  | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown'
+  | 'runStart' | 'rolled' | 'rerolled' | 'launched' | 'scored' | 'worked' | 'offered' | 'taken' | 'takenAgain' | 'bent'
+  | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'scales' | 'comboTable' | 'offers' | 'abacus'
-  | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity'
+  | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────
 // 4. Состояние забега

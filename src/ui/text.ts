@@ -1,15 +1,11 @@
 import type { Level, NumKey, NumTable, Text } from '../core/types.ts'
 import { TERMS } from '../content/index.ts'
 import { h, num, plural } from './dom.ts'
+import { numAt } from './num.ts'
 import { defineTerms, rich } from './tip.ts'
 
 /** Всё, у чего есть описание с подстановками: здание, кубик, деталь, амулет. */
 export interface Described { text: Text; num?: NumTable }
-
-export function numAt(table: NumTable | undefined, key: NumKey, level: Level = 1): number {
-  const v = table?.[key] ?? 0
-  return typeof v === 'number' ? v : v[level - 1]!
-}
 
 /** Дробь пишем через запятую: 2,5. Целые идут через общий num(). */
 export const amount = (n: number) => (Number.isInteger(n) ? num(n) : n.toLocaleString('ru-RU', { maximumFractionDigits: 2 }))

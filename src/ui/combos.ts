@@ -14,8 +14,9 @@ export class ComboBoard {
 
   constructor(cls = '') { this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
 
-  update(unlocked: readonly NodeId[], levels: Partial<Record<ComboId, number>>, used: readonly ComboId[] = [], once = false) {
-    const key = JSON.stringify([unlocked, levels, used, once])
+  /** `lesson`: в обучении на доске только открытые строки, а на свободном месте приколота записка, зачем доска нужна. */
+  update(unlocked: readonly NodeId[], levels: Partial<Record<ComboId, number>>, used: readonly ComboId[] = [], once = false, lesson = false) {
+    const key = JSON.stringify([unlocked, levels, used, once, lesson])
     if (key === this.key) return
     this.key = key
     const list = openCombos(unlocked)
@@ -27,7 +28,7 @@ export class ComboBoard {
         h('span', { class: 'combo-dice' }, c.sample.map((p) => pip(p))), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
       this.rows.set(c.id, row)
       return row
-    }), ...COMBOS.filter((c) => !list.includes(c)).map((c) => {
+    }), ...(lesson ? [h('p', { class: 'sheet combo-note' }, 'Казна сама берёт лучшую комбинацию и умножает на неё все очки.')] : []), ...COMBOS.filter((c) => !lesson && !list.includes(c)).map((c) => {
       const row = h('div', { class: 'combo-row shut' }, h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs), h('b', null, icon('lock')))
       const opens = OLD_CITY.find((n) => n.opens.combos?.includes(c.id))
       if (opens) tip(row, () => ({ title: c.name, text: `Казна пока не признаёт эту комбинацию. Её открывает ${opens.name} в старом городе.` }))

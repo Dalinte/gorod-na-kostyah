@@ -181,3 +181,40 @@
 /* Знак паузы над городом */
 .desk>.frozen{left:50%;top:9.6rem;display:flex;align-items:baseline;gap:.8rem;padding:.5rem 1.6rem .55rem;border-radius:.6rem;background:linear-gradient(#4a2d1b,#2a1a10);box-shadow:0 0 0 .14rem var(--brass),0 .4rem .8rem #000a;opacity:0;visibility:hidden;transform:translate(-50%,-.6rem);transition:opacity .15s,transform .2s var(--spring)}
 .desk>.frozen.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.frozen b{font:800 max(18px,1.7rem)/1 "Alegreya",serif;color:var(--points)}
+
+/* Предмет въезжает на стол: касание через 0,26 с, потом он чуть отдаёт назад и встаёт. */
+.gone{display:none!important}
+.arrive{animation:arrive .42s both}
+.arrive[data-from=left]{--ax:-22rem;--ay:0rem;--bx:-.35rem;--by:0rem}.arrive[data-from=right]{--ax:20rem;--ay:0rem;--bx:.35rem;--by:0rem}.arrive[data-from=top]{--ax:0rem;--ay:-11rem;--bx:0rem;--by:-.3rem}
+@keyframes arrive{0%{translate:var(--ax) var(--ay);animation-timing-function:cubic-bezier(.35,.4,.7,.95)}62%{translate:0 0;animation-timing-function:ease-out}80%{translate:var(--bx) var(--by);animation-timing-function:ease-in}100%{translate:0 0}}
+/* Ярлычок у приехавшей мелочи */
+.ticket{position:absolute;top:50%;z-index:4;padding:.4rem .9rem .35rem;border-radius:.4rem;white-space:nowrap;pointer-events:none;color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .25rem .7rem #000a,0 0 0 .1rem #6d4629;font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif;transform:translateY(-50%);animation:ticket 5.8s .34s both}
+.desk .ticket{color:var(--ink);font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif}.knob>.ticket{right:calc(100% + .9rem)}.res>.ticket{left:calc(100% + .3rem)}
+@keyframes ticket{0%{opacity:0}5%{opacity:1}92%{opacity:1}100%{opacity:0}}
+/* Записка на доске комбинаций в обучении */
+.combo-note{grid-column:2;grid-row:4/8;align-self:center;justify-self:center;margin:.3rem 1rem .1rem;padding:.6rem 1rem;rotate:-1.2deg;color:var(--ink);font-size:var(--f-small);line-height:1.18;text-align:center;box-shadow:0 .2rem .5rem #000a}
+.big .combo-note{padding:1.4rem 2rem;font-size:max(17px,1.6rem)}
+
+/* Свиток казначея: бирка на казне и разбор запуска */
+#ui>.desk>.ledger-place{inset:0;pointer-events:none;visibility:hidden}#ui>.desk>.ledger-place.on{visibility:visible}
+.tally{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:.5rem;padding:.35rem 1rem .4rem .5rem;color:var(--ink);white-space:nowrap;font-size:var(--f-body);transition:opacity .25s,filter .15s;box-shadow:0 .25rem .7rem #000a,0 0 0 .12rem #c9a24b}
+.tally .sp{width:2.5rem;margin:-.5rem 0}.tally b{font-size:max(19px,1.8rem)}.tally kbd{padding:.2em .5em .25em;border-radius:.3em;background:#2a1a1022;box-shadow:inset 0 0 0 1px #2a1a1055;font:800 max(11px,.85rem)/1 "Alegreya Sans",sans-serif}
+.tally:hover{filter:brightness(1.1)}.tally:active{filter:brightness(.94)}
+/* Пока над казной висит табличка весов, бирка невидимо лежит на ней и ловит мышь */
+.tally.under{opacity:0}.tally.under:focus-visible{opacity:1}
+.ledger{position:absolute;width:34rem;display:grid;pointer-events:none;visibility:hidden;transition:visibility 0s .22s;filter:drop-shadow(0 .9rem 1.3rem #000d);z-index:12}
+.ledger.open{pointer-events:auto;visibility:visible;transition:none}
+.ledger-window{overflow:hidden;margin:-.55rem 1rem}
+.ledger-page{padding:1.5rem 1.7rem 1.4rem;color:var(--ink);background:linear-gradient(90deg,#8a5a2a55,#0000 7%,#0000 93%,#8a5a2a55),url("/ui/paper.webp") center/100% 100%;display:grid;gap:.85rem;transform:translateY(-101%);transition:transform .2s ease-in}
+.ledger.open .ledger-page{transform:none;transition:transform .5s cubic-bezier(.3,.7,.3,1)}
+.rod{display:block;position:relative;z-index:1;height:1.5rem;border-radius:.75rem;background:linear-gradient(#c98f55,#8a5427 45%,#4d2b14);box-shadow:0 .2rem .4rem #0009}
+.rod::before,.rod::after{content:"";position:absolute;top:-.15rem;width:1.3rem;height:1.8rem;border-radius:.45rem;background:linear-gradient(#f0cd79,#b98631 55%,#75501a)}.rod::before{left:-.5rem}.rod::after{right:-.5rem}
+.rod.low{transform:translateY(calc(2.6rem - var(--tall,30rem)));transition:transform .2s ease-in}.ledger.open .rod.low{transform:none;transition:transform .5s cubic-bezier(.3,.7,.3,1)}
+.ledger h2{font-size:max(20px,2rem);text-align:center}.ledger h3{font-size:max(17px,1.55rem)}
+.ledger section{display:grid;gap:.45rem}.ledger header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:.12rem solid #8a643d77;padding-bottom:.1rem}.ledger header b{font-size:max(19px,1.85rem)}.ledger .mult,.ledger-mult b{color:#a3341a}
+.ledger-dice{display:flex;flex-wrap:wrap;gap:.35rem .45rem}.load{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .6rem .15rem .25rem;border-radius:.4rem;background:#8a5a2a22;font-size:var(--f-body)}.load.wide{padding-left:.6rem}.load .pip{width:1.55rem;height:1.55rem}.load.lost{color:#8f2a16;background:#8f2a161f}.load.lost .pip{opacity:.55}
+.ledger ul{margin:0;padding:0;list-style:none;display:grid;gap:.1rem}.ledger li{display:grid;grid-template-columns:2.9rem 1fr auto;align-items:center;gap:.6rem;min-height:2.7rem}.ledger li>b{font-size:max(16px,1.4rem)}.ledger li .fig{width:2.8rem;height:2.7rem;object-fit:contain;justify-self:center;filter:drop-shadow(0 .15rem .15rem #5a341a88)}
+.ledger li small{display:block;color:var(--ink-2);font-size:var(--f-small);line-height:1.05}.ledger li.cap{display:block;min-height:0;color:var(--ink-2);font-size:var(--f-small)}
+.ledger.tight .ledger-page{gap:.5rem;padding-block:1.1rem 1rem}.ledger.tight li:not(.cap){min-height:2.05rem}.ledger.tight li .fig{height:2.05rem}.ledger.tight .ledger-help li:not(.cap){min-height:2.5rem}
+.ledger-pips{display:flex!important;align-items:center;justify-content:center;gap:.05rem;filter:none!important}.ledger-pips .pip{width:1.05rem;height:1.05rem}.ledger-dot{display:grid!important;place-items:center}.ledger-dot .paint{width:1.7rem;height:1.7rem}
+.ledger footer{padding-top:.6rem;border-top:.16rem double #8a643d;text-align:center;font-size:max(17px,1.55rem)}.ledger footer b{margin-left:.5rem;font-size:max(27px,2.9rem);line-height:1.05}.ledger .share{color:var(--ink-2);font-size:var(--f-body)}

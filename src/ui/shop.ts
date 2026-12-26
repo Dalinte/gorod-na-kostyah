@@ -2,6 +2,7 @@ import type { App } from '../app/contract.ts'
 import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
+import { mastersOf } from './desk.ts'
 import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
@@ -11,7 +12,6 @@ import type { Screens } from './screens.ts'
 import { coinsFor, describe } from './text.ts'
 import { tip } from './tip.ts'
 
-const ORDER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
 const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', icon('coin'), String(n))
 
 /** Лавка: товары стоят на полке с бирками, у прилавка ждут мастера. */
@@ -24,6 +24,8 @@ export class Shop {
   private readonly counter = h('div', { class: 'counter' })
   private readonly side = h('div', { class: 'shop-side' })
   private stock = ''
+  /** Лавка только что открылась: новые мастера выйдут из-за прилавка на глазах. */
+  private opening = false
 
   constructor(app: App, screens: Screens, spots: Spots) {
     this.app = app
@@ -32,6 +34,8 @@ export class Shop {
     this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.shelf, this.counter, this.side)
   }
 
+  open() { this.opening = true }
+
   update(run: RunState) {
     const shop = run.shop
     if (!shop) return
@@ -39,10 +43,14 @@ export class Shop {
     this.stock = stock
     this.shelf.classList.toggle('fresh', fresh)
     this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
-    this.counter.replaceChildren(...ORDER.map((id) => this.service(id, run)))
+    const { here, fresh: comers } = mastersOf(run, this.app.profile), come = this.opening ? comers : []
+    this.opening = false
+    this.counter.dataset.n = String(here.length)
+    this.counter.replaceChildren(...here.map((id) => this.service(id, run, come.indexOf(id))))
+    if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(
-      h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, refresh ? `Обновить полку за ${coinsFor(refresh)}` : 'Обновить полку бесплатно'),
+      h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, refresh ? `Обновить полку за\u00a0${coinsFor(refresh).replace(' ', '\u00a0')}` : 'Обновить полку бесплатно'),
       h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше', h('kbd', null, 'Пробел')))
   }
 
@@ -57,13 +65,14 @@ export class Shop {
     return el
   }
 
-  private service(id: ServiceId, run: RunState) {
+  /** `turn`: каким по счёту мастер выходит из-за прилавка, −1 если он уже стоит. */
+  private service(id: ServiceId, run: RunState, turn: number) {
     const def = SERVICES[id], used = run.shop!.servicesUsed.includes(id)
     const costs = id === 'architect' ? run.board.buildings.filter((b) => b.level < 3).map((b) => this.app.price({ service: id, building: b.id })) : [this.app.price({ service: id })]
     const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
     const off = used || none || full
     const note = used ? 'Работа сделана' : none ? 'Нечего поднимать' : full ? 'В лотке уже 8 мест' : null
-    const el = h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}`, type: 'button', disabled: off, onclick: () => void this.order(id, cost, poor) },
+    const el = h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
       master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, def.text),
         note ? h('b', { class: 'gone' }, note) : id === 'buyer' ? h('b', { class: 'price' }, '+', icon('coin'), String(def.amount ?? 0)) : price(cost, run.coins, new Set(costs).size > 1)))
     return el

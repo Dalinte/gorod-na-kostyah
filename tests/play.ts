@@ -2,8 +2,14 @@
 import { core } from '../src/core/index.ts'
 import { makeRng, int, pick, rand, shuffle, type RngState } from '../src/core/rng.ts'
 import { graphOf } from '../src/core/board.ts'
-import { LANDS, OLD_CITY } from '../src/content/index.ts'
+import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY } from '../src/content/index.ts'
 import type { Building, Cell, Command, Die, GuildId, Level, NewRun, PlacedPiece, RunState, Street } from '../src/core/types.ts'
+
+/** Число предмета из таблицы содержимого: тесты проверяют правило, а не сегодняшний баланс. */
+export function num(id: string, key: 'a' | 'b' | 'c' = 'a', level: Level = 1): number {
+  const v = [...BUILDINGS, ...AMULETS, ...DICE].find((x) => x.id === id)!.num[key]!
+  return typeof v === 'number' ? v : v[level - 1]!
+}
 
 export const ALL_NODES: readonly string[] = OLD_CITY.map((n) => n.id)
 const GUILD: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road', 'painter', 'monk', 'glass', 'grave']

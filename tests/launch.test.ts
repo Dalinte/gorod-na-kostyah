@@ -5,7 +5,7 @@ import { launch } from '../src/core/launch.ts'
 import { makeRng } from '../src/core/rng.ts'
 import { AMULETS, BUILDINGS, DICE, PIECES } from '../src/content/index.ts'
 import type { Cell, LaunchEvent, RunState } from '../src/core/types.ts'
-import { anyRun, anyTown, town, type Town } from './play.ts'
+import { anyRun, anyTown, num, town, type Town } from './play.ts'
 
 const run = (s: RunState) => core.forecast(s)
 type Of<E extends string> = Extract<LaunchEvent, { e: E }>
@@ -81,8 +81,8 @@ test('что работает вне запуска: Кошель, Заячья 
   assert.equal(core.rulesOf(s).rerolls, 3)
   let x = core.apply(s, { type: 'launch' })
   assert.ok(x.ok)
-  assert.equal(x.state.amulets[1]!.charge, 5)
-  assert.equal(run({ ...s, amulets: x.state.amulets }).sum, run(s).sum + 5)
+  assert.equal(x.state.amulets[1]!.charge, num('acorn'))
+  assert.equal(run({ ...s, amulets: x.state.amulets }).sum, run(s).sum + num('acorn'))
   x = core.apply({ ...s, phase: 'build', gathered: 0, tribute: 100 }, { type: 'roll' })
   assert.ok(x.ok)
   const nimble = x.state.tray.find((q) => q.die === s.dice[0]!.id)!
@@ -91,7 +91,7 @@ test('что работает вне запуска: Кошель, Заячья 
   assert.ok(y.ok && y.state.rerollsLeft === 3 && y.state.tray.find((q) => q.die === nimble.die)!.freeRerollsLeft === 1)
   const z = core.apply({ ...town({ amulets: ['purse'] }), phase: 'build', gathered: 5, tribute: 1, coins: 12, launchesLeft: 0 }, { type: 'openShop' })
   assert.ok(z.ok)
-  assert.equal(z.state.coins, 12 + 5 + 3)
+  assert.equal(z.state.coins, 12 + 5 + Math.min(num('purse', 'b'), Math.floor((12 + 5) / num('purse'))))
 })
 
 // ───────── Ловушки ─────────
@@ -107,7 +107,7 @@ test('двойник с последней клетки въезжает в ка
 test('двойник трогается тактом позже и получает половину очков, но не меньше грани', () => {
   const s = town({ street: LINE, buildings: [['gatehouse', [1, 1]], ['mirrorshop', [2, 1]]], dice: bones(4) })
   const twin = events(s, 'twin')[0]!
-  assert.equal(twin.points, 10)
+  assert.equal(twin.points, Math.floor((4 + num('gatehouse')) / 2))
   assert.equal(events(s, 'move').find((e) => e.runner === twin.runner)!.t, twin.t + 2)
   assert.equal(events(town({ street: LINE, buildings: [['mirrorshop', [2, 1]]], dice: bones(5) }), 'twin')[0]!.points, 5)
 })
@@ -135,9 +135,9 @@ test('невозможное действие ничего не тратит: д
 
 test('новая грань у Театра отмечается после повторов этого проезда', () => {
   const s = town({ street: LINE, buildings: [['theatre', [3, 1]]], amulets: ['flint'], dice: bones(4, 4, 3) })
-  assert.deepEqual(run(s).runners.map((r) => r.points), [4 + 24, 4, 3 + 12])
+  assert.deepEqual(run(s).runners.map((r) => r.points), [4 + (1 + num('flint')) * num('theatre'), 4, 3 + num('theatre')])
   // Дом эха повторяет Театр с теми же обстоятельствами.
-  assert.deepEqual(points({ street: LINE, buildings: [['theatre', [3, 1]], ['echo', [4, 1], 3]], dice: bones(4) }), [4 + 24])
+  assert.deepEqual(points({ street: LINE, buildings: [['theatre', [3, 1]], ['echo', [4, 1], 3]], dice: bones(4) }), [4 + 2 * num('theatre')])
 })
 
 test('кольцо «По кругу» всегда кончается, и никто на нём не застревает: высоты и слияние учтены', () => {
@@ -160,42 +160,47 @@ test('Поворотный круг возвращает по следу, и к�
   const s = town({ street: LINE, range: 2, buildings: [['forge', [3, 1]], ['turntable', [4, 1]]], dice: bones(2) })
   assert.equal(events(s, 'jump').length, 1)
   assert.deepEqual(run(s).runners[0]!.points, 2 + 8)
-  const poor = town({ street: LINE, range: -6, buildings: [['turntable', [4, 1]]], dice: bones(2) })
-  assert.equal(events(poor, 'jump').length, 0)
-  assert.equal(run(poor).runners[0]!.fate, 'arrived')
+  // Потраченный ход вернулся, но назад хватает не всегда: тогда кубик едет дальше.
+  for (const [range, jumps] of [[-6, 1], [-9, 0]] as const) {
+    const poor = town({ street: LINE, range, buildings: [['turntable', [4, 1]]], dice: bones(2) })
+    assert.equal(events(poor, 'jump').length, jumps)
+    assert.equal(run(poor).runners[0]!.fate, 'arrived')
+  }
 })
 
-test('Постоялый двор: очки застрявшего приходят в следующий запуск, но не дважды подряд', () => {
-  const s = town({ street: LINE, range: -10, buildings: [['inn', [3, 1]], ['gatehouse', [2, 1]]], dice: bones(5) })
-  const x = core.apply({ ...s, tribute: 1e9 }, { type: 'launch' })
+test('Постоялый двор: застрявший рядом отдаёт казне все очки, но в комбинацию не входит', () => {
+  const s = town({ street: LINE, range: -10, buildings: [['inn', [3, 1]], ['gatehouse', [2, 1]]], dice: bones(5) }), f = run(s)
+  assert.deepEqual([f.runners[0]!.fate, f.sum, f.combo], ['stalled', 5 + num('gatehouse') + num('inn'), 'scatter'])
+  assert.equal(run(town({ street: LINE, range: -10, buildings: [['gatehouse', [2, 1]]], dice: bones(5) })).sum, 0)
+})
+
+test('сохранённые очки приходят при выезде один раз', () => {
+  const s = town({ street: LINE, dice: [['bone', 5, 22]] }), x = core.apply({ ...s, tribute: 1e9 }, { type: 'launch' })
+  assert.equal(events(s, 'depart')[0]!.points, 27)
   assert.ok(x.ok)
-  assert.equal(x.state.dice[0]!.kept, 16 + 6)
-  const again = core.apply({ ...x.state, phase: 'tray', offers: null, tray: s.tray }, { type: 'launch' })
-  assert.ok(again.ok)
-  assert.equal(events({ ...x.state, phase: 'tray', tray: s.tray } as RunState, 'depart')[0]!.points, 27)
-  assert.equal(again.state.dice[0]!.kept, 0)
+  assert.equal(x.state.dice[0]!.kept, 0)
 })
 
 test('виды кубиков: огонь, стекло, железо, зеркало, свинец, лёд, золото', () => {
   const at = (def: string): Town => ({ street: LINE, buildings: [[def, [3, 1]]] })
   const wood = town({ ...at('forge'), dice: [['wood', 5], ['bone', 1], ['bone', 1], ['bone', 1]] })
-  assert.equal(run(wood).runners[0]!.points, 27)
+  assert.equal(run(wood).runners[0]!.points, (5 + num('forge')) * num('wood', 'b'))
   const burnt = core.apply(wood, { type: 'launch' })
   assert.ok(burnt.ok && burnt.state.dice.length === 3 && burnt.events.some((e) => e.e === 'dieLost' && e.why === 'burn'))
-  assert.equal(points({ ...at('forge'), dice: [['iron', 5]] })[0], 11)
+  assert.equal(points({ ...at('forge'), dice: [['iron', 5]] })[0], 5 + num('iron'))
   assert.equal(run(town({ dice: [['bone', 5], ['mirror', 1], ['mirror', 2]] })).combo, 'three')
-  assert.equal(points({ ...at('forge'), dice: [['lead', 5]] })[0], 13)
-  assert.equal(points({ street: LINE, dice: [['ice', 5]] })[0], 5 + 24 - 7)
-  assert.equal(run(town({ dice: [['gold', 1]] })).coins, 1)
-  assert.equal(points({ ...at('forge'), dice: [['glass', 5]] })[0], 27)
+  assert.equal(points({ ...at('forge'), dice: [['lead', 5]] })[0], 5 + 2 * num('forge'))
+  assert.equal(points({ street: LINE, dice: [['ice', 5]] })[0], 5 + num('ice') - LINE.length)
+  assert.equal(run(town({ dice: [['gold', 1]] })).coins, num('gold'))
+  assert.equal(points({ ...at('forge'), dice: [['glass', 5]] })[0], (5 + num('forge')) * num('glass'))
   const glass = run(town({ street: AROUND, buildings: [['forge', [3, 2]], ['forge', [1, 1]], ['forge', [2, 3]], ['forge', [3, 0]], ['forge', [5, 1]]], dice: [['glass', 5], ['bone', 1]] }))
   assert.equal(glass.runners[0]!.fate, 'broken')
 })
 
 test('поддержка: Угольный двор, Колокольня, Зеркальный зал, Площадь', () => {
-  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['coalyard', [3, 0]]], dice: bones(1) }), [1 + 6])
-  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['belfry', [3, 0]]], dice: bones(1) }), [1 + 4 + 3])
-  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['hall', [3, 0], 2]], dice: bones(1, 1) }), [5, 9])
+  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['coalyard', [3, 0]]], dice: bones(1) }), [1 + num('forge') + num('coalyard')])
+  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['belfry', [3, 0]]], dice: bones(1) }), [1 + num('forge') + num('belfry')])
+  assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]], ['hall', [3, 0]]], dice: bones(1, 1) }), [1 + num('forge'), 1 + 2 * num('forge')])
   assert.deepEqual(points({ street: LINE, buildings: [['forge', [3, 1]]], pieces: [{ def: 'square', cell: [3, 2] }], dice: bones(1) }), [9])
 })
 
@@ -220,7 +225,7 @@ test('комбинации: джокер, сросшийся, колпак, ра
   assert.equal(combo({ dice: bones(1, 2, 3, 4, 5, 6) }), 'stairs')
   assert.equal(combo({ dice: bones(1, 1, 1, 1) }), 'snakes')
   assert.equal(combo({ dice: bones(3, 3, 3, 3, 3, 3, 3) }), 'seven')
-  assert.equal(combo({ dice: [['bone', 1], ['gold', 3], ['jade', 6], ['loaded', 1], ['nimble', 4]] }), 'rainbow')
+  assert.equal(combo({ dice: [['bone', 1], ['gold', 3], ['jade', 6], ['loaded', 1], ['nimble', 4], ['marble', 4]] }), 'rainbow')
   assert.equal(combo({ dice: bones(2, 3, 4, 5) }), 'shortRun')
   assert.equal(combo({ dice: bones(2, 2, 5, 5, 5) }), 'house')
   assert.equal(combo({ dice: bones(2, 2, 5, 5) }), 'twoPair')

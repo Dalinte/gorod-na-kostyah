@@ -9,7 +9,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на {a}.',
   },
   {
-    id: 'whistle', name: 'Свисток', rarity: 'common', num: { a: 14 },
+    id: 'whistle', name: 'Свисток', rarity: 'common', num: { a: 25 },
     effects: [{ on: 'depart', if: { order: 'first' }, do: { op: 'points', add: 'a' } }],
     text: '[[first|Первый кубик]] выезжает с {a} лишними очками.',
   },
@@ -24,7 +24,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Даёт ещё один переброс.',
   },
   {
-    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 5 },
+    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 7 },
     effects: [{ on: 'score', if: { combo: ['pair', 'twoPair'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает [[mult|множитель]] на {a}, если собралась Пара или Две пары.',
   },
@@ -34,7 +34,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на {a}, если собрался ряд.',
   },
   {
-    id: 'merchantSeal', name: 'Купеческая печать', rarity: 'common', num: { a: 25 },
+    id: 'merchantSeal', name: 'Купеческая печать', rarity: 'common', num: { a: 30 },
     effects: [{ on: 'act', if: { tag: 'trade' }, do: { op: 'sum', add: 'a' } }],
     text: 'Когда срабатывает [[trade|торговое]] здание, добавляет в казну {a} очков.',
   },
@@ -49,7 +49,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'После раунда приносит монету за каждые {a} монет в запасе, но не больше {b}.',
   },
   {
-    id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 5 },
+    id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 10 },
     effects: [
       { on: 'launchEnd', do: { op: 'charge', add: 'a' } },
       { on: 'score', do: { op: 'sum', add: { per: 'charge' } } },
@@ -59,24 +59,24 @@ export const AMULETS: readonly AmuletDef[] = [
 
   // ───────── Знатные ─────────
   {
-    id: 'handMirror', name: 'Карманное зеркальце', rarity: 'uncommon', num: { a: 7 },
+    id: 'handMirror', name: 'Карманное зеркальце', rarity: 'uncommon', num: { a: 30 },
     effects: [{ on: 'twin', do: { op: 'points', add: 'a' } }],
     text: 'Новый [[twin|двойник]] получает {a} очков.',
   },
   {
-    id: 'flint', name: 'Огниво', rarity: 'uncommon', num: { a: 1 },
+    id: 'flint', name: 'Огниво', rarity: 'uncommon', num: { a: 2 },
     effects: [{ on: 'always', do: { op: 'rule', rule: 'firstActTwice', add: 'a' } }],
-    text: 'Каждое здание срабатывает дважды в первый раз за запуск.',
+    text: 'Каждое здание срабатывает трижды в первый раз за запуск.',
   },
   {
-    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 2 },
+    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 5 },
     effects: [{ on: 'always', to: 'city', do: { op: 'boost', add: 'a', tag: 'fire' } }],
-    text: 'Здания с [[fire|огнём]] добавляют на {a} очка больше.',
+    text: 'Здания с [[fire|огнём]] добавляют на {a:очко|очка|очков} больше.',
   },
   {
     id: 'cork', name: 'Пробка', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'stall', do: { op: 'sum', add: { per: 'points', each: 'a' } } }],
-    text: '[[stall|Застрявший]] кубик отдаёт казне половину очков.',
+    effects: [{ on: 'stall', do: { op: 'sum', add: { per: 'points', times: 'a' } } }],
+    text: '[[stall|Застрявший]] кубик отдаёт казне вдвое больше своих очков.',
   },
   {
     id: 'twine', name: 'Клубок', rarity: 'uncommon', num: { a: 5 },
@@ -85,13 +85,13 @@ export const AMULETS: readonly AmuletDef[] = [
   },
   {
     id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'score', if: { maxStreet: 14 }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Удваивает [[mult|множитель]], если во всей улице не больше 14 клеток.',
+    effects: [{ on: 'score', if: { maxStreet: 12 }, do: { op: 'mult', mul: 'a' } }],
+    text: 'Удваивает [[mult|множитель]], если во всей улице не больше 12 клеток.',
   },
   {
     id: 'wolfTooth', name: 'Волчий клык', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'score', if: { maxArrived: 3 }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Удваивает [[mult|множитель]], если до казны доехало не больше трёх кубиков.',
+    effects: [{ on: 'score', if: { maxArrived: 4 }, do: { op: 'mult', mul: 'a' } }],
+    text: 'Удваивает [[mult|множитель]], если до казны доехало не больше четырёх кубиков.',
   },
   {
     id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3 },
@@ -99,29 +99,29 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} доехавших кубика.',
   },
   {
-    id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 6 },
+    id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 8 },
     effects: [{ on: 'score', if: { noReroll: true }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает [[mult|множитель]] на {a}, если ты не перебрасывал кубики.',
   },
   {
-    id: 'handbell', name: 'Колокольчик', rarity: 'uncommon', num: { a: 2 },
+    id: 'handbell', name: 'Колокольчик', rarity: 'uncommon', num: { a: 4 },
     effects: [{ on: 'arrive', to: 'street', do: { op: 'points', add: 'a' } }],
     text: 'Когда кубик въезжает в казну, все, кто ещё едет по улице, получают {a} очка.',
   },
   {
-    id: 'candleEnd', name: 'Огарок', rarity: 'uncommon', num: { a: 2 },
+    id: 'candleEnd', name: 'Огарок', rarity: 'uncommon', num: { a: 1.5 },
     effects: [{ on: 'score', if: { lastLaunch: true }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Удваивает [[mult|множитель]] в последнем запуске раунда.',
+    text: 'В последнем запуске раунда увеличивает [[mult|множитель]] в {a} раза.',
   },
   {
-    id: 'piggy', name: 'Свинья-копилка', rarity: 'uncommon', num: { a: 4 },
-    effects: [{ on: 'depart', do: { op: 'points', add: { per: 'coins', each: 'a' } } }],
-    text: 'Каждый кубик выезжает с лишним очком за каждые {a} монеты в запасе.',
+    id: 'piggy', name: 'Свинья-копилка', rarity: 'uncommon', num: { a: 1 },
+    effects: [{ on: 'depart', do: { op: 'points', add: { per: 'coins', times: 'a' } } }],
+    text: 'Каждый кубик выезжает с лишним очком за каждую монету в запасе.',
   },
   {
-    id: 'peacock', name: 'Павлинье перо', rarity: 'uncommon', num: { a: 1 },
-    effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrivedKinds', times: 'a' } } }],
-    text: 'Увеличивает [[mult|множитель]] на 1 за каждый вид кубиков в казне.',
+    id: 'peacock', name: 'Павлинье перо', rarity: 'uncommon', num: { a: -2 },
+    effects: [{ on: 'score', do: { op: 'mult', add: { base: 'a', per: 'arrivedKinds' } } }],
+    text: 'Увеличивает [[mult|множитель]] на 1 за каждый вид кубиков в казне, начиная с третьего.',
   },
   {
     id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 },
@@ -153,19 +153,19 @@ export const AMULETS: readonly AmuletDef[] = [
 
   // ───────── Вторая волна ─────────
   {
-    id: 'brush', name: 'Кисточка', rarity: 'common', num: { a: 7 },
+    id: 'brush', name: 'Кисточка', rarity: 'common', num: { a: 15 },
     effects: [{ on: 'arrive', if: { painted: true }, do: { op: 'points', add: 'a' } }],
     text: '[[paint|Крашеный]] кубик получает в казне {a} очков.',
   },
   {
-    id: 'censer', name: 'Кадило', rarity: 'common', num: { a: 9 },
+    id: 'censer', name: 'Кадило', rarity: 'common', num: { a: 18 },
     effects: [{ on: 'arrive', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
     text: 'Шестёрка получает в казне {a} очков.',
   },
   {
-    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 30 },
-    effects: [{ on: 'broken', do: { op: 'sum', add: 'a' } }],
-    text: 'Когда разбивается кубик, добавляет в казну {a} очков.',
+    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 2 },
+    effects: [{ on: 'broken', do: { op: 'mult', add: 'a' } }],
+    text: 'Когда разбивается кубик, увеличивает [[mult|множитель]] на {a}.',
   },
   {
     id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 2 },
@@ -173,7 +173,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Приносит монету за новую [[grave|могилу]], но не больше {a} за запуск.',
   },
   {
-    id: 'needle', name: 'Игла', rarity: 'common', num: { a: 22 },
+    id: 'needle', name: 'Игла', rarity: 'common', num: { a: 35 },
     effects: [{ on: 'depart', if: { order: 'last' }, do: { op: 'points', add: 'a' } }],
     text: '[[last|Последний кубик]] выезжает с {a} лишними очками.',
   },
@@ -188,22 +188,22 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Набор одной [[paint|краски]] прибавляет к множителю вдвое больше.',
   },
   {
-    id: 'rosary', name: 'Чётки', rarity: 'uncommon', num: { a: 24, b: 4 },
+    id: 'rosary', name: 'Чётки', rarity: 'uncommon', num: { a: 40, b: 5 },
     effects: [{ on: 'arrive', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
-    text: 'Кубик, на котором сработало не больше {b} зданий, получает в казне {a} очка.',
+    text: 'Кубик, на котором сработало не больше {b} зданий, получает в казне {a} очков.',
   },
   {
-    id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 5 },
+    id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 3 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
     text: 'Увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
   },
   {
-    id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 16 },
+    id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 20 },
     effects: [{ on: 'depart', if: { buried: true }, do: { op: 'points', add: 'a' } }],
     text: 'Кубик, который лежал в [[grave|могиле]], выезжает с {a} лишними очками.',
   },
   {
-    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 14 },
+    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25 },
     effects: [{ on: 'act', if: { nth: 'a' }, do: { op: 'mult', add: 1 } }],
     text: 'Каждое {a}-е срабатывание зданий увеличивает [[mult|множитель]] на 1.',
   },

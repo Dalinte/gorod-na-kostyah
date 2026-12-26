@@ -1,0 +1,105 @@
+// Таблицы прогона: победы, раунды, пары гильдий, что берут и что пропускают.
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, SERVICES } from '../../src/content/index.ts'
+import type { Outcome, BotName } from './play.ts'
+import type { RoundNote } from './game.ts'
+
+export const BOT: Record<BotName, string> = { novice: 'новичок', clever: 'толковый', master: 'мастер' }
+const mean = (l: readonly number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0)
+const at = (l: readonly number[], q: number) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))]! : 0 }
+const pct = (x: number) => `${Math.round(x * 100)}%`
+const num = (x: number) => (x >= 10000 ? `${Math.round(x / 1000)}т` : x >= 100 ? String(Math.round(x)) : x.toFixed(1)).replace('.', ',')
+export const groups = <T>(list: readonly T[], key: (x: T) => string) => {
+  const m = new Map<string, T[]>()
+  for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x])
+  return m
+}
+export function table(head: readonly string[], rows: readonly (readonly (string | number)[])[]) {
+  console.log(`| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|`)
+  for (const r of rows) console.log(`| ${r.join(' | ')} |`)
+  console.log()
+}
+
+const landName = (id: string) => LANDS.find((l) => l.id === id)!.name
+const NAMES = new Map<string, string>([
+  ...BUILDINGS.map((x) => [`b:${x.id}`, x.name] as const), ...DICE.map((x) => [`d:${x.id}`, x.name] as const), ...PIECES.map((x) => [`p:${x.id}`, x.name] as const),
+  ...AMULETS.map((x) => [`a:${x.id}`, x.name] as const), ...COMBOS.map((x) => [`c:${x.id}`, `Указ: ${x.name}`] as const), ...ROADS.map((x) => [`r:${x.id}`, x.name] as const),
+  ...Object.entries(SERVICES).map(([id, x]) => [`s:${id}`, x.name] as const), ['p:stones', 'Мешок булыжников'],
+])
+const guildOf = (code: string) => { const g = BUILDINGS.find((b) => `b:${b.id}` === code)?.guild; return g === undefined ? '' : g === null ? 'общее' : GUILDS.find((x) => x.id === g)!.name.toLowerCase() }
+
+/** Победы по землям, ботам и ступеням. */
+export function wins(all: readonly Outcome[]) {
+  const rows: (string | number)[][] = []
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.tutorial ? 't' : '', x.order.bot, x.order.step, x.order.open].join())) {
+    const { order } = list[0]!, lost = groups(list.filter((x) => x.failed !== null), (x) => String(x.failed)), last = list.flatMap((x) => (x.win ? [x.notes.at(-1)!] : []))
+    const rounds = LANDS.find((l) => l.id === order.land)!.tributes.length
+    const shops = list.flatMap((x) => x.notes.slice(1, -1).map((n) => n.coins))
+    const won = list.flatMap((x) => x.notes.filter((n) => x.failed === null || n.round < x.failed))
+    rows.push([
+      landName(order.land) + (order.tutorial ? ', обучение' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
+      Array.from({ length: rounds }, (_, i) => pct((lost.get(String(i + 1))?.length ?? 0) / list.length).replace('%', '')).join(' '),
+      num(mean(won.map((n) => n.launches))), num(mean(last.map((n) => n.amulets))), num(mean(shops)), num(mean(last.map((n) => n.cells))), pct(mean(last.map((n) => n.free))),
+      num(mean(last.map((n) => n.buildings))), num(mean(last.map((n) => n.dice))), num(mean(list.map((x) => x.ms)) / 1000),
+    ])
+  }
+  table(['Земля', 'Бот', 'Ступень', 'Открыто', 'Забегов', 'Победы', 'Проигрыши по раундам, %', 'Запусков за раунд', 'Амулетов', 'Монет без дела', 'Клеток улицы', 'Пусто', 'Зданий', 'Кубиков', 'Секунд'], rows)
+}
+
+/** Сила города против дани. Полная картина бывает только в замере. */
+export function rounds(all: readonly Outcome[]) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step].join())) {
+    const { order } = list[0]!, byRound = groups(list.flatMap((x) => x.notes), (n: RoundNote) => String(n.round))
+    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}`)
+    table(['Раунд', 'Дань', 'Не собрал', 'Сила: 10%', '25%', '50%', '75%', '90%', 'Запусков', 'Застряло', 'Клеток', 'Пусто', 'Зданий', 'Амулетов', 'Кубиков', 'Ход', 'Монет', 'Булыжников'], [...byRound].map(([r, n]) => {
+      const p = n.map((x) => x.power), avg = (f: (x: RoundNote) => number) => num(mean(n.map(f)))
+      return [
+        r, num(at(n.map((x) => x.tribute), 0.5)), pct(n.filter((x) => x.gathered < x.tribute).length / n.length), ...[0.1, 0.25, 0.5, 0.75, 0.9].map((q) => num(at(p, q))),
+        avg((x) => x.launches), avg((x) => x.stalled), avg((x) => x.cells), pct(mean(n.map((x) => x.free))), avg((x) => x.buildings), avg((x) => x.amulets), avg((x) => x.dice), avg((x) => x.range),
+        avg((x) => x.coins), avg((x) => x.stones),
+      ]
+    }))
+    const combos = groups(list.flatMap((x) => x.notes.flatMap((n) => n.combos.map((c) => ({ c, third: Math.ceil((n.round * 3) / x.notes.length) })))), (x) => x.c), total = [1, 2, 3].map((t) => [...combos.values()].flat().filter((x) => x.third === t).length)
+    console.log('Комбинации в начале, середине и конце забега:', [...combos].sort((a, b) => b[1].length - a[1].length).map(([c, l]) => `${COMBOS.find((x) => x.id === c)!.name} ${[1, 2, 3].map((t) => pct(l.filter((x) => x.third === t).length / Math.max(1, total[t - 1]!)).replace('%', '')).join('/')}`).join(', ') + '\n')
+  }
+}
+
+const strength = (x: Outcome) => mean(x.notes.map((n) => Math.log2(Math.max(1, n.power) / n.tribute)))
+/** Пары гильдий и сами гильдии: победы и средняя сила к дани. */
+export function pairs(all: readonly Outcome[]) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step].join())) {
+    const { order } = list[0]!, avg = list.filter((x) => x.win).length / list.length
+    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}: в среднем ${pct(avg)}`)
+    const name = (g: string) => GUILDS.find((x) => x.id === g)!.name.toLowerCase()
+    const row = (title: string, l: readonly Outcome[]) => {
+      const w = l.filter((x) => x.win).length / l.length
+      const end = l.map((x) => { const n = x.notes.at(-1)!; return Math.log2(Math.max(1, n.power) / n.tribute) })
+      return { w, s: mean(l.map(strength)), row: [title, l.length, pct(w), `×${(avg ? w / avg : 0).toFixed(2)}`.replace('.', ','), num(mean(l.map(strength))), num(mean(end))] }
+    }
+    const head = ['Забегов', 'Победы', 'К средней', 'Сила, степени двойки', 'В последнем раунде']
+    table(['Пара', ...head], [...groups(list, (x) => [...x.order.guilds].sort().join())].map(([, l]) => row(l[0]!.order.guilds.map(name).join(' и '), l)).sort((a, b) => b.w - a.w || b.s - a.s).map((x) => x.row))
+    table(['Гильдия', ...head], GUILDS.map((g) => list.filter((x) => x.order.guilds.includes(g.id))).map((l, i) => ({ l, g: GUILDS[i]! })).filter((x) => x.l.length).map(({ l, g }) => row(name(g.id), l)).sort((a, b) => b.w - a.w || b.s - a.s).map((x) => x.row))
+  }
+}
+
+/** Что берут из предложенного и как часто с этим выигрывают. */
+export function items(all: readonly Outcome[], kinds = 'badpsrc', only = 0) {
+  const seen = new Map<string, number>(), took = new Map<string, number>()
+  for (const x of all) {
+    for (const [k, n] of Object.entries(x.seen)) seen.set(k, (seen.get(k) ?? 0) + n)
+    for (const [k, n] of Object.entries(x.took)) took.set(k, (took.get(k) ?? 0) + n)
+  }
+  const avg = all.filter((x) => x.win).length / all.length
+  const own = (x: Outcome, code: string) => (code[0] === 'b' ? x.buildings.some((b) => `b:${b.def}` === code) : code[0] === 'a' ? x.amulets.some((a) => `a:${a.def}` === code) : code[0] === 'd' ? x.dice.some((d) => `d:${d.def}` === code) : !!x.took[code])
+  for (const kind of kinds) {
+    const list = [...seen].filter(([k, n]) => k[0] === kind && n >= 5).map(([k, n]) => {
+      const have = all.filter((x) => own(x, k)), share = (took.get(k) ?? 0) / n
+      const gains = have.flatMap((x) => (kind === 'b' ? x.buildings : kind === 'a' ? x.amulets : kind === 'd' ? x.dice : []).filter((b) => `${kind}:${b.def}` === k).map((b) => b.gain))
+      return { k, n, share, row: [NAMES.get(k) ?? k, `\`${k.slice(2)}\``, guildOf(k), n, pct(share), have.length, have.length ? `${pct(have.filter((x) => x.win).length / have.length)}` : '', 'bad'.includes(kind) && gains.length ? pct(1 - Math.exp(-mean(gains))) : ''] }
+    }).sort((a, b) => b.share - a.share)
+    if (!list.length) continue
+    const title = { b: 'Здания', a: 'Амулеты', d: 'Кубики', p: 'Детали', s: 'Мастера', r: 'Дороги', c: 'Указы' }[kind]
+    console.log(`${title}: побед в среднем ${pct(avg)}`)
+    table(['Имя', 'Код', 'Гильдия', 'Предложили', 'Взяли', 'Есть в конце, забегов', 'Победы с ним', 'Без него город слабее на'], (only ? [...list.slice(0, only), ...list.slice(-only)] : list).map((x) => x.row))
+  }
+  console.log(`Отказались от карт: ${num(mean(all.map((x) => x.took.skip ?? 0)))} раза за забег, обновили лавку: ${num(mean(all.map((x) => x.took.refreshShop ?? 0)))}\n`)
+}

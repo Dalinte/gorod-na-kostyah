@@ -1,17 +1,47 @@
-// Заготовка прогона ботов: node tools/bots.ts [забегов] [карта]
-// Ядро игры подставляет play(): один забег одного бота с данным зерном, без картинки.
-interface Result { win: boolean; round: number; turns: number; build: string; note?: string }
-type Play = (seed: string, bot: string, map: string) => Result
+// Боты играют настоящим ядром и печатают таблицы для docs/BALANCE.md.
+//   npm run bots                                    короткий обзор: все земли, новичок и толковый
+//   npm run bots -- --bots master --lands hill --steps 0,5,10 --runs 60 --show wins,pairs
+//   npm run bots -- --lands hill --pairs wave1 --measure --show rounds     сила города по раундам, проигрыш не кончает забег
+//   npm run bots -- --patch '{"forge":{"a":[5,8,13]}}' …                   примерить числа, не трогая файлы
+import { readFileSync, writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import { GUILDS } from '../src/content/index.ts'
+import type { GuildId } from '../src/core/types.ts'
+import { crowd } from './bots/crowd.ts'
+import type { BotName, OpenName, Order, Outcome } from './bots/play.ts'
+import { items, pairs, rounds, wins } from './bots/report.ts'
 
-export function table(play: Play, bots: string[], maps: string[], runs: number) {
-  for (const map of maps) for (const bot of bots) {
-    const all = Array.from({ length: runs }, (_, i) => play(`${map}-${i}`, bot, map))
-    const wins = all.filter((r) => r.win).length
-    const lost = all.filter((r) => !r.win).map((r) => r.round).sort((a, b) => a - b)
-    const turns = all.reduce((s, r) => s + r.turns, 0) / runs
-    console.log(`${map} | ${bot} | побед ${((wins / runs) * 100).toFixed(1)}% | обычно проигрывает в раунде ${lost[Math.floor(lost.length / 2)] ?? '—'} | ходов ${turns.toFixed(1)}`)
-    const builds = new Map<string, [number, number]>()
-    for (const r of all) { const b = builds.get(r.build) ?? [0, 0]; b[0]++; if (r.win) b[1]++; builds.set(r.build, b) }
-    for (const [name, [n, w]] of [...builds].sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])) if (builds.size > 1) console.log(`   ${name}: ${((w / n) * 100).toFixed(0)}% из ${n}`)
+const { values: v } = parseArgs({ options: {
+  bots: { type: 'string', default: 'novice,clever' }, lands: { type: 'string', default: 'suburb,river,hill,harbor' }, steps: { type: 'string', default: '0' },
+  pairs: { type: 'string', default: 'all' }, runs: { type: 'string', default: '28' }, seed: { type: 'string', default: 'a' }, open: { type: 'string', default: 'auto' },
+  measure: { type: 'boolean', default: false }, tutorial: { type: 'boolean', default: false }, show: { type: 'string', default: 'wins' }, threads: { type: 'string', default: '4' },
+  patch: { type: 'string' }, save: { type: 'string' }, load: { type: 'string' }, kinds: { type: 'string' }, only: { type: 'string', default: '0' }, quiet: { type: 'boolean', default: false },
+} })
+
+const ids = (wave: number) => GUILDS.filter((g) => g.wave <= wave).map((g) => g.id)
+const cross = (list: readonly GuildId[]) => list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b] as [GuildId, GuildId]))
+/** `all`, `wave1`, `with:monk` (пары одной гильдии с остальными) или список `smith+mirror,cheat+road`. */
+const couples = v.pairs === 'all' ? cross(ids(2)) : v.pairs === 'wave1' ? cross(ids(1))
+  : v.pairs.startsWith('with:') ? ids(2).filter((g) => g !== v.pairs.slice(5)).map((g) => [v.pairs.slice(5), g] as [GuildId, GuildId])
+    : v.pairs.split(',').map((p) => p.split('+') as [GuildId, GuildId])
+
+// Соседние заказы разные: пары идут по кругу, а порядок гильдий в паре меняется.
+const orders: Order[] = []
+for (const land of v.tutorial ? ['suburb'] : v.lands.split(',')) for (const bot of v.bots.split(',') as BotName[]) for (const step of v.steps.split(',').map(Number)) {
+  for (let i = 0; i < Number(v.runs); i++) {
+    const [a, b] = couples[i % couples.length]!, turn = Math.floor(i / couples.length) % 2
+    const open = v.open === 'auto' ? (land === 'suburb' ? 'start' : land === 'river' ? 'some' : 'all') : v.open as OpenName
+    orders.push({ bot, land, step, guilds: turn ? [b, a] : [a, b], seed: `${v.seed}-${i}`, open, tutorial: v.tutorial, measure: v.measure })
   }
 }
+const start = performance.now()
+// `--load a.json,b.json` складывает прошлые прогоны вместо нового.
+const all = v.load ? v.load.split(',').flatMap((f) => JSON.parse(readFileSync(f, 'utf8')) as Outcome[]) : await crowd(orders, Number(v.threads), v.patch ?? null, (n) => { if (!v.quiet && process.stderr.isTTY) process.stderr.write(`\r${n} из ${orders.length}`) })
+if (v.save) writeFileSync(v.save, JSON.stringify(all))
+const show = v.show.split(',')
+if (show.includes('wins')) wins(all)
+if (show.includes('rounds')) rounds(all)
+if (show.includes('pairs')) pairs(all)
+if (show.includes('items')) items(all, v.kinds, Number(v.only))
+const refused = all.reduce<Record<string, number>>((t, x) => { for (const [k, n] of Object.entries(x.refused)) t[k] = (t[k] ?? 0) + n; return t }, {})
+if (!v.load) console.log(`${all.length} забегов за ${((performance.now() - start) / 1000).toFixed(0)} с${Object.keys(refused).length ? `, отказы ядра: ${JSON.stringify(refused)}` : ''}`)

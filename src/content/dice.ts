@@ -8,7 +8,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Лучшая заготовка для гравировки: ему ничто не мешает.',
   },
   {
-    id: 'wood', name: 'Деревянный кубик', rarity: 'common', num: { a: 4, b: 3 },
+    id: 'wood', name: 'Деревянный кубик', rarity: 'common', num: { a: 6, b: 3 },
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } },
       { on: 'act', if: { tag: 'fire' }, once: true, do: [{ op: 'points', mul: 'b' }, { op: 'burn' }] },
@@ -28,7 +28,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Нужен шулерам, Дому Семи и всем, кто собирает одинаковые грани.',
   },
   {
-    id: 'jade', name: 'Нефритовый кубик', rarity: 'common', num: { a: 2 },
+    id: 'jade', name: 'Нефритовый кубик', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'turn', do: { op: 'points', add: 'a' } }],
     text: 'Получает {a:очко|очка|очков} на каждом повороте улицы.',
     tip: 'Растёт на извилистой улице и на кольце.',
@@ -40,7 +40,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Добирает ту грань, которой не хватает комбинации.',
   },
   {
-    id: 'iron', name: 'Железный кубик', rarity: 'uncommon', num: { a: 6 },
+    id: 'iron', name: 'Железный кубик', rarity: 'uncommon', num: { a: 9 },
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'immune', add: 1 } },
       { on: 'pass', do: { op: 'points', add: 'a' } },
@@ -94,7 +94,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Чем длиннее улица и чем больше кругов, тем больше он вырастет.',
   },
   {
-    id: 'marble', name: 'Мраморный кубик', rarity: 'common', num: { a: 12, b: 1 },
+    id: 'marble', name: 'Мраморный кубик', rarity: 'common', num: { a: 18, b: 1 },
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'firm', add: 'b' } },
       { on: 'depart', do: { op: 'points', add: 'a' } },
@@ -103,7 +103,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Доедет той гранью, которой выпал: опора для комбинации среди кувырков и точилен.',
   },
   {
-    id: 'bellDie', name: 'Звонкий кубик', rarity: 'uncommon', num: { a: 5 },
+    id: 'bellDie', name: 'Звонкий кубик', rarity: 'uncommon', num: { a: 8 },
     effects: [{ on: 'arrive', to: 'street', do: { op: 'points', add: 'a' } }],
     text: 'Когда въезжает в казну, все кубики на улице получают {a:очко|очка|очков}.',
     tip: 'Ставь его первым, а за ним всю толпу.',

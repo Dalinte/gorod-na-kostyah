@@ -1,0 +1,133 @@
+// Один забег глазами счетовода: передаёт команды ядру и записывает, что предлагали, что взяли и чем кончился раунд.
+import { launch } from '../../src/core/launch.ts'
+import { graphOf } from '../../src/core/board.ts'
+import { core } from '../../src/core/index.ts'
+import { LANDS } from '../../src/content/index.ts'
+import type { Command, NewRun, Refusal, RunState } from '../../src/core/types.ts'
+
+export interface RoundNote {
+  round: number
+  tribute: number
+  gathered: number
+  launches: number
+  /** Сколько очков город дал бы за все запуски раунда. Считается только в замере. */
+  power: number
+  /** Запас, с которым игрок уходит из лавки. */
+  coins: number
+  stones: number
+  cells: number
+  /** Доля свободной травы. */
+  free: number
+  buildings: number
+  amulets: number
+  dice: number
+  range: number
+  stalled: number
+  combos: string[]
+}
+
+export type Tally = Record<string, number>
+const add = (t: Tally, k: string, n = 1) => { t[k] = (t[k] ?? 0) + n }
+
+/** Чего не хватает боту, чтобы сыграть одну команду. */
+export interface Bot { step(): void }
+
+export class Game {
+  s: RunState
+  readonly notes: RoundNote[] = []
+  readonly seen: Tally = {}
+  readonly took: Tally = {}
+  /** Раунд, в котором не собралась дань. В замере забег идёт дальше. */
+  failed: number | null = null
+  refused: Tally = {}
+  commands = 0
+  readonly measure: boolean
+  /** Как бот доиграл бы раунд: ещё столько запусков с этого места. */
+  extra: ((s: RunState, launches: number) => number) | null = null
+
+  constructor(start: NewRun | RunState, measure = false) {
+    this.measure = measure
+    this.s = 'phase' in start ? start : core.newRun(start).state
+    this.look(null)
+  }
+
+  get over() { return this.s.phase === 'won' || this.s.phase === 'lost' }
+
+  do(c: Command): boolean {
+    if (c.type === 'launch') this.beforeLaunch()
+    const was = this.s, r = core.apply(was, c)
+    this.commands++
+    if (!r.ok) {
+      add(this.refused, `${c.type}:${r.refusal}`)
+      return false
+    }
+    this.s = r.state
+    this.count(was, c)
+    if (c.type === 'launch') this.afterLaunch(was)
+    if (c.type === 'leaveShop') Object.assign(this.notes.at(-1)!, { coins: was.coins, stones: was.stones })
+    this.look(was)
+    return true
+  }
+  /** Что вышло бы, но без хода. */
+  static try(s: RunState, c: Command): RunState | Refusal {
+    const r = core.apply(s, c)
+    return r.ok ? r.state : r.refusal
+  }
+
+  private beforeLaunch() {
+    const { s } = this
+    if (!this.measure || s.phase !== 'tray' || s.launchesLeft > 1) return
+    const { total } = launch(s, s.tray, { quiet: true })
+    if (s.gathered + total >= s.tribute) return
+    // Замер: проигранный раунд засчитан, чтобы увидеть и следующие.
+    this.failed ??= s.round
+    this.short = s.tribute
+    this.s = { ...s, tribute: Math.max(1, s.gathered + total) }
+  }
+  private short: number | null = null
+  private stalled = 0
+  private combos: string[] = []
+
+  private afterLaunch(was: RunState) {
+    const { s } = this, g = graphOf(s.land, s.board)
+    const l = launch(was, was.tray, { quiet: true })
+    this.stalled += l.stalled
+    this.combos.push(l.combo)
+    const won = s.gathered >= s.tribute
+    if (!won && s.phase !== 'lost') return
+    if (s.phase === 'lost') this.failed = s.round
+    const rules = core.rulesOf(was), left = rules.launches - was.launch
+    const grass = g.land.ground.filter((x) => x === 'grass').length
+    this.notes.push({
+      round: was.round, tribute: this.short ?? s.tribute, gathered: s.gathered, launches: was.launch,
+      power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
+      coins: s.coins, stones: s.stones, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
+      amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos,
+    })
+    this.short = null
+    this.stalled = 0
+    this.combos = []
+  }
+
+  /** Записать новые карты, полки и награды. */
+  private look(was: RunState | null) {
+    const { s } = this
+    if (s.offers && s.offers !== was?.offers) for (const o of s.offers) add(this.seen, o.kind === 'stones' ? 'p:stones' : `${o.kind[0]}:${o.def}`)
+    if (s.shop && (!was?.shop || s.shop.refreshes !== was.shop.refreshes)) for (const i of s.shop.items) add(this.seen, i.kind === 'decree' ? `c:${i.combo}` : `${i.kind === 'die' ? 'd' : 'a'}:${i.def}`)
+    if (s.rewards[0] && s.rewards[0] !== was?.rewards[0] && 'options' in s.rewards[0]) for (const id of s.rewards[0].options) add(this.seen, `${s.rewards[0].kind[0]}:${id}`)
+    if (s.roads && s.roads !== was?.roads) for (const id of s.roads) add(this.seen, `r:${id}`)
+    if (s.phase === 'shop' && was?.phase !== 'shop') for (const id of ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']) add(this.seen, `s:${id}`)
+  }
+  private count(was: RunState, c: Command) {
+    const { took } = this
+    if (c.type === 'take') { const o = was.offers![c.offer]!; add(took, o.kind === 'stones' ? 'p:stones' : `${o.kind[0]}:${o.def}`) }
+    if (c.type === 'skipOffer') add(took, 'skip')
+    if (c.type === 'refreshOffers' || c.type === 'refreshShop') add(took, c.type)
+    if (c.type === 'buy') { const i = was.shop!.items[c.item]!; add(took, i.kind === 'decree' ? `c:${i.combo}` : `${i.kind === 'die' ? 'd' : 'a'}:${i.def}`) }
+    if (c.type === 'service') add(took, `s:${c.service}`)
+    if (c.type === 'chooseRoad') add(took, `r:${was.roads![c.index]}`)
+    if (c.type === 'takeReward' && c.option !== undefined) { const w = was.rewards[0]!; if ('options' in w) add(took, `${w.kind[0]}:${w.options[c.option]}`) }
+  }
+}
+
+export const roundsOf = (s: RunState) => LANDS.find((l) => l.id === s.land)!.tributes.length

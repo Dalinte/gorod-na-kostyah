@@ -1,0 +1,12 @@
+Painted prop for an original cosy tabletop dice city-builder. Warm candlelight from the upper left, dark walnut table mood, handcrafted medieval materials: aged wood, burgundy leather, dark green felt, bone, brushed brass. Stylized realism with clean chunky shapes, soft ambient occlusion, gentle wear on edges, readable silhouette, no outlines. Palette: walnut #3B2418, leather #6E1F2B, felt #1F5B3F, brass #C9A24B, parchment #F0DDB4, candle glow #FFC766. Absolutely no words, no letters, no digits, no logos, no watermark. Transparent background unless stated otherwise.
+
+SUBJECT: a sprite sheet of 8 separate props, arranged in an exact 4 columns by 2 rows grid of equal cells, reading order left to right, top to bottom. One prop per cell, centred, filling about 80% of its cell, every prop clearly separated from its neighbours by empty transparent space, nothing touching or crossing cell borders, all props the same visual size, same light direction. Every prop is a round thick wax seal with an irregular dripping rim, the same shape and size in every cell, with one bold embossed emblem pressed into it. Wax colours in order: gold, grey stone, misty white, orange, dark blue, burgundy, green, icy blue. High contrast between emblem and wax.
+1. a grasping hand taking a die with six dots
+2. a humpback stone bridge
+3. curling fog clouds covering an eye
+4. a setting sun half below the horizon
+5. a very narrow stone gate
+6. two crossed hammers broken in the middle
+7. an open ledger book with a magnifying glass
+8. a snowflake over a frozen road
+BACKGROUND: fully transparent background (real alpha channel), no table, no floor, no cast shadow outside the object.

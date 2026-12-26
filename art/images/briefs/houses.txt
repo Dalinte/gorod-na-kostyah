@@ -1,0 +1,16 @@
+Painted prop for an original cosy tabletop dice city-builder. Warm candlelight from the upper left, dark walnut table mood, handcrafted medieval materials: aged wood, burgundy leather, dark green felt, bone, brushed brass. Stylized realism with clean chunky shapes, soft ambient occlusion, gentle wear on edges, readable silhouette, no outlines. Palette: walnut #3B2418, leather #6E1F2B, felt #1F5B3F, brass #C9A24B, parchment #F0DDB4, candle glow #FFC766. Absolutely no words, no letters, no digits, no logos, no watermark. Transparent background unless stated otherwise.
+
+SUBJECT: a sprite sheet of 12 separate props, arranged in an exact 4 columns by 3 rows grid of equal cells, reading order left to right, top to bottom. One prop per cell, centred, filling about 80% of its cell, every prop clearly separated from its neighbours by empty transparent space, nothing touching or crossing cell borders, all props the same visual size, same light direction. Every prop is one isolated miniature building of an old town at NIGHT, seen from the same high three-quarter bird's eye angle, standing on a small round patch of cobblestone, dark moonlit walls, but ALL windows and lanterns are brightly lit with warm golden light #FFC766 that spills on the ground close to the walls. No text on signs.
+1. a small town square with a tall street lantern and a round bench
+2. a tall crooked town house with a purple roof and a mask over the door
+3. a coaching house with an ochre roof and a cart wheel on the wall
+4. a smith workshop with an orange red roof and a glowing chimney
+5. a narrow house with a blue roof and a big oval window
+6. a small carver workshop with a cream roof and a big bone die on the roof
+7. a jewellers shop with a green roof and a glass showcase
+8. a small stone treasury with a golden dome and columns
+9. a shop with a striped awning and barrels
+10. an old archive with a round tower and many small windows
+11. a road workshop with a pile of cobblestones and a wooden signpost with blank boards
+12. a big stone city gate with two towers and a glowing arch
+BACKGROUND: fully transparent background (real alpha channel), no table, no floor, no cast shadow outside the object.

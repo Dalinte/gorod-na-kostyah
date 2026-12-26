@@ -1,0 +1,41 @@
+import type { App } from '../app/contract.ts'
+import type { ComboId, NodeId } from '../core/types.ts'
+import { h, num } from './dom.ts'
+import { COMBOS, OLD_CITY } from '../content/index.ts'
+import { combo, icon, openCombos, pip } from './look.ts'
+import { tip } from './tip.ts'
+
+/** Доска комбинаций. В забеге видны множители с учётом указов, нынешняя комбинация горит. */
+export class ComboBoard {
+  readonly el: HTMLElement
+  private readonly grid = h('div', { class: 'combo-grid' })
+  private readonly rows = new Map<ComboId, HTMLElement>()
+
+  constructor(cls = '') { this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
+
+  update(unlocked: readonly NodeId[], levels: Partial<Record<ComboId, number>>, used: readonly ComboId[] = [], once = false) {
+    const list = openCombos(unlocked)
+    this.rows.clear()
+    this.grid.replaceChildren(...list.map((c) => {
+      const level = levels[c.id] ?? 0, spent = once && used.includes(c.id)
+      const row = h('div', { class: `combo-row${level ? ' raised' : ''}${spent ? ' spent' : ''}` },
+        h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs),
+        h('span', { class: 'combo-dice' }, c.sample.map((p) => pip(p))), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
+      this.rows.set(c.id, row)
+      return row
+    }), ...COMBOS.filter((c) => !list.includes(c)).map((c) => {
+      const row = h('div', { class: 'combo-row shut' }, h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs), h('b', null, icon('lock')))
+      const opens = OLD_CITY.find((n) => n.opens.combos?.includes(c.id))
+      if (opens) tip(row, () => ({ title: c.name, text: `Казна пока не признаёт эту комбинацию. Её открывает ${opens.name} в старом городе.` }))
+      return row
+    }))
+  }
+
+  light(id: ComboId | null) { for (const [key, row] of this.rows) row.classList.toggle('now', key === id) }
+
+  /** Комбинация прогноза, если её можно показывать. */
+  follow(app: App) {
+    const guess = app.run?.phase === 'tray' && !app.busy && !app.rules().hideForecast ? app.forecast() : null
+    this.light(guess ? combo(guess.combo).id : null)
+  }
+}

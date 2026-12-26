@@ -1,0 +1,16 @@
+Painted prop for an original cosy tabletop dice city-builder. Warm candlelight from the upper left, dark walnut table mood, handcrafted medieval materials: aged wood, burgundy leather, dark green felt, bone, brushed brass. Stylized realism with clean chunky shapes, soft ambient occlusion, gentle wear on edges, readable silhouette, no outlines. Palette: walnut #3B2418, leather #6E1F2B, felt #1F5B3F, brass #C9A24B, parchment #F0DDB4, candle glow #FFC766. Absolutely no words, no letters, no digits, no logos, no watermark. Transparent background unless stated otherwise.
+
+SUBJECT: a sprite sheet of 12 separate small props, arranged in an exact 4 columns by 3 rows grid of equal square cells, reading order left to right, top to bottom. One prop per cell, centred, filling about 78% of its cell, every prop clearly separated from its neighbours by empty transparent space, nothing touching or crossing cell borders, all props the same visual size, same light direction. Each prop is a keepsake charm with a tiny brass loop on top so it can hang on a hook. Rich colours, instantly recognisable silhouettes at small size.
+1. a big white wolf tooth on a leather cord
+2. a row of three golden sleigh bells on a red strap
+3. a grey donkey ear with a brass clip
+4. a small golden handbell with a wooden handle
+5. a short burnt down candle end in a brass dish, still burning
+6. a pink clay piggy bank with a coin slot
+7. a peacock feather with a big blue green eye
+8. a small open locket amulet with grey ashes inside
+9. an ornate silver key whose bow is a round mirror
+10. a set of black iron lock picks on a ring
+11. a jester cap in burgundy and green with golden bells
+12. a crooked bent golden crown with red gems
+BACKGROUND: fully transparent background (real alpha channel), no table, no floor, no cast shadow outside the object.

@@ -9,6 +9,8 @@ export interface Tip {
   body?: () => Node
   /** Мелкая строка внизу: клавиша или цена. */
   foot?: string
+  /** Текст, который игрок уже видит на самом предмете: из него берутся только термины. */
+  about?: string
 }
 export type Place = { x: number; y: number; w?: number; h?: number }
 
@@ -43,6 +45,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   owner = by
   if (!layer.isConnected) document.body.append(layer)
   const found = new Set<string>()
+  if (tip.about) rich(tip.about, found)
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
   const main = h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const side = [...found].slice(0, 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
@@ -70,5 +73,5 @@ export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
   el.addEventListener('pointerleave', () => { clearTimeout(timer); hideTip(el) })
   el.addEventListener('focus', () => { if (el.matches(':focus-visible')) open(0) })
   el.addEventListener('blur', () => hideTip(el))
-  el.addEventListener('click', () => hideTip(el))
+  el.addEventListener('click', () => { clearTimeout(timer); hideTip(el) })
 }

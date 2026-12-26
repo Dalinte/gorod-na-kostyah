@@ -1,0 +1,10 @@
+Painted prop for an original cosy tabletop dice city-builder. Warm candlelight from the upper left, dark walnut table mood, handcrafted medieval materials: aged wood, burgundy leather, dark green felt, bone, brushed brass. Stylized realism with clean chunky shapes, soft ambient occlusion, gentle wear on edges, readable silhouette, no outlines. Palette: walnut #3B2418, leather #6E1F2B, felt #1F5B3F, brass #C9A24B, parchment #F0DDB4, candle glow #FFC766. Absolutely no words, no letters, no digits, no logos, no watermark. Transparent background unless stated otherwise.
+
+SUBJECT: a sprite sheet of 6 separate props, arranged in an exact 3 columns by 2 rows grid of equal cells, reading order left to right, top to bottom. One prop per cell, centred, filling about 92% of its cell, every prop clearly separated from its neighbours by empty transparent space, nothing touching or crossing cell borders, all props the same visual size, same light direction. Every prop is a waist-up portrait of a craftsman, like a carved and painted wooden puppet figure from a board game: friendly, chunky, stylized, facing the viewer, cut off cleanly at the waist by a straight horizontal line.
+1. an architect: an elderly woman in a blue robe holding a wooden house model and brass dividers
+2. an engraver: a thin man with a magnifying eyepiece and a fine chisel, leather apron, holding a big bone die
+3. a stonemason: a broad shouldered bearded man with a mallet and a grey cobblestone
+4. a wax master: a round cheerful woman with a pot of golden wax and candles hanging from her belt
+5. a cabinet maker: a young man with wood shavings in his hair, a hand plane and a small wooden drawer
+6. a buyer of old things: a sly merchant in a burgundy fur trimmed coat holding a small scale and a coin purse
+BACKGROUND: fully transparent background (real alpha channel), no table, no floor, no cast shadow outside the object.

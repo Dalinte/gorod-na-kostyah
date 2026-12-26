@@ -1,0 +1,404 @@
+import * as THREE from 'three'
+import type { App } from '../app/contract.ts'
+import type { Die, GameEvent, LaunchForecast, RunState } from '../core/types.ts'
+import { settings } from '../app/settings.ts'
+import { DIE, DieView, faceUp } from '../scene/die.ts'
+import { ease, tween } from '../scene/motion.ts'
+import { Stage } from '../scene/stage.ts'
+import { h, num } from './dom.ts'
+import { dragRow, moved } from './drag.ts'
+import { combo, dieKind, icon, pip } from './look.ts'
+import { hideTip, tip } from './tip.ts'
+import { FACES, describe } from './text.ts'
+
+/** Кубик в лотке: трёхмерный предмет и кнопка над ним. Кнопка ловит мышь и клавиатуру, предмет рисует холст. */
+interface Seat {
+  id: number
+  die: Die
+  face: number
+  view: DieView
+  /** Сияние на сукне под кубиком, который входит в комбинацию. */
+  halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  el: HTMLButtonElement
+  tag: HTMLElement
+  /** Где предмет сейчас и куда едет: x и z по дну, y вверх, s размер. */
+  at: { x: number; y: number; z: number; s: number }
+  yaw: number
+  /** Летит после броска: пружина его не трогает. */
+  flying: boolean
+  /** Уехал в город, место пустое. */
+  away: boolean
+  /** Входит в комбинацию прогноза. */
+  lit: boolean
+}
+
+/** Мягкое золотое пятно: одна картинка на все кубики. */
+let spot: THREE.CanvasTexture | null = null
+function haloMap() {
+  if (spot) return spot
+  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d')!
+  const fade = g.createRadialGradient(64, 64, 20, 64, 64, 64)
+  fade.addColorStop(0, 'rgba(255,214,120,1)'); fade.addColorStop(0.5, 'rgba(255,170,60,.5)'); fade.addColorStop(1, 'rgba(255,140,40,0)')
+  g.fillStyle = fade; g.fillRect(0, 0, 128, 128)
+  spot = new THREE.CanvasTexture(c)
+  spot.colorSpace = THREE.SRGBColorSpace
+  return spot
+}
+
+const TILT = (63 * Math.PI) / 180
+const DIE_REM = 6
+
+export class Tray {
+  readonly el: HTMLElement
+  /** Сюда кладут кнопки переброса и главного действия. */
+  readonly bar = h('div', { class: 'tray-bar' })
+  /** Кубики, отмеченные для переброса. */
+  readonly chosen = new Set<number>()
+  onChoice: () => void = () => {}
+
+  private readonly app: App
+  private readonly stage: Stage
+  private readonly canvas = h('canvas', { class: 'tray-dice', 'aria-hidden': 'true' })
+  private readonly row = h('div', { class: 'seats' })
+  private readonly sign = h('div', { class: 'tray-combo', role: 'status' })
+  private readonly seats = new Map<number, Seat>()
+  private order: number[] = []
+  private hovered: number | null = null
+  private held: { id: number; x: number; y: number } | null = null
+  private moving = false
+  private perUnit = 1
+  private size = 1
+  private asking: { text: string; done: (id: number | null) => void } | null = null
+
+  constructor(app: App) {
+    this.app = app
+    this.el = h('section', { class: 'tray', 'aria-label': 'Лоток с кубиками' },
+      h('div', { class: 'tray-body' }), h('div', { class: 'tray-gate' }, icon('gate')), this.canvas, this.row, this.sign, this.bar)
+    tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик выедет из ворот первым. Перетащи кубики, чтобы поменять порядок.' }))
+    this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305' }))
+    floor.receiveShadow = true
+    // Дно чуть ниже кубиков: сквозь стеклянный кубик видно его нижнюю грань, на одной высоте они спорили бы.
+    floor.position.y = -0.012
+    this.stage.scene.add(floor)
+    this.stage.onResize((_, height) => { this.frame(height); this.settle(true) })
+    // Гравировка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
+    void document.fonts.load('800 36px "Alegreya Sans"', '+0123456789').then(() => { for (const s of this.seats.values()) if (s.die.faces.some((f) => f.engraved)) this.remake(s) })
+  }
+
+  /** Прямоугольник лотка: рядом стоят подсказки обучения. */
+  get rect() { return this.el.getBoundingClientRect() }
+
+  update(run: RunState | null, events: readonly GameEvent[]) {
+    if (!run) return
+    const rolled = events.find((e) => e.e === 'rolled')
+    const back = [...this.seats.values()].some((s) => s.away)
+    this.order = run.tray.map((t) => t.die)
+    for (const [id, seat] of this.seats) if (!this.order.includes(id)) this.drop(seat)
+    for (const t of run.tray) {
+      const die = run.dice.find((d) => d.id === t.die)
+      if (!die) continue
+      let seat = this.seats.get(t.die)
+      if (!seat) seat = this.make(die, t.face)
+      else if (seat.die !== die && JSON.stringify(seat.die) !== JSON.stringify(die)) { seat.die = die; this.remake(seat) }
+      seat.away = false
+      if (seat.face !== t.face && !rolled?.rerolled.includes(t.die)) { seat.face = t.face; seat.view.lay(t.face, seat.yaw) }
+    }
+    this.el.dataset.phase = run.phase
+    if (rolled) this.chosen.clear()
+    for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
+    this.settle(false)
+    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => rolled.rerolled.includes(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()))
+    else if (back) for (const seat of this.seats.values()) seat.at.s = 0.02
+    this.paint()
+  }
+
+  /** Кубик выехал в город: в лотке его больше нет до конца запуска. */
+  depart(die: number) {
+    const seat = this.seats.get(die)
+    if (!seat) return
+    seat.away = true
+    seat.el.classList.add('away')
+    this.wake()
+  }
+
+  /** Сцена занята или свободна: прогнозы и выбор прячутся на время анимации. */
+  busy(on: boolean) { this.el.classList.toggle('busy', on); this.paint() }
+
+  /** Снять выбор. false: снимать нечего. */
+  cancel(): boolean {
+    if (this.asking) { this.answer(null); return true }
+    if (!this.chosen.size) return false
+    this.chosen.clear(); this.paint(); this.onChoice()
+    return true
+  }
+
+  /** Стрелки водят фокус по кубикам, Enter выбирает, Shift со стрелкой двигает кубик в очереди. */
+  focusBy(step: number) {
+    const now = this.order.findIndex((id) => this.seats.get(id)?.el === document.activeElement), n = this.order.length
+    this.seats.get(this.order[now < 0 ? (step > 0 ? 0 : n - 1) : (now + step + n) % n]!)?.el.focus({ focusVisible: true } as FocusOptions)
+  }
+
+  /** Попросить игрока выбрать кубик: его заменят. null: передумал. */
+  ask(text: string): Promise<number | null> {
+    this.answer(null)
+    this.chosen.clear()
+    return new Promise((done) => { this.asking = { text, done }; this.paint(); this.wake() })
+  }
+  get asks() { return this.asking !== null }
+  private answer(id: number | null) {
+    const ask = this.asking
+    if (!ask) return
+    this.asking = null
+    ask.done(id)
+    this.paint()
+  }
+
+  // ───────── Кубики ─────────
+  /** Новый трёхмерный кубик. Прозрачные не принимают тень: на тонкой стенке она ложится полосами. */
+  private cast(die: Die): DieView {
+    const view = new DieView(die)
+    if (die.kind === 'glass' || die.kind === 'ice') view.object.traverse((o) => { o.receiveShadow = false })
+    return view
+  }
+
+  private make(die: Die, face: number): Seat {
+    const tag = h('span', { class: 'tag' })
+    const el = h('button', { class: 'seat', type: 'button' }, tag, h('span', { class: 'mark' }, icon('reroll')))
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
+    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false }
+    seat.view.lay(face, seat.yaw)
+    this.seats.set(die.id, seat)
+    this.stage.scene.add(halo, seat.view.object)
+    this.row.append(el)
+    const slot = () => this.order.indexOf(seat.id)
+    dragRow(el, slot, {
+      count: () => this.order.length,
+      center: (i) => { const r = this.row.getBoundingClientRect(); return r.left + r.width / 2 + this.slotPx(i, this.order.length) },
+      ready: () => !this.app.busy && !this.asking && this.app.run?.phase === 'tray',
+      click: () => this.toggle(seat),
+      start: () => { hideTip(); this.held = { id: seat.id, x: seat.at.x, y: 0 }; el.classList.add('held'); this.el.classList.add('dragging') },
+      move: (from, dx, dy, to) => {
+        this.held = { id: seat.id, x: this.slotX(from, this.order.length) + dx / this.perUnit, y: Math.max(-0.1, -dy / this.perUnit) }
+        this.preview = moved(this.order, from, to)
+        this.wake()
+      },
+      end: (from, to) => {
+        this.held = null; this.preview = null
+        el.classList.remove('held'); this.el.classList.remove('dragging')
+        if (from !== to) { this.order = moved(this.order, from, to); if (!this.app.send({ type: 'order', dice: this.order })) this.order = this.app.run!.tray.map((t) => t.die) }
+        this.wake()
+        el.focus({ preventScroll: true })
+      },
+    })
+    el.addEventListener('pointerenter', () => { this.hovered = seat.id; this.wake() })
+    el.addEventListener('pointerleave', () => { if (this.hovered === seat.id) this.hovered = null; this.wake() })
+    tip(el, () => (this.held || this.app.busy ? null : dieTip(seat.die, seat.face)), 650)
+    return seat
+  }
+
+  private remake(seat: Seat) {
+    const old = seat.view
+    seat.view = this.cast(seat.die)
+    seat.view.object.position.copy(old.object.position)
+    seat.view.object.scale.copy(old.object.scale)
+    seat.view.lay(seat.face, seat.yaw)
+    this.stage.scene.add(seat.view.object)
+    old.dispose()
+    this.stage.invalidate()
+  }
+
+  private drop(seat: Seat) { this.seats.delete(seat.id); seat.view.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
+
+  private toggle(seat: Seat) {
+    if (this.asking) { this.answer(seat.id); return }
+    if (this.app.busy || this.app.run?.phase !== 'tray') return
+    if (!this.chosen.delete(seat.id)) this.chosen.add(seat.id)
+    this.paint(); this.wake(); this.onChoice()
+  }
+
+  // ───────── Места и движение ─────────
+  private preview: number[] | null = null
+
+  private frame(height: number) {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    this.perUnit = (DIE_REM * rem) / DIE
+    const cam = this.stage.camera, dist = height / (2 * Math.tan((cam.fov * Math.PI) / 360) * this.perUnit)
+    cam.position.set(0, DIE / 2 + dist * Math.sin(TILT), dist * Math.cos(TILT))
+    cam.lookAt(0, DIE / 2, 0)
+    cam.near = dist / 3; cam.far = dist * 2
+    cam.updateProjectionMatrix()
+  }
+
+  /** Середина места в пикселях от середины ряда. */
+  private slotPx(i: number, n: number) { return (i - (n - 1) / 2) * this.stepPx(n) }
+  private stepPx(n: number) { return Math.min(this.row.clientWidth / Math.max(1, n), DIE * 1.3 * this.perUnit) }
+  /** Насколько середина ряда смещена от середины холста. */
+  private get shift() { return this.row.offsetLeft + this.row.clientWidth / 2 - (this.canvas.offsetLeft + this.canvas.clientWidth / 2) }
+  /** То же место в клетках сцены: ноль посередине холста. */
+  private slotX(i: number, n: number): number {
+    this.size = Math.min(1, this.stepPx(n) / (DIE * 1.2 * this.perUnit))
+    return (this.shift + this.slotPx(i, n)) / this.perUnit
+  }
+
+  private goal(seat: Seat) {
+    const list = this.preview ?? this.order, i = list.indexOf(seat.id), x = this.slotX(i, list.length), k = this.size
+    if (seat.away) return { x: x - 0.5, y: 0.9, z: 0, s: 0.001 }
+    if (this.held?.id === seat.id) return { x: this.held.x, y: 0.3, z: -Math.min(0.1, Math.max(0, this.held.y) * 0.9), s: k * 1.08 }
+    const chosen = this.chosen.has(seat.id), hot = this.hovered === seat.id && !this.app.busy
+    return { x, y: chosen ? 0.24 : hot ? 0.07 : 0, z: chosen ? 0.05 : 0, s: k * (chosen ? 1.04 : 1) }
+  }
+
+  /** Поставить кнопки на места. instant: сразу и без пружины, например после смены размера окна. */
+  private settle(instant: boolean) {
+    const list = this.preview ?? this.order, w = this.stepPx(list.length)
+    list.forEach((id, i) => {
+      const seat = this.seats.get(id)
+      if (!seat) return
+      seat.el.style.setProperty('--seat', `${Math.round(w)}px`)
+      if (instant) { const g = this.goal(seat); Object.assign(seat.at, g); this.put(seat) }
+    })
+    this.placeButtons()
+    this.wake()
+  }
+
+  private put(seat: Seat) {
+    const o = seat.view.object
+    o.position.set(seat.at.x, seat.at.y + (DIE / 2) * seat.at.s, seat.at.z)
+    o.scale.setScalar(seat.at.s)
+    seat.halo.position.set(seat.at.x, -0.008, seat.at.z + 0.03)
+  }
+
+  private wake() {
+    if (this.preview || this.held) this.placeButtons()
+    if (this.moving) return
+    this.moving = true
+    this.stage.animate((dt) => {
+      const k = settings.calm ? 1 : 1 - Math.exp(-dt * 17)
+      let far = 0
+      for (const seat of this.seats.values()) {
+        if (seat.flying) continue
+        const g = this.goal(seat), a = seat.at
+        const shine = seat.lit && !this.app.busy ? 0.95 : 0, glow = seat.halo.material
+        glow.opacity += (shine - glow.opacity) * k; far = Math.max(far, Math.abs(shine - glow.opacity) * 0.1)
+        seat.halo.visible = glow.opacity > 0.01
+        for (const p of ['x', 'y', 'z', 's'] as const) { const d = g[p] - a[p]; far = Math.max(far, Math.abs(d)); a[p] += d * k }
+        // Взятый и выбранный кубик чуть наклоняется к игроку: видно, что он уже не лежит.
+        seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + (g.x - a.x) * -0.5)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.min(0.24, a.y * 0.75)))
+        this.put(seat)
+      }
+      if (far > 0.0008) return
+      this.moving = false
+      return false
+    })
+  }
+  private placeButtons() {
+    const list = this.preview ?? this.order
+    list.forEach((id, i) => { this.seats.get(id)?.el.style.setProperty('--x', `${Math.round(this.held?.id === id ? this.held.x * this.perUnit - this.shift : this.slotPx(i, list.length))}px`) })
+  }
+
+  /** Бросок: кубики вылетают из лотка, кувыркаются, стучат и ложатся выпавшей гранью вверх. */
+  private async toss(rolled: readonly { id: number; face: number }[]) {
+    const flights = rolled.map(({ id, face }, i) => {
+      const seat = this.seats.get(id)
+      if (!seat) return Promise.resolve()
+      seat.face = face
+      seat.yaw = (Math.random() - 0.5) * 0.3
+      const end = faceUp(face, seat.yaw)
+      if (settings.calm) { seat.view.object.quaternion.copy(end); return tween(this.stage, 0.12, (k) => { seat.at.s = this.size * (0.8 + 0.2 * k); this.put(seat) }) }
+      seat.flying = true
+      const g = this.goal(seat), from = { ...seat.at }
+      // Кубик катится поперёк своей оси, поэтому ось берём перпендикулярно пути.
+      const side = (Math.random() - 0.5) * 1.5, away = -0.35 - Math.random() * 0.3, angle = Math.random() * Math.PI
+      const axis = new THREE.Vector3(Math.cos(angle), 0.25 * (Math.random() - 0.5), Math.sin(angle)).normalize()
+      const turns = Math.PI * (3 + Math.random() * 2) * (Math.random() < 0.5 ? -1 : 1), high = 0.95 + Math.random() * 0.4
+      const spin = new THREE.Quaternion(), m = new THREE.Matrix4(), object = seat.view.object
+      const time = 0.74 + i * 0.028 + Math.random() * 0.07
+      let hits = 0
+      return tween(this.stage, time / Math.max(1, settings.speed * 0.75), (k) => {
+        // Три дуги: высокая, низкая и последний стук.
+        const [a, b, top] = k < 0.5 ? [0, 0.5, high] : k < 0.79 ? [0.5, 0.79, 0.24] : [0.79, 0.95, 0.055]
+        const u = Math.min(1, (k - a) / (b - a)), lift = 4 * top * u * (1 - u)
+        const n = k >= 0.95 ? 3 : k >= 0.79 ? 2 : k >= 0.5 ? 1 : 0
+        if (n > hits) { hits = n; if (n === 1) this.thud() }
+        const calm = ease.out(Math.min(1, k / 0.95))
+        spin.setFromAxisAngle(axis, turns * (1 - calm))
+        object.quaternion.copy(spin).multiply(end)
+        // Кубик касается дна самым нижним углом, как бы он ни повернулся.
+        m.makeRotationFromQuaternion(object.quaternion)
+        const e = m.elements, reach = (Math.abs(e[1]!) + Math.abs(e[5]!) + Math.abs(e[9]!)) * (DIE / 2) * this.size
+        const wide = Math.sin(Math.PI * Math.min(1, k * 1.05)) // в середине полёта дальше всего от места
+        object.position.set(from.x + (g.x - from.x) * calm + side * wide * 0.55, reach + lift, away * wide)
+        object.scale.setScalar(this.size)
+      }, ease.linear).then(() => { seat.flying = false; Object.assign(seat.at, g, { y: 0, z: 0, s: this.size }); object.quaternion.copy(end); this.put(seat) })
+    })
+    await Promise.all(flights)
+    this.wake()
+  }
+
+  private thud() {
+    this.el.classList.remove('thud')
+    void this.el.offsetWidth
+    this.el.classList.add('thud')
+  }
+
+  // ───────── Подписи ─────────
+  private paint() {
+    const run = this.app.run
+    if (!run) return
+    const rules = this.app.rules(), foggy = rules.hideForecast > 0
+    const guess = run.phase === 'tray' && !this.app.busy && !foggy ? this.app.forecast() : null
+    const inCombo = guess ? comboDice(guess) : new Set<number>()
+    const showCombo = guess && combo(guess.combo).id !== 'scatter'
+    this.el.classList.toggle('asking', !!this.asking)
+    this.el.classList.toggle('live', run.phase === 'tray')
+    this.order.forEach((id, i) => {
+      const seat = this.seats.get(id)
+      if (!seat) return
+      const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, t = run.tray.find((x) => x.die === id)
+      const fate = guess?.runners.find((r) => r.die === id)
+      const free = t && t.freeRerollsLeft > 0 && run.phase === 'tray'
+      seat.el.className = `seat${chosen ? ' chosen' : ''}${showCombo && inCombo.has(id) ? ' combo' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
+      seat.lit = !!showCombo && inCombo.has(id)
+      let says = ''
+      const idle = run.phase !== 'tray' || foggy
+      if (idle) seat.tag.replaceChildren(...(free ? [h('b', { class: 'free' }, `${t.freeRerollsLeft} бесплатно`)] : []))
+      else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
+      else if (fate.fate === 'stalled') { says = 'Застрянет, не хватит хода.'; seat.tag.replaceChildren(icon('boot', 'cross'), h('span', { class: 'bad' }, 'застрянет')) }
+      else if (fate.fate === 'broken') { says = 'Разобьётся.'; seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
+      else {
+        says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${fate.burns ? ' Сгорит после запуска.' : ''}`
+        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(fate.burns ? [h('span', { class: 'fire' }, 'сгорит')] : []))
+      }
+      seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate && !chosen && fate.pips !== face.pips ? ' turned' : ''}`
+      seat.el.setAttribute('aria-pressed', String(chosen))
+      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}`)
+    })
+    if (this.asking) this.sign.replaceChildren(h('span', null, this.asking.text))
+    else if (guess) this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`))
+    else if (foggy && run.phase === 'tray') this.sign.replaceChildren(h('span', null, 'Туман скрыл прогноз'))
+    this.sign.classList.toggle('on', !!this.asking || !!guess || (foggy && run.phase === 'tray' && !this.app.busy))
+    this.sign.classList.toggle('plain', !!guess && !showCombo)
+    this.wake()
+  }
+}
+
+/** Кубики, из которых сложилась комбинация. */
+export function comboDice(guess: LaunchForecast): Set<number> {
+  const event = guess.events.find((e) => e.e === 'combo')
+  const runners = event?.e === 'combo' ? event.runners : []
+  return new Set(runners.map((r) => guess.runners.find((x) => x.runner === r)?.die).filter((id): id is number => id !== null && id !== undefined))
+}
+const comboMult = (guess: LaunchForecast): number => { const e = guess.events.find((x) => x.e === 'combo'); return e?.e === 'combo' ? e.mult : guess.mult }
+
+/** Подсказка кубика: вид, что он умеет, и все шесть граней с гравировкой. */
+export function dieTip(die: Die, face?: number) {
+  const def = dieKind(die.kind)
+  return {
+    title: def.name,
+    body: () => h('div', null,
+      h('p', null, describe(def)),
+      h('div', { class: 'faces' }, die.faces.map((f, i) => h('span', { class: i === face ? 'now' : '' }, pip(f.pips, f.gold ? 'gold' : ''), f.engraved ? `+${f.engraved}` : '\u00a0'))),
+      die.kept ? h('p', null, `Сохранил очки с прошлого запуска: ${num(die.kept)}.`) : null),
+  }
+}

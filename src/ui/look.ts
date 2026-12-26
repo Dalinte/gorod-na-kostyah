@@ -1,0 +1,91 @@
+import type { AmuletId, BuildingId, ComboId, DieKindId, GuildId, NodeId, PieceId, Pips, Rarity, RoadId, RunState, ServiceId, TrialId } from '../core/types.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, PIECES, ROADS, TRIALS } from '../content/index.ts'
+import { h } from './dom.ts'
+
+// Поиск по коду и картинки к нему. Картинки лежат листами: одна загрузка на весь набор.
+
+const by = <T extends { id: string }>(list: readonly T[]) => {
+  const map = new Map(list.map((x) => [x.id, x]))
+  return (id: string): T => {
+    const found = map.get(id)
+    if (!found) throw new Error(`Нет предмета «${id}» в содержимом`)
+    return found
+  }
+}
+export const building = by(BUILDINGS)
+export const dieKind = by(DICE)
+export const piece = by(PIECES)
+export const amulet = by(AMULETS)
+export const combo = by(COMBOS)
+export const guild = by(GUILDS)
+export const land = by(LANDS)
+export const road = by(ROADS)
+export const trial = by(TRIALS)
+export const node = by(OLD_CITY)
+
+/** Открыта ли в этом забеге возможность со старого города. */
+export const hasFeature = (run: RunState, feature: string) => run.unlocked.some((id) => node(id).opens.feature === feature)
+/** Комбинации, которые казна признаёт в этом забеге. */
+export const openCombos = (unlocked: readonly NodeId[]) => COMBOS.filter((c) => !c.hidden || unlocked.some((id) => node(id).opens.combos?.includes(c.id)))
+
+export const RARITY: Record<Rarity, string> = { common: 'Простое', uncommon: 'Знатное', rare: 'Легендарное' }
+export const RARITY_HE: Record<Rarity, string> = { common: 'Простой', uncommon: 'Знатный', rare: 'Легендарный' }
+
+const url = (file: string) => `${import.meta.env.BASE_URL}ui/${file}`
+
+function sprite(sheet: string, cols: number, rows: number, i: number, cls = ''): HTMLElement {
+  return h('i', { class: `sp ${cls}`, 'aria-hidden': 'true', style: { 'background-image': `url(${url(sheet)}.webp)`, 'background-size': `${cols * 100}% ${rows * 100}%`, 'background-position': `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } })
+}
+
+const RESOURCES = ['coin', 'stone', 'boot', 'candle', 'reroll', 'gate', 'lock', 'hourglass'] as const
+export const icon = (name: (typeof RESOURCES)[number], cls = '') => sprite('resources', 4, 2, RESOURCES.indexOf(name), cls)
+
+const PROPS = ['wood', 'silver', 'gold', 'bead', 'darkBead', 'hook', 'button', 'scroll'] as const
+export const prop = (name: (typeof PROPS)[number], cls = '') => sprite('props', 4, 2, PROPS.indexOf(name), cls)
+export const stand = (rarity: Rarity) => prop(({ common: 'wood', uncommon: 'silver', rare: 'gold' } as const)[rarity], 'stand')
+
+const AMULET_ART: readonly AmuletId[] = [
+  'horseshoe', 'whistle', 'feather', 'rabbitFoot', 'cherries', 'ropeLadder', 'merchantSeal', 'compass',
+  'purse', 'acorn', 'handMirror', 'flint', 'ember', 'cork', 'twine', 'shortBoot',
+  'wolfTooth', 'sleighBells', 'donkeyEar', 'handbell', 'candleEnd', 'piggy', 'peacock', 'ashes',
+  'mirrorKey', 'skeletonKey', 'jesterCap', 'crookedCrown',
+]
+export function amuletArt(id: AmuletId, cls = '') {
+  const i = AMULET_ART.indexOf(id)
+  if (i < 0) return prop('button', cls)
+  return i < 16 ? sprite('amulets-1', 4, 4, i, cls) : sprite('amulets-2', 4, 3, i - 16, cls)
+}
+
+const GUILD_ART: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road', 'painter', 'monk', 'glass', 'grave']
+export const crest = (id: GuildId, cls = '') => sprite('guilds', 4, 2, GUILD_ART.indexOf(id), cls)
+const TRIAL_ART: readonly TrialId[] = ['collector', 'humpback', 'fog', 'shortDay', 'narrowGate', 'strike', 'auditor', 'glaze']
+export const seal = (id: TrialId, cls = '') => sprite('trials', 4, 2, TRIAL_ART.indexOf(id), cls)
+const MASTER_ART: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
+export const master = (id: ServiceId, cls = '') => sprite('masters', 3, 2, MASTER_ART.indexOf(id), cls)
+const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'builders', 'jewellers']
+export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id), cls)
+export const house = (i: number, cls = '') => sprite('houses', 4, 3, i, cls)
+export const picture = url
+
+// Снимки моделей появляются по мере готовности: чего ещё нет, то показываем знаком гильдии.
+const thumbs = new Set(Object.keys(import.meta.glob('/public/ui/thumbs/*.webp')).map((p) => p.split('/').at(-1)!.replace('.webp', '')))
+export const hasThumb = (id: string) => thumbs.has(id)
+export function figure(id: BuildingId | PieceId, cls = ''): HTMLElement {
+  if (thumbs.has(id)) return h('img', { class: `fig ${cls}`, src: url(`thumbs/${id}.webp`), alt: '', draggable: 'false' })
+  const def = BUILDINGS.find((b) => b.id === id)
+  if (def?.guild) return crest(def.guild, `fig ${cls}`)
+  return h('span', { class: `fig fig-plain ${cls}` }, def ? house([8, 9, 6, 7, 10, 5][def.name.length % 6]!) : prop('scroll'))
+}
+
+/** Маленькая плоская грань: для подписей, таблицы комбинаций и подсказок. */
+const DOTS: Record<Pips, readonly (readonly [number, number])[]> = {
+  1: [[12, 12]], 2: [[7, 17], [17, 7]], 3: [[6.5, 17.5], [12, 12], [17.5, 6.5]], 4: [[7, 7], [17, 7], [7, 17], [17, 17]],
+  5: [[6.5, 6.5], [17.5, 6.5], [12, 12], [6.5, 17.5], [17.5, 17.5]], 6: [[7, 6], [7, 12], [7, 18], [17, 6], [17, 12], [17, 18]],
+}
+export function pip(pips: Pips, cls = ''): HTMLElement {
+  const box = h('i', { class: `pip ${cls}`, role: 'img', 'aria-label': String(pips) })
+  box.innerHTML = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5"/>${DOTS[pips].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${pips === 1 ? 3.4 : 2.5}"/>`).join('')}</svg>`
+  return box
+}
+
+export type { ComboId, DieKindId }

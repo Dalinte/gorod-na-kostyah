@@ -1,0 +1,23 @@
+import type { App, Scene } from '../app/contract.ts'
+import type { RunState } from '../core/types.ts'
+import { REFUSALS } from '../content/index.ts'
+
+/** Главное действие: что сделает большая кнопка и пробел прямо сейчас. */
+export interface Action { label: string; run: () => void; wait?: string; glow?: boolean }
+
+export const roundDone = (run: RunState) => run.gathered >= run.tribute
+
+export function mainAction(app: App, scene: Scene): Action | null {
+  const run = app.run
+  if (!run) return null
+  if (app.busy) return { label: 'Дальше', run: () => scene.skip() }
+  switch (run.phase) {
+    case 'tray': return { label: 'Запустить', run: () => void app.send({ type: 'launch' }), glow: !app.rules().hideForecast && !!app.forecast()?.enough }
+    case 'build': {
+      const shop = roundDone(run)
+      return { label: shop ? 'В лавку' : 'Бросить', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers || run.rewards.length ? REFUSALS.offerWaiting : undefined }
+    }
+    case 'shop': return { label: 'Дальше', run: () => void app.send({ type: 'leaveShop' }) }
+    default: return null
+  }
+}

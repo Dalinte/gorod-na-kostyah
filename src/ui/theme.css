@@ -1,0 +1,65 @@
+/* Материалы стола: бумага, латунь, дерево, кожа. Размеры в rem, 1rem это 16px при 1920×1080. */
+@font-face{font-family:"Alegreya";src:url("/ui/fonts/alegreya-cyrillic-800-normal.woff2") format("woff2");font-weight:800;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Alegreya";src:url("/ui/fonts/alegreya-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}
+@font-face{font-family:"Alegreya Sans";src:url("/ui/fonts/alegreya-sans-cyrillic-500-normal.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Alegreya Sans";src:url("/ui/fonts/alegreya-sans-latin-500-normal.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}
+@font-face{font-family:"Alegreya Sans";src:url("/ui/fonts/alegreya-sans-cyrillic-800-normal.woff2") format("woff2");font-weight:800;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Alegreya Sans";src:url("/ui/fonts/alegreya-sans-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}
+
+:root{
+  --ink:#2a1a10;--ink-2:#5b3a22;--paper:#f0ddb4;--cream:#f6e8c8;--brass:#c9a24b;--walnut:#3b2418;--night:#1e1410;
+  --points:#ffe9b0;--mult:#ff8a6b;--coin:#f0c04c;--stone:#cfc9bd;--range:#9accdf;--candle:#ffc766;--good:#7fe3d4;--bad:#ff8f7a;
+  --f-body:max(14px,1.25rem);--f-small:max(14px,1.0625rem);--f-name:max(17px,1.55rem);
+  --spring:cubic-bezier(.3,1.5,.5,1);--soft:cubic-bezier(.2,.8,.2,1);
+  --tip-ink:var(--ink);--term:#8a3a12;--hint-ink:var(--ink);--hint-term:#8a3a12;--spot:#ffd76a;
+}
+body{background:var(--night);color:var(--cream);font-family:"Alegreya Sans",sans-serif;font-weight:500;font-size:var(--f-body);line-height:1.25;font-variant-numeric:lining-nums tabular-nums}
+h1,h2,h3{margin:0;font-family:"Alegreya",serif;font-weight:800;line-height:1.1;font-variant-numeric:lining-nums}
+b,strong{font-weight:800}
+.n{font-weight:800;white-space:nowrap}
+.hide{display:none!important}
+
+/* Картинки листами */
+.sp{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;pointer-events:none}
+i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex:none}
+.pip svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .06em .05em #0007)}
+.pip rect{fill:#f7ecd6;stroke:#6d4629;stroke-width:1}.pip circle{fill:#2a1a10}
+.pip.off{opacity:.45}.pip.gold rect{stroke:#e0a92e;stroke-width:2.4}
+
+/* Пластины */
+.plate,.patch{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.2rem 1.4rem;border:0 solid transparent;font:800 max(16px,1.5rem)/1 "Alegreya",serif;white-space:nowrap;transition:transform .12s var(--soft),filter .12s;will-change:transform}
+.plate{color:var(--ink);text-shadow:0 .06rem 0 #ffe9a866;border-width:.8rem 1rem;padding:0 .7rem;border-image:url("/ui/panel-brass.webp") 52 60 fill / .8rem 1rem / 0 stretch;filter:drop-shadow(0 .25rem .3rem #0009)}
+.patch{color:var(--cream);font-size:max(14px,1.2rem);min-height:2.5rem;border-width:.65rem .8rem;padding:0 .5rem;border-image:url("/ui/panel-leather.webp") 44 50 fill / .65rem .8rem / 0 stretch;filter:drop-shadow(0 .2rem .25rem #0009)}
+.plate:hover:not(:disabled),.patch:hover:not(:disabled){transform:translateY(-.14rem);filter:drop-shadow(0 .4rem .45rem #0009) brightness(1.13)}
+.plate:active:not(:disabled),.patch:active:not(:disabled){transform:translateY(.1rem) scale(.985);filter:drop-shadow(0 .1rem .12rem #000c) brightness(.96)}
+.plate:disabled,.patch:disabled,.plate[aria-disabled=true],.patch[aria-disabled=true]{filter:drop-shadow(0 .15rem .2rem #0008) saturate(.35) brightness(.72)}
+.plate:disabled{color:#2a1a10cc}
+.plate kbd,.patch kbd{font:800 max(11px,.85rem)/1 "Alegreya Sans",sans-serif;padding:.22em .45em .26em;border-radius:.3em;background:#2a1a1026;box-shadow:inset 0 0 0 1px #2a1a1055;letter-spacing:.01em}
+.patch kbd{background:#0003;box-shadow:inset 0 0 0 1px #f6e8c855}
+.cost{display:inline-flex;align-items:center;gap:.25em;font:800 1em/1 "Alegreya Sans",sans-serif}
+.cost .sp{width:1.35em}
+.cost.poor{color:#8f1d10}.patch .cost.poor{color:var(--bad)}
+
+.sheet{color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .25rem .7rem #0009,inset 0 0 1.4rem #a06a2a33;border-radius:.35rem}
+.framed{color:var(--ink);border:1.7rem solid transparent;border-image:url("/ui/panel-paper.webp") 62 fill / 2.1rem / 0 stretch}
+.board{color:var(--cream);border:1.6rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 2.1rem / 0 stretch}
+
+/* Подсказки и обучение лежат на бумаге */
+.tip{padding:.8rem 1.1rem .9rem;background:url("/ui/paper.webp") center/100% 100%;border-radius:.4rem;box-shadow:0 .5rem 1.4rem #000b,0 0 0 .1rem #6d4629}
+.tip-title{font:800 max(17px,1.5rem)/1.1 "Alegreya",serif}
+.tip-foot{opacity:1;color:var(--ink-2);font-size:var(--f-small)}
+.tip-term{font-size:max(14px,1.1rem)}.tip-term .tip-title{font-size:max(15px,1.2rem)}
+.tip .faces{display:flex;gap:.35rem;margin:.35rem 0 .5rem}
+.tip .faces span{display:grid;justify-items:center;gap:.1rem;font:800 max(13px,.95rem)/1 "Alegreya Sans",sans-serif;color:#8a4a08}
+.tip .faces .pip{width:1.9rem;height:1.9rem}.tip .faces .now .pip{outline:.18rem solid #b4482f;outline-offset:.1rem;border-radius:.45rem}
+.tip .kind{color:var(--ink-2);font-size:var(--f-small);margin:-.15rem 0 .3rem}
+.hint{background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .5rem 1.8rem #000c,0 0 0 .14rem #c9a24b;font-size:max(15px,1.35rem);line-height:1.25}
+.hint::after{background:#e9d3a4;box-shadow:.1rem .1rem 0 .04rem #c9a24b}.hint[data-side=bottom]::after{box-shadow:-.1rem -.1rem 0 .04rem #c9a24b}
+.hint-ok{font:800 max(15px,1.2rem)/1 "Alegreya",serif;padding:.5rem 1rem;background:#c9a24b;color:var(--ink);box-shadow:0 .15rem 0 #7c5a1e}.hint-ok:hover{background:#dcb75c}
+
+/* Отказ у курсора */
+.oops{position:fixed;left:0;top:0;z-index:95;max-width:22rem;padding:.6rem 1rem .7rem;pointer-events:none;opacity:0;transition:opacity .15s}
+.oops.on{opacity:1}.oops.on>span{display:block;animation:oops .32s var(--soft)}
+@keyframes oops{0%{transform:translateX(-.5rem)}30%{transform:translateX(.4rem)}60%{transform:translateX(-.25rem)}}
+@keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}}
+@keyframes rise{from{opacity:0;transform:translateY(1.4rem)}}

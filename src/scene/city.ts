@@ -113,6 +113,8 @@ export class City {
     this.pave(run, animate)
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
     for (const h of this.houses.values()) { h.closed = run.closedBuilding === h.id; h.coat.dim.value = h.closed ? 0.85 : 0; h.heat = 0 }
+    // Заряд прошлого запуска сброшен: Горн остывает сразу, а не при следующем движении.
+    this.wake()
     this.count(run)
     this.lights()
     this.stage.invalidate()

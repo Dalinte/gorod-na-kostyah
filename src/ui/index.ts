@@ -249,7 +249,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   tray.onChoice = paintBar
 
   // ───────── Клавиши ─────────
-  const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place && here.has('offers')) void offers.pick(i) }
+  const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place && here.has('offers') && !feast) void offers.pick(i) }
   const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title') })
   screens.onEscape = () => {
     if (closePop() || ledger.close() || tray.cancel()) return

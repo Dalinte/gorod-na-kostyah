@@ -48,7 +48,7 @@ const town: BuildingDef[] = [
   },
   {
     id: 'school', name: 'Школа', guild: null, rarity: 'common',
-    num: { a: [18, 30, 48] },
+    num: { a: [22, 36, 58] },
     effects: [{ on: 'pass', if: { prev: 'next' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грань на 1 больше, чем у [[prev|предыдущего кубика]].',
     tip: 'Собирай ряд и выпускай кубики по возрастанию.',

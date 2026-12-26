@@ -14,6 +14,10 @@ export interface Step {
   spot?: boolean
 }
 
+// Подсказка может лечь на клетку, куда игрок ставит дом: мышь проходит сквозь неё, а сама она бледнеет под курсором.
+const mouse = { x: -1, y: -1 }
+addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
+
 export class Guide {
   enabled = true
   private queue: Step[] = []
@@ -60,7 +64,17 @@ export class Guide {
       this.bubble.classList.toggle('on', !!p)
       this.ring.classList.toggle('on', !!p)
       if (!p) return
+      const box = this.bubble.getBoundingClientRect()
+      this.bubble.classList.toggle('ghost', !!step.until && mouse.x > box.left && mouse.x < box.right && mouse.y > box.top && mouse.y < box.bottom)
       const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, gap = 26
+      if (p.side === 'right') {
+        const y = Math.max(12, Math.min(innerHeight - bh - 12, p.y + hgt / 2 - bh / 2))
+        this.bubble.dataset.side = 'right'
+        this.bubble.style.setProperty('--tail', `${Math.max(20, Math.min(bh - 20, p.y + hgt / 2 - y))}px`)
+        this.bubble.style.transform = `translate(${Math.round(Math.min(innerWidth - bw - 12, p.x + w + gap))}px, ${Math.round(y)}px)`
+        Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
+        return
+      }
       const above = p.y - bh - gap > 8, x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
       this.bubble.dataset.side = above ? 'top' : 'bottom'
       this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)

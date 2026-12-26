@@ -10,7 +10,7 @@ import type { RngState } from '../../src/core/rng.ts'
 import type { Building, Cell, Command, Pips, RunState, TrayDie } from '../../src/core/types.ts'
 import { GOALS, line, ORDERS, probe, stay, Throws, type Goal } from './dice.ts'
 import { look, run, type Look, type Plan } from './eye.ts'
-import { Game, roundsOf, type Bot } from './game.ts'
+import { finishRound, Game, roundsOf, type Bot } from './game.ts'
 import { goalsFor, goalsOf, needOf } from './sense.ts'
 import { bends, branches, cellValues, shorter, snakes, spots } from './street.ts'
 
@@ -76,7 +76,11 @@ export class Brain implements Bot {
     this.r = r
     this.k = k
     this.th = new Throws(r, 12)
-    g.extra = (s, launches) => this.extra(s, launches)
+    g.extra = (s, launches) => finishRound(s, launches, (side) => {
+      const own = new Brain(side, this.r, { ...this.k, passes: Math.min(1, this.k.passes) })
+      own.plan = this.plan
+      return own
+    })
   }
 
   step() {
@@ -89,20 +93,6 @@ export class Brain implements Bot {
     if (s.gathered >= s.tribute) return void this.g.do({ type: 'openShop' })
     this.build()
     this.g.do({ type: 'roll' })
-  }
-
-  /** Доиграть раунд в стороне: сколько ещё принёс бы этот город. */
-  private extra(s: RunState, launches: number): number {
-    const side = new Game({ ...s, phase: 'build', offers: null, picksLeft: 0, rewards: [], tray: [], gathered: 0, tribute: 1e15, launch: 1, launchesLeft: launches + 1 })
-    const own = new Brain(side, this.r, { ...this.k, passes: Math.min(1, this.k.passes) })
-    own.plan = this.plan
-    for (let i = 0; i < launches; i++) {
-      if (!side.do({ type: 'roll' })) break
-      while (side.s.phase === 'tray') own.tray()
-      if (side.over) break
-      side.s = { ...side.s, offers: null, picksLeft: 0 }
-    }
-    return side.s.gathered
   }
 
   // ───────── Оценка ─────────

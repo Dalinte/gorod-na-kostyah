@@ -6,7 +6,7 @@ import { core } from '../../src/core/index.ts'
 import { needOf } from './sense.ts'
 import type { Command, RunState } from '../../src/core/types.ts'
 import { GOALS, stay } from './dice.ts'
-import { Game, type Bot } from './game.ts'
+import { finishRound, Game, type Bot } from './game.ts'
 import { bends, cellValues, shorter, spots } from './street.ts'
 
 /** Клетки светятся тем ярче, чем больше прибавит карта. Новичок ставит здание на одну из стольких самых ярких. */
@@ -21,6 +21,7 @@ export class Novice implements Bot {
     this.g = g
     this.r = r
     this.wise = g.s.land === LANDS[0]!.id ? 0 : 0.5
+    g.extra = (s, launches) => finishRound(s, launches, (side) => new Novice(side, this.r))
   }
 
   step() {

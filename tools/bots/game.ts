@@ -37,6 +37,20 @@ export interface Life { twins: number; painted: number; glass: number; ones: num
 export type Tally = Record<string, number>
 const add = (t: Tally, k: string, n = 1) => { t[k] = (t[k] ?? 0) + n }
 
+/** Доиграть раунд в стороне: сколько ещё принёс бы этот город за оставшиеся запуски. */
+export function finishRound(s: RunState, launches: number, bot: (side: Game) => Bot): number {
+  const side = new Game({ ...s, phase: 'build', offers: null, picksLeft: 0, rewards: [], tray: [], gathered: 0, tribute: 1e15, launch: 1, launchesLeft: launches + 1 })
+  const player = bot(side)
+  side.extra = null
+  for (let i = 0; i < launches; i++) {
+    if (!side.do({ type: 'roll' })) break
+    while (side.s.phase === 'tray') player.step()
+    if (side.over) break
+    side.s = { ...side.s, offers: null, picksLeft: 0 }
+  }
+  return side.s.gathered
+}
+
 /** Чего не хватает боту, чтобы сыграть одну команду. */
 export interface Bot { step(): void }
 

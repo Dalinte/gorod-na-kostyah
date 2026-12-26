@@ -35,4 +35,4 @@ const scene = (await createScene?.(game, canvas, overlay)) ?? noScene
 mountUi?.(game, root, scene)
 mountSound?.(game)
 game.start(scene, mock ? mockState(mock) : record)
-Object.assign(window, { game, ready: true })
+Object.assign(window, { game, scene, ready: true })

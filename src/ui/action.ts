@@ -5,7 +5,7 @@ import { REFUSALS } from '../content/index.ts'
 /** Главное действие: что сделает большая кнопка и пробел прямо сейчас. */
 export interface Action { label: string; run: () => void; wait?: string; glow?: boolean }
 
-export const roundDone = (run: RunState) => run.gathered >= run.tribute
+const roundDone = (run: RunState) => run.gathered >= run.tribute
 
 export function mainAction(app: App, scene: Scene): Action | null {
   const run = app.run

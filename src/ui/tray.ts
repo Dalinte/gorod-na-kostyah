@@ -30,6 +30,11 @@ interface Seat {
   away: boolean
   /** Входит в комбинацию прогноза. */
   lit: boolean
+  /** Подпрыгнул от радости: высота сверх обычной. */
+  hop: number
+  /** Что сейчас написано на бирке: не меняется, значит и трогать её незачем. */
+  note: string
+  worth: number
 }
 
 /** Мягкое золотое пятно: одна картинка на все кубики. */
@@ -75,6 +80,7 @@ export class Tray {
   private moving = false
   private perUnit = 1
   private size = 1
+  private made = ''
   private asking: { text: string; done: (id: number | null) => void } | null = null
 
   constructor(app: App) {
@@ -92,9 +98,6 @@ export class Tray {
     // Гравировка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
     void document.fonts.load('800 36px "Alegreya Sans"', '+0123456789').then(() => { for (const s of this.seats.values()) if (s.die.faces.some((f) => f.engraved)) this.remake(s) })
   }
-
-  /** Прямоугольник лотка: рядом стоят подсказки обучения. */
-  get rect() { return this.el.getBoundingClientRect() }
 
   update(run: RunState | null, events: readonly GameEvent[]) {
     if (!run) return
@@ -118,7 +121,7 @@ export class Tray {
     if (rolled) this.chosen.clear()
     for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
     this.settle(false)
-    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => thrown.has(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()))
+    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => thrown.has(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()).finally(() => window.setTimeout(() => this.cheer(), 60)))
     else if (back) for (const seat of this.seats.values()) seat.at.s = 0.02
     this.paint()
   }
@@ -155,7 +158,6 @@ export class Tray {
     this.chosen.clear()
     return new Promise((done) => { this.asking = { text, done }; this.paint(); this.wake() })
   }
-  get asks() { return this.asking !== null }
   private answer(id: number | null) {
     const ask = this.asking
     if (!ask) return
@@ -176,7 +178,7 @@ export class Tray {
     const tag = h('span', { class: 'tag' })
     const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
-    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false }
+    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, hop: 0, note: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     this.seats.set(die.id, seat)
     this.stage.scene.add(halo, seat.view.object)
@@ -274,7 +276,7 @@ export class Tray {
 
   private put(seat: Seat) {
     const o = seat.view.object
-    o.position.set(seat.at.x, seat.at.y + (DIE / 2) * seat.at.s, seat.at.z)
+    o.position.set(seat.at.x, seat.at.y + seat.hop + (DIE / 2) * seat.at.s, seat.at.z)
     o.scale.setScalar(seat.at.s)
     seat.halo.position.set(seat.at.x, -0.008, seat.at.z + 0.03)
   }
@@ -348,6 +350,14 @@ export class Tray {
     this.wake()
   }
 
+  /** Комбинация сложилась: её кубики по очереди подпрыгивают. */
+  private cheer() {
+    if (settings.calm || this.app.busy) return
+    this.order.map((id) => this.seats.get(id)!).filter((s) => s?.lit).forEach((seat, i) => window.setTimeout(() => {
+      void tween(this.stage, 0.3, (k) => { seat.hop = Math.sin(Math.PI * k) * 0.17; this.put(seat) }, ease.linear).then(() => { seat.hop = 0; this.put(seat) })
+    }, i * 65))
+  }
+
   private thud() {
     this.el.classList.remove('thud')
     void this.el.offsetWidth
@@ -378,15 +388,18 @@ export class Tray {
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
       gift.classList.toggle('on', !!free)
+      const note = JSON.stringify([idle, !!guess, fate?.fate, fate?.pips, fate?.points, fate?.burns, fate?.paints, face.pips]), same = note === seat.note
+      seat.note = note
       if (idle) seat.tag.replaceChildren()
-      else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
-      else if (fate.fate === 'stalled') { says = 'Застрянет, не хватит хода.'; seat.tag.replaceChildren(icon('boot', 'cross'), h('span', { class: 'bad' }, 'застрянет')) }
-      else if (fate.fate === 'broken') { says = 'Разобьётся.'; seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
-      else if (fate.fate === 'left') { says = 'Останется у здания и до казны не доедет.'; seat.tag.replaceChildren(h('span', { class: 'bad' }, 'останется')) }
+      else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; if (!same) seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
+      else if (fate.fate === 'stalled') { says = 'Застрянет, не хватит хода.'; if (!same) seat.tag.replaceChildren(icon('boot', 'cross'), h('span', { class: 'bad' }, 'застрянет')) }
+      else if (fate.fate === 'broken') { says = 'Разобьётся.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
+      else if (fate.fate === 'left') { says = 'Останется у здания и до казны не доедет.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'останется')) }
       else {
         const paints = fate.paints ?? []
         says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
-        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
+        if (!same) seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', { class: seat.worth && seat.worth !== fate.points ? 'bump' : '' }, num(fate.points)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
+        seat.worth = fate.points
       }
       seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate && !chosen && fate.pips !== face.pips ? ' turned' : ''}`
       seat.el.setAttribute('aria-pressed', String(chosen))
@@ -399,6 +412,10 @@ export class Tray {
         ...(twins ? [h('small', null, `и ${num(twins)} ${plural(twins, 'двойник', 'двойника', 'двойников')}`)] : []))
     }
     else if (foggy && run.phase === 'tray') this.sign.replaceChildren(h('span', null, 'Туман скрыл прогноз'))
+    // Новая комбинация выскакивает, прежняя просто стоит.
+    const now = guess ? guess.combo : ''
+    if (now && now !== this.made) { this.sign.classList.remove('fresh'); void this.sign.offsetWidth; this.sign.classList.add('fresh') }
+    this.made = now
     this.sign.classList.toggle('on', !!this.asking || !!guess || (foggy && run.phase === 'tray' && !this.app.busy))
     this.sign.classList.toggle('plain', !!guess && !showCombo)
     this.wake()
@@ -406,7 +423,7 @@ export class Tray {
 }
 
 /** Кубики, из которых сложилась комбинация. */
-export function comboDice(guess: LaunchForecast): Set<number> {
+function comboDice(guess: LaunchForecast): Set<number> {
   const event = guess.events.find((e) => e.e === 'combo')
   const runners = event?.e === 'combo' ? event.runners : []
   return new Set(runners.map((r) => guess.runners.find((x) => x.runner === r)?.die).filter((id): id is number => id !== null && id !== undefined))

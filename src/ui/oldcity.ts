@@ -121,9 +121,10 @@ export class OldCity {
   }
 
   private house(def: NodeDef) {
-    const [x, y] = def.at, mark = emblem(def)
+    // Тёмный дом и такой же с горящими окнами лежат друг на друге: свет это прозрачность верхнего.
+    const [x, y] = def.at, mark = emblem(def), turn = x % 20 ? ' flip' : ''
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
-      h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, x % 20 ? 'flip' : ''), mark && h('span', { class: 'home-mark' }, mark))
+      h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
     tip(el, () => (popOwner() === def.id ? null : { title: def.name, text: def.text, foot: this.why(def) }), 200)
     return el

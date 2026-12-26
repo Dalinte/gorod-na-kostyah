@@ -12,7 +12,7 @@ import type { Tray } from './tray.ts'
 interface Face { name: string; text: () => Node[]; about: string; rarity: Rarity; rank: string; figure: () => HTMLElement; tip?: string; note?: string; kind: string }
 
 /** Как выглядит и что говорит карта предложения. */
-export function offerFace(offer: Offer, run: RunState | null): Face {
+function offerFace(offer: Offer, run: RunState | null): Face {
   switch (offer.kind) {
     case 'building': {
       const def = building(offer.def), same = run?.board.buildings.find((b) => b.def === offer.def)

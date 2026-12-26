@@ -1,6 +1,7 @@
 // Снимки интерфейса за одну сборку: UI="tray build shop@1366x768" npm run shot -- --steps tools/steps/ui-shots.ts --wait 0
 // Имя состояния это ?mock=…, после двоеточия идёт действие из списка ниже: "tray:board", после @ размер окна.
 import type { Page } from 'playwright-core'
+import { AMULETS, BUILDINGS, DICE, PIECES } from '../../src/content/index.ts'
 
 const ACTS: Record<string, (p: Page) => Promise<void>> = {
   board: async (p) => { await p.keyboard.press('Tab') },
@@ -23,6 +24,10 @@ const ACTS: Record<string, (p: Page) => Promise<void>> = {
     await p.evaluate(() => { const w = window as unknown as { game: { on(e: string, f: (v: { event: { e: string; source?: { by: string } } }) => void): void; pause(on: boolean): void }; frozen?: boolean }; w.game.on('beat', ({ event }) => { if (w.frozen || event.e !== 'scoreStep' || event.source?.by !== 'amulet') return; w.frozen = true; setTimeout(() => { for (const a of document.querySelector('.charm.jolt .sp')?.getAnimations() ?? []) { a.pause(); a.currentTime = 165 } w.game.pause(true) }, 30) }) })
     await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await p.waitForFunction('window.frozen', undefined, { timeout: 25000 })
   },
+  // Справочник, в котором открыто всё: «tray:city:seen:codex:dice».
+  seen: async (p) => { await p.evaluate((seen) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen }) }, [...AMULETS, ...BUILDINGS, ...DICE, ...PIECES].map((x) => x.id)) },
+  dice: async (p) => { await p.getByRole('tab', { name: 'Кубики' }).click() },
+  charms: async (p) => { await p.getByRole('tab', { name: 'Амулеты' }).click() },
   light: async (p) => { await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(500) },
   house: async (p) => { await p.locator('.home.open').first().click() },
   setup: async (p) => { await p.getByRole('button', { name: 'Собраться в забег' }).click() },

@@ -20,6 +20,14 @@ export default async (p: Page) => {
     const now = await game(p, (g) => { const r = g.run!; return { key: [r.phase, r.round, r.launch, r.picksLeft, r.offers?.length, r.rewards.length, r.coins, r.board.buildings.length, r.rerollsLeft, r.tray.length, r.dice.length].join(), phase: r.phase, offers: r.offers, rewards: r.rewards.length, coins: r.coins, won: r.gathered >= r.tribute, round: r.round, gathered: r.gathered, tribute: r.tribute, amulets: r.amulets.length, trial: r.trials.length } })
     stuck = now.key === last ? stuck + 1 : 0; last = now.key
     if (stuck > 5) { log('ЗАСТРЯЛ', now); await p.screenshot({ path: '.shots/play-stuck.png' }); break }
+    // Один раз посреди забега перезагружаем страницу: заставка предлагает продолжить, и всё стоит на своих местах.
+    if (seen.has('placed') && !seen.has('resume')) {
+      await p.reload(); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(700); await once('resume')
+      await p.getByRole('button', { name: 'Продолжить забег' }).click(); await p.waitForTimeout(500)
+      const back = await game(p, (g) => { const r = g.run!; return [r.phase, r.round, r.launch, r.picksLeft, r.offers?.length, r.rewards.length, r.coins, r.board.buildings.length, r.rerollsLeft, r.tray.length, r.dice.length].join() })
+      log(back === now.key ? 'перезагрузка: забег вернулся в тот же миг' : `ПЕРЕЗАГРУЗКА ИЗМЕНИЛА ЗАБЕГ ${now.key} → ${back}`)
+      continue
+    }
     if (now.trial) await once('trial')
     if (now.phase === 'won' || now.phase === 'lost') { log('КОНЕЦ', now.phase, `раунд ${now.round}`, `${now.gathered} из ${now.tribute}`); await p.waitForTimeout(2600); await once('end'); break }
     if (now.rewards) { await once('reward'); const gift = p.locator('.gift'); if (await gift.count()) await gift.first().click(); else { await p.locator('.gifts .plate').click(); await p.waitForTimeout(300); await once('upgrade'); await p.locator('.pick-house:not(:disabled)').first().click() } await p.waitForTimeout(350); if (await p.locator('.pick-die').count()) await p.locator('.pick-die').first().click(); await p.waitForTimeout(200); continue }
@@ -37,7 +45,7 @@ export default async (p: Page) => {
         const x = spot.x + (spot.w ?? 0) / 2, y = spot.y + (spot.h ?? 0) - 3
         await p.mouse.move(x - 30, y - 20); await p.mouse.move(x, y, { steps: 3 }); await p.waitForTimeout(250); await once('placing'); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(350)
         // Сторону обхода улицы выбирает мышь: с занятой стороны не вышло, пробуем остальные края клетки.
-        for (const [dx, dy] of [[0, -22], [30, -10], [-30, -10]]) { if ((await game(p, (g) => g.hand.kind)) === 'empty') break; await p.mouse.move(x + dx!, y + dy!, { steps: 2 }); await p.waitForTimeout(120); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250) }
+        for (const [dx, dy] of [[0, 24], [0, -24], [30, 8], [-30, 8]]) { if ((await game(p, (g) => g.hand.kind)) === 'empty') break; await p.mouse.move(x + dx!, y + dy!, { steps: 2 }); await p.waitForTimeout(120); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250) }
         await once('placed')
         if ((await game(p, (g) => g.hand.kind)) !== 'empty') { log('ЗДАНИЕ ОСТАЛОСЬ В РУКЕ', best); await p.keyboard.press('Escape') }
       } else { await p.waitForTimeout(250); if (await p.locator('.tray.asking').count()) { await once('asking'); await p.locator('.seat').first().click() } }

@@ -77,7 +77,6 @@ export const landCard = (id: string, cls = '') => (cards.has(id) ? h('img', { cl
 
 // Снимки моделей появляются по мере готовности: чего ещё нет, то показываем знаком гильдии.
 const thumbs = new Set(Object.keys(import.meta.glob('/public/ui/thumbs/*.webp')).map((p) => p.split('/').at(-1)!.replace('.webp', '')))
-export const hasThumb = (id: string) => thumbs.has(id)
 export function figure(id: BuildingId | PieceId, cls = ''): HTMLElement {
   if (thumbs.has(id)) return h('img', { class: `fig ${cls}`, src: url(`thumbs/${id}.webp`), alt: '', draggable: 'false' })
   const def = BUILDINGS.find((b) => b.id === id)

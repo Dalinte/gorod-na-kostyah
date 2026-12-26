@@ -31,6 +31,7 @@ import { hideTip, tip, type Place } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
+import { warmUp } from './warm.ts'
 
 export const mountUi: MountUi = (app, root, scene) => {
   setupTerms()
@@ -215,6 +216,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     e.preventDefault()
     if (!e.repeat) run()
   })
+
+  warmUp()
 
   const rect = (el: Element | null | undefined) => { const r = el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
   // Над большой кнопкой лежат кубики, поэтому подсказка о ней стоит справа.

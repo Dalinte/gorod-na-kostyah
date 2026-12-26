@@ -9,8 +9,10 @@ import { h } from './dom.ts'
 const SIDE = 224
 let shots: Promise<Map<DieKindId, string>> | null = null
 
+const pause = () => new Promise((ok) => setTimeout(ok))
+
 async function shoot(): Promise<Map<DieKindId, string>> {
-  await new Promise((ok) => setTimeout(ok))
+  await pause()
   const canvas = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE })
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setSize(SIDE, SIDE, false)
@@ -25,6 +27,7 @@ async function shoot(): Promise<Map<DieKindId, string>> {
   camera.position.set(0, 1.62, 1.75)
   camera.lookAt(0, 0, 0)
   const done = new Map<DieKindId, string>()
+  let warm = false
   for (const def of DICE) {
     const faces = (def.faces ?? [1, 2, 3, 4, 5, 6]).map((pips) => ({ pips: pips as Pips, engraved: 0 }))
     const view = new DieView({ kind: def.id, faces })
@@ -32,9 +35,12 @@ async function shoot(): Promise<Map<DieKindId, string>> {
     view.object.scale.setScalar(def.id === 'double' ? 1.02 : 1.2)
     view.object.position.y = -DIE * 0.02
     scene.add(view.object)
+    // Программы видеокарты собираются в стороне, а между кубиками отдаём кадр игре: экран не замирает.
+    if (!warm) { await renderer.compileAsync(scene, camera); warm = true }
     renderer.render(scene, camera)
     done.set(def.id, canvas.toDataURL('image/webp', 0.92))
     view.dispose()
+    await pause()
   }
   scene.environment.dispose()
   pmrem.dispose()
@@ -43,9 +49,11 @@ async function shoot(): Promise<Map<DieKindId, string>> {
   return done
 }
 
+export const warmDice = () => (shots ??= shoot())
+
 export function dieFigure(kind: DieKindId, cls = ''): HTMLElement {
   const img = h('img', { class: `fig fig-die ${cls}`, alt: '', draggable: 'false' })
   img.style.visibility = 'hidden'
-  void (shots ??= shoot()).then((all) => { img.src = all.get(kind) ?? ''; img.style.visibility = '' })
+  void warmDice().then((all) => { img.src = all.get(kind) ?? ''; img.style.visibility = '' })
   return img
 }

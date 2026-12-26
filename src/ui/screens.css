@@ -42,7 +42,7 @@
 .roads.on .sign{animation:swing-in .9s var(--spring) calc(var(--i)*110ms) backwards}
 .sign>.sp{width:35rem;filter:drop-shadow(0 .8rem .8rem #000c)}
 .sign:hover{transform:rotate(-1.2deg) scale(1.025)}.sign:hover>.sp{filter:drop-shadow(0 .8rem .8rem #000c) brightness(1.13)}.sign:active{transform:scale(.99)}
-.sign-tag{width:28rem;min-height:10rem;align-content:start;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.3rem;z-index:1}
+.sign-tag{width:28rem;min-height:8rem;align-content:start;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.3rem;z-index:1}
 .sign-tag .card-name{font-size:max(21px,2.1rem)}.sign-tag .card-text{font-size:max(16px,1.45rem);line-height:1.22}
 .sign kbd,.gift kbd{position:absolute;z-index:2;width:2.3rem;height:2.3rem;display:grid;place-items:center;border-radius:50%;font:800 max(14px,1.2rem)/1 "Alegreya Sans",sans-serif;color:var(--ink);background:radial-gradient(circle at 35% 30%,#ffe9a8,#b98c37 75%);box-shadow:0 .15rem .3rem #000a}
 .sign kbd{right:2.6rem;bottom:-.6rem}
@@ -72,7 +72,7 @@
 .end-facts b{font-size:max(18px,1.65rem)}.end-facts .end-score{font-size:max(26px,2.7rem)}
 .end-candles{text-align:center;font-size:max(16px,1.4rem)}.candle-row{display:flex;justify-content:center;gap:.1rem;min-height:4.4rem}
 .candle-row .sp{flex:0 1 4.4rem;width:auto;min-width:0;align-self:center;margin:0 -.25rem;animation:light .5s var(--spring) calc(var(--i)*130ms + .9s) backwards}
-@keyframes light{0%{transform:scale(.3);opacity:0;filter:brightness(3)}}
+@keyframes light{0%{transform:scale(.3);opacity:0}}
 .end-row{display:flex;justify-content:center;gap:1rem}
 
 /* Старый город */
@@ -86,18 +86,18 @@
 .streets .run{stroke:#fff0b8;stroke-width:1rem;stroke-dasharray:.28 1.4;stroke-dashoffset:.28;filter:drop-shadow(0 0 .8rem #ffc766);animation:run .85s ease-in forwards;vector-effect:none;stroke-width:9}
 @keyframes run{to{stroke-dashoffset:-1.1}}
 .home{position:absolute;width:6.7rem;height:6.7rem;margin:-4.8rem 0 0 -3.35rem;transition:transform .2s var(--spring)}
-.home>.sp{position:relative;transition:filter .5s}.home>.flip{scale:-1 1}
+.home>.sp{position:absolute;inset:0}.home>.flip{scale:-1 1}.home>.lamp{opacity:0;transition:opacity .5s}.home.lit>.lamp{opacity:1}
 .home:hover{transform:scale(1.1);z-index:900!important}.home:active{transform:scale(1.03)}
 .home-glow{position:absolute;inset:-35% -40% -45%;border-radius:50%;background:radial-gradient(closest-side,#ffb04a88,#ff9a3c33 55%,#ff9a3c00);opacity:0;transition:opacity .6s}
-.home.lit .home-glow{opacity:1}.home.lit>.sp{filter:brightness(1.12)}
-.home.far>.sp{filter:brightness(.3) saturate(.25) sepia(.3) hue-rotate(180deg)}
-.home.shut>.sp{filter:brightness(.42) saturate(.35)}
-.home.open>.sp{filter:brightness(.62) saturate(.75);animation:flicker 2.6s ease-in-out infinite}
+.home.lit .home-glow{opacity:1}.home>.base{filter:brightness(.62) saturate(.75)}
+.home.far>.base{filter:brightness(.3) saturate(.25) sepia(.3) hue-rotate(180deg)}
+.home.shut>.base{filter:brightness(.42) saturate(.35)}
+.home.open>.lamp{animation:flicker 2.6s ease-in-out infinite}
 .home.open .home-glow{animation:shimmer 2.6s ease-in-out infinite}
-@keyframes flicker{40%{filter:brightness(.92) saturate(1)}55%{filter:brightness(.74) saturate(.85)}70%{filter:brightness(.98) saturate(1)}}
+@keyframes flicker{0%,100%{opacity:.05}40%{opacity:.5}55%{opacity:.26}70%{opacity:.6}}
 @keyframes shimmer{0%,100%{opacity:.15}40%{opacity:.55}55%{opacity:.3}70%{opacity:.6}}
-.home.lights>.sp{animation:ignite .9s var(--spring) .6s backwards}.home.lights .home-glow{animation:bloom 1.3s ease-out .6s backwards}
-@keyframes ignite{0%{filter:brightness(.3) saturate(.3)}35%{filter:brightness(2.4);transform:scale(1.14)}}@keyframes bloom{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.5)}}
+.home.lights>.lamp{animation:ignite .9s var(--spring) .6s backwards}.home.lights .home-glow{animation:bloom 1.3s ease-out .6s backwards}
+@keyframes ignite{0%{opacity:0;transform:scale(.97)}35%{opacity:1;transform:scale(1.17)}}@keyframes bloom{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.5)}}
 .home-mark{position:absolute;left:-1.05rem;top:-.2rem;width:2.8rem;height:2.8rem;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 40% 32%,#4a3020,#20130b);box-shadow:0 0 0 .16rem #8a6a36,0 .25rem .4rem #000a;overflow:hidden}
 .home-mark .fig,.home-mark .sp{width:2.3rem;height:2.3rem;object-fit:contain}.home-mark .mark-land{width:3.1rem;height:3.1rem;object-fit:cover;max-width:none}
 .home.lit .home-mark{box-shadow:0 0 0 .18rem #f0c661,0 0 .9rem #ffb84a88}.home.far .home-mark{filter:grayscale(1) brightness(.4)}.home.shut .home-mark{filter:grayscale(.6) brightness(.6)}

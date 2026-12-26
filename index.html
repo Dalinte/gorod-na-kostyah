@@ -2,14 +2,53 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Город на костях</title>
+<meta name="description" content="Кубики катятся по улице, и каждое здание меняет их на ходу. Строй город, гни улицы, собирай дань.">
+<meta name="theme-color" content="#1e1410">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(-9 32 32)'%3E%3Crect x='8' y='10' width='48' height='48' rx='11' fill='%238a6a3c'/%3E%3Crect x='8' y='6' width='48' height='48' rx='11' fill='%23f3e6c8'/%3E%3Cg fill='%232a1a10'%3E%3Ccircle cx='20' cy='18' r='5'/%3E%3Ccircle cx='44' cy='18' r='5'/%3E%3Ccircle cx='32' cy='30' r='5'/%3E%3Ccircle cx='20' cy='42' r='5'/%3E%3Ccircle cx='44' cy='42' r='5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/ui/base.css">
+<style>
+/* Пока игра загружается, по столу перекатывается кубик. Стили лежат здесь, чтобы он появился раньше всего остального. */
+#boot{position:fixed;inset:0;z-index:200;display:grid;place-content:center;justify-items:center;gap:3.4rem;background:radial-gradient(70rem 46rem at 50% 44%,#4a2a18,#1e1410 72%);color:#f6e8c8;font:500 max(16px,1.5rem)/1.35 "Alegreya Sans",Georgia,serif;text-align:center;transition:opacity .5s;cursor:default}
+#boot.done{opacity:0;pointer-events:none}
+#boot p{max-width:34rem}
+#boot .look{perspective:46rem}
+#boot .tilt{width:5rem;height:5rem;transform-style:preserve-3d;transform:rotateX(-27deg) rotateY(-32deg)}
+#boot .die{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:boot 3.6s infinite}
+#boot i{--p:radial-gradient(circle at 50% 50%,#2a1a10 0 .44rem,#0000 .5rem);position:absolute;inset:0;border-radius:.95rem;background:var(--p) 0 0/100% 100%,#f1e3c3;box-shadow:inset 0 0 1.2rem #a9854c99,inset 0 0 0 .08rem #cfb07a}
+#boot i:nth-child(1){transform:rotateX(90deg) translateZ(2.5rem)}
+#boot i:nth-child(2){transform:translateZ(2.5rem);background:var(--p) -1.35rem 1.35rem/100% 100% no-repeat,var(--p) 1.35rem -1.35rem/100% 100% no-repeat,#ead9b4}
+#boot i:nth-child(3){transform:rotateY(90deg) translateZ(2.5rem);background:var(--p) -1.4rem 1.4rem/100% 100% no-repeat,var(--p) 0 0/100% 100% no-repeat,var(--p) 1.4rem -1.4rem/100% 100% no-repeat,#dcc796}
+#boot i:nth-child(4){transform:rotateY(-90deg) translateZ(2.5rem);background:var(--p) -1.3rem 1.3rem/100% 100% no-repeat,var(--p) 1.3rem -1.3rem/100% 100% no-repeat,var(--p) 1.3rem 1.3rem/100% 100% no-repeat,var(--p) -1.3rem -1.3rem/100% 100% no-repeat,#dcc796}
+#boot i:nth-child(5){transform:rotateY(180deg) translateZ(2.5rem)}
+#boot i:nth-child(6){transform:rotateX(-90deg) translateZ(2.5rem);background:var(--p) -1.3rem 0/100% 100% no-repeat,var(--p) 1.3rem 0/100% 100% no-repeat,#f1e3c3}
+#boot button{display:none;padding:.7rem 1.7rem .8rem;border-radius:.5rem;background:linear-gradient(#e2bd62,#b98a34);color:#2a1a10;font:800 max(16px,1.4rem)/1 "Alegreya",Georgia,serif;box-shadow:inset 0 .08rem 0 #ffeeb8,0 .35rem .8rem #0009;cursor:pointer}
+#boot button:hover{filter:brightness(1.1)}
+#boot.bad{gap:2rem}#boot.bad .look{display:none}#boot.bad button{display:inline-block}
+@keyframes boot{0%,6%{transform:none;animation-timing-function:cubic-bezier(.45,0,.35,1)}22%,31%{transform:rotateZ(90deg);animation-timing-function:cubic-bezier(.45,0,.35,1)}47%,56%{transform:rotateZ(180deg);animation-timing-function:cubic-bezier(.45,0,.35,1)}72%,81%{transform:rotateZ(270deg);animation-timing-function:cubic-bezier(.45,0,.35,1)}97%,100%{transform:rotateZ(360deg)}}
+</style>
 </head>
 <body>
 <canvas id="scene"></canvas>
 <div id="ui"></div>
-<script type="module" src="/src/main.ts"></script>
+<div id="boot" role="status">
+  <div class="look" aria-hidden="true"><div class="tilt"><div class="die"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+  <p>Расставляем город на столе</p>
+  <button type="button" onclick="location.reload()">Обновить страницу</button>
+</div>
+<script>
+// Игра не открылась: говорим почему и что сделать. Срабатывает, даже если не загрузился сам код игры.
+function bootFailed(why) {
+  const boot = document.getElementById('boot')
+  if (!boot) return
+  let gl = false
+  try { gl = !!document.createElement('canvas').getContext('webgl2') } catch { /* ответа нет, значит и рисовать нечем */ }
+  boot.className = 'bad'
+  boot.querySelector('p').textContent = gl ? 'Игра не загрузилась до конца. Проверь интернет и обнови страницу.' : 'Браузер не может нарисовать город. Включи в его настройках аппаратное ускорение и обнови страницу.'
+  if (why) console.error(why)
+}
+</script>
+<script type="module" src="/src/main.ts" onerror="bootFailed()"></script>
 </body>
 </html>

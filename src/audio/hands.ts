@@ -125,8 +125,8 @@ export class HandSound {
 
   /** Звук к анимации интерфейса. Предметы въезжают по одному, поэтому каждый чуть отличается высотой. */
   cue(name: Cue) {
-    if (name === 'slide') this.s.hit('slide', { gain: 0.13, rate: 0.95 + Math.random() * 0.1 })
-    else { this.last.set('page', performance.now() / 1000); this.s.hit('scroll', { gain: 0.12 }) }
+    if (name === 'slide') this.s.hit('slide', { gain: 0.22, rate: 0.95 + Math.random() * 0.1 })
+    else { this.last.set('page', performance.now() / 1000); this.s.hit('scroll', { gain: 0.17 }) }
   }
 
   /** Взял вещь в руку: лёгкий подъём с дерева. */

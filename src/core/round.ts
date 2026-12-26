@@ -1,0 +1,76 @@
+// Раунд: дань, испытания, развилка, конец забега.
+import { TRIALS, TUTORIAL_RUN } from '../content/index.ts'
+import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
+import { pickAmulets, pickDice } from './offers.ts'
+import { makeRng, pick } from './rng.ts'
+import { rulesNow } from './rules.ts'
+import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
+import type { Reward, RoadId, RunState, TrialId } from './types.ts'
+
+export const roundsIn = (s: RunState) => landDef(s.land).tributes.length
+
+/** Испытания раунда. Весь список известен зерну с начала забега, поэтому не повторяется. */
+export function trialsOf(s: RunState, round: number): readonly TrialId[] {
+  if (!isTrialRound(round) || round > roundsIn(s)) return []
+  if (s.tutorial) return [TUTORIAL_RUN.trial]
+  const r = makeRng(s.seed, 'trials'), used: TrialId[] = [], last = roundsIn(s)
+  const twice = stepsUpTo(s.step).some((x) => x.doubleLastTrial)
+  for (let k = 3; ; k += 3) {
+    const now: TrialId[] = []
+    for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
+      const list = TRIALS.filter((t) => t.fromAct <= actOf(k) && !used.includes(t.id))
+      if (!list.length) break
+      const trial = pick(r, list).id
+      used.push(trial)
+      now.push(trial)
+    }
+    if (k === round) return now
+  }
+}
+
+export function startRound(s: Draft, ev: Events, round: number, road: RoadId | null) {
+  s.round = round
+  s.road = road
+  s.phase = 'build'
+  s.trials = trialsOf(s, round)
+  s.nextTrials = isTrialRound(round) ? [] : trialsOf(s, Math.ceil(round / 3) * 3)
+  s.closedBuilding = null
+  const rules = rulesNow(s)
+  const base = (s.tutorial ? TUTORIAL_RUN.tributes : landDef(s.land).tributes)[round - 1]!
+  const pct = rules.tributePct + (road ? roadDef(road).tributePct : 0)
+  s.tribute = Math.round((base * (100 + pct)) / 1000) * 10
+  s.gathered = 0
+  s.launch = 1
+  s.launchesLeft = rules.launches
+  s.usedCombos = []
+  s.offerRefreshes = 0
+  s.shop = null
+  s.roads = null
+  ev.push({ e: 'roundStarted', round, tribute: s.tribute, trials: s.trials })
+  strike(s, ev)
+}
+
+/** «Забастовка»: закрывается здание, которое в прошлом запуске сработало чаще всех, при равенстве старшее. */
+export function strike(s: Draft, ev: Events) {
+  s.closedBuilding = null
+  if (rulesNow(s).strikeTop <= 0) return
+  let top = 0
+  for (const b of s.board.buildings) {
+    const n = s.lastActs[b.id] ?? 0
+    if (n > top) { top = n; s.closedBuilding = b.id }
+  }
+  if (s.closedBuilding !== null) ev.push({ e: 'buildingClosed', building: s.closedBuilding })
+}
+
+export function giveReward(s: Draft, ev: Events, reward: Reward) {
+  s.rewards = [...s.rewards, reward]
+  if (s.rewards.length === 1) ev.push({ e: 'rewardWaiting', reward })
+}
+
+/** Подарки старого города в самом начале забега. */
+export function startRewards(s: Draft, ev: Events) {
+  const has = openOf(s.unlocked).features
+  if (s.tutorial) return
+  if (has.has('startDie')) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.offers, 3) })
+  if (has.has('startAmulet')) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.offers, 3) })
+}

@@ -1,0 +1,322 @@
+// Запуск: кубики едут по улице такт за тактом, казна считает итог. Случайности внутри нет.
+import { RUN } from '../content/index.ts'
+import { climb, graphOf } from './board.ts'
+import { combosOf } from './combos.ts'
+import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, type CEffect, type Compiled } from './defs.ts'
+import {
+  ARRIVED, BROKEN, MOVING, PENDING, STALLED, cellAt, context, emit, fire, fireAll, fireGlobals, gain, lose, pass, stalledNear,
+  type BuildingOwner, type Owner, type Runner, type World,
+} from './effects.ts'
+import { rulesOf } from './rules.ts'
+import type { Amulet, ComboId, Die, LaunchEvent, RunState, Source, TrayDie } from './types.ts'
+
+const NOTHING: Compiled = { all: [], on: {}, repeats: false }
+/** Страховка от будущих таблиц: столько клеток не проедет ни один кубик. */
+const MAX_STEPS = 400
+
+export interface Launched {
+  events: LaunchEvent[]
+  runners: readonly Runner[]
+  combo: ComboId
+  sum: number
+  mult: number
+  total: number
+  coins: number
+  stones: number
+  dice: readonly Die[]
+  amulets: readonly Amulet[]
+  counters: readonly (readonly number[])[]
+  acts: readonly number[]
+  points: readonly number[]
+  arrived: number
+  stalled: number
+  bestDie: number
+  lost: readonly number[]
+}
+
+export interface LaunchOptions {
+  /** Журнал не нужен: только итог. */
+  quiet?: boolean
+}
+
+export function launch(state: RunState, queue: readonly TrayDie[], opt: LaunchOptions = {}): Launched {
+  const w = world(state, queue, !opt.quiet)
+  ride(w)
+  return finish(w, state)
+}
+
+// ───────── Подготовка ─────────
+
+function world(state: RunState, queue: readonly TrayDie[], log: boolean): World {
+  const rules = rulesOf(state), board = state.board, graph = graphOf(state.land, board), land = graph.land
+  let slots = 0
+  const own = (type: Owner['type'], b: number, source: Source, effects: Compiled, charge = 0, counters: readonly number[] = []): Owner => {
+    const o = { type, b, source, effects, slot: slots, charge, counters: effects.all.map((_, i) => counters[i] ?? 0) }
+    slots += effects.all.length
+    return o
+  }
+  const buildings: BuildingOwner[] = board.buildings.map((b, i) => {
+    const def = buildingDef(b.def), closed = b.id === state.closedBuilding, cell = b.cell[0] + b.cell[1] * land.w
+    const near: number[] = [], terrain = new Set<string>()
+    let emptySides = 0
+    for (const c of land.near[cell]!) if (c >= 0) {
+      const n = graph.buildingAt[c]!
+      terrain.add(land.ground[c]!)
+      if (n >= 0) near.push(n)
+      else if (land.ground[c] === 'grass' && !graph.paved[c]) emptySides++
+    }
+    return {
+      ...own('building', i, { by: 'building', id: b.id }, compiled(def, b.level), 0, b.counters),
+      id: b.id, cell, tags: def.tags ?? [], closed, boost: 0, encores: [], near, emptySides, terrain, first: -1,
+      lastId: -1, lastPips: 0, otherId: -1, otherPips: 0, seen: 0, doubled: 0, acts: 0, points: 0,
+    }
+  })
+  const pieces = board.pieces.map((p) => own('piece', -1, { by: 'piece', cell: p.cell }, compiled(pieceDef(p.def))))
+  const globals: Owner[] = [
+    ...state.amulets.map((a, index) => own('amulet', -1, { by: 'amulet', index }, compiled(amuletDef(a.id)), a.charge, a.counters)),
+    ...state.trials.map((id) => own('rule', -1, { by: 'trial', id }, compiled(trialDef(id)))),
+    ...stepsUpTo(state.step).map((s) => own('rule', -1, { by: 'rule' }, compiled(s))),
+  ]
+  // Постоянная помощь: добавки и повторы.
+  const help = (o: Owner, targets: (e: CEffect) => BuildingOwner[]) => {
+    for (const e of o.effects.on.always ?? []) for (const a of e.actions) {
+      if (a.op === 'boost') { for (const b of targets(e)) if (!a.tag || b.tags.includes(a.tag)) b.boost += a.amount as number }
+      if (a.op === 'encore') for (const b of targets(e)) b.encores.push({ owner: o, effect: e.i, nth: a.amount as number })
+    }
+  }
+  for (const b of buildings) if (!b.closed) help(b, (e) => (e.to === 'neighbours' ? b.near.map((n) => buildings[n]!) : e.to === 'city' ? buildings : []))
+  for (const o of globals) help(o, (e) => (e.to === 'city' ? buildings : []))
+  const pieceHelp: World['pieceHelp'] = new Array(land.cells.length).fill(null)
+  board.pieces.forEach((p, i) => {
+    const o = pieces[i]!, list = (o.effects.on.always ?? []).filter((e) => e.to === 'sides').map((effect) => ({ owner: o, effect }))
+    if (list.length) pieceHelp[p.cell[0] + p.cell[1] * land.w] = list
+  })
+
+  const dice = new Map(state.dice.map((d) => [d.id, d]))
+  const kinds = new Map<string, Owner>()
+  const runners: Runner[] = []
+  for (const q of queue.slice(0, Math.max(0, rules.departMax))) {
+    const die = dice.get(q.die)
+    if (!die) continue
+    const def = dieDef(die.kind), effects = def.effects.length ? compiled(def) : NOTHING, id = runners.length
+    if (!kinds.has(die.kind)) kinds.set(die.kind, own('die', -1, { by: 'die', runner: -1 }, effects))
+    const own1 = { range: 0, immune: 0, gain: 0, comboWeight: 0 } as Record<string, number>
+    for (const e of effects.on.always ?? []) for (const a of e.actions) if (a.op === 'rule') own1[a.rule!] = (own1[a.rule!] ?? 0) + (a.amount as number)
+    const face = die.faces[q.face]!
+    runners.push({
+      id, die, of: null, face: q.face, kind: die.kind, effects, owner: { ...kinds.get(die.kind)!, source: { by: 'die', runner: id } },
+      pips: face.pips, points: face.pips + face.engraved + die.kept, range: Math.max(0, rules.range + own1.range!), state: PENDING, queue: id,
+      node: -1, next: 0, freeAt: id * RUN.departGap, born: -1, dx: 1, dy: 0, steps: 0, trail: [],
+      once: new Uint8Array(0), visits: new Uint16Array(buildings.length), acts: 0, last: null, wild: false, burns: false,
+      hadKept: die.kept > 0, kept: null, departPips: null, jumped: false, twinsNow: 0, twinsAt: -1,
+      immune: own1.immune! > 0, gain: own1.gain!, weight: 1 + own1.comboWeight!,
+    })
+  }
+  for (const r of runners) r.once = new Uint8Array(slots)
+
+  return {
+    t: 0, rules, graph, board, events: log ? [] : null, runners, order: runners.slice(), originals: runners.slice(), buildings, pieces, pieceHelp,
+    globals, perLaunch: new Uint16Array(slots), twins: 0, total: runners.length, coins: state.coins, stones: state.stones, sum: 0, mult: 0,
+    scoring: false, dice, lost: [], rerollsLeft: state.rerollsLeft, rerollsUsed: state.rerollsUsed,
+    lastLaunch: state.launchesLeft <= 1, maxRunners: RUN.maxRunners,
+  }
+}
+
+// ───────── Дорога ─────────
+
+function ride(w: World) {
+  for (w.t = 0; ; w.t++) {
+    let left = false
+    // Двойники вставляются в этот же список и едут со следующих тактов.
+    for (let k = 0; k < w.order.length; k++) {
+      const r = w.order[k]!
+      if (r.state > MOVING) continue
+      left = true
+      if (w.t < r.freeAt) {
+        if (r.of !== null && w.t === r.freeAt - 1 && r.born < w.t) settle(w, r)
+        continue
+      }
+      if (r.state === PENDING) depart(w, r)
+      else move(w, r)
+    }
+    if (!left) break
+  }
+}
+
+function depart(w: World, r: Runner) {
+  r.state = MOVING
+  if (w.events) emit(w, { t: w.t, e: 'depart', runner: r.id, die: r.die!.id, kind: r.kind, pips: r.pips, points: r.points, range: r.range })
+  if (r.effects.on.depart) fireAll(w, r.owner, 'depart', context(r))
+  fireGlobals(w, 'depart', context(r))
+  r.departPips = r.pips
+  if (r.state !== MOVING) return
+  if (r.range < 1) return stall(w, r, 0)
+  enter(w, r, 0, 1)
+}
+
+function move(w: World, r: Runner) {
+  const g = w.graph, cost = climb(g.land, g.cell[r.node]!, g.cell[r.next]!)
+  if (r.range < cost || r.steps >= MAX_STEPS) return stall(w, r, r.node)
+  enter(w, r, r.next, cost)
+}
+
+function enter(w: World, r: Runner, node: number, cost: number) {
+  const g = w.graph, land = g.land, from = r.node, at = g.cell[node]!, cell = land.cells[at]!
+  if (from >= 0) {
+    const was = land.cells[g.cell[from]!]!
+    r.dx = cell[0] - was[0]
+    r.dy = cell[1] - was[1]
+  }
+  r.range -= cost
+  r.node = node
+  r.steps++
+  r.trail.push(node)
+  r.jumped = false
+  // Поворот: своя улица уходит с клетки в другую сторону. Казна справа от последней клетки.
+  const to = g.next[node]!, ahead = to >= 0 ? land.cells[g.cell[to]!]! : null
+  const turning = ahead ? ahead[0] - cell[0] !== r.dx || ahead[1] - cell[1] !== r.dy : r.dx !== 1
+  if (w.events) {
+    emit(w, {
+      t: w.t, e: 'move', runner: r.id, from: from >= 0 ? cellAt(w, g.cell[from]!) : null, to: cell, street: w.board.streets[g.street[node]!]!.id,
+      range: r.range, turning, slope: cost === 2 ? 1 : cost === 0 ? -1 : 0,
+    })
+  }
+
+  const piece = g.pieceAt[at]!
+  if (piece >= 0) {
+    const o = w.pieces[piece]!, ctx = context(r, { turning })
+    fireAll(w, o, 'pass', ctx)
+    if (o.effects.on.step) fireAll(w, o, 'step', ctx)
+    if (turning && o.effects.on.turn) fireAll(w, o, 'turn', ctx)
+  }
+  const ctx = context(r, { turning })
+  for (const on of turning ? (['step', 'turn'] as const) : (['step'] as const)) {
+    if (r.effects.on[on]) fireAll(w, r.owner, on, ctx)
+    fireGlobals(w, on, ctx)
+  }
+
+  const { dx, dy } = r
+  for (let side = 0; side < 3; side++) {
+    if (r.state !== MOVING || r.jumped) break
+    const x = cell[0] + (side === 0 ? dy : side === 1 ? -dy : dx), y = cell[1] + (side === 0 ? -dx : side === 1 ? dx : dy)
+    if (x < 0 || y < 0 || x >= land.w || y >= land.h) continue
+    const b = g.buildingAt[x + y * land.w]!
+    if (b >= 0) pass(w, b, r, turning)
+  }
+  if (r.state === MOVING) settle(w, r)
+}
+
+/** Клетка отработана: кубик въезжает в казну или выбирает, куда ехать дальше. */
+function settle(w: World, r: Runner) {
+  const g = w.graph
+  if (r.node === g.end) return arrive(w, r)
+  r.next = g.next[r.node]!
+  const side = g.side[r.node]!
+  if (side < 0) return
+  const at = g.cell[r.node]!, piece = g.pieceAt[at]!, sign = pieceDef(w.board.pieces[piece]!.def).sign!
+  let turned: boolean
+  if ('pips' in sign) turned = sign.pips.includes(r.pips)
+  else if ('loop' in sign) turned = r.range >= g.sideCost[r.node]!
+  else {
+    const o = w.pieces[piece]!
+    o.charge++
+    turned = o.charge % sign.every === 0
+  }
+  if (turned) r.next = side
+  if (w.events) emit(w, { t: w.t, e: 'sign', runner: r.id, cell: cellAt(w, at), turned })
+}
+
+function stall(w: World, r: Runner, node: number) {
+  if (r.node < 0) r.node = node
+  r.state = STALLED
+  const event: LaunchEvent = { t: w.t, e: 'stall', runner: r.id, cell: cellAt(w, w.graph.cell[node]!), kept: null }
+  emit(w, event)
+  if (r.effects.on.stall) fireAll(w, r.owner, 'stall', context(r))
+  fireGlobals(w, 'stall', context(r))
+  stalledNear(w, r)
+  event.kept = r.kept
+}
+
+function arrive(w: World, r: Runner) {
+  r.state = ARRIVED
+  if (r.effects.on.arrive) fireAll(w, r.owner, 'arrive', context(r))
+  if (r.die?.faces[r.face]!.gold) gain(w, 'coins', 1, { by: 'rule' })
+  if (w.events) emit(w, { t: w.t, e: 'arrive', runner: r.id, pips: r.pips, points: r.points })
+  fireGlobals(w, 'arrive', context(r))
+}
+
+// ───────── Счёт ─────────
+
+function finish(w: World, state: RunState): Launched {
+  const home = w.runners.filter((r) => r.state === ARRIVED)
+  let points = 0, bestDie = 0
+  for (const r of home) if (r.pips !== w.rules.worthlessPips) {
+    points += r.points
+    bestDie = Math.max(bestDie, r.points)
+  }
+  const hand = home.filter((r) => r.of === null || w.rules.twinsInCombo > 0)
+    .map((r) => ({ id: r.id, pips: r.pips, kind: r.kind, wild: r.wild, weight: r.weight }))
+  const made = combosOf(hand, openOf(state.unlocked).combos, w.rules.oneIsSix > 0)
+  const start = { sum: w.sum + points, mult: w.mult }
+  const multOf = (m: (typeof made)[number]) =>
+    start.mult + (w.rules.comboOnce > 0 && state.usedCombos.includes(m.def.id) ? 1 : m.def.mult + m.def.up * (state.comboLevels[m.def.id] ?? 0))
+
+  // Казна пробует каждую комбинацию вместе с амулетами и берёт лучшую, при равенстве старшую.
+  w.scoring = true
+  let best = made[0]!, bestTotal = -Infinity
+  for (const m of made) {
+    w.sum = start.sum
+    w.mult = multOf(m)
+    score(w, m.def.id, false)
+    const total = Math.floor(w.sum * w.mult)
+    if (total >= bestTotal) { best = m; bestTotal = total }
+  }
+  w.sum = start.sum
+  w.mult = multOf(best)
+  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: w.mult })
+  score(w, best.def.id, true)
+  const total = Math.max(0, Math.floor(w.sum * w.mult)), { sum, mult } = w
+  emit(w, { t: w.t, e: 'total', sum, mult, total, gathered: state.gathered + total, tribute: state.tribute })
+  w.scoring = false
+
+  for (const r of w.runners) if (r.burns && r.die && r.state !== BROKEN) lose(w, r.die.id, 'burn')
+  fireGlobals(w, 'launchEnd', context(null))
+  for (const b of w.buildings) if (!b.closed) fireAll(w, b, 'launchEnd', context(null))
+
+  const lost = new Set(w.lost.map((x) => x.die))
+  const kept = new Map(w.originals.map((r) => [r.die!.id, r.kept ?? 0]))
+  const dice = state.dice.filter((d) => !lost.has(d.id)).map((d) => {
+    const now = w.dice.get(d.id)!, k = kept.get(d.id)
+    return k === undefined || k === now.kept ? now : { ...now, kept: k }
+  })
+  return {
+    events: (w.events ?? []) as LaunchEvent[], runners: w.runners, combo: best.def.id, sum, mult, total, coins: w.coins, stones: w.stones, dice,
+    amulets: state.amulets.map((a, i) => {
+      const o = w.globals[i]!
+      if (o.charge === a.charge && !o.effects.all.some((e) => e.nth)) return a
+      return { ...a, charge: o.charge, ...(o.effects.all.some((e) => e.nth) ? { counters: o.counters } : null) }
+    }),
+    counters: w.buildings.map((b) => b.counters), acts: w.buildings.map((b) => b.acts), points: w.buildings.map((b) => b.points),
+    arrived: home.length, stalled: w.runners.filter((r) => r.state === STALLED).length, bestDie, lost: [...lost],
+  }
+}
+
+/** Амулеты считают слева направо. Примерка (`commit` false) ничего не тратит и не пишет в журнал. */
+function score(w: World, combo: ComboId, commit: boolean) {
+  const owners: Owner[] = w.globals
+  const events = w.events
+  if (!commit) w.events = null
+  for (const list of [owners, w.buildings as Owner[]]) for (const o of list) {
+    if (!o.effects.on.score || (o.b >= 0 && w.buildings[o.b]!.closed)) continue
+    const was = commit ? null : { charge: o.charge, counters: o.counters.slice(), coins: w.coins, stones: w.stones }
+    const { sum, mult } = w
+    for (const e of o.effects.on.score) {
+      const spent = w.perLaunch[o.slot + e.i]!
+      fire(w, o, e, context(null, { combo }))
+      if (!commit) w.perLaunch[o.slot + e.i] = spent
+    }
+    if (was) { o.charge = was.charge; o.counters = was.counters; w.coins = was.coins; w.stones = was.stones }
+    if (commit && (w.sum !== sum || w.mult !== mult)) emit(w, { t: w.t, e: 'scoreStep', source: o.source, sum: w.sum, mult: w.mult })
+  }
+  w.events = events
+}

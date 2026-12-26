@@ -1,0 +1,146 @@
+// Лоток: бросок, перебросы, очередь и запуск.
+import { RUN, TUTORIAL_RUN } from '../content/index.ts'
+import { compiled, dieDef } from './defs.ts'
+import { launch, type Launched } from './launch.ts'
+import { nextOffers } from './offers.ts'
+import { int } from './rng.ts'
+import { roundsIn, strike } from './round.ts'
+import { rulesNow, rulesOf } from './rules.ts'
+import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
+import type { ComboId, Die, LaunchForecast, RunState, TrayDie } from './types.ts'
+
+function freeRerolls(die: Die): number {
+  let n = 0
+  for (const e of compiled(dieDef(die.kind)).on.always ?? []) for (const a of e.actions) if (a.rule === 'freeRerolls') n += a.amount as number
+  return n
+}
+
+export const roll: Handler<'roll'> = (s, _c, ev) => {
+  if (s.phase !== 'build' || roundIsWon(s)) return 'wrongPhase'
+  if (s.offers || s.rewards.length) return 'offerWaiting'
+  // Порядок очереди остаётся с прошлого запуска, новые кубики встают в конец.
+  const known = s.sample.flatMap((q) => s.dice.filter((d) => d.id === q.die))
+  const queue = [...known, ...s.dice.filter((d) => !known.includes(d))]
+  const first = s.tutorial && s.stats.launches === 0 ? TUTORIAL_RUN.firstRoll : null
+  s.tray = queue.map((d, i): TrayDie => ({
+    ...(first?.[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),
+  }))
+  s.phase = 'tray'
+  s.rerollsLeft = rulesNow(s).rerolls
+  s.rerollsUsed = 0
+  ev.push({ e: 'rolled', dice: s.tray, rerolled: [] })
+}
+
+export const reroll: Handler<'reroll'> = (s, c, ev) => {
+  if (s.phase !== 'tray') return 'wrongPhase'
+  const ids = new Set(c.dice)
+  if (!ids.size || ids.size !== c.dice.length || c.dice.some((id) => !s.tray.some((q) => q.die === id))) return 'noSuchThing'
+  const alone = ids.size === 1 ? s.tray.find((q) => ids.has(q.die))! : null
+  const free = alone !== null && alone.freeRerollsLeft > 0
+  if (!free && s.rerollsLeft <= 0) return 'noRerolls'
+  if (!free) s.rerollsLeft--
+  s.rerollsUsed++
+  s.tray = s.tray.map((q) => (ids.has(q.die) ? { die: q.die, face: int(s.rng.roll, 0, 5), freeRerollsLeft: q.freeRerollsLeft - (free ? 1 : 0) } : q))
+  ev.push({ e: 'rolled', dice: s.tray, rerolled: c.dice })
+}
+
+export const order: Handler<'order'> = (s, c) => {
+  if (s.phase !== 'tray') return 'wrongPhase'
+  const tray = c.dice.flatMap((id) => s.tray.filter((q) => q.die === id))
+  if (tray.length !== s.tray.length || new Set(c.dice).size !== c.dice.length) return 'noSuchThing'
+  s.tray = tray
+}
+
+// ───────── Прогноз ─────────
+
+/** Чем считать: брошенными кубиками, а на стройке прошлым броском. */
+const queueOf = (s: RunState) => (s.phase === 'tray' ? s.tray : s.sample)
+
+const done = new WeakMap<RunState, Launched>()
+/** Полный запуск с журналом. Прогноз и сам запуск берут один и тот же ответ. */
+export function launched(state: RunState): Launched {
+  let l = done.get(state)
+  if (!l) done.set(state, (l = launch(state, queueOf(state))))
+  return l
+}
+const totals = new WeakMap<RunState, { total: number; stalled: number }>()
+/** Только итог, без журнала: для примерки на стройке. */
+export function outcome(state: RunState): { total: number; stalled: number } {
+  let o = totals.get(state)
+  if (!o) {
+    const { total, stalled } = done.get(state) ?? launch(state, queueOf(state), { quiet: true })
+    totals.set(state, (o = { total, stalled }))
+  }
+  return o
+}
+
+export function forecast(state: RunState): LaunchForecast {
+  const l = launched(state)
+  return {
+    runners: l.runners.map((r) => ({
+      runner: r.id, die: r.die?.id ?? null, fate: r.state === 2 ? 'arrived' : r.state === 3 ? 'stalled' : 'broken',
+      burns: r.burns, pips: r.pips, points: r.points, acts: r.acts,
+    })),
+    combo: l.combo, sum: l.sum, mult: l.mult, total: l.total, enough: state.gathered + l.total >= state.tribute,
+    coins: l.coins - state.coins, events: l.events,
+  }
+}
+
+// ───────── Запуск ─────────
+
+export function runLaunch(state: RunState, s: Draft, ev: Events) {
+  const l = launched(state)
+  for (const e of l.events) ev.push(e)
+  s.dice = l.dice
+  s.coins = l.coins
+  s.stones = l.stones
+  s.amulets = l.amulets
+  s.board = { ...s.board, buildings: s.board.buildings.map((b, i) => (same(b.counters, l.counters[i]!) ? b : { ...b, counters: l.counters[i]! })) }
+  const lastActs: Record<number, number> = {}, byBuilding = { ...s.stats.byBuilding }
+  s.board.buildings.forEach((b, i) => {
+    lastActs[b.id] = l.acts[i]!
+    const was = byBuilding[b.id]
+    byBuilding[b.id] = { acts: (was?.acts ?? 0) + l.acts[i]!, points: (was?.points ?? 0) + l.points[i]! }
+  })
+  s.lastActs = lastActs
+  s.usedCombos = s.usedCombos.includes(l.combo as ComboId) ? s.usedCombos : [...s.usedCombos, l.combo]
+  s.gathered += l.total
+  s.launchesLeft--
+  s.sample = s.tray.filter((q) => l.dice.some((d) => d.id === q.die))
+  s.tray = []
+  refillDice(s, ev)
+
+  const won = roundIsWon(s)
+  s.stats = {
+    bestLaunch: Math.max(s.stats.bestLaunch, l.total), totalScore: s.stats.totalScore + l.total, launches: s.stats.launches + 1,
+    arrived: s.stats.arrived + l.arrived, bestDie: Math.max(s.stats.bestDie, l.bestDie), mostArrived: Math.max(s.stats.mostArrived, l.arrived),
+    roundsWon: s.stats.roundsWon + (won ? 1 : 0), byBuilding,
+  }
+  if (won) {
+    ev.push({ e: 'roundWon', round: s.round, launchesSpared: s.launchesLeft })
+    if (s.round >= roundsIn(s)) {
+      s.phase = 'won'
+      ev.push({ e: 'runWon' })
+      return
+    }
+  } else if (s.launchesLeft <= 0) {
+    s.phase = 'lost'
+    ev.push({ e: 'runLost', missing: s.tribute - s.gathered })
+    return
+  }
+  s.phase = 'build'
+  s.offerRefreshes = 0
+  const picks = rulesOf(state).picks, played = s.launch
+  if (won) {
+    s.closedBuilding = null
+    nextOffers(s, ev, picks - played + 1)
+  } else {
+    s.launch++
+    strike(s, ev)
+    nextOffers(s, ev, played <= picks ? 1 : 0)
+  }
+}
+const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Бросок, на котором считается прогноз до первого запуска. */
+export const firstSample = (dice: readonly Die[]): TrayDie[] => dice.map((d, i) => lying(d, RUN.sampleRoll[i % RUN.sampleRoll.length]!))

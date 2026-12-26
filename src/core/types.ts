@@ -791,6 +791,7 @@ export type LaunchEvent = { t: number } & (
 
 /** События вне запуска: у них нет такта, сцена проигрывает их подряд. */
 export type CityEvent =
+  /** `rerolled` это номера переброшенных кубиков. Пусто: первый бросок, падают все. */
   | { e: 'rolled'; dice: readonly TrayDie[]; rerolled: readonly number[] }
   | { e: 'offered'; offers: readonly Offer[]; picksLeft: number }
   | { e: 'built'; building: Building }

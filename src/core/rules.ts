@@ -1,0 +1,35 @@
+// Правила забега: основа из содержимого плюс все прибавки.
+import { BASE_RULES, RUN } from '../content/index.ts'
+import { amuletDef, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
+import type { RuleId, Rules, RunState } from './types.ts'
+
+export function addRules(rules: Rules, c: Compiled) {
+  for (const e of c.on.always ?? []) for (const a of e.actions) if (a.op === 'rule') rules[a.rule!] += a.amount as number
+}
+
+/** Правила состояния, которое ещё меняется. Готовому состоянию нужен `rulesOf`: он помнит ответ. */
+export function rulesNow(state: RunState): Rules {
+  const rules = { ...BASE_RULES }
+  rules.range += landDef(state.land).range
+  const more = (list: Partial<Rules> | undefined) => {
+    if (list) for (const k of Object.keys(list) as RuleId[]) rules[k] += list[k] ?? 0
+  }
+  more(state.extraRules)
+  for (const id of state.unlocked) more(nodeDef(id).opens.rules)
+  for (const s of stepsUpTo(state.step)) addRules(rules, compiled(s))
+  for (const id of state.trials) addRules(rules, compiled(trialDef(id)))
+  for (const a of state.amulets) addRules(rules, compiled(amuletDef(a.id)))
+  for (const b of state.board.buildings) if (b.id !== state.closedBuilding) addRules(rules, compiled(buildingDef(b.def), b.level))
+  rules.launches = Math.max(1, rules.launches)
+  rules.rerolls = Math.max(0, rules.rerolls)
+  rules.roundStones = Math.max(0, rules.roundStones)
+  rules.trayMax = Math.min(RUN.trayLimit, rules.trayMax)
+  return rules
+}
+
+const cache = new WeakMap<RunState, Rules>()
+export function rulesOf(state: RunState): Rules {
+  let rules = cache.get(state)
+  if (!rules) cache.set(state, (rules = rulesNow(state)))
+  return rules
+}

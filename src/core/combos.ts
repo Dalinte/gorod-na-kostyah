@@ -1,0 +1,89 @@
+// Комбинации: какие собрались и из каких кубиков.
+import { COMBOS } from '../content/index.ts'
+import type { ComboDef, ComboId, Pips } from './types.ts'
+
+export interface Hand {
+  /** Номер едущего кубика. */
+  id: number
+  pips: Pips
+  kind: string
+  wild: boolean
+  /** Сросшийся кубик весит как два. */
+  weight: number
+}
+export interface Made { def: ComboDef; runners: readonly number[] }
+
+/** Места, которые надо заполнить: грань и сколько таких нужно. Джокер подходит на любое. */
+type Need = readonly (readonly [face: number, count: number])[]
+
+/** Все собранные комбинации от слабой к сильной. Россыпь есть всегда. */
+export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean): Made[] {
+  const out: Made[] = []
+  const wilds = hand.filter((h) => h.wild)
+  const W = wilds.reduce((s, h) => s + h.weight, 0)
+  // При Шутовском колпаке единица и шестёрка лежат вместе.
+  const face = (p: number) => (oneIsSix && p === 1 ? 6 : p)
+  const count = [0, 0, 0, 0, 0, 0, 0]
+  for (const h of hand) if (!h.wild) count[face(h.pips)]! += h.weight
+
+  const fits = (need: Need) => {
+    let miss = 0
+    for (const [f, n] of need) miss += Math.max(0, n - count[f]!)
+    return miss <= W
+  }
+  const take = (need: Need) => {
+    const ids: number[] = []
+    let miss = 0
+    for (const [f, n] of need) {
+      let left = n
+      for (const h of hand) if (left > 0 && !h.wild && face(h.pips) === f) { ids.push(h.id); left -= h.weight }
+      miss += Math.max(0, left)
+    }
+    for (const h of wilds) if (miss > 0) { ids.push(h.id); miss -= h.weight }
+    return ids
+  }
+  const best = (needs: Need[]): Need | null => {
+    let found: Need | null = null, missing = Infinity
+    for (const need of needs) if (fits(need)) {
+      const miss = need.reduce((s, [f, n]) => s + Math.max(0, n - count[f]!), 0)
+      if (miss < missing) { found = need; missing = miss }
+    }
+    return found
+  }
+  const faces = oneIsSix ? [6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 1]
+
+  for (const def of COMBOS) {
+    if (!open.has(def.id)) continue
+    const s = def.shape
+    if ('any' in s) out.push({ def, runners: [] })
+    else if ('kinds' in s) {
+      const kinds = new Map<string, number>()
+      for (const h of hand) if (!kinds.has(h.kind)) kinds.set(h.kind, h.id)
+      if (kinds.size >= s.kinds) out.push({ def, runners: [...kinds.values()] })
+    } else if ('all' in s) {
+      const weight = hand.reduce((sum, h) => sum + h.weight, 0)
+      if (weight >= s.min && hand.every((h) => h.wild || face(h.pips) === face(s.all))) out.push({ def, runners: hand.map((h) => h.id) })
+    } else {
+      let needs: Need[]
+      if ('same' in s) needs = faces.map((f) => [[f, s.same]])
+      else if ('run' in s) {
+        needs = []
+        for (let a = 1; a + s.run <= 7; a++) {
+          const need: [number, number][] = []
+          for (let k = 0; k < s.run; k++) {
+            const f = face(a + k), was = need.find((x) => x[0] === f)
+            if (was) was[1]++
+            else need.push([f, 1])
+          }
+          needs.push(need)
+        }
+      } else {
+        const big = 'house' in s ? 3 : 2
+        needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, big], [b, 2]]))
+      }
+      const need = best(needs)
+      if (need) out.push({ def, runners: take(need) })
+    }
+  }
+  return out
+}

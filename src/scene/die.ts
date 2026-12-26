@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import type { DieKindId, Face, Pips } from '../core/types.ts'
+import type { DieKindId, Face, Paint, Pips } from '../core/types.ts'
 
 /**
  * Трёхмерный кубик для лотка и для улицы. Один вызов отрисовки на кубик: все грани лежат в одной картинке,
@@ -126,12 +126,14 @@ function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look
 }
 
 /** Первые шесть клеток картинки это грани кубика, следующие шесть чистые 1–6 для граней, которые изменили здания. */
-interface Skin { key: string; users: number; map: THREE.CanvasTexture; materials: THREE.Material[] }
-const skins = new Map<string, Skin>()
+interface Sheet { key: string; users: number; map: THREE.CanvasTexture }
+interface Skin { key: string; users: number; sheet: Sheet; materials: THREE.Material[] }
+const skins = new Map<string, Skin>(), sheets = new Map<string, Sheet>()
 
-function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
-  const key = `${kind}|${twin}|${faces.map((f) => `${f.pips}+${f.engraved}${f.gold ? 'g' : ''}`).join()}`
-  const old = skins.get(key)
+/** Картинка граней общая у кубика и его двойника: рисовать её долго, а отличаются они только материалом. */
+function sheetOf(kind: DieKindId, faces: readonly Face[]): Sheet {
+  const key = `${kind}|${faces.map((f) => `${f.pips}+${f.engraved}${f.gold ? 'g' : ''}`).join()}`
+  const old = sheets.get(key)
   if (old) { old.users++; return old }
   const look = LOOKS[kind] ?? LOOKS.bone!
   const canvas = Object.assign(document.createElement('canvas'), { width: CELL * COLS, height: CELL * ROWS })
@@ -143,23 +145,57 @@ function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
-  const make = (side: THREE.Side) => new THREE.MeshStandardMaterial({
-    map, roughness: look.rough, metalness: look.metal, side,
-    transparent: twin || look.alpha !== undefined, opacity: twin ? 0.6 : 1, depthWrite: !twin,
-    emissive: twin ? '#7fc4e8' : look.glow ?? '#000000', emissiveIntensity: twin ? 0.28 : look.glow ? 0.35 : 0,
-    envMapIntensity: look.alpha ? 1.8 : look.metal > 0.5 ? 1.5 : 1,
-  })
+  const sheet = { key, users: 1, map }
+  sheets.set(key, sheet)
+  return sheet
+}
+
+function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
+  const sheet = sheetOf(kind, faces), key = `${twin}|${sheet.key}`, old = skins.get(key)
+  if (old) { old.users++; sheet.users--; return old }
+  const look = LOOKS[kind] ?? LOOKS.bone!, { map } = sheet
+  const make = (side: THREE.Side) => {
+    const m = new THREE.MeshStandardMaterial({
+      map, roughness: twin ? 0.3 : look.rough, metalness: look.metal, side,
+      transparent: twin || look.alpha !== undefined, opacity: twin ? 0.74 : 1, depthWrite: true,
+      emissive: twin ? '#7fc4e8' : look.glow ?? '#000000', emissiveIntensity: twin ? 0.2 : look.glow ? 0.35 : 0,
+      envMapIntensity: look.alpha ? 1.8 : look.metal > 0.5 ? 1.5 : 1,
+    })
+    if (twin) rim(m, TWIN_RIM)
+    return m
+  }
   // У прозрачного кубика сначала рисуется дальняя стенка, потом ближняя.
   const materials = look.alpha !== undefined && !twin ? [make(THREE.BackSide), make(THREE.FrontSide)] : [make(THREE.FrontSide)]
-  const skin = { key, users: 1, map, materials }
+  const skin = { key, users: 1, sheet, materials }
   skins.set(key, skin)
   return skin
 }
+/** Светлая кайма по силуэту: ею отмечены двойник и крашеный кубик. */
+interface Rim { color: { value: THREE.Color }; body: { value: THREE.Color }; power: { value: number } }
+const rimOf = (color: string, power: number, body = '#ffffff'): Rim => ({ color: { value: new THREE.Color(color) }, body: { value: new THREE.Color(body) }, power: { value: power } })
+const TWIN_RIM = rimOf('#c4ecff', 2.4)
+function rim(m: THREE.Material, r: Rim) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRim = r.color; s.uniforms.uBody = r.body; s.uniforms.uRimPower = r.power
+    s.fragmentShader = 'uniform vec3 uRim, uBody; uniform float uRimPower;\n' + s.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uBody;')
+      .replace('#include <opaque_fragment>', `
+        float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.2);
+        outgoingLight += uRim * edge * uRimPower; diffuseColor.a = min(1., diffuseColor.a + edge * .5);
+        #include <opaque_fragment>`)
+  }
+  m.customProgramCacheKey = () => 'rim'
+}
+/** Краски второй волны: чем подкрашен кубик и какой у него светлый край. */
+export const PAINTS: Record<Paint, string> = { red: '#e2483d', blue: '#3f7fe0', yellow: '#f2b81f' }
+
 function drop(skin: Skin) {
   if (--skin.users > 0) return
   skins.delete(skin.key)
-  skin.map.dispose()
   for (const m of skin.materials) m.dispose()
+  if (--skin.sheet.users > 0) return
+  sheets.delete(skin.sheet.key)
+  skin.sheet.map.dispose()
 }
 
 // ───────── Форма ─────────
@@ -189,8 +225,13 @@ export class DieView {
   private readonly uv: THREE.BufferAttribute
   private readonly shape: THREE.BufferGeometry
   private readonly faces: readonly Face[]
+  private readonly meshes: THREE.Mesh[] = []
+  private readonly twin: boolean
+  /** Свои материалы кубика: появляются, когда он горит, гаснет или покрашен. */
+  private own: { list: THREE.MeshStandardMaterial[]; rim: Rim } | null = null
 
   constructor(die: { kind: DieKindId; faces: readonly Face[] }, twin = false) {
+    this.twin = twin
     this.faces = die.faces
     this.skin = skinOf(die.kind, die.faces, twin)
     this.shape = shapeOf(die.kind)
@@ -207,8 +248,36 @@ export class DieView {
       mesh.scale.setScalar(k)
       mesh.castShadow = !twin
       mesh.receiveShadow = true
+      this.meshes.push(mesh)
       this.object.add(mesh)
     }
+  }
+
+  /** Окрасить весь кубик: `body` умножает цвет, `edge` светится по краю, `heat` светит изнутри. */
+  tint(body: string, edge = '#000000', power = 0, heat = 0, inner = edge) {
+    const own = (this.own ??= this.personal())
+    own.rim.body.value.set(body); own.rim.color.value.set(edge); own.rim.power.value = power
+    for (const m of own.list) if (heat > 0) { m.emissive.set(inner); m.emissiveIntensity = heat }
+  }
+
+  /** Краски на кубике: одна красит его целиком, две и три смешиваются, а край берёт последнюю. Пусто: свой цвет. */
+  paint(paints: readonly Paint[]) {
+    if (!paints.length) { if (this.own) this.tint('#ffffff', this.twin ? '#c4ecff' : '#000000', this.twin ? 2.4 : 0); return }
+    const mix = new THREE.Color(0, 0, 0), one = new THREE.Color()
+    for (const p of paints) mix.add(one.set(PAINTS[p]))
+    mix.multiplyScalar(1 / paints.length).lerp(one.set('#ffffff'), 0.22)
+    this.tint('#' + mix.getHexString(), PAINTS[paints.at(-1)!], 2.4)
+  }
+
+  private personal() {
+    const r = rimOf(this.twin ? '#c4ecff' : '#000000', this.twin ? 2.4 : 0), made = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+    for (const mesh of this.meshes) {
+      const base = mesh.material as THREE.MeshStandardMaterial
+      let m = made.get(base)
+      if (!m) { m = base.clone(); rim(m, r); made.set(base, m) }
+      mesh.material = m
+    }
+    return { list: [...made.values()], rim: r }
   }
 
   /** Все стороны снова показывают свои грани. */
@@ -241,6 +310,7 @@ export class DieView {
     this.geometry.deleteAttribute('position')
     this.geometry.deleteAttribute('normal')
     this.geometry.dispose()
+    for (const m of this.own?.list ?? []) m.dispose()
     drop(this.skin)
     this.object.removeFromParent()
   }

@@ -5,15 +5,20 @@ export interface StageOptions {
   background?: THREE.ColorRepresentation | null
   /** Сила мягкого отражённого света от окружения. */
   ambient?: number
+  /** Своё окружение вместо светлой комнаты: сцена из светящихся плоскостей, её видно в латуни и стекле. */
+  room?: THREE.Scene
   sun?: { color?: THREE.ColorRepresentation; intensity?: number; position?: [number, number, number]; area?: number; mapSize?: number }
   exposure?: number
   fov?: number
 }
 
+type Task = (dt: number, time: number) => boolean | void
+
 /**
  * Рендер, свет, размер окна и цикл кадров.
  * Кадр рисуется, только когда что-то меняется: вызови invalidate() после разовой правки
- * или держи движение через animate(). В покое процессор и видеокарта отдыхают.
+ * или держи движение через animate(). Живой фон (огни, вода, дым) идёт через breathe(): не чаще
+ * 30 кадров в секунду и только пока включён lively. В покое не просыпаемся вообще.
  */
 export class Stage {
   readonly canvas: HTMLCanvasElement
@@ -21,16 +26,29 @@ export class Stage {
   readonly scene = new THREE.Scene()
   readonly camera: THREE.PerspectiveCamera
   readonly sun: THREE.DirectionalLight
-  /** Множитель времени для всех анимаций сцены. */
-  speed = 1
   maxPixelRatio = 2
-  private readonly tasks = new Set<(dt: number, time: number) => boolean | void>()
-  private readonly resizeHooks = new Set<(w: number, h: number) => void>()
-  /** Вызывается после каждого нарисованного кадра: здесь встают на место подписи поверх сцены. */
+  /** Часы игры: идут со скоростью игры и стоят на паузе. По ним живут частицы. */
+  readonly clock = { value: 0 }
+  /** Часы фона: идут ровно, пока сцена рисуется. */
+  readonly breath = { value: 0 }
+  /** Вызывается перед кадром и после него: камера, подписи поверх сцены. */
+  readonly beforeRender = new Set<(dt: number) => void>()
   readonly afterRender = new Set<() => void>()
+  private readonly tasks = new Set<Task>()
+  private readonly ambient = new Set<(dt: number) => void>()
+  private readonly resizeHooks = new Set<(w: number, h: number) => void>()
   private dirty = true
+  private queued = false
+  /** Ожидание следующего кадра фона: любое настоящее движение его обрывает. */
+  private nap = 0
+  private asleep = true
   private last = 0
   private time = 0
+  private pace = 1
+  private alive = false
+  private byHand = false
+  private slowUntil = 0
+  private slowBy = 1
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
     this.canvas = canvas
@@ -40,10 +58,12 @@ export class Stage {
     this.renderer.toneMappingExposure = o.exposure ?? 1
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
+    // Тени пересчитываются, только когда движутся предметы: фон их не трогает.
+    this.renderer.shadowMap.autoUpdate = false
     if (o.background !== null) this.scene.background = new THREE.Color(o.background ?? '#101218')
 
     const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.scene.environment = pmrem.fromScene(o.room ?? new RoomEnvironment(), 0.04).texture
     this.scene.environmentIntensity = o.ambient ?? 0.55
     pmrem.dispose()
 
@@ -61,31 +81,56 @@ export class Stage {
 
     this.camera = new THREE.PerspectiveCamera(o.fov ?? 32, 1, 0.1, 200)
     new ResizeObserver(() => this.resize()).observe(canvas)
+    document.addEventListener('visibilitychange', () => this.wake())
     this.resize()
-    requestAnimationFrame(this.frame)
+    this.wake()
   }
 
-  invalidate() { this.dirty = true }
+  /** Множитель времени для всех анимаций сцены. Ноль это пауза. */
+  get speed() { return this.pace }
+  set speed(v: number) { this.pace = v; this.wake() }
+
+  /** Живёт ли фон. Выключен в покое, под чужим окном и по настройке. */
+  get lively() { return this.alive }
+  set lively(on: boolean) { if (this.alive !== on) { this.alive = on; this.wake() } }
+
+  invalidate() { this.dirty = true; this.wake() }
 
   /** Функция вызывается каждый кадр, пока не вернёт false. Возвращает отмену. */
-  animate(task: (dt: number, time: number) => boolean | void): () => void {
+  animate(task: Task): () => void {
     this.tasks.add(task)
-    return () => { this.tasks.delete(task); this.dirty = true }
+    this.wake()
+    return () => { if (this.tasks.delete(task)) this.invalidate() }
+  }
+
+  /** Движение фона. Вместе с игрой рисуется каждый кадр, в покое не чаще 30 раз в секунду. */
+  breathe(task: (dt: number) => void) { this.ambient.add(task) }
+
+  /** Замедлить игру на миг удара. Несколько ударов подряд не складываются. */
+  hold(seconds: number, by = 0.08) {
+    const until = performance.now() + seconds * 1000
+    this.slowBy = this.slowUntil > performance.now() ? Math.min(this.slowBy, by) : by
+    this.slowUntil = Math.max(this.slowUntil, until)
   }
 
   onResize(hook: (w: number, h: number) => void) { this.resizeHooks.add(hook); hook(this.canvas.clientWidth, this.canvas.clientHeight) }
 
   /** Точка сцены в пикселях окна: сюда ставятся подписи интерфейса. */
   project(point: THREE.Vector3): { x: number; y: number; visible: boolean } {
-    const v = point.clone().project(this.camera)
+    const v = probe.copy(point).project(this.camera)
     return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight, visible: v.z < 1 }
   }
 
-  renderNow() {
+  renderNow(shadows = true) {
+    this.renderer.shadowMap.needsUpdate = shadows
     this.renderer.render(this.scene, this.camera)
     this.dirty = false
     for (const hook of this.afterRender) hook()
   }
+
+  /** Ручной ход для снимков: кадры идут только по step(). */
+  set manual(on: boolean) { this.byHand = on; this.wake() }
+  step(dt: number, draw = true) { this.run(dt * this.pace, dt, true); if (draw) this.renderNow() }
 
   private resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
@@ -94,22 +139,49 @@ export class Stage {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     for (const hook of this.resizeHooks) hook(w, h)
-    this.dirty = true
+    this.invalidate()
+  }
+
+  private get playing() { return this.tasks.size > 0 && this.pace > 0 }
+
+  private wake() {
+    if (this.nap) { clearTimeout(this.nap); this.nap = 0 }
+    if (this.queued || this.byHand) return
+    this.queued = true
+    requestAnimationFrame(this.frame)
+  }
+
+  private run(dt: number, real: number, playing: boolean) {
+    if (playing) {
+      this.time += dt
+      for (const task of [...this.tasks]) if (task(dt, this.time) === false) this.tasks.delete(task)
+    }
+    this.clock.value += playing ? dt : real
+    this.breath.value += real
+    if (this.alive) for (const task of this.ambient) task(real)
+    for (const hook of this.beforeRender) hook(real)
   }
 
   private frame = (now: number) => {
-    requestAnimationFrame(this.frame)
-    const dt = Math.min(0.05, (now - this.last) / 1000) * this.speed
-    this.last = now
-    if (document.hidden) return
-    if (this.tasks.size) {
-      this.time += dt
-      for (const task of [...this.tasks]) if (task(dt, this.time) === false) this.tasks.delete(task)
-      this.dirty = true
+    this.queued = false
+    if (document.hidden || this.byHand) { this.asleep = true; return }
+    const playing = this.playing, breathing = this.alive && this.ambient.size > 0 && this.pace > 0
+    if (playing || breathing || this.dirty) {
+      // После сна прошлый кадр был давно: движение начинается с обычного шага, а не с рывка.
+      const real = this.asleep ? 1 / 60 : Math.min(0.05, (now - this.last) / 1000)
+      this.last = now
+      const slow = now < this.slowUntil ? this.slowBy : 1
+      const moved = playing || this.dirty
+      this.run(real * this.pace * slow, real, playing)
+      this.renderNow(moved)
     }
-    if (this.dirty) this.renderNow()
+    this.asleep = false
+    if (this.playing || this.dirty) this.wake()
+    else if (breathing) this.nap = window.setTimeout(() => { this.nap = 0; this.wake() }, 24)
+    else this.asleep = true
   }
 }
+const probe = new THREE.Vector3()
 
 /** Луч из мыши в сцену: ближайший объект из списка или null. */
 export class Picker {

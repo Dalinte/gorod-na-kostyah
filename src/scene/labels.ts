@@ -1,40 +1,254 @@
 import * as THREE from 'three'
+import { ease } from './motion.ts'
 import type { Stage } from './stage.ts'
 
-/** Живые надписи над сценой: прибавки, очки кубиков, весы. Каждый кадр встают над своей точкой. */
+/**
+ * Числа над кубиками и зданиями. Рисует их видеокарта одним вызовом, поэтому шестьдесят кубиков
+ * не заставляют браузер перевёрстывать страницу, а надписи замирают на паузе вместе со сценой.
+ * Важные надписи встают первыми, остальные подвигаются или гаснут, но не ложатся друг на друга.
+ */
+export interface Label {
+  /** Точка сцены, над которой стоит надпись. */
+  readonly at: THREE.Vector3
+  text: string
+  /** Высота букв в rem: 1 rem это 16 точек на 1920×1080. */
+  size: number
+  color: string
+  /** Насколько выше точки, в rem. */
+  lift: number
+  /** Чем больше, тем раньше занимает место. */
+  rank: number
+  /** Мгновенный толчок размера, сам возвращается к нулю. */
+  bump: number
+  on: boolean
+}
+interface Held extends Label { width: number; measured: string; shift: number; show: number; life: number; age: number; key: string }
+
+interface Pin { at: () => THREE.Vector3 | null; body: HTMLElement; w: number; h: number }
+
+const CHARS = '0123456789+−×.,→ абвгдеёжзийклмнопрстуфхцчшщъыьэюя', FONT = 92, CELL_W = 112, CELL_H = 136, SHEET = 1024, COLS = Math.floor(SHEET / CELL_W)
+/** Докуда сверху достаёт интерфейс, в rem. */
+const ROOF = 7.6
+const BASE = 100, PAD = 9, MAX = 720, STRIDE = 12
+interface Glyph { u: number; v: number; w: number; left: number; advance: number }
+
 export class Labels {
   private readonly stage: Stage
   private readonly root: HTMLElement
-  private readonly pinned = new Map<HTMLElement, () => THREE.Vector3 | null>()
-  private readonly free: HTMLElement[] = []
+  private readonly pinned = new Map<HTMLElement, Pin>()
+  private readonly live: Held[] = []
+  private readonly placed: { x: number; y: number; w: number; h: number }[] = []
+  private readonly glyphs = new Map<string, Glyph>()
+  private readonly data = new Float32Array(MAX * STRIDE)
+  private readonly buffer = new THREE.InstancedInterleavedBuffer(this.data, STRIDE)
+  private readonly geometry = new THREE.InstancedBufferGeometry()
+  private readonly mesh: THREE.Mesh
+  private readonly sheet = Object.assign(document.createElement('canvas'), { width: SHEET, height: SHEET })
+  private readonly size = { value: new THREE.Vector2(1, 1) }
+  private count = 0
+  private rem = 16
 
   constructor(stage: Stage, root: HTMLElement) {
     this.stage = stage
     this.root = root
-    stage.afterRender.add(() => { for (const [el, at] of this.pinned) this.put(el, at()) })
+    this.buffer.setUsage(THREE.DynamicDrawUsage)
+    const g = this.geometry
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3))
+    g.setIndex([0, 2, 1, 0, 3, 2])
+    ;['box', 'uvs', 'ink'].forEach((name, i) => g.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4)))
+    const map = new THREE.CanvasTexture(this.sheet)
+    map.generateMipmaps = true
+    map.minFilter = THREE.LinearMipmapLinearFilter
+    map.anisotropy = 4
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: map }, uSize: this.size }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    }))
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = 60
+    this.mesh.visible = false
+    stage.scene.add(this.mesh)
+    stage.onResize((w, h) => { this.size.value.set(w, h); this.rem = Math.min(30, Math.max(10, Math.min(w / 120, h / 67.5))) })
+    stage.beforeRender.add((dt) => this.arrange(dt))
+    stage.afterRender.add(() => { for (const [el, pin] of this.pinned) this.put(el, pin) })
+    void this.carve(map)
   }
 
-  /** Держать элемент над точкой, пока не вызовут отмену. */
-  pin(el: HTMLElement, at: () => THREE.Vector3 | null): () => void {
+  /** Постоянная надпись: очки кубика, число пачки. Живёт, пока её не снимут через drop. */
+  hang(size: number, color: string, rank = 0): Label {
+    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
+    this.live.push(l)
+    return l
+  }
+  drop(label: Label) { const i = this.live.indexOf(label as Held); if (i >= 0) this.live.splice(i, 1) }
+
+  /** Короткая надпись вылетает вверх и гаснет. Прибавки одного места (`key`) складываются в одно число. */
+  pop(text: string, at: THREE.Vector3, o: { color?: string; size?: number; life?: number; rank?: number; key?: string } = {}): Label {
+    const same = o.key ? this.live.find((l) => l.key === o.key && l.age < l.life * 0.72) : undefined
+    const l = same ?? (this.hang(o.size ?? 1.9, '#ffe9b0') as Held)
+    if (!same) { l.at.copy(at); l.show = 1 }
+    l.text = text; l.color = o.color ?? '#ffe9b0'; l.size = o.size ?? 1.9; l.rank = o.rank ?? 5; l.life = o.life ?? 0.8; l.key = o.key ?? ''
+    // Число, которое ещё растёт, не улетает: держим его на месте и подталкиваем.
+    l.age = same ? Math.min(l.age, 0.12) : 0
+    l.bump = same ? 0.3 : 0.55
+    return l
+  }
+  /** Сколько уже показывает растущая прибавка этого места: к ней добавится новая. */
+  growing(key: string): string | null { return this.live.find((l) => l.key === key && l.age < l.life * 0.72)?.text ?? null }
+  clearPops() { for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.life > 0) this.live.splice(i, 1) }
+
+  /** Держать элемент страницы над точкой сцены, пока не вызовут отмену. `body` даёт размер: по нему табличка сторонится интерфейса. */
+  pin(el: HTMLElement, at: () => THREE.Vector3 | null, body = el): () => void {
     this.root.append(el)
-    this.pinned.set(el, at)
-    this.put(el, at())
+    this.pinned.set(el, { at, body, w: 0, h: 0 })
+    new ResizeObserver(() => { const p = this.pinned.get(el); if (p) { p.w = body.offsetWidth; p.h = body.offsetHeight; this.stage.invalidate() } }).observe(body)
     return () => { this.pinned.delete(el); el.remove() }
   }
 
-  /** Число вылетает вверх и гаснет. */
-  pop(text: string, at: THREE.Vector3, kind: string) {
-    const el = this.free.pop() ?? document.createElement('div')
-    el.className = 'pop ' + kind
-    el.textContent = text
-    this.root.append(el)
-    this.put(el, at)
-    el.addEventListener('animationend', () => { el.remove(); this.free.push(el) }, { once: true })
+  private put(el: HTMLElement, { at, w, h }: Pin) {
+    const point = at(), p = point && this.stage.project(point)
+    if (p) {
+      // Сверху справа висит записка об испытании, сверху по всей ширине идёт полоса интерфейса.
+      p.y = Math.max(p.y, (ROOF + 0.4) * this.rem + h)
+      const edge = this.size.value.x - (p.y - h < 17.5 * this.rem ? 15.6 : 5) * this.rem
+      p.x = Math.min(p.x, edge - w / 2)
+    }
+    const visible = p?.visible ? '' : 'hidden', move = p ? `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px` : ''
+    if (el.style.visibility !== visible) el.style.visibility = visible
+    if (p && el.style.translate !== move) el.style.translate = move
   }
 
-  private put(el: HTMLElement, at: THREE.Vector3 | null) {
-    const p = at && this.stage.project(at)
-    el.style.visibility = p?.visible ? '' : 'hidden'
-    if (p) el.style.translate = `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`
+  /** Каждый кадр: возраст, место на экране, споры за место и буквы в буфер. */
+  private arrange(real: number) {
+    const live = this.live, dt = real * Math.max(this.stage.speed, 0)
+    if (!live.length) { if (this.mesh.visible) { this.mesh.visible = false; this.count = 0 } return }
+    for (let i = live.length - 1; i >= 0; i--) {
+      const l = live[i]!
+      l.bump *= Math.exp(-dt * 13)
+      if (l.life > 0 && (l.age += dt) >= l.life) live.splice(i, 1)
+    }
+    live.sort((a, b) => b.rank - a.rank)
+    this.count = 0
+    let used = 0
+    for (const l of live) {
+      if (l.text !== l.measured) { l.measured = l.text; l.width = this.measure(l.text) }
+      const p = this.stage.project(l.at), k = l.life > 0 ? l.age / l.life : 0
+      const h = l.size * this.rem, w = (l.width / FONT) * h, rise = l.life > 0 ? ease.out(Math.min(1, k * 1.6)) * 1.5 * this.rem : 0
+      // Верхняя полоса занята интерфейсом: надпись заднего ряда не уходит под него.
+      const x = p.x, y = Math.max(ROOF * this.rem + h * 0.8, p.y - l.lift * this.rem - rise)
+      let want = 0, room = l.on && l.text !== '' && p.visible
+      if (room) for (let round = 0; round < 3; round++) {
+        const hit = this.clash(x, y - want, w, h, used)
+        if (!hit) break
+        want = y - (hit.y - hit.h * 0.5 - h * 0.46)
+        if (want > (l.life > 0 ? 3.4 : 1.5) * this.rem) { room = l.life > 0; break }
+      }
+      l.shift += (want - l.shift) * Math.min(1, dt * 16)
+      const target = room ? (l.life > 0 ? 1 - Math.max(0, (k - 0.72) / 0.28) : 1) : 0
+      l.show += (target - l.show) * Math.min(1, dt * 18)
+      if (room) { const box = (this.placed[used] ??= { x: 0, y: 0, w: 0, h: 0 }); box.x = x; box.y = y - want; box.w = w; box.h = h * 0.86; used++ }
+      if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show)
+    }
+    this.mesh.visible = this.count > 0
+    this.geometry.instanceCount = this.count
+    if (!this.count) return
+    this.buffer.clearUpdateRanges()
+    this.buffer.addUpdateRange(0, this.count * STRIDE)
+    this.buffer.needsUpdate = true
+  }
+
+  private clash(x: number, y: number, w: number, h: number, used: number) {
+    for (let i = 0; i < used; i++) { const b = this.placed[i]!; if (Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h * 0.86) / 2) return b }
+    return null
+  }
+
+  private measure(text: string) { let w = 0; for (const ch of text) w += this.glyphs.get(ch === '\u00a0' ? ' ' : ch)?.advance ?? 0; return w }
+
+  private write(l: Held, x: number, y: number, h: number, alpha: number) {
+    const k = h / FONT, c = shade(l.color), d = this.data
+    let pen = x - (l.width / 2) * k
+    for (const ch of l.text) {
+      const g = this.glyphs.get(ch === '\u00a0' ? ' ' : ch)
+      if (!g) continue
+      if (ch !== ' ' && ch !== '\u00a0' && this.count < MAX) {
+        const o = this.count++ * STRIDE
+        d[o] = pen + (g.advance / 2 - g.w / 2) * k; d[o + 1] = y + (CELL_H - BASE) * k; d[o + 2] = g.w * k; d[o + 3] = CELL_H * k
+        d[o + 4] = (g.u + g.left) / SHEET; d[o + 5] = g.v / SHEET; d[o + 6] = g.w / SHEET; d[o + 7] = CELL_H / SHEET
+        d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = alpha
+      }
+      pen += g.advance * k
+    }
+  }
+
+  /** Лист букв: белая буква с тёмной обводкой. Рисуем через SVG, только он умеет ровные цифры этого шрифта. */
+  private async carve(map: THREE.Texture) {
+    const c = this.sheet.getContext('2d', { willReadFrequently: true })!
+    const spot = (i: number) => ({ x: (i % COLS) * CELL_W, y: Math.floor(i / COLS) * CELL_H })
+    try {
+      const faces = await Promise.all(['latin', 'cyrillic'].map(async (part) => {
+        const blob = await (await fetch(`${import.meta.env.BASE_URL}ui/fonts/alegreya-sans-${part}-800-normal.woff2`)).blob()
+        const url = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(blob) })
+        return `@font-face{font-family:G${part};font-weight:800;src:url(${url}) format("woff2")}`
+      }))
+      const texts = [...CHARS].map((ch, i) => { const p = spot(i); return `<text x="${p.x + 18}" y="${p.y + BASE}">${ch}</text>` }).join('')
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${SHEET}"><style>${faces.join('')}text{font:800 ${FONT}px Glatin,Gcyrillic,sans-serif;font-variant-numeric:lining-nums tabular-nums;fill:#fff;stroke:#000;stroke-width:17px;stroke-linejoin:round;paint-order:stroke}</style>${texts}</svg>`
+      const img = new Image()
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+      await img.decode()
+      // Шрифт внутри картинки оживает чуть позже самой картинки: рисуем, пока не проступят буквы.
+      for (let i = 0; ; i++) {
+        c.drawImage(img, 0, 0)
+        const ink = c.getImageData(0, 0, CELL_W * 2, CELL_H).data
+        if (ink.some((v) => v > 120)) break
+        if (i > 40) throw new Error('Шрифт не проступил')
+        await new Promise((ok) => setTimeout(ok, 40))
+      }
+      c.clearRect(0, 0, SHEET, SHEET)
+      c.drawImage(img, 0, 0)
+    } catch {
+      c.font = `800 ${FONT}px "Alegreya Sans", sans-serif`; c.lineJoin = 'round'; c.lineWidth = 17
+      ;[...CHARS].forEach((ch, i) => { const p = spot(i); c.strokeStyle = '#000'; c.strokeText(ch, p.x + 18, p.y + BASE); c.fillStyle = '#fff'; c.fillText(ch, p.x + 18, p.y + BASE) })
+    }
+    // Ширину букв берём с самого листа: так она верна для любого шрифта.
+    const px = c.getImageData(0, 0, SHEET, SHEET).data
+    let digit = 0
+    ;[...CHARS].forEach((ch, i) => {
+      const p = spot(i)
+      let from = CELL_W, to = 0
+      for (let x = 0; x < CELL_W; x++) for (let y = 0; y < CELL_H; y += 2) if (px[((p.y + y) * SHEET + p.x + x) * 4]! > 120) { from = Math.min(from, x); to = Math.max(to, x) }
+      const ink = Math.max(0, to - from + 1), left = Math.max(0, from - PAD)
+      if (ch >= '0' && ch <= '9') digit = Math.max(digit, ink)
+      this.glyphs.set(ch, ch === ' ' ? { u: 0, v: 0, w: 0, left: 0, advance: 24 } : { u: p.x, v: p.y, left, w: Math.min(CELL_W - left, ink + PAD * 2), advance: ink + 7 })
+    })
+    for (let n = 0; n < 10; n++) this.glyphs.get(String(n))!.advance = digit + 6
+    for (const l of this.live) l.measured = ''
+    map.needsUpdate = true
+    this.stage.invalidate()
   }
 }
+
+const shades = new Map<string, readonly [number, number, number]>()
+function shade(css: string) {
+  let c = shades.get(css)
+  if (!c) { const k = new THREE.Color().setStyle(css, THREE.LinearSRGBColorSpace); shades.set(css, (c = [k.r, k.g, k.b])) }
+  return c
+}
+
+const VERTEX = /* glsl */`
+attribute vec4 box, uvs, ink;
+uniform vec2 uSize;
+varying vec2 vUv; varying vec4 vInk;
+void main() {
+  vec2 px = box.xy + vec2(position.x, position.y - 1.) * box.zw;
+  gl_Position = vec4(px.x / uSize.x * 2. - 1., 1. - px.y / uSize.y * 2., 0., 1.);
+  vUv = vec2(uvs.x + position.x * uvs.z, 1. - (uvs.y + position.y * uvs.w));
+  vInk = ink;
+}`
+const FRAGMENT = /* glsl */`
+uniform sampler2D uMap;
+varying vec2 vUv; varying vec4 vInk;
+void main() {
+  vec4 m = texture2D(uMap, vUv);
+  float a = clamp((m.a - .5) * 1.35 + .5, 0., 1.) * vInk.a;
+  if (a < .01) discard;
+  gl_FragColor = vec4(mix(vec3(.13, .075, .04), vInk.rgb, clamp(m.r * 1.15, 0., 1.)), a);
+}`

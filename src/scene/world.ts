@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import type { LandDef } from '../core/types.ts'
+import type { Cell, LandDef } from '../core/types.ts'
 import { Ground, STEP } from './path.ts'
+import type { Halos } from './halo.ts'
 import type { Models } from './models.ts'
 import type { Stage } from './stage.ts'
 
 /** Полосы экрана, которые занимает интерфейс, в долях окна 1920×1080. Город помещается между ними. */
-const FREE = { top: 120 / 1080, bottom: 290 / 1080, side: 200 / 1920 }
+const FREE = { top: 116 / 1080, bottom: 284 / 1080, left: 188 / 1920, right: 84 / 1920 }
+/** Камера смотрит с юга под углом 51° к столу. */
 const VIEW = new THREE.Vector3(0, Math.sin(0.89), Math.cos(0.89))
 
 /** Стол, земля, свет и камера. */
@@ -13,31 +15,49 @@ export class World {
   readonly stage: Stage
   readonly group = new THREE.Group()
   ground: Ground | null = null
+  /** Камера не движется: спокойная картинка. */
+  still = false
   private readonly models: Models
+  private readonly halos: Halos
   private readonly table: THREE.Mesh
+  /** Земля темнее и холоднее построек: на ней видны кубики. */
+  private readonly soil = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(0.66, 0.8, 0.78), roughness: 0.88 })
   private readonly loaded = new Set<string>()
-  private readonly center = new THREE.Vector3()
-  private size = new THREE.Vector3(9, 1, 6)
+  private readonly stands: { name: string; at: THREE.Vector3 }[] = []
 
-  constructor(stage: Stage, models: Models) {
+  // Камера: где стоит, куда клонится, как дрожит.
+  private readonly home = { at: new THREE.Vector3(), look: new THREE.Vector3(), far: 14 }
+  private readonly mouse = new THREE.Vector2()
+  private readonly sway = new THREE.Vector2()
+  private readonly leanAt = new THREE.Vector3()
+  private lean = 0
+  private leanTo = 0
+  private trauma = 0
+  private quake = 0
+  private readonly eye = new THREE.Vector3()
+  private readonly look = new THREE.Vector3()
+
+  constructor(stage: Stage, models: Models, halos: Halos) {
     this.stage = stage
     this.models = models
-    this.table = new THREE.Mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wood(), roughness: 0.62 }))
+    this.halos = halos
+    this.table = new THREE.Mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wood(), roughness: 0.5, envMapIntensity: 0.7 }))
     this.table.receiveShadow = true
     this.table.position.y = -0.4
-    // Холодный заполняющий свет справа и тёплый отблеск свечей слева.
-    const fill = new THREE.DirectionalLight('#5b6b8c', 0.7)
-    fill.position.set(8, 6, -3)
-    const candle = new THREE.PointLight('#ff9a3c', 26, 16, 1.7)
-    candle.position.set(-4, 2.6, 6.5)
-    stage.scene.add(this.table, this.group, fill, candle)
-    stage.scene.fog = new THREE.Fog('#1e1410', 16, 34)
+    // Холодный отсвет окна справа сзади: он отделяет крыши от темноты.
+    const fill = new THREE.DirectionalLight('#7f9ad0', 0.75)
+    fill.position.set(9, 6, -7)
+    stage.scene.add(this.table, this.group, fill)
+    stage.scene.fog = new THREE.Fog('#1e1410', 17, 36)
     stage.onResize(() => this.frame())
+    stage.beforeRender.add((dt) => this.camera(dt))
+    stage.breathe(() => {})
   }
 
   async show(land: LandDef | null) {
     if (this.ground?.land.id === land?.id) return
     this.group.clear()
+    this.stands.length = 0
     this.ground = land && new Ground(land)
     if (!land) { this.stage.invalidate(); return }
     const url = `./models/land_${land.id}.glb`
@@ -47,48 +67,108 @@ export class World {
     }
     if (this.models.has(`${land.id}:land`)) {
       const base = this.models.make(`${land.id}:land`)
+      base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = this.soil })
       this.group.add(base)
       if (this.models.has(`${land.id}:water`)) this.group.add(this.models.make(`${land.id}:water`))
       this.table.position.y = new THREE.Box3().setFromObject(base).min.y
+      this.stands.push({ name: `${land.id}:land`, at: new THREE.Vector3() })
     } else this.group.add(plain(this.ground!))
-    const [w, h] = land.size
-    this.center.set((w - 1) / 2, 0, (h - 1) / 2)
-    this.size.set(w + 2.4, 1, h + 0.8)
-    this.group.add(this.stand('gate', [land.gates[0]![0] - 1, land.gates[0]![1]]), this.stand('treasury', [land.treasuries[0]![0] + 1, land.treasuries[0]![1]]))
+    for (const [x, y] of land.gates) this.stand('gate', [x - 1, y])
+    for (const [x, y] of land.treasuries) this.stand('treasury', [x + 1, y])
     this.frame()
   }
 
-  private stand(name: string, cell: readonly [number, number]) {
+  private stand(name: string, cell: Cell) {
     const o = this.models.make(name)
     o.position.copy(this.ground!.at(cell))
-    return o
+    this.group.add(o)
+    this.stands.push({ name, at: o.position })
   }
 
-  /** Камера отъезжает, пока поле не поместится в свободную середину экрана. */
+  /** Огни ворот, казны и домиков на окраине. */
+  lamps() { for (const s of this.stands) for (const l of this.models.lamps(s.name)) this.halos.add(s.at.x + l.at.x, s.at.y + l.at.y, s.at.z + l.at.z, l.size, l.color, s.name === 'gate' ? 1.25 : 0.8) }
+
+  // ───────── Камера ─────────
+
+  /** Мышь чуть поворачивает стол: от −1 до 1 по обеим сторонам. */
+  glance(x: number, y: number) { this.mouse.set(x, y) }
+  /** Наклониться к точке: казна считает. Ноль возвращает камеру на место. */
+  leanIn(at: THREE.Vector3 | null, much = 1) { if (at) this.leanAt.copy(at); this.leanTo = at && !this.still ? much : 0 }
+  shake(power: number) { if (!this.still) this.trauma = Math.min(1, this.trauma + power) }
+
+  /** Камера подбирает расстояние и сдвиг, чтобы поле целиком заняло свободную середину экрана. */
   frame() {
-    const { camera } = this.stage, corner = new THREE.Vector3()
-    const w = this.stage.canvas.clientWidth || innerWidth, h = this.stage.canvas.clientHeight || innerHeight
+    const { camera } = this.stage, w = this.stage.canvas.clientWidth || innerWidth, h = this.stage.canvas.clientHeight || innerHeight
+    const land = this.ground?.land, [cols, rows] = land?.size ?? [9, 6]
+    this.home.look.set((cols - 1) / 2, 0, (rows - 1) / 2)
+    // Что обязано попасть в кадр: крыши заднего ряда, передний край, ворота и казна.
+    const points: THREE.Vector3[] = []
+    for (let x = 0; x < cols; x++) { points.push(new THREE.Vector3(x, (this.ground?.level([x, 0]) ?? 0) * STEP + 1, -0.3), new THREE.Vector3(x, 0, rows - 0.45)) }
+    for (const y of [0, rows - 1]) points.push(new THREE.Vector3(-0.5, 0, y), new THREE.Vector3(cols - 0.5, 0, y))
+    for (const [x, y] of land?.gates ?? []) points.push(new THREE.Vector3(x - 1.55, 0.4, y), new THREE.Vector3(x - 1.3, 1.5, y))
+    for (const [x, y] of land?.treasuries ?? []) points.push(new THREE.Vector3(x + 1.55, 0.3, y), new THREE.Vector3(x + 1.4, 1.5, y), new THREE.Vector3(x + 1.4, 0, y + 0.5))
     camera.clearViewOffset()
-    const fx = 1 - 2 * FREE.side, fy = 1 - FREE.top - FREE.bottom
-    let near = 4, far = 60
-    for (let i = 0; i < 24; i++) {
-      const d = (near + far) / 2
-      camera.position.copy(this.center).addScaledVector(VIEW, d)
-      camera.lookAt(this.center)
+    const probe = new THREE.Vector3(), box = { l: 0, r: 0, t: 0, b: 0 }
+    const measure = (d: number) => {
+      camera.position.copy(this.home.look).addScaledVector(VIEW, d)
+      camera.lookAt(this.home.look)
       camera.updateMatrixWorld()
-      let fits = true
-      for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
-        corner.set(this.center.x + x * this.size.x, z < 0 ? STEP * 2 + 0.7 : 0, this.center.z + z * this.size.z).project(camera)
-        if (Math.abs(corner.x) > fx || Math.abs(corner.y) > fy) fits = false
-      }
-      if (fits) far = d
-      else near = d
+      box.l = box.b = Infinity; box.r = box.t = -Infinity
+      for (const p of points) { probe.copy(p).project(camera); box.l = Math.min(box.l, probe.x); box.r = Math.max(box.r, probe.x); box.b = Math.min(box.b, probe.y); box.t = Math.max(box.t, probe.y) }
+      return (box.r - box.l) / 2 <= 1 - FREE.left - FREE.right && (box.t - box.b) / 2 <= 1 - FREE.top - FREE.bottom
     }
-    camera.setViewOffset(w, h, 0, ((FREE.bottom - FREE.top) / 2) * h, w, h)
-    this.stage.sun.target.position.copy(this.center)
-    this.stage.sun.position.set(this.center.x - 7, 11, this.center.z - 2)
+    let near = 4, far = 60
+    for (let i = 0; i < 24; i++) { const d = (near + far) / 2; if (measure(d)) far = d; else near = d }
+    measure(far)
+    this.home.far = far
+    this.home.at.copy(camera.position)
+    const x = (box.l + box.r) / 2 - (FREE.left - FREE.right), y = (box.t + box.b) / 2 - (FREE.bottom - FREE.top)
+    camera.setViewOffset(w, h, (x * w) / 2, (-y * h) / 2, w, h)
+    const c = this.home.look
+    this.stage.sun.target.position.copy(c)
+    this.stage.sun.position.set(c.x - 8, 10.5, c.z - 1.6)
+    this.camera(0)
     this.stage.invalidate()
   }
+
+  private camera(dt: number) {
+    const { camera } = this.stage, k = 1 - Math.exp(-dt * 3.4)
+    if (this.still) this.sway.set(0, 0)
+    else this.sway.lerp(this.mouse, k)
+    this.lean += (this.leanTo - this.lean) * (1 - Math.exp(-dt * 4.2))
+    this.trauma = Math.max(0, this.trauma - dt * 1.9)
+    this.quake += dt * 34
+    const shock = this.trauma * this.trauma, bend = this.lean * 0.12
+    this.look.copy(this.home.look).lerp(this.leanAt, bend * 1.5)
+    this.eye.copy(this.home.at).addScaledVector(this.look, 1).sub(this.home.look)
+    this.eye.lerp(this.look, bend)
+    this.eye.x += this.sway.x * 0.34; this.eye.y -= this.sway.y * 0.16
+    this.eye.x += Math.sin(this.quake * 1.7) * shock * 0.1; this.eye.y += Math.sin(this.quake * 2.3) * shock * 0.1
+    camera.position.copy(this.eye)
+    camera.lookAt(this.look)
+    if (shock > 0) camera.rotateZ(Math.sin(this.quake * 1.1) * shock * 0.007)
+    camera.updateMatrixWorld()
+  }
+  /** Камера ещё едет: сцене нужен следующий кадр. */
+  get moving() { return this.trauma > 0 || Math.abs(this.lean - this.leanTo) > 0.002 }
+}
+
+/** Комната при свечах: её отражают латунь, стекло и кость. Тёплый свет слева сверху, холодный край справа. */
+export function candleRoom(): THREE.Scene {
+  const room = new THREE.Scene()
+  const glow = (color: string, power: number, w: number, h: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }))
+    m.position.set(x, y, z); m.lookAt(0, 0, 0)
+    room.add(m)
+  }
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(12, 24, 16), new THREE.MeshBasicMaterial({ color: '#4a3628', side: THREE.BackSide })))
+  glow('#ffcf8f', 9, 5.5, 3.4, -7, 5.5, 1.5)
+  glow('#ffb060', 26, 0.7, 1.1, -5.4, 1.4, 5.6)
+  glow('#ffb060', 20, 0.6, 1, 6, 1.2, 4.6)
+  glow('#7f9bd0', 3.2, 5, 2.4, 7, 4, -6)
+  glow('#ffe2bc', 2.4, 8, 6, 0, 10, 0)
+  glow('#3a2416', 1, 24, 24, 0, -6, 0)
+  return room
 }
 
 /** Доски стола с тёмными краями: рисуем сами, чтобы не везти картинку. */

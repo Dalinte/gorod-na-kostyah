@@ -3,8 +3,9 @@ import type { App } from '../app/contract.ts'
 import type { Board, BuildPreview, Cell, Command, StreetId } from '../core/types.ts'
 import { PIECES, REFUSALS } from '../content/index.ts'
 import { h, num, plural } from '../ui/dom.ts'
-import { roadObjects, type City } from './city.ts'
-import { ghost, type Models } from './models.ts'
+import type { City } from './city.ts'
+import { ghost, ghostPaint, type Models } from './models.ts'
+import { Paving, slabsOf } from './paving.ts'
 import { between, EAST, key, same, step, STEP, tilesOf, WEST, NORTH, SOUTH, type Dir, type Ground } from './path.ts'
 import { Picker, type Stage } from './stage.ts'
 
@@ -25,6 +26,8 @@ export class Build {
   private readonly ray = new THREE.Raycaster()
   private readonly show = new THREE.Group()
   private readonly plan = h('div', { class: 'plan' })
+  private readonly same: Paving
+  private readonly fresh: Paving
   private ground: Ground | null = null
   private aim: Aim | null = null
   private mouse: PointerEvent | null = null
@@ -41,6 +44,8 @@ export class Build {
     this.models = models
     this.city = city
     this.picker = new Picker(stage)
+    this.same = new Paving(models)
+    this.fresh = new Paving(models, ghostPaint(YES, 0.85))
     stage.scene.add(this.show)
     overlay.append(this.plan)
     const c = stage.canvas
@@ -243,7 +248,10 @@ export class Build {
     this.city.street.visible = false
     const print = (b: Board) => new Map([...tilesOf(b).tiles].map(([k, t]) => [k, t.arms.map((d) => d.join()).sort().join('|')]))
     const was = print(old), now = print(next)
-    for (const o of roadObjects(next, this.ground!, this.models, (tile, cell) => { if (was.get(key(cell)) !== now.get(key(cell))) ghost(tile, YES, 0.85) })) this.show.add(o)
+    const slabs = slabsOf(next, this.ground!), fresh = slabs.filter((t) => was.get(key(t.cell)) !== now.get(key(t.cell)))
+    this.same.lay(slabs.filter((t) => !fresh.includes(t)))
+    this.fresh.lay(fresh)
+    this.show.add(this.same.group, this.fresh.group)
   }
 
   private put(name: string, cell: Cell, ok: boolean, opacity: number) {

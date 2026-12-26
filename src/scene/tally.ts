@@ -2,57 +2,263 @@ import * as THREE from 'three'
 import { COMBOS } from '../content/index.ts'
 import type { LaunchEvent, LaunchForecast, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
+import { COINS, CONFETTI, FLASH, GLINT, MOTES, SPARKS, STARS, WAVE } from './faces.ts'
+import { rnd, type Fx } from './fx.ts'
 import type { Labels } from './labels.ts'
-import type { Tally } from './ride.ts'
+import type { Models } from './models.ts'
+import type { Rider } from './rider.ts'
+import type { Stage } from './stage.ts'
 
-/** Табличка весов у казны: сумма, множитель, итог. До запуска показывает прогноз бледным. */
-export class Scales implements Tally {
-  /** Точка сцены, над которой висит табличка. */
-  at: THREE.Vector3 | null = null
+/** Ось весов в клетке казны и плечо чаши: договор с моделями. */
+const AXIS = new THREE.Vector3(0, 1.02, 0.37), ARM = 0.4, EAR = 0.02
+/** Места кубиков в чаше: три внизу, три сверху, один на верхушке. */
+const HEAP: readonly (readonly [number, number, number])[] = [[-0.075, 0, 0.045], [0.075, 0, 0.045], [0, 0, -0.08], [0.06, 0.13, -0.03], [-0.065, 0.13, -0.02], [0.005, 0.13, 0.075], [0, 0.255, 0.01]]
+export const SMALL = 0.33
+
+/** Насколько велик итог рядом с данью: от тихого стука до праздника на весь город. */
+export function tierOf(total: number, gathered: number, tribute: number): 0 | 1 | 2 | 3 {
+  const share = total / Math.max(1, tribute)
+  return share >= 1 || (gathered >= tribute && gathered - total < tribute) ? 3 : share >= 0.4 ? 2 : share >= 0.12 ? 1 : 0
+}
+
+/** Весы казны: чаши качаются от каждого кубика, табличка копит сумму и считает итог. До запуска на ней бледный прогноз. */
+export class Scales {
+  private readonly stage: Stage
+  private readonly fx: Fx
+  private readonly group = new THREE.Group()
+  private readonly beam: THREE.Object3D
+  private readonly pans: readonly [THREE.Group, THREE.Group]
+  private readonly weights: THREE.Mesh[] = []
+  private readonly bowl: number
+  private readonly heap: Rider[] = []
+  private at: THREE.Vector3 | null = null
+  private tilt = 0; private spin = 0; private aim = 0
+  private swing: [number, number] = [0, 0]; private sway: [number, number] = [0, 0]
+  private running = false
+  private landed = 0
+  /** Казна уже объявила комбинацию: сумма больше не растёт от опоздавших. */
+  private counted = false
   private sum = 0
+  private shown = 0
   private mult = 0
+  private leaving = 0
+
   private readonly combo = h('div', { class: 'scales-combo' })
   private readonly left = h('b', { class: 'scales-sum' })
+  private readonly cross = h('i', null, '×')
   private readonly right = h('b', { class: 'scales-mult' })
   private readonly total = h('div', { class: 'scales-total' })
-  private readonly el = h('div', { class: 'scales' }, this.combo, h('div', { class: 'scales-row' }, this.left, h('i', null, '×'), this.right), this.total)
+  private readonly board = h('div', { class: 'scales-board' }, this.combo, h('div', { class: 'scales-row' }, this.left, this.cross, this.right), this.total)
+  private readonly el = h('div', { class: 'scales', 'data-mode': 'off' }, this.board)
+  private readonly signAt = new THREE.Vector3()
 
-  constructor(labels: Labels) { labels.pin(this.el, () => this.at) }
+  constructor(stage: Stage, models: Models, fx: Fx, labels: Labels) {
+    this.stage = stage
+    this.fx = fx
+    this.beam = models.make('scale_beam')
+    this.group.add(this.beam)
+    const hang = () => { const g = new THREE.Group(); g.add(models.make('scale_pan')); this.group.add(g); return g }
+    this.pans = [hang(), hang()]
+    this.bowl = new THREE.Box3().setFromObject(this.pans[0]).min.y + 0.045
+    const brass = new THREE.MeshStandardMaterial({ color: '#e0ab3c', roughness: 0.3, metalness: 0.85 })
+    for (let i = 0; i < 6; i++) {
+      const r = 0.085 - i * 0.007, w = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, 0.062, 14), brass)
+      w.position.y = this.bowl + 0.03 + i * 0.062
+      w.castShadow = true; w.visible = false
+      this.pans[1].add(w)
+      this.weights.push(w)
+    }
+    stage.scene.add(this.group)
+    this.group.visible = false
+    labels.pin(this.el, () => this.at && this.signAt, this.board)
+    this.hang()
+  }
 
-  hide() { this.el.dataset.mode = 'off' }
+  /** Поставить весы у казны этой земли. null: казны нет. */
+  stand(cell: THREE.Vector3 | null) {
+    this.at = cell && cell.clone()
+    this.group.visible = !!cell
+    if (cell) { this.group.position.copy(cell).add(AXIS); this.signAt.copy(cell).add(new THREE.Vector3(-0.1, 1.72, 0.2)) }
+    this.empty()
+  }
+
+  /** Куда летит кубик: край левой чаши. */
+  readonly pan = () => { this.pans[0].getWorldPosition(mouth); mouth.y += this.bowl + 0.05; return mouth.clone() }
+  get mouth() { return this.pan() }
+  /** Середина таблички: сюда слетаются огоньки множителя. */
+  get sign() { return this.signAt }
+
+  hide() { if (!this.leaving) this.el.dataset.mode = 'off' }
 
   forecast(f: LaunchForecast) {
+    clearTimeout(this.leaving); this.leaving = 0
     this.el.dataset.mode = 'guess'
-    this.write(f.sum, f.mult, COMBOS.find((c) => c.id === f.combo)?.name ?? '', f.total)
+    this.combo.textContent = nameOf(f.combo)
+    this.left.textContent = num(f.sum); this.right.textContent = short(f.mult); this.cross.hidden = false
+    this.total.textContent = num(f.total)
+    this.total.style.removeProperty('--grow')
+    this.empty()
   }
 
   start(_run: RunState) {
-    this.sum = 0; this.mult = 0
+    clearTimeout(this.leaving); this.leaving = 0
+    this.empty()
+    this.sum = this.shown = this.mult = this.landed = 0
+    this.counted = false
     this.el.dataset.mode = 'live'
-    this.write(0, null, '', null)
-  }
-  arrive(e: Extract<LaunchEvent, { e: 'arrive' }>, skipped: boolean) {
-    this.sum += e.points
-    this.left.textContent = num(this.sum)
-    if (!skipped) this.beat(this.left)
-  }
-  gather(e: Extract<LaunchEvent, { e: 'treasury' }>, skipped: boolean) {
-    this.mult = e.mult
-    this.right.textContent = this.mult ? '+' + num(this.mult) : ''
-    if (!skipped) this.beat(this.right)
-  }
-  count(e: LaunchEvent, skipped: boolean) {
-    if (e.e === 'combo') { this.write(e.sum, e.mult, COMBOS.find((c) => c.id === e.combo)?.name ?? '', null); if (!skipped) { this.beat(this.combo); this.beat(this.right) } }
-    if (e.e === 'scoreStep') { this.left.textContent = num(e.sum); this.right.textContent = short(e.mult); if (!skipped) this.beat(this.right) }
-    if (e.e === 'total') { this.write(e.sum, e.mult, this.combo.textContent!, e.total); if (!skipped) this.beat(this.total) }
+    this.combo.textContent = this.total.textContent = this.right.textContent = ''
+    this.left.textContent = '0'; this.cross.hidden = true
   }
 
-  private write(sum: number, mult: number | null, combo: string, total: number | null) {
-    this.left.textContent = num(sum)
-    this.right.textContent = mult === null ? '' : short(mult)
-    this.combo.textContent = combo
-    this.total.textContent = total === null ? '' : num(total)
+  /** Кубик упал в чашу. */
+  land(r: Rider, points: number, crowd: boolean) {
+    if (!this.counted) this.sum += points
+    this.landed++
+    this.spin += Math.min(3.2, 1.1 + Math.log10(1 + points) * 0.7) * (crowd ? 0.45 : 1)
+    this.sway[0] += (rnd() - 0.5) * 5
+    this.aim = 0.27 * (1 - Math.exp(-this.landed / 5))
+    this.beat(this.left, crowd ? 1.14 : 1.3)
+    const at = this.mouth
+    this.fx.burst(GLINT, crowd ? 1 : 2, at)
+    if (!crowd) this.fx.burst(COINS, 3, at, undefined, this.at!.y + 0.05, 0.75)
+    const slot = HEAP[this.heap.length]
+    if (slot) {
+      this.heap.push(r)
+      this.pans[0].add(r.object)
+      r.object.position.set(slot[0], this.bowl + slot[1] + 0.07, slot[2])
+      r.object.scale.setScalar(SMALL)
+      r.view.lay(r.face, rnd() * 1.6 - 0.8)
+      r.view.show(r.view.top, r.pips, r.face)
+    } else r.object.visible = false
+    this.wake()
   }
-  private beat(el: HTMLElement) { el.getAnimations().forEach((a) => a.cancel()); el.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' }) }
+
+  /** Казна получила очки или множитель ещё по дороге. */
+  gather(e: Extract<LaunchEvent, { e: 'treasury' }>, skipped: boolean) {
+    if (e.mult !== this.mult) { this.mult = e.mult; this.right.textContent = this.mult ? '+' + short(this.mult) : ''; if (!skipped) { this.beat(this.right, 1.5); this.sway[1] += 3 } }
+    this.wake()
+  }
+
+  /** Перед итогом весы замирают на вдохе. */
+  hush() { this.spin += 2.2; this.sway[0] += 3; this.sway[1] -= 3; this.wake() }
+
+  count(e: LaunchEvent, skipped: boolean) {
+    const at = this.pans[1].getWorldPosition(new THREE.Vector3()).setY(this.group.position.y + this.bowl + 0.1)
+    this.counted = true
+    if (e.e === 'combo') {
+      this.sum = this.shown = e.sum
+      this.left.textContent = num(e.sum); this.right.textContent = short(e.mult); this.cross.hidden = false
+      this.combo.textContent = nameOf(e.combo)
+      this.weigh(1 + Math.min(2, Math.floor(e.mult / 6)), skipped)
+      if (skipped) return
+      this.beat(this.combo, 1.7); this.beat(this.right, 1.8)
+      this.fx.burst(GLINT, 4, at); this.fx.burst(SPARKS, 8, at)
+      // Кубики комбинации подпрыгивают в чаше.
+      for (const r of this.heap) if (e.runners.includes(r.id)) this.fx.burst(MOTES, 3, r.object.getWorldPosition(new THREE.Vector3()))
+    } else if (e.e === 'scoreStep' || e.e === 'paintSet') {
+      const mult = e.mult, sum = e.e === 'scoreStep' ? e.sum : this.sum, grew = mult / Math.max(0.1, Number(this.right.dataset.v ?? 1))
+      if (sum !== this.sum) { this.sum = this.shown = sum; this.left.textContent = num(sum); if (!skipped) this.beat(this.left, 1.5) }
+      this.right.textContent = short(mult)
+      this.weigh(this.weights.filter((w) => w.visible).length + 1, skipped)
+      if (skipped) return
+      this.beat(this.right, Math.min(2.2, 1.45 + grew * 0.12))
+      this.fx.burst(GLINT, 2, at); this.fx.burst(SPARKS, 7, at); this.fx.burst(MOTES, 5, this.signAt)
+    } else if (e.e === 'total') {
+      this.left.textContent = num(e.sum); this.right.textContent = short(e.mult); this.cross.hidden = false
+      this.total.textContent = num(e.total)
+      const tier = tierOf(e.total, e.gathered, e.tribute)
+      this.el.dataset.mode = 'done'
+      this.total.style.setProperty('--grow', String([1, 1.12, 1.32, 1.55][tier]))
+      this.spin -= 5 + tier * 2; this.aim = 0; this.sway[0] += 7; this.sway[1] -= 7
+      // Итог падает с высоты: удар приходится на первый же миг.
+      this.total.getAnimations().forEach((a) => a.cancel())
+      const fall = this.total.animate([{ scale: 2.7, opacity: 0.2, offset: 0 }, { scale: 0.93, opacity: 1, offset: 0.26 }, { scale: 1.06, offset: 0.5 }, { scale: 1, offset: 1 }], { duration: 430, easing: 'cubic-bezier(.3,0,.5,1)' })
+      fall.playbackRate = Math.max(0.5, this.stage.speed)
+    }
+    this.right.dataset.v = String('mult' in e ? e.mult : 1)
+    this.wake()
+  }
+
+  /** Табличка ещё повисит, чтобы игрок рассмотрел итог, и уйдёт сама. */
+  leave(seconds = 3.2) {
+    clearTimeout(this.leaving)
+    this.leaving = window.setTimeout(() => { this.leaving = 0; this.el.dataset.mode = 'off'; this.empty() }, seconds * 1000)
+  }
+
+  /** Праздник по размеру итога: монеты, волна по городу, салют. */
+  feast(tier: 0 | 1 | 2 | 3, share: number) {
+    if (!this.at) return
+    const at = this.mouth, floor = this.at.y + 0.05, centre = this.group.position.clone()
+    this.fx.burst(FLASH, 1, centre, undefined, -99, 1)
+    this.fx.burst({ ...FLASH, size: 1.6 + tier * 0.9, life: 0.35, alpha: 0.5 }, 1, centre)
+    this.fx.burst({ ...WAVE, shape: 'hoop', size: 0.9, grow: 4 + tier * 3, life: 0.5 + tier * 0.12, alpha: 0.4 + tier * 0.12 }, 1, at.clone().setY(floor))
+    this.fx.burst(COINS, [7, 16, 34, 60][tier]!, at, UPWARD, floor, 0.95 + tier * 0.2)
+    this.fx.burst(SPARKS, [8, 18, 34, 50][tier]!, at, UPWARD, floor, 1 + tier * 0.25)
+    if (tier >= 2) this.fx.burst(MOTES, 26, centre, UPWARD, -99, 1.8)
+    if (tier < 3) return
+    this.fx.burst(CONFETTI, 46, centre, UPWARD, floor, 1.9)
+    // Салют над городом: чем больше перебор, тем он дольше.
+    const shots = Math.min(9, 4 + Math.floor(Math.log2(Math.max(1, share)) * 1.3))
+    for (let i = 0; i < shots; i++) {
+      const p = centre.clone().add(new THREE.Vector3(-1 - rnd() * 7.5, 1.1 + rnd() * 1.1, -1.8 + rnd() * 3.2)), wait = 0.16 + i * 0.19, hue = SALUTE[i % SALUTE.length]!
+      this.fx.burst({ ...SPARKS, colors: hue, size: 0.1, life: 0.95, speed: 3.5, spread: 6, gravity: 2.4, drag: 2.2, stretch: 0.3 }, 34, p, undefined, -99, 1, wait)
+      this.fx.burst({ ...FLASH, colors: hue, size: 1.1 }, 1, p, undefined, -99, 1, wait)
+      if (i % 2 === 0) this.fx.burst(STARS, 5, p, undefined, -99, 1.3, wait)
+    }
+  }
+
+  /** Снять кубики и гири. */
+  empty() {
+    for (const r of this.heap) r.view.dispose()
+    this.heap.length = 0
+    for (const w of this.weights) w.visible = false
+    this.aim = 0
+    this.wake()
+  }
+
+  private weigh(n: number, skipped: boolean) {
+    this.weights.forEach((w, i) => { const on = i < n; if (on && !w.visible && !skipped) { this.spin -= 2.6; this.sway[1] += 4 } w.visible = on })
+    this.aim = 0.12 - n * 0.055
+  }
+
+  private wake() {
+    if (this.running) return
+    this.running = true
+    this.stage.animate((dt) => {
+      const d = Math.min(dt, 0.02)
+      for (let left = Math.min(dt, 0.1); left > 0; left -= d) {
+        this.spin += (-70 * (this.tilt - this.aim) - 4.6 * this.spin) * d
+        this.tilt = Math.max(-0.42, Math.min(0.42, this.tilt + this.spin * d))
+        for (const i of [0, 1] as const) { this.sway[i] += (-120 * this.swing[i] - 4 * this.sway[i]) * d; this.swing[i] = Math.max(-0.5, Math.min(0.5, this.swing[i] + this.sway[i] * d)) }
+        if (d <= 0) break
+      }
+      // Сумма не прыгает, а быстро набегает.
+      if (this.shown !== this.sum) { this.shown += (this.sum - this.shown) * Math.min(1, dt * 16); if (Math.abs(this.sum - this.shown) < 0.6) this.shown = this.sum; this.left.textContent = num(this.shown) }
+      this.hang()
+      const calm = Math.abs(this.tilt - this.aim) + Math.abs(this.spin) + Math.abs(this.swing[0]) + Math.abs(this.swing[1]) + Math.abs(this.sway[0]) + Math.abs(this.sway[1]) < 0.02 && this.shown === this.sum
+      if (calm) { this.running = false; return false }
+      return true
+    })
+  }
+
+  /** Коромысло наклоняется, чаши висят отвесно и чуть покачиваются. */
+  private hang() {
+    this.beam.rotation.z = this.tilt
+    const c = Math.cos(this.tilt), s = Math.sin(this.tilt)
+    ;([-1, 1] as const).forEach((side, i) => {
+      const pan = this.pans[i]!, x = side * ARM
+      pan.position.set(x * c - EAR * s, x * s + EAR * c, 0)
+      pan.rotation.z = this.swing[i as 0 | 1]
+    })
+  }
+
+  private beat(el: HTMLElement, from: number) {
+    el.getAnimations().forEach((a) => a.cancel())
+    el.animate([{ scale: from }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' }).playbackRate = Math.max(0.5, this.stage.speed)
+  }
 }
+
+const mouth = new THREE.Vector3(), UPWARD = new THREE.Vector3(-0.35, 1.5, 0.3)
+const SALUTE = [['#ffd76a', '#fff3c4'], ['#ff7a5a', '#ffc0a0'], ['#8fe0ff', '#e0f8ff'], ['#c79bff', '#f0dcff'], ['#8ff0b8', '#e0ffe8']]
+const nameOf = (id: string) => COMBOS.find((c) => c.id === id)?.name ?? ''
 const short = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })

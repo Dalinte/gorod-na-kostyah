@@ -222,7 +222,14 @@ export class DieView {
     this.cell(side, face !== undefined && this.faces[face]!.pips === pips ? face : 5 + pips)
   }
 
-  dispose() { this.geometry.dispose(); drop(this.skin); this.object.removeFromParent() }
+  dispose() {
+    // Точки и нормали общие у всех кубиков одной формы: Three.js стёр бы их вместе с этой геометрией.
+    this.geometry.deleteAttribute('position')
+    this.geometry.deleteAttribute('normal')
+    this.geometry.dispose()
+    drop(this.skin)
+    this.object.removeFromParent()
+  }
 
   private cell(side: number, cell: number) {
     const s = SIDES[side]!, p = this.shape.attributes.position!, count = p.count / 6, v = new THREE.Vector3()

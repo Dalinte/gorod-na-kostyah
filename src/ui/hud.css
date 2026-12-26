@@ -189,7 +189,7 @@
 @keyframes arrive{0%{translate:var(--ax) var(--ay);animation-timing-function:cubic-bezier(.35,.4,.7,.95)}62%{translate:0 0;animation-timing-function:ease-out}80%{translate:var(--bx) var(--by);animation-timing-function:ease-in}100%{translate:0 0}}
 /* Ярлычок у приехавшей мелочи */
 .ticket{position:absolute;top:50%;z-index:4;padding:.4rem .9rem .35rem;border-radius:.4rem;white-space:nowrap;pointer-events:none;color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .25rem .7rem #000a,0 0 0 .1rem #6d4629;font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif;transform:translateY(-50%);animation:ticket 5.8s .34s both}
-.desk .ticket{color:var(--ink);font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif}.knob>.ticket{right:calc(100% + .9rem)}.res>.ticket{left:calc(100% + .3rem)}.hooks>.ticket{left:50%;top:5.2rem;transform:translateX(-50%)}
+.desk .ticket{color:var(--ink);font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif}.knob>.ticket{right:calc(100% + .9rem)}.res>.ticket{left:calc(100% + .3rem)}.hooks>.ticket{left:50%;top:5.2rem;transform:translateX(-50%)}.hooks:has(.charm)>.ticket{display:none}
 @keyframes ticket{0%{opacity:0}5%{opacity:1}92%{opacity:1}100%{opacity:0}}
 /* Записка на доске комбинаций в обучении */
 .combo-note{grid-column:2;grid-row:4/8;align-self:center;justify-self:center;margin:.3rem 1rem .1rem;padding:.6rem 1rem;rotate:-1.2deg;color:var(--ink);font-size:var(--f-small);line-height:1.18;text-align:center;box-shadow:0 .2rem .5rem #000a}

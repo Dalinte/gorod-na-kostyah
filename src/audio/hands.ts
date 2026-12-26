@@ -43,7 +43,7 @@ export class HandSound {
   }
   private press() { if (this.free('press', 0.05)) this.s.hit('wood', { gain: 0.055, rate: 1.45, bus: 'hand' }) }
   private page() { if (this.free('page', 0.5)) this.s.hit('page', { gain: 0.1, bus: 'hand' }) }
-  private pan(cell: Cell) { return Math.max(-0.6, Math.min(0.6, (cell[0] - 4) * 0.15)) }
+  private pan(cell?: Cell) { return cell ? Math.max(-0.6, Math.min(0.6, (cell[0] - 4) * 0.15)) : 0 }
   private place(id: number): Cell { return this.app.run?.board.buildings.find((b) => b.id === id)?.cell ?? [4, 3] }
 
   /** Дом встал на землю, и его гильдия коротко отозвалась: игрок сразу узнаёт её голос. */
@@ -67,8 +67,8 @@ export class HandSound {
         break
       }
       case 'razed': s.hit('bone', { gain: 0.16, rate: 0.6 }); for (let i = 0; i < 4; i++) s.hit(i % 2 ? 'wood' : 'cobble', { gain: 0.2 - i * 0.03, at: 0.03 + i * 0.075, rate: 0.85 }); break
-      // Сколько клеток легло, столько камней и слышно, но не больше шести.
-      case 'paved': if (this.free('paved', 0.12)) { const cells = e.street.cells, n = Math.min(6, Math.max(3, Math.round(cells.length / 3))); for (let i = 0; i < n; i++) s.hit('cobble', { gain: 0.2 * (0.8 + Math.random() * 0.3), at: i * 0.055, pan: this.pan(cells[Math.floor((i * cells.length) / n)]!), rate: 0.94 + i * 0.03 }) } break
+      // Сколько клеток легло, столько камней и слышно, но не больше шести. У кольца в две клетки своих камней нет: слышно его концы.
+      case 'paved': if (this.free('paved', 0.12)) { const own = e.street.cells, cells = own.length ? own : [e.street.from, e.street.into], n = Math.min(6, Math.max(3, Math.round(cells.length / 3))); for (let i = 0; i < n; i++) s.hit('cobble', { gain: 0.2 * (0.8 + Math.random() * 0.3), at: i * 0.055, pan: this.pan(cells[Math.floor((i * cells.length) / n)]), rate: 0.94 + i * 0.03 }) } break
       case 'streetGone': for (let i = 0; i < 3; i++) s.hit('cobble', { gain: 0.14, at: i * 0.05, rate: 1 - i * 0.06 }); break
       case 'pieceLaid': s.hit('wood', { gain: 0.17, pan: this.pan(e.piece.cell) }); s.hit('cobble', { gain: 0.16, at: 0.03, pan: this.pan(e.piece.cell) }); break
       case 'pieceBack': s.hit('wood', { gain: 0.13, rate: 0.85, pan: this.pan(e.cell) }); break

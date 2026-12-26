@@ -153,7 +153,8 @@ export class Game implements App {
   }
 
   private emit<K extends keyof AppEvents>(event: K, value: AppEvents[K]) {
-    for (const listen of [...(this.listeners.get(event) ?? [])]) (listen as (value: AppEvents[K]) => void)(value)
+    // Сбой одного слушателя не отнимает у игрока ход: звук замолчит, а город достроится.
+    for (const listen of [...(this.listeners.get(event) ?? [])]) try { (listen as (value: AppEvents[K]) => void)(value) } catch (e) { console.error(e) }
   }
   /** Всё, что игрок увидел в забеге, открывается в справочнике. */
   private meet(run: RunState) {

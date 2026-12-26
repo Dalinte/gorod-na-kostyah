@@ -5,7 +5,7 @@ import { settings } from '../app/settings.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
 import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
-import { h, num } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
 import { PAINTS, combo, dieKind, icon, paintDot, pip } from './look.ts'
 import { hideTip, tip } from './tip.ts'
@@ -174,7 +174,7 @@ export class Tray {
 
   private make(die: Die, face: number): Seat {
     const tag = h('span', { class: 'tag' })
-    const el = h('button', { class: 'seat', type: 'button' }, tag, h('span', { class: 'mark' }, icon('reroll')), h('span', { class: 'free' }))
+    const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
     const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false }
     seat.view.lay(face, seat.yaw)
@@ -364,6 +364,7 @@ export class Tray {
     const showCombo = guess && combo(guess.combo).id !== 'scatter'
     this.el.classList.toggle('asking', !!this.asking)
     this.el.classList.toggle('live', run.phase === 'tray')
+    this.el.classList.toggle('many', this.order.length > 6)
     this.order.forEach((id, i) => {
       const seat = this.seats.get(id)
       if (!seat) return
@@ -385,7 +386,7 @@ export class Tray {
       else {
         const paints = fate.paints ?? []
         says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
-        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(paints.length ? [h('span', { class: 'paints' }, paints.map((c) => paintDot(c)))] : []), ...(fate.burns ? [h('span', { class: 'fire' }, 'сгорит')] : []))
+        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
       }
       seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate && !chosen && fate.pips !== face.pips ? ' turned' : ''}`
       seat.el.setAttribute('aria-pressed', String(chosen))
@@ -393,8 +394,9 @@ export class Tray {
     })
     if (this.asking) this.sign.replaceChildren(h('span', null, this.asking.text))
     else if (guess) {
-      const set = guess.events.find((e) => e.e === 'paintSet')
-      this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`), ...(set?.e === 'paintSet' ? [h('span', { class: 'paint-set' }, paintDot(set.color), `+ ${num(set.add)}`)] : []))
+      const set = guess.events.find((e) => e.e === 'paintSet'), twins = guess.runners.filter((r) => r.die === null && r.fate === 'arrived').length
+      this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`), ...(set?.e === 'paintSet' ? [h('span', { class: 'paint-set' }, paintDot(set.color), `+ ${num(set.add)}`)] : []),
+        ...(twins ? [h('small', null, `и ${num(twins)} ${plural(twins, 'двойник', 'двойника', 'двойников')}`)] : []))
     }
     else if (foggy && run.phase === 'tray') this.sign.replaceChildren(h('span', null, 'Туман скрыл прогноз'))
     this.sign.classList.toggle('on', !!this.asking || !!guess || (foggy && run.phase === 'tray' && !this.app.busy))

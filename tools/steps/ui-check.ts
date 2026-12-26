@@ -1,0 +1,101 @@
+// Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
+//   npm run shot -- --steps tools/steps/ui-check.ts --wait 0
+import type { Page } from 'playwright-core'
+
+export default async (first: Page) => {
+  const base = new URL(first.url()).origin, bad: string[] = []
+  let count = 0
+  const check = (what: string, ok: unknown, more: unknown = '') => { count++; if (!ok) { bad.push(what); console.log('НЕТ', what, more) } }
+  const open = async (p: Page, state: string) => { p.setDefaultTimeout(4000); await p.goto(`${base}/?state=${state}`); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(600) }
+  const run = <T,>(p: Page, code: string) => p.evaluate(`(() => { const g = window.game, r = g.run; return ${code} })()`) as Promise<T>
+  const free = (p: Page) => p.waitForFunction('!window.game.busy', undefined, { timeout: 9000 })
+  const at = async (p: Page, sel: string, n = 0) => { const b = (await p.locator(sel).nth(n).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+  /** Ждём, пока вещи встанут на места: под нагрузкой переход длится дольше. */
+  const still = async (p: Page, sel: string) => { let was = ''; for (let i = 0; i < 40; i++) { const now = await p.evaluate((q) => [...document.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().x)).join(), sel); if (now === was && now && new Set(now.split(',')).size === now.split(',').length) return; was = now; await p.waitForTimeout(90) } }
+  const drag = async (p: Page, from: { x: number; y: number }, to: { x: number; y: number }) => { await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move((from.x + to.x) / 2, from.y - 8, { steps: 4 }); await p.mouse.move(to.x, to.y, { steps: 4 }); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(260) }
+
+  const tray = async (p: Page) => {
+    await open(p, 'tray')
+    await still(p, '.seat')
+    const ids = await run<number[]>(p, 'r.tray.map((t) => t.die)')
+    const seat = (id: number) => p.locator(`.seat[data-die="${id}"]`), mid = async (id: number) => { const b = (await seat(id).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+    // Трижды подряд последний кубик едет в начало: порядок каждый раз сдвигается по кругу.
+    for (let turn = 1; turn <= 3; turn++) {
+      const was = await run<number[]>(p, 'r.tray.map((t) => t.die)'), last = was.at(-1)!
+      const a = await mid(last), b = await mid(was[0]!)
+      await drag(p, a, b); await still(p, '.seat')
+      const now = await run<number[]>(p, 'r.tray.map((t) => t.die)')
+      check(`перетаскивание ${turn}: последний стал первым, остальные сдвинулись`, now.join() === [last, ...was.slice(0, -1)].join(), [was, now, Math.round(a.x), Math.round(b.x)])
+    }
+    await seat(ids[1]!).click(); await seat(ids[2]!).click()
+    check('щелчок после перетаскивания выбирает кубик', (await p.locator('.seat.chosen').count()) === 2)
+    await p.mouse.click(...(Object.values(await mid(ids[0]!)) as [number, number]), { button: 'right' })
+    check('правая кнопка снимает выбор', (await p.locator('.seat.chosen').count()) === 0)
+    const left = await run<number>(p, 'r.rerollsLeft')
+    await p.keyboard.press('KeyR'); await p.waitForTimeout(120)
+    check('R без выбора подсказывает', await p.locator('.oops.on').isVisible())
+    await seat(ids[1]!).click(); await p.keyboard.press('KeyR'); await p.waitForTimeout(100)
+    check('бросок занимает игру', await run(p, 'g.busy')); await free(p)
+    check('переброс потрачен', (await run<number>(p, 'r.rerollsLeft')) === left - 1)
+    check('после переброса выбор пуст', (await p.locator('.seat.chosen').count()) === 0)
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter')
+    check('стрелка и Enter выбирают кубик', (await p.locator('.seat.chosen').count()) === 1)
+    await p.keyboard.press('Escape'); check('Esc снимает выбор', (await p.locator('.seat.chosen').count()) === 0 && (await p.locator('.menu').count()) === 0)
+    await p.keyboard.press('Tab'); await p.waitForTimeout(300); check('Tab открывает доску', await p.locator('.big').isVisible())
+    await p.keyboard.press('Tab'); await p.waitForTimeout(400); check('Tab закрывает доску', (await p.locator('.big').count()) === 0)
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); check('Esc ставит паузу и открывает меню', (await p.locator('.menu').isVisible()) && (await run(p, 'g.paused')))
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); check('Esc закрывает меню и снимает паузу', (await p.locator('.menu').count()) === 0 && !(await run(p, 'g.paused')))
+    await p.keyboard.press('KeyP'); await p.waitForTimeout(250); check('P показывает знак паузы', await p.locator('.frozen.on').isVisible()); await p.keyboard.press('KeyP')
+    const speed = await p.locator('.speed').textContent(); await p.keyboard.press('KeyF'); check('F меняет скорость', (await p.locator('.speed').textContent()) !== speed); await p.keyboard.press('KeyF')
+    const forecast = await run<number>(p, 'g.forecast().total'), had = await run<number>(p, 'r.gathered')
+    await p.keyboard.press('Space'); await p.waitForTimeout(300); check('пробел запускает', await run(p, 'g.busy')); check('кубик выехал из лотка', (await p.locator('.seat.away').count()) > 0)
+    await p.keyboard.press('Space'); await free(p)
+    const got = async () => Number((await p.locator('.got').textContent())!.replace(/\D/g, ''))
+    for (let i = 0; i < 30 && (await got()) !== had + forecast; i++) await p.waitForTimeout(100)
+    check('счёты показали прогноз запуска', (await got()) === had + forecast, [had, forecast, await got()])
+    check('кубики вернулись в лоток', (await p.locator('.seat.away').count()) === 0 && (await p.locator('.seat').count()) > 0)
+  }
+  const build = async (p: Page) => {
+    await open(p, 'build')
+    const charms = await run<string[]>(p, 'r.amulets.map((a) => a.id)')
+    await drag(p, await at(p, '.charm', 0), await at(p, '.charm', 2))
+    check('амулет переехал', (await run<string[]>(p, 'r.amulets.map((a) => a.id)')).join() === [charms[1], charms[2], charms[0], ...charms.slice(3)].join())
+    await p.locator('.charm').nth(0).click(); await p.waitForTimeout(200); check('щелчок по амулету предлагает продажу', await p.locator('.slip').isVisible())
+    const purse = await run<number>(p, 'r.coins'); await p.locator('.slip .patch').click(); await p.waitForTimeout(200)
+    check('амулет продан', (await run<number>(p, 'r.amulets.length')) === charms.length - 1 && (await run<number>(p, 'r.coins')) > purse)
+    await p.keyboard.press('KeyZ'); await p.waitForTimeout(200); check('Z возвращает амулет', (await run<number>(p, 'r.amulets.length')) === charms.length)
+    await p.keyboard.press('Space'); await p.waitForTimeout(120); check('бросок ждёт карту', (await run(p, 'r.phase')) === 'build' && (await p.locator('.oops.on').isVisible()))
+    await p.keyboard.press('Digit1'); await p.waitForTimeout(120); check('1 берёт здание в руку', (await run(p, 'g.hand.kind')) === 'offer')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(120); check('Esc возвращает карту', (await run(p, 'g.hand.kind')) === 'empty' && (await p.locator('.menu').count()) === 0)
+    const house = await run<{ id: number; x: number; y: number }>(p, '(() => { const b = r.board.buildings[0], q = window.scene.place({ building: b.id }); return { id: b.id, x: q.x + (q.w ?? 0) / 2, y: q.y + (q.h ?? 0) * 0.6 } })()')
+    await p.mouse.move(house.x - 6, house.y); await p.mouse.move(house.x, house.y, { steps: 3 }); await p.waitForTimeout(350); check('наведение на здание показывает подсказку', await p.locator('.tips.on').isVisible())
+    await p.mouse.click(house.x, house.y); await p.waitForTimeout(250); check('щелчок по зданию предлагает перенести и снести', (await p.locator('.slip .patch').count()) === 2)
+    if (await p.locator('.slip .patch').count()) { await p.locator('.slip .patch').nth(1).click(); await p.waitForTimeout(250); check('здание снесено', !(await run<number[]>(p, 'r.board.buildings.map((b) => b.id)')).includes(house.id)) }
+    await p.locator('.box-tools .patch').last().click(); await p.waitForTimeout(500); check('отказ закрывает коробку', !(await p.locator('.box.in').count()))
+  }
+  const shop = async (p: Page) => {
+    await open(p, 'shop')
+    const had = await run<{ coins: number; amulets: number }>(p, '({ coins: r.coins, amulets: r.amulets.length })')
+    check('товаров столько же, сколько в лавке', (await p.locator('.ware').count()) === (await run<number>(p, 'r.shop.items.length')))
+    const cheap = await run<number>(p, 'r.shop.items.findIndex((x, i) => x.kind === "decree" && g.price({ item: i }) <= r.coins)')
+    if (cheap >= 0) { await p.locator('.ware').nth(cheap).click(); await p.waitForTimeout(300); check('указ куплен', (await run<number>(p, 'r.coins')) < had.coins && (await p.locator('.ware.sold').count()) >= 1); await p.keyboard.press('KeyZ'); await p.waitForTimeout(200); check('Z отменяет покупку', (await run<number>(p, 'r.coins')) === had.coins) }
+    await p.locator('.smith').nth(1).click(); await p.waitForTimeout(350); check('Гравёр просит кубик', (await p.locator('.pick-die').count()) === (await run<number>(p, 'r.dice.length')))
+    await p.locator('.pick-die').nth(1).click(); await p.locator('.pick-face').nth(0).click(); await p.locator('.chooser .plate').click(); await p.waitForTimeout(400)
+    check('грань вырезана', (await run<number>(p, 'r.shop.servicesUsed.length')) > 0, await run(p, 'r.shop.servicesUsed'))
+    await p.locator('.smith').nth(0).click(); await p.waitForTimeout(350); check('Зодчий просит здание', (await p.locator('.pick-house').count()) === (await run<number>(p, 'r.board.buildings.length'))); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+    await p.keyboard.press('Space'); await p.waitForTimeout(500); check('пробел уводит из лавки', (await run(p, 'r.phase')) !== 'shop')
+    await open(p, 'reward'); await p.locator('.gift').first().click(); await p.waitForTimeout(400); check('награда взята, открылась лавка', (await run<number>(p, 'r.rewards.length')) === 0 && (await p.locator('.shop.on').isVisible()))
+    await open(p, 'roads'); await p.keyboard.press('Digit2'); await p.waitForTimeout(400); check('2 выбирает дорогу', (await run(p, 'r.phase')) === 'build' && (await run(p, 'r.road')) !== null)
+    await open(p, 'lost'); check('итог назван', (await p.locator('.end h1').textContent()) === 'Дань не собрана'); await p.getByRole('button', { name: 'В старый город' }).click(); await p.waitForTimeout(600); check('после итога открыт старый город', await p.locator('.oldcity.on').isVisible())
+    const can = await p.locator('.home.open:not(.poor)').count(); check('свечей хватает хотя бы на один дом', can > 0)
+    if (can) { const lit = await run<number>(p, 'g.profile.lit.length'); await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(700); await p.screenshot({ path: '.shots/ui-lighting.png' }); check('дом зажжён', (await run<number>(p, 'g.profile.lit.length')) === lit + 1) }
+    await p.getByRole('button', { name: 'Собраться в забег' }).click(); await p.waitForTimeout(400); check('сборы открыты', await p.locator('.setup.on').isVisible())
+    await p.getByRole('button', { name: 'Начать забег' }).click(); await p.waitForTimeout(700); check('забег начался', (await run(p, 'r && r.round')) === 1 && !(await p.locator('.setup.on').count()))
+  }
+  const more = await Promise.all([0, 1].map(() => first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })))
+  for (const p of more) { p.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) }) }
+  const safe = async (name: string, job: Promise<void>, p: Page) => { try { await job } catch (e) { bad.push(name); console.log('НЕТ', name, String(e).split('\n')[0]); await p.screenshot({ path: `.shots/ui-check-${name}.png` }) } }
+  await Promise.all([safe('tray', tray(first), first), safe('build', build(more[0]!), more[0]!), safe('shop', shop(more[1]!), more[1]!)])
+  console.log(bad.length ? `Не сошлось: ${bad.length} из ${count}` : `Всё сошлось: ${count}`)
+  if (bad.length) throw new Error(bad.join('; '))
+}

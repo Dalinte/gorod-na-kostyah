@@ -67,7 +67,7 @@ export class Abacus {
     if (guess) {
       const left = tribute - gathered - guess.total
       this.guess.classList.toggle('enough', left <= 0)
-      this.guess.replaceChildren(h('b', null, `+ ${num(guess.total)}`), left <= 0 ? ' и дань собрана' : ` за этот запуск`)
+      this.guess.replaceChildren('Запуск принесёт ', h('b', null, num(guess.total)), left <= 0 ? ' и соберёт дань' : '')
     }
   }
 }

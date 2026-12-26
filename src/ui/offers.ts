@@ -3,6 +3,7 @@ import type { Offer, Rarity, RunState } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
 import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
+import { fly, type Spots } from './fly.ts'
 import { RARITY, RARITY_HE, building, dieKind, figure, guild, hasFeature, icon, piece, stand } from './look.ts'
 import { coinsFor, describe, stonesFor } from './text.ts'
 import { tip, type Tip } from './tip.ts'
@@ -33,14 +34,17 @@ export class Offers {
   readonly el: HTMLElement
   private readonly app: App
   private readonly tray: Tray
+  private readonly spots: Spots
   private readonly cards = h('div', { class: 'cards' })
   private readonly tools = h('div', { class: 'box-tools' })
   private readonly say = h('span', { class: 'box-left', role: 'status' })
   private shown: readonly Offer[] | null = null
+  private town = ''
 
-  constructor(app: App, tray: Tray) {
+  constructor(app: App, tray: Tray, spots: Spots) {
     this.app = app
     this.tray = tray
+    this.spots = spots
     this.el = h('section', { class: 'box', 'aria-label': 'Предложение' }, h('div', { class: 'box-body' }), this.tools, this.cards)
   }
 
@@ -49,8 +53,12 @@ export class Offers {
     this.el.classList.toggle('in', !!offers)
     this.el.toggleAttribute('inert', !offers)
     if (!offers) { this.shown = null; return }
-    if (offers !== this.shown) {
+    // Карта обещает надстройку, пока такое здание стоит в городе: снос и перестройка меняют её текст.
+    const town = run.board.buildings.map((b) => b.def + b.level).join(), fresh = offers !== this.shown
+    if (fresh || town !== this.town) {
       this.shown = offers
+      this.town = town
+      this.cards.classList.toggle('fresh', fresh)
       this.cards.replaceChildren(...offers.map((offer, i) => this.card(offer, i, run)))
     }
     const change = hasFeature(run, 'refreshOffers') ? this.app.price('refreshOffers') : null
@@ -79,10 +87,15 @@ export class Offers {
     if (offer.kind === 'building') { this.app.hold(this.app.hand.kind === 'offer' && this.app.hand.offer === i ? { kind: 'empty' } : { kind: 'offer', offer: i }); return }
     if (offer.kind === 'die' && run.dice.length >= this.app.rules().trayMax) {
       const swap = await this.tray.ask('Лоток полон. Выбери кубик, который заменишь')
-      if (swap !== null) this.app.send({ type: 'take', offer: i, swap })
-      return
-    }
-    this.app.send({ type: 'take', offer: i })
+      if (swap === null) return
+      this.take(i, swap)
+    } else this.take(i)
+  }
+
+  /** Кубик, деталь и булыжники сразу перелетают туда, где теперь лежат. */
+  private take(i: number, swap?: number) {
+    const offer = this.app.run!.offers![i]!, art = this.cards.children[i]?.querySelector('.fig') ?? null, from = art?.getBoundingClientRect()
+    if (this.app.send({ type: 'take', offer: i, ...(swap === undefined ? {} : { swap }) })) fly(art, from, offer.kind === 'die' ? this.spots.tray() : offer.kind === 'piece' ? this.spots.pieces() : this.spots.stones())
   }
 
   private card(offer: Offer, i: number, run: RunState) {

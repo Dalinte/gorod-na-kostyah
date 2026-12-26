@@ -3,6 +3,7 @@ import type { Reward, RunState } from '../core/types.ts'
 import { chooseBuilding } from './choose.ts'
 import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
+import { fly, type Spots } from './fly.ts'
 import { RARITY_HE, amulet, amuletArt, dieKind, land, road, roadSign, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { describe } from './text.ts'
@@ -21,7 +22,7 @@ export class Roads {
   }
 
   update(run: RunState) {
-    this.lead.textContent = `Впереди раунд ${Math.min(run.round + 1, land(run.land).tributes.length)}. Больше дань, лучше награда.`
+    this.lead.textContent = `Впереди раунд ${Math.min(run.round + 1, land(run.land).tributes.length)}. Чем больше дань, тем лучше награда.`
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
       const def = road(id)
       return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
@@ -36,13 +37,15 @@ export class RewardBox {
   readonly el: HTMLElement
   private readonly app: App
   private readonly screens: Screens
+  private readonly spots: Spots
   private readonly head = h('div', { class: 'headline' })
   private readonly row = h('div', { class: 'gifts' })
   private shown: Reward | null = null
 
-  constructor(app: App, screens: Screens) {
+  constructor(app: App, screens: Screens, spots: Spots) {
     this.app = app
     this.screens = screens
+    this.spots = spots
     this.el = h('section', { class: 'reward place-screen', 'aria-label': 'Награда' }, this.head, this.row,
       h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'takeReward' }) }, 'Отказаться от награды'))
   }
@@ -68,7 +71,12 @@ export class RewardBox {
       return el
     }))
   }
-  pick(i: number) { const r = this.app.run?.rewards[0]; if (r && r.kind !== 'upgrade' && r.options[i]) this.app.send({ type: 'takeReward', option: i }) }
+  pick(i: number) {
+    const r = this.app.run?.rewards[0]
+    if (!r || r.kind === 'upgrade' || !r.options[i]) return
+    const art = this.row.children[i]?.querySelector('.fig') ?? null, from = art?.getBoundingClientRect()
+    if (this.app.send({ type: 'takeReward', option: i }) && r.kind === 'amulet') fly(art, from, this.spots.hooks())
+  }
   private async upgrade() {
     const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднять на уровень?' })
     if (building !== null) this.app.send({ type: 'takeReward', building })

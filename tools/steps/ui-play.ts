@@ -1,5 +1,5 @@
 // Забег от заставки до итога настоящими щелчками: карты, город, переброс, лавка, награда, развилка. Снимает каждый новый экран.
-//   npm run shot -- --steps tools/steps/ui-play.ts --wait 0        RUN=river начинает сразу с Речного города
+//   npm run shot -- --steps tools/steps/ui-play.ts --wait 0        RUN=river GUILDS=painter,grave начинает сразу с Речного города и этими гильдиями
 import type { Page } from 'playwright-core'
 
 type G = { run: import('../../src/core/types.ts').RunState | null; busy: boolean; preview(c: object): { ok: boolean; after: number }; hand: { kind: string }; rules(): Record<string, number>; price(w: object): number; startRun(s: object): void; setProfile(p: object): void; profile: object }
@@ -10,7 +10,7 @@ export default async (p: Page) => {
   const once = async (name: string) => { if (seen.has(name)) return; seen.add(name); await p.waitForTimeout(350); await p.screenshot({ path: `.shots/play-${name}.png` }) }
   p.setDefaultTimeout(4000)
   await p.goto(new URL(p.url()).origin + '/'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(500)
-  if (process.env.RUN) { await p.evaluate((land) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: 3 }); g.startRun({ land, step: 0, guilds: ['smith', 'mirror'], tutorial: false, seed: 'ui-play' }) }, process.env.RUN); await p.waitForTimeout(400) }
+  if (process.env.RUN) { await p.evaluate(([land, pair]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: 3 }); g.startRun({ land, step: 0, guilds: pair!.split(','), tutorial: false, seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror']); await p.waitForTimeout(400) }
   else await p.getByRole('button', { name: 'Начать игру' }).click()
   await p.waitForTimeout(500); await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF')
   let stuck = 0, last = ''
@@ -41,6 +41,7 @@ export default async (p: Page) => {
     }
     if (now.phase === 'tray') {
       await once('tray')
+      if (await p.locator('.tag-foot').count()) await once('paints')
       const odd = await p.evaluate(() => [...document.querySelectorAll('.seat:not(.combo)')].slice(0, 3).map((s) => [...document.querySelectorAll('.seat')].indexOf(s)))
       if (odd.length && (await game(p, (g) => g.run!.rerollsLeft)) > 0) { for (const i of odd) await p.locator('.seat').nth(i).click(); await once('chosen'); await p.keyboard.press('KeyR'); await p.waitForTimeout(250); continue }
       await p.keyboard.press('Space'); await p.waitForTimeout(500); if (seen.has('launch')) await p.keyboard.press('Space'); else await once('launch')

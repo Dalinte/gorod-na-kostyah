@@ -2,22 +2,24 @@ import type { App, Hand } from '../app/contract.ts'
 import type { CityEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { countTo } from './abacus.ts'
 import { h, plural } from './dom.ts'
-import { figure, icon, piece } from './look.ts'
-import { coinsFor, fill, stonesFor } from './text.ts'
+import { TERMS } from '../content/index.ts'
+import { amuletArt, figure, icon, piece } from './look.ts'
+import { coinsFor, fill, plain, stonesFor } from './text.ts'
 import { tip } from './tip.ts'
 
 /** Запас: монеты, булыжники и ход лежат на столе слева. */
 export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
+  readonly stones: HTMLElement
   private readonly app: App
   private readonly notes = h('div', { class: 'gains', role: 'status' })
-  private readonly rows: Record<'coins' | 'stones' | 'range', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
+  private readonly rows: Record<'coins' | 'stones' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
 
   constructor(app: App) {
     this.app = app
-    const row = (kind: 'coin' | 'stone' | 'boot', title: string, text: string) => {
-      const n = h('b'), word = h('span'), el = h('div', { class: `res res-${kind}`, tabindex: '0' }, icon(kind), h('div', null, n, word))
+    const row = (kind: 'coin' | 'stone' | 'boot' | 'grave', title: string, text: string) => {
+      const n = h('b'), word = h('span'), el = h('div', { class: `res res-${kind}`, tabindex: '0' }, kind === 'grave' ? amuletArt('skull') : icon(kind), h('div', null, n, word))
       tip(el, () => ({ title, text }))
       return { row: el, n, word }
     }
@@ -25,9 +27,11 @@ export class Purse {
       coins: row('coin', 'Монеты', 'За них торгует лавка. Монеты приносят пройденные раунды, неистраченные запуски и отказ от карт.'),
       stones: row('stone', 'Булыжники', 'Каждая клетка улицы держится на одном. Сними клетку, и булыжник вернётся в запас.'),
       range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Если хода не хватит, он застрянет и не принесёт очков.'),
+      graves: row('grave', 'Могилы', plain(TERMS.find((t) => t.id === 'grave')?.text ?? '')),
     }
     this.range = this.rows.range.row
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.notes)
+    this.stones = this.rows.stones.row
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.rows.graves.row, this.notes)
   }
 
   update(run: RunState) {
@@ -35,6 +39,10 @@ export class Purse {
     this.set('coins', run.coins, plural(run.coins, 'монета', 'монеты', 'монет'))
     this.set('stones', run.stones, plural(run.stones, 'булыжник', 'булыжника', 'булыжников'))
     this.set('range', range, plural(range, 'ход', 'хода', 'ходов'))
+    // Могилы видны, когда от них есть толк: играют могильщики или первый кубик уже погиб.
+    const graves = run.graves ?? 0
+    this.rows.graves.row.classList.toggle('hide', !graves && !run.guilds.includes('grave'))
+    this.set('graves', graves, plural(graves, 'могила', 'могилы', 'могил'))
   }
 
   /** Во время запуска монеты и булыжники прибывают сразу, как их заработали. */
@@ -53,7 +61,7 @@ export class Purse {
     window.setTimeout(() => line.remove(), 3600)
   }
 
-  private set(kind: 'coins' | 'stones' | 'range', n: number, word: string) {
+  private set(kind: 'coins' | 'stones' | 'range' | 'graves', n: number, word: string) {
     const { row, n: el, word: label } = this.rows[kind], old = el.dataset.n
     label.textContent = word
     countTo(el, n, 420)

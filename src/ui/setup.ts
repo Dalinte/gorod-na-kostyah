@@ -24,9 +24,12 @@ export class Setup {
   private land: LandId = 'suburb'
   private pair: GuildId[] = ['smith', 'mirror']
   private step = 0
+  private readonly guard: (start: () => void) => void
 
-  constructor(app: App, back: () => void) {
+  /** `guard` спрашивает, можно ли разобрать недоигранный город. */
+  constructor(app: App, back: () => void, guard: (start: () => void) => void) {
     this.app = app
+    this.guard = guard
     this.go = h('button', { class: 'plate', type: 'button', onclick: () => this.start() }, 'Начать забег')
     this.el = h('section', { class: 'setup place-screen', 'aria-label': 'Сборы в забег' },
       h('div', { class: 'headline' }, h('h1', null, 'Куда поедешь строить?')), this.lands,
@@ -78,5 +81,5 @@ export class Setup {
 
   /** Третий герб вытесняет тот, что выбран раньше. */
   private toggle(id: GuildId) { this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-2); this.update() }
-  start() { if (this.pair.length === 2) this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!], tutorial: false }) }
+  start() { if (this.pair.length === 2) this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!], tutorial: false })) }
 }

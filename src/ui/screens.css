@@ -25,7 +25,7 @@
 .ware-tag::before,.ware-tag::after{content:"";position:absolute;top:-2rem;width:.16rem;height:2.1rem;background:#d8bf8c;box-shadow:.05rem 0 .1rem #000a}.ware-tag::before{left:22%}.ware-tag::after{right:22%}
 .ware:hover:not(:disabled) .ware-tag{filter:brightness(1.06)}
 .ware.sold{cursor:default}.ware.sold .ware-art{opacity:0;transform:translateY(-1rem) scale(.8);transition:opacity .25s,transform .3s}.ware.sold .ware-tag{filter:brightness(.72)}
-.counter{position:absolute;left:2.2rem;bottom:1rem;width:100rem;display:grid;grid-template-columns:repeat(6,1fr);gap:.8rem}
+.counter{position:absolute;left:2.2rem;right:17.6rem;bottom:1rem;display:grid;grid-template-columns:repeat(6,1fr);gap:.8rem}
 .smith{position:relative;display:grid;justify-items:center;align-content:end;text-align:center}
 .smith>.sp{width:12.4rem;margin-bottom:-.5rem;transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .4rem .4rem #000a)}
 .smith:hover:not(:disabled)>.sp{transform:scale(1.06)}.smith:active:not(:disabled)>.sp{transform:scale(.98)}
@@ -113,6 +113,7 @@
 .city-bar{position:absolute;right:1.6rem;bottom:1.1rem;display:flex;align-items:center;gap:.8rem}.city-bar .plate{min-height:3.8rem;font-size:max(19px,1.8rem)}
 
 /* Сборы в забег */
+.setup{background:#140c07}.setup::before{content:"";position:absolute;inset:-3rem;background:url("/ui/title.webp") 70% 50%/cover;filter:blur(1.1rem) brightness(.34) saturate(1.15)}.setup>*{z-index:1}
 .setup .headline{top:1.8rem}
 .cards-land{position:absolute;left:0;right:0;top:6.6rem;display:flex;justify-content:center;gap:2rem;--w:min(31rem,(100vw - 4rem)/var(--n) - 2rem)}
 .land{position:relative;width:var(--w);align-content:start;display:grid;justify-items:center;text-align:center;transition:transform .25s var(--spring)}

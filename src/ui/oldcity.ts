@@ -61,8 +61,12 @@ export class OldCity {
   private readonly labels = new Map<NodeId, HTMLElement>()
   private lit = new Set<NodeId>()
 
-  constructor(app: App, go: { setup: () => void; codex: () => void; settings: () => void; title: () => void }) {
+  private readonly bar = h('div', { class: 'city-bar' })
+  private readonly go: { setup: () => void; resume: () => void; codex: () => void; settings: () => void; title: () => void }
+
+  constructor(app: App, go: OldCity['go']) {
     this.app = app
+    this.go = go
     this.streets.setAttribute('viewBox', `0 0 ${W} ${H}`)
     this.streets.setAttribute('preserveAspectRatio', 'none')
     this.streets.classList.add('streets')
@@ -70,7 +74,7 @@ export class OldCity {
     this.el = h('section', { class: 'oldcity place-screen', 'aria-label': 'Старый город' }, this.map,
       h('div', { class: 'city-head' }, h('h1', null, 'Старый город'), this.hint),
       h('div', { class: 'city-candles' }, icon('candle'), this.candles),
-      h('div', { class: 'city-bar' }, h('button', { class: 'patch', type: 'button', onclick: go.title }, 'На заставку'), h('button', { class: 'patch', type: 'button', onclick: go.settings }, 'Настройки'), h('button', { class: 'patch', type: 'button', onclick: go.codex }, 'Справочник'), h('button', { class: 'plate', type: 'button', onclick: go.setup }, 'Собраться в забег')))
+      this.bar)
     app.on('profile', (profile) => { if (this.el.isConnected) this.update(profile) })
   }
 
@@ -98,6 +102,9 @@ export class OldCity {
     this.lit = new Set(profile.lit)
     if (this.candles.dataset.n === undefined || quiet) { this.candles.dataset.n = String(profile.candles); this.candles.textContent = num(profile.candles) } else countTo(this.candles, profile.candles, 500)
     const can = OLD_CITY.filter((d) => this.state(d, profile) === 'open' && d.cost <= profile.candles).length, lit = OLD_CITY.filter((d) => profile.lit.includes(d.id)).length
+    const patch = (label: string, act: () => void) => h('button', { class: 'patch', type: 'button', onclick: act }, label), plate = (label: string, act: () => void) => h('button', { class: 'plate', type: 'button', onclick: act }, label)
+    // Недоигранный забег ждёт на столе: большая кнопка возвращает к нему.
+    this.bar.replaceChildren(patch('На заставку', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [patch('Новый забег', this.go.setup), plate('Продолжить забег', this.go.resume)] : [plate('Собраться в забег', this.go.setup)]))
     this.hint.textContent = can ? `Зажги дом: ${plural(can, 'свечей хватает на', 'свечей хватает на любой из', 'свечей хватает на любой из')} ${can === 1 ? 'один' : can}. Горит ${lit} из ${OLD_CITY.length}.` : `Свечи приносит каждый забег, даже проигранный. Горит ${lit} из ${OLD_CITY.length}.`
   }
 

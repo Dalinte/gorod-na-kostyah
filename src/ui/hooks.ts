@@ -22,10 +22,13 @@ export class Hooks {
     this.el = h('section', { class: 'hooks', 'aria-label': 'Амулеты' }, h('div', { class: 'rail' }), this.row)
   }
 
+  /** Куда прилетит новый амулет: последний занятый крючок. */
+  get newest(): Element { return this.charms.at(-1) ?? this.el }
+
   update(run: RunState) {
     const places = Math.max(this.app.rules().hooks, run.amulets.length), key = JSON.stringify([places, run.amulets])
     if (key === this.key) return
-    const before = new Set(this.charms.map((c) => c.dataset.id))
+    const before = this.key ? new Set(this.charms.map((c) => c.dataset.id)) : null
     this.key = key
     this.el.style.setProperty('--n', String(places))
     this.charms = []
@@ -37,7 +40,7 @@ export class Hooks {
         return empty
       }
       const def = amulet(own.id), badge = own.charge || own.counters?.find((n) => n > 0)
-      const charm = h('button', { class: `charm${before.size && !before.has(own.id) ? ' fresh' : ''}`, type: 'button', 'data-id': own.id, 'aria-label': `${def.name}. ${i + 1}-й слева` }, amuletArt(own.id), badge ? h('b', { class: 'badge' }, num(badge)) : null)
+      const charm = h('button', { class: `charm${before && !before.has(own.id) ? ' fresh' : ''}`, type: 'button', 'data-id': own.id, 'aria-label': `${def.name}. ${i + 1}-й слева` }, amuletArt(own.id), badge ? h('b', { class: 'badge' }, num(badge)) : null)
       this.charms.push(charm)
       tip(charm, () => (this.dragging || popOwner() === charm ? null : { title: def.name, text: fill(def), foot: `${RARITY_HE[def.rarity]} амулет. Перетащи, чтобы поменять порядок. Щёлкни, чтобы продать.` }))
       dragRow(charm, () => i, {

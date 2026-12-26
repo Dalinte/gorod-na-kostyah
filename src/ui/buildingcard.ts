@@ -1,7 +1,7 @@
 import type { App, Scene } from '../app/contract.ts'
 import type { Building, NumTable } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
-import { h, num } from './dom.ts'
+import { h } from './dom.ts'
 import { RARITY, building, guild } from './look.ts'
 import { closePop, showPop } from './pop.ts'
 import { coinsFor, describe, fill, numAt } from './text.ts'
@@ -43,7 +43,7 @@ export class BuildingCard {
       body: () => h('div', null,
         h('p', { class: 'kind' }, `${def.guild ? guild(def.guild).name : 'Общее здание'}. ${RARITY[def.rarity]}, ${b.level}-й уровень`),
         h('p', null, describe(def, b.level)), counters(b).map((c) => h('p', { class: 'kind' }, c)), closed && h('p', null, h('b', null, 'Забастовка: в этом запуске здание закрыто.'))),
-      about: fill(def, b.level), foot: this.app.busy ? undefined : 'Щёлкни, чтобы перенести или снести.',
+      about: fill(def, b.level), foot: this.app.busy || this.app.run?.phase !== 'build' ? undefined : 'Щёлкни, чтобы перенести или снести.',
     }, place, this)
   }
 
@@ -54,6 +54,6 @@ export class BuildingCard {
     showPop(place, id, h('h3', null, `${def.name}, ${b.level}-й уровень`), h('p', null, describe(def, b.level)),
       h('div', { class: 'slip-row' },
         h('button', { class: 'patch', type: 'button', disabled: run.coins < RUN.moveBuildingCoins, onclick: () => { closePop(); this.app.hold({ kind: 'building', building: id }) } }, `Перенести за ${coinsFor(RUN.moveBuildingCoins)}`),
-        h('button', { class: 'patch', type: 'button', onclick: () => { closePop(); this.app.send({ type: 'razeBuilding', building: id }) } }, `Снести и вернуть ${num(RUN.razeCoins)}`)))
+        h('button', { class: 'patch', type: 'button', onclick: () => { closePop(); this.app.send({ type: 'razeBuilding', building: id }) } }, `Снести и вернуть ${coinsFor(RUN.razeCoins)}`)))
   }
 }

@@ -4,6 +4,7 @@ import { SERVICES } from '../content/index.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
 import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
+import { fly, type Spots } from './fly.ts'
 import { RARITY_HE, amulet, amuletArt, combo, dieKind, icon, master, prop } from './look.ts'
 import { sayNo } from './pop.ts'
 import type { Screens } from './screens.ts'
@@ -18,14 +19,16 @@ export class Shop {
   readonly el: HTMLElement
   private readonly app: App
   private readonly screens: Screens
+  private readonly spots: Spots
   private readonly shelf = h('div', { class: 'shelf' })
   private readonly counter = h('div', { class: 'counter' })
   private readonly side = h('div', { class: 'shop-side' })
   private stock = ''
 
-  constructor(app: App, screens: Screens) {
+  constructor(app: App, screens: Screens, spots: Spots) {
     this.app = app
     this.screens = screens
+    this.spots = spots
     this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.shelf, this.counter, this.side)
   }
 
@@ -48,7 +51,7 @@ export class Shop {
     const face = item.kind === 'amulet' ? { name: amulet(item.def).name, kind: `${RARITY_HE[amulet(item.def).rarity]} амулет`, art: amuletArt(item.def), text: describe(amulet(item.def)), about: amulet(item.def).text }
       : item.kind === 'die' ? { name: dieKind(item.def).name, kind: `${RARITY_HE[dieKind(item.def).rarity]} кубик`, art: dieFigure(item.def), text: describe(dieKind(item.def)), about: dieKind(item.def).text }
         : { name: `Указ: ${combo(item.combo).name}`, kind: 'Указ казны', art: prop('scroll'), text: [document.createTextNode(`Увеличивает множитель этой комбинации на ${combo(item.combo).up} до конца забега.`)], about: '' }
-    const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${poor ? ' dear' : ''}`, type: 'button', style: { '--i': i }, disabled: item.sold, onclick: () => { if (poor) sayNo('Не хватает монет.'); else this.app.send({ type: 'buy', item: i }) } },
+    const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${poor ? ' dear' : ''}`, type: 'button', style: { '--i': i }, disabled: item.sold, onclick: () => { if (poor) { sayNo('Не хватает монет.'); return } const from = face.art.getBoundingClientRect(); if (this.app.send({ type: 'buy', item: i }) && item.kind !== 'die') fly(face.art, from, item.kind === 'amulet' ? this.spots.hooks() : this.spots.board()) } },
       h('span', { class: 'ware-art' }, face.art), h('span', { class: 'sheet ware-tag' }, h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-text' }, face.text), item.sold ? h('b', { class: 'gone' }, 'Продано') : price(cost, run.coins)))
     if (!item.sold) tip(el, () => ({ title: face.kind, about: face.about, foot: poor ? 'Не хватает монет.' : `Щёлкни, чтобы купить за ${coinsFor(cost)}.` }), 500)
     return el

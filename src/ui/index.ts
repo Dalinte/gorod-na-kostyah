@@ -3,6 +3,7 @@ import './hud.css'
 import './screens.css'
 import type { MountUi } from '../app/contract.ts'
 import type { TutorialAnchor } from '../core/types.ts'
+import { onSettings } from '../app/settings.ts'
 import { REFUSALS } from '../content/index.ts'
 import { Abacus } from './abacus.ts'
 import { mainAction } from './action.ts'
@@ -12,9 +13,10 @@ import { openCodex } from './codex.ts'
 import { ComboBoard } from './combos.ts'
 import { h, plural } from './dom.ts'
 import { End } from './end.ts'
+import type { Spots } from './fly.ts'
 import { Hooks } from './hooks.ts'
 import { icon } from './look.ts'
-import { openPause, openSettings } from './menus.ts'
+import { confirm, openPause, openSettings } from './menus.ts'
 import { Offers } from './offers.ts'
 import { OldCity } from './oldcity.ts'
 import { closePop, sayNo } from './pop.ts'
@@ -24,7 +26,7 @@ import { Rounds, TrialSeal } from './rounds.ts'
 import { Screens } from './screens.ts'
 import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
-import { setupTerms } from './text.ts'
+import { candlesFor, setupTerms } from './text.ts'
 import { hideTip, tip, type Place } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
@@ -32,13 +34,16 @@ import { Tray } from './tray.ts'
 
 export const mountUi: MountUi = (app, root, scene) => {
   setupTerms()
+  onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
   const screens = new Screens(root)
 
   // ───────── Стол ─────────
   const abacus = new Abacus(app), rounds = new Rounds(app), seal = new TrialSeal(), hooks = new Hooks(app), purse = new Purse(app)
-  const pieces = new PieceBox(app), tray = new Tray(app), offers = new Offers(app, tray), dock = new ComboBoard('dock')
+  const pieces = new PieceBox(app), tray = new Tray(app), dock = new ComboBoard('dock')
   new BuildingCard(app, scene)
   const tools = new Tools(app, { board: () => toggleBoard(), menu: () => screens.onEscape() })
+  const spots: Spots = { tray: () => tray.el, pieces: () => pieces.el, stones: () => purse.stones, hooks: () => hooks.newest, board: () => tools.el }
+  const offers = new Offers(app, tray, spots)
 
   const again = h('button', { class: 'patch again', type: 'button', onclick: () => reroll() })
   const left = h('div', { class: 'rerolls' })
@@ -49,10 +54,13 @@ export const mountUi: MountUi = (app, root, scene) => {
 
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
   const codex = () => openCodex(app, screens), options = () => openSettings(screens)
-  const shop = new Shop(app, screens), roads = new Roads(app), reward = new RewardBox(app, screens)
+  const shop = new Shop(app, screens, spots), roads = new Roads(app), reward = new RewardBox(app, screens, spots)
   const end = new End(app, (where) => { away = where === 'again' ? 'setup' : 'city'; app.leaveRun() })
-  const city = new OldCity(app, { setup: () => go2('setup'), codex, settings: options, title: () => go2('title') })
-  const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'))
+  const city = new OldCity(app, { setup: () => go2('setup'), resume: () => go2(null), codex, settings: options, title: () => go2('title') })
+  const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'), (start) => {
+    if (!app.run) { start(); return }
+    confirm(screens, 'Разобрать прошлый город?', `Тот забег закончится, ты получишь ${candlesFor(app.candles())}.`, 'Начать новый', () => { app.leaveRun(); start() })
+  })
   const title = new Title(app, { resume: () => go2(null), city: () => go2('city'), setup: () => go2('setup'), codex, settings: options })
   /** Где игрок вне забега. null: он за столом, экран выбирает забег. */
   let away: 'title' | 'city' | 'setup' | null = ['mock', 'state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
@@ -188,14 +196,14 @@ export const mountUi: MountUi = (app, root, scene) => {
     else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
   }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })
-  // Клавиатурой выбрана кнопка на большом экране: пробел нажимает её, а не главное действие.
-  const onButton = () => !!place && document.activeElement instanceof HTMLButtonElement && document.activeElement.matches(':focus-visible')
-  const swallow = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e) && !screens.open && !onButton()) e.preventDefault() }
+  // За столом пробел всегда главное действие, даже если фокус стоит на другой кнопке: её нажимает Enter.
+  const playing = () => !screens.open && !!app.run && !away
+  const swallow = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e) && playing()) e.preventDefault() }
   addEventListener('keyup', swallow)
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
     if (e.code === 'Tab' && !e.shiftKey && app.run && !away && !place && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat) toggleBoard(); return }
-    if (screens.open || !app.run || away || (e.code === 'Space' && onButton())) return
+    if (!playing()) return
     // Клавиши берём по месту на клавиатуре: раскладка у игрока русская.
     const keys: Record<string, () => void> = {
       Space: act, KeyR: reroll, KeyZ: () => app.undo(), KeyF: () => tools.nextSpeed(), KeyP: () => tools.togglePause(),

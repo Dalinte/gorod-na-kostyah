@@ -16,6 +16,13 @@ const ACTS: Record<string, (p: Page) => Promise<void>> = {
   esc: async (p) => { await p.keyboard.press('Escape') },
   // Профиль посередине игры: часть домов горит, свечей хватает не на всё.
   city: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void; leaveRun(): void } }).game; g.setProfile({ ...g.profile, runs: 6, tutorial: 'done', candles: 7, wins: { suburb: 1 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'boneCarver', 'jeweller', 'smithLoft', 'treasurer', 'signWorkshop'], seen: ['forge', 'market', 'mill', 'hammer', 'bakery', 'mirrorshop', 'coalyard', 'quench', 'tavern', 'den', 'bone', 'gold', 'jade', 'mirror', 'horseshoe', 'purse', 'ramp'] }); g.leaveRun() }); await p.waitForTimeout(900) },
+  // Подменяет прогноз: краски, огонь, застрявший и оставшийся кубик разом, чтобы проверить тесноту бирок.
+  paints: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { forecast(): { runners: object[]; events: object[] } | null; emit(e: string, v: unknown): void } }).game, real = g.forecast.bind(g); g.forecast = () => { const f = real(); return f && { ...f, runners: f.runners.map((r, i) => ({ ...r, paints: [['red'], ['red', 'blue'], ['red', 'blue', 'yellow'], [], ['yellow']][i % 5], burns: i === 2 || i === 3, points: 1240 + i * 977, fate: i === 5 ? 'left' : i === 6 ? 'stalled' : (r as { fate: string }).fate })), events: [...f.events, { t: 999, e: 'paintSet', color: 'red', runners: [0, 1, 2], add: 2, mult: 9 }] } }; g.emit('busy', false) }) },
+  // Запуск замирает на первом шаге подсчёта, который сделал амулет: видно, как он вздрагивает.
+  jolt: async (p) => {
+    await p.evaluate(() => { const w = window as unknown as { game: { on(e: string, f: (v: { event: { e: string; source?: { by: string } } }) => void): void; pause(on: boolean): void }; frozen?: boolean }; w.game.on('beat', ({ event }) => { if (w.frozen || event.e !== 'scoreStep' || event.source?.by !== 'amulet') return; w.frozen = true; setTimeout(() => { for (const a of document.querySelector('.charm.jolt .sp')?.getAnimations() ?? []) { a.pause(); a.currentTime = 165 } w.game.pause(true) }, 30) }) })
+    await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await p.waitForFunction('window.frozen', undefined, { timeout: 25000 })
+  },
   light: async (p) => { await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(500) },
   house: async (p) => { await p.locator('.home.open').first().click() },
   setup: async (p) => { await p.getByRole('button', { name: 'Собраться в забег' }).click() },
@@ -44,7 +51,7 @@ export default async function (first: Page, _shot: (name: string) => Promise<voi
         else await page.evaluate((name) => (window as unknown as { shotAct?: (n: string) => void }).shotAct?.(name), act)
         await page.waitForTimeout(act === 'roll' ? 0 : 450)
       }
-      const path = `.shots/ui-${[mock, ...acts].join('-')}${width === 1920 ? '' : `-${width}`}.png`
+      const path = `.shots/ui-${[mock, ...acts].join('-')}${size === '1920x1080' ? '' : size === '1366x768' ? '-1366' : `-${size}`}.png`
       await page.screenshot({ path })
       console.log(path)
       await page.mouse.up()

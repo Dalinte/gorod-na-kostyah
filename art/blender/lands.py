@@ -20,7 +20,7 @@ def smooth(a, b, x): t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 
 
 class Land:
     def __init__(self, d):
-        self.d, (self.w, self.h) = d, d['size']; self.river = d['id'] == 'river'
+        self.d, (self.w, self.h) = d, d['size']; self.river = d['id'] == 'river'; self.sea = d['id'] == 'harbor'
         self.gates = [(x - 1, y) for x, y in d['gates']]; self.treasuries = [(x + 1, y) for x, y in d['treasuries']]
         self.cx, self.cy = (self.w - 1) / 2, -(self.h - 1) / 2; a, b = self.w / 2 + 1, self.h / 2
         self.Ry = b + 2.1; self.Rx = a / math.sqrt(.93 - (b / self.Ry) ** 2); self.spots = []
@@ -31,6 +31,7 @@ class Land:
         x, y = max(0, min(self.w - 1, x)), max(0, min(self.h - 1, y)); return int(self.d['heights'][y][x]) * STEP if self.d.get('heights') else 0
     def wet(self, x, y):
         if self.inside(x, y): return self.kind(x, y) == '~'
+        if self.sea: return y >= self.h - 1   # море вдоль всего южного края
         return self.river and -1 < x < self.w and self.kind(x, max(0, min(self.h - 1, y))) == '~'
 
     # --- поле ------------------------------------------------------------------
@@ -44,12 +45,13 @@ class Land:
                     v = [(X - .5 + i / 2, Y - .5 + j / 2, s) for j in range(3) for i in range(3)]; water.sheet('glass:water', v, [(j * 3 + i, j * 3 + i + 1, j * 3 + i + 4, j * 3 + i + 3) for j in range(2) for i in range(2)], jitter=.09)
                     for (n, a, b) in near:   # берег
                         if self.wet(*n): continue
+                        if self.sea: self.cliff(m, b, a, top, z, lip='stone')   # каменная набережная
                         a, b = Vector((*a, 0)), Vector((*b, 0)); inn = Vector((X, Y, 0)) - (a + b) / 2
-                        m.quad('bank', (*b.xy, top), (*a.xy, top), (*a.xy, z), (*b.xy, z), jitter=.1)
+                        if not self.sea: m.quad('bank', (*b.xy, top), (*a.xy, top), (*a.xy, z), (*b.xy, z), jitter=.1)
                         water.quad('glass:foam', *[(p.x, p.y, s + .004) for p in (a, b, b + inn * .11 + (a - b) * .06, a + inn * .13 + (b - a) * .05)])
                         for i in range(4):
-                            if random.random() < .75: p = a.lerp(b, (i + random.uniform(.25, .75)) / 4) + inn * .07; W.boulder(m, (p.x, p.y, s - .05), random.uniform(.045, .085), random.choice(('stone', 'stone3')))
-                    for i in range(4):   # срезанные углы: берег не повторяет сетку
+                            if not self.sea and random.random() < .75: p = a.lerp(b, (i + random.uniform(.25, .75)) / 4) + inn * .07; W.boulder(m, (p.x, p.y, s - .05), random.uniform(.045, .085), random.choice(('stone', 'stone3')))
+                    for i in range(0 if self.sea else 4):   # срезанные углы: берег не повторяет сетку
                         (n1, a, b), (n2, c, e) = near[i], near[(i + 1) % 4]; diag = (n1[0] + n2[0] - x, n1[1] + n2[1] - y)
                         if self.wet(*n1) or self.wet(*n2) or self.wet(*diag): continue
                         p = Vector(b); q, r = p.lerp(Vector(a), .34), p.lerp(Vector(e), .34); mid = (q + r) / 2 + (p - (q + r) / 2) * .22
@@ -64,11 +66,12 @@ class Land:
                     o = [(X - .5, Y - .5, z), (X + .5, Y - .5, z), (X + .5, Y + .5, z), (X - .5, Y + .5, z)]; q = [v[0], v[3], v[15], v[12]]
                     m.sheet('border', o + q, [(k, (k + 1) % 4, 4 + (k + 1) % 4, 4 + k) for k in range(4)], jitter=0)
                 for (n, a, b) in near:   # обрыв террасы
+                    if self.sea and n[1] >= self.h: self.cliff(m, a, b, z + BED, z, lip='stone')
                     if not (0 <= n[1] < self.h and -1 <= n[0] <= self.w): continue
                     low = self.level(*n)
                     if low < z - .01: self.cliff(m, a, b, low, z)
 
-    def cliff(self, m, a, b, low, top, n=3):
+    def cliff(self, m, a, b, low, top, n=3, lip='border'):
         """Подпорная стена от a к b: тёмная основа и камни рядами."""
         a, b = Vector((*a, 0)), Vector((*b, 0)); d = (b - a).normalized(); out = Vector((d.y, -d.x, 0)); rows = max(1, round((top - low) / .1)); H = (top - low - .02) / rows
         m.quad('mortar', (*a.xy, low), (*b.xy, low), (*b.xy, top), (*a.xy, top)); v, f = [], []
@@ -78,7 +81,7 @@ class Land:
                 p, q = a.lerp(b, s0 + .012), a.lerp(b, s1 - .012); e = out * random.uniform(.015, .035); z0, z1 = low + r * H + .006, low + (r + 1) * H - .004; k = len(v)
                 v += [(*(p + e).xy, z0), (*(q + e).xy, z0), (*(q + e).xy, z1), (*(p + e).xy, z1), (*p.xy, z1), (*q.xy, z1)]; f += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 5, k + 4)]
         m.sheet('stone3', v, f, jitter=.17); e = out * .035   # кромка травы
-        m.sheet('border', [(*(a + e).xy, top - .025), (*(b + e).xy, top - .025), (*(b + e).xy, top + .004), (*(a + e).xy, top + .004), (*a.xy, top + .004), (*b.xy, top + .004)], [(0, 1, 2, 3), (3, 2, 5, 4)], jitter=.05)
+        m.sheet(lip, [(*(a + e).xy, top - .025), (*(b + e).xy, top - .025), (*(b + e).xy, top + .004), (*(a + e).xy, top + .004), (*a.xy, top + .004), (*b.xy, top + .004)], [(0, 1, 2, 3), (3, 2, 5, 4)], jitter=.05)
 
     # --- вокруг поля -------------------------------------------------------------
     def around(self, m, water):
@@ -86,7 +89,7 @@ class Land:
         nx, ny = (self.w + 2) * 2, self.h * 2
         walk += [((x0 + i / 2, y0), (-1 + i // 2, self.h - 1), (0, 1)) for i in range(nx)] + [((x1, y0 + i / 2), (self.w, self.h - 1 - i // 2), (1, 0)) for i in range(ny)]
         walk += [((x1 - i / 2, y1), (self.w - i // 2, 0), (0, -1)) for i in range(nx)] + [((x0, y1 - i / 2), (-1, i // 2), (-1, 0)) for i in range(ny)]
-        n = len(walk); inner = [self.level(*c) for _, c, _ in walk]; wet = [self.river and self.wet(*c) and self.wet(c[0] + o[0], c[1] + o[1]) for _, c, o in walk]
+        n = len(walk); inner = [self.level(*c) for _, c, _ in walk]; wet = [(self.sea or self.river and self.wet(*c)) and self.wet(c[0] + o[0], c[1] + o[1]) for _, c, o in walk]
         def spot(i, t):
             x, y = walk[i % n][0]; dx, dy = x - self.cx, y - self.cy; k = 1 / math.sqrt((dx / self.Rx) ** 2 + (dy / self.Ry) ** 2); j = random.uniform(-.02, .02) if t in (.1, .55, .8) else 0   # у стены без разброса, иначе она нависает
             return self.cx + dx * lerp(1, k, t + j), self.cy + dy * lerp(1, k, t + j)
@@ -95,7 +98,14 @@ class Land:
             return hi * (1 - smooth(0, 1, t) * .75) + (.34 * back if t > .31 else 0) + (random.uniform(-.025, .035) if 0 < t < 1 else 0) - (1 - back) * .05 * t
         G = [[(*(p := spot(i, t)), height(i, *p, t)) for t in RINGS] for i in range(n)]; last = len(RINGS) - 1
         for i in range(n):   # берега реки вне поля ломаные и почти не расходятся
+            if self.sea and wet[i] and wet[i - 1]: G[i] = [(x, y, 0) for x, y, _ in G[i]]
             if wet[i] == wet[i - 1]: continue
+            if self.sea:   # берег моря по бокам
+                for j in range(1, last + 1):
+                    x, y, z = G[i][j]; y += (0, .1, -.06, -.06, .16, -.04, .12)[j]
+                    if j == last: x = self.cx + math.copysign(self.Rx * math.sqrt(1 - ((y - self.cy) / self.Ry) ** 2), x - self.cx)
+                    G[i][j] = (x, y, 0)
+                continue
             x0_, sy = G[i][0][0], math.copysign(1, G[i][last][1] - self.cy); turn = 1 if wet[i] else -1
             for j in range(1, last + 1):
                 x, y, z = G[i][j]; x += (x0_ - x) * .5 * RINGS[j] + turn * (0, .1, -.12, -.12, .2, -.1, .16)[j]
@@ -118,12 +128,16 @@ class Land:
                     p, q = Vector(a[3]), Vector(b[3]); c = (p + q) / 2; L = (q - p).length; r = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
                     for e in (-.25, .25): m.box('stone', (L * .47, .12, .1 + rise * .35), at=c + (q - p) * e - Vector((0, 0, rise * .35)), rot=r, bevel=0, jitter=.14)
             if abs(inner[i] - inner[i - 1]) > .01: m.sheet('stone3', [G[i][1], (*G[i][0][:2], inner[i]), (*G[i][0][:2], inner[i - 1])], [(0, 1, 2)])
-            e0, e1 = a[last], b[last]; self.cliff_edge(m, e1, e0)
+            e0, e1 = a[last], b[last]
+            if not (self.sea and wet[i]): self.cliff_edge(m, e1, e0)
             if not wet[i]:   # низкий парапет по краю
                 p, q = Vector(e0), Vector(e1); r = math.degrees(math.atan2(q.y - p.y, q.x - p.x)); c = Vector((self.cx, self.cy, 0)); L = (q - p).length; k = 2 if L > .3 else 1
                 for g in range(k):
                     o = p.lerp(q, (g + .5) / k); o += (c - o).normalized() * .05; m.box(random.choice(('stone', 'stone3')), (L / k * .95, .1, random.uniform(.1, .13)), at=(o.x, o.y, min(p.z, q.z) - .03), rot=r, bevel=0, jitter=.14)
-            if wet[i]:   # водопад с края стола земли
+            if wet[i] and self.sea:   # срез моря у борта, как толща воды в стекле
+                p, q = Vector(wa[last]), Vector(wb[last]); o = Vector((p.x + q.x - 2 * self.cx, p.y + q.y - 2 * self.cy, 0)).normalized() * .05; D = lambda s, z: (s.x + o.x, s.y + o.y, z)
+                water.quad('glass:foam', D(p, p.z - .012), D(q, q.z - .012), tuple(q), tuple(p)); water.quad('glass:water', D(p, p.z - .14), D(q, q.z - .14), D(q, q.z - .012), D(p, p.z - .012), jitter=.05); water.quad('glass:deep', D(p, BASE), D(q, BASE), D(q, q.z - .14), D(p, p.z - .14), jitter=.05)
+            elif wet[i]:   # водопад с края стола земли
                 o = Vector((e0[0] + e1[0] - 2 * self.cx, e0[1] + e1[1] - 2 * self.cy, 0)).normalized(); p, q = Vector(wa[last]), Vector(wb[last])
                 for u, v_, c in ((0, .07, 'glass:foam'), (.07, .13, 'glass:water')): z0, z1 = (0, -.03) if u == 0 else (-.03, None); water.quad(c, *[(*(s + o * e).xy, (s.z + z) if z is not None else BASE + .02) for s, e, z in ((q, u, z0), (p, u, z0), (p, v_, z1), (q, v_, z1))], jitter=.06)
                 for s in (.2, .5, .8): c = p.lerp(q, s) + o * .16; water.ball('glass:foam', .07, at=(c.x, c.y, BASE), sides=6, rows=4, squash=.6, jitter=.05)
@@ -156,7 +170,7 @@ class Land:
     # --- жильё и зелень -----------------------------------------------------------
     def plant(self, m, tree, pond):
         def ground(x, y): hit = tree.ray_cast(Vector((x, y, 5)), Vector((0, 0, -1))); return hit[0].z if hit[0] else None
-        busy = [(x, -y, 1.02) for x, y in self.gates + self.treasuries]; X0, X1, Y0, Y1 = -.5, self.w - .5, -(self.h - .5), .5
+        busy = [(x, -y, 1.02) for x, y in self.gates + self.treasuries] + self.spots; X0, X1, Y0, Y1 = -.5, self.w - .5, -(self.h - .5), .5
         def free(x, y, r):
             if ((x - self.cx) / (self.Rx - r * .8)) ** 2 + ((y - self.cy) / (self.Ry - r * .8)) ** 2 > 1 or (X0 - r < x < X1 + r and Y0 - r < y < Y1 + r): return False
             return all((x - a) ** 2 + (y - b) ** 2 > (r + c) ** 2 for a, b, c in busy)
@@ -193,6 +207,61 @@ class Land:
                     with m.move((x + random.choice((-.3, .3)), -y + .28, z + BED), scale=.55): W.reeds(m)
 
 
+def boat(m, at, rot, s=1, sail=None, hull='wood'):
+    """Лодка носом к +X; sail это цвет паруса."""
+    with m.move(at, rot, scale=s):
+        out = [(-.42, .0), (-.38, -.14), (.1, -.17), (.34, -.09), (.5, 0), (.34, .09), (.1, .17), (-.38, .14)]; n = len(out)
+        v = [(x * .8, y * .6, -.09) for x, y in out] + [(x, y, .09 + (.07 if x > .3 else 0)) for x, y in out] + [(x * .88, y * .78, .085 + (.05 if x > .3 else 0)) for x, y in out] + [(x * .78, y * .6, -.0) for x, y in out]
+        m.sheet(hull, v, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], jitter=.1); m.sheet('wood2', v, [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in (1, 2) for i in range(n)], jitter=.08); m.sheet('wood2', v, [tuple(3 * n + i for i in range(n))])
+        for x in (-.2, .1): m.box('wood', (.07, .26, .02), at=(x, 0, .05), bevel=0)
+        if sail:
+            m.box('wood', (.03, .03, .86), at=(.05, 0, 0), bevel=0); m.sheet(sail, [(.03, -.02, .2), (-.36, -.05, .24), (.03, -.02, .82), (-.2, -.09, .46)], [(1, 0, 3), (0, 2, 3), (2, 1, 3)], jitter=.05); m.sheet('cream', [(.08, -.01, .72), (.44, -.03, .2), (.1, -.05, .24)], [(0, 2, 1)]); m.beam('wood', (.05, 0, .2), (-.4, 0, .23), .022, bevel=0); m.extrude('red', [(0, .8), (-.13, .84), (0, .88)], .008, at=(.05, 0, 0))
+        else: m.beam('wood2', (-.1, -.2, .1), (.25, .24, .12), .02, bevel=0); m.beam('wood2', (-.25, .2, .1), (.05, -.26, .12), .02, bevel=0)
+
+
+def rope(m, a, b, sag=.08): a, b = Vector(a), Vector(b); m.tube('sack', [a.lerp(b, i / 5) - Vector((0, 0, sag * math.sin(math.pi * i / 5))) for i in range(6)], .012, 4)
+
+
+def pier(m, x, y0, y1, w=.5, posts=True):
+    """Деревянный причал от берега к югу."""
+    n = round((y0 - y1) / .13)
+    for i in range(n): m.box('wood2', (w, .115, .03), at=(x + random.uniform(-.015, .015), lerp(y0, y1, (i + .5) / n), .0), bevel=0, jitter=.2)
+    for s in (-1, 1): m.box('wood', (.05, y0 - y1, .05), at=(x + s * w * .36, (y0 + y1) / 2, -.05), bevel=0)
+    if posts:
+        k = max(2, round((y0 - y1) / .5)); P = [lerp(y0 - .06, y1 + .06, i / (k - 1)) for i in range(k)]
+        for s in (-1, 1):
+            for y in P: m.lathe('wood', [(.035, -.17), (.035, .17), (.0, .19)], 6, at=(x + s * w / 2, y, 0))
+            for a, b in zip(P, P[1:]): rope(m, (x + s * w / 2, a, .13), (x + s * w / 2, b, .13), .05)
+
+
+def lighthouse(m, at):
+    with m.move(at):
+        for x, y, r in ((0, 0, .36), (.28, -.16, .2), (-.26, -.2, .22), (.22, .22, .18)): W.boulder(m, (x, y, -.2), r, squash=.7)
+        m.lathe('stone', [(.27, .02), (.26, .12)], 10, jitter=.1)
+        for i in range(5): r0, r1 = .2 - i * .017, .2 - (i + 1) * .017; m.lathe('red' if i % 2 else 'cream', [(r0, .12 + i * .17), (r1, .29 + i * .17)], 10, jitter=.05)
+        m.lathe('dark', [(.17, .97), (.19, 1.0), (.17, 1.02)], 10); m.cyl('glow:hot', .085, .16, at=(0, 0, 1.02), sides=8)
+        for i, _ in m.ring(4, .1, 45): m.box('dark', (.018, .018, .17), at=(0, 0, 1.02), bevel=0)
+        m.coneroof('red', .15, .17, at=(0, 0, 1.18), sides=8, rows=2); m.entry((0, -.2, .1), (.1, .17), step=False, arch=True)
+
+
+def harbor(m, water, L):
+    """Порт: причал, лодки, маяк, набережные под воротами, гребни волн."""
+    south = -(L.h - .5); s = SURFACE
+    pier(m, 4, south, south - 1.35); pier(m, 4, south - 1.0, south - 1.35, 1.5, posts=False)
+    for x in (3.3, 4.7): m.lathe('wood', [(.04, -.17), (.04, .16), (0, .19)], 6, at=(x, south - 1.3, 0))
+    m.crate((4.55, south - 1.16, .03), .13, 'wood2', 12); m.barrel((4.4, south - 1.2, .03), .05, .11); m.crate((3.5, south - 1.14, .03), .11, 'wood2', -20)
+    boat(m, (2.35, south - .75, s), 8, 1.0, sail='red'); boat(m, (5.35, south - .62, s), 168, .8); boat(m, (7.3, south - .85, s), -12, 1.05, sail='mirror', hull='dark'); boat(m, (.6, south - .8, s), 24, .75)
+    rope(m, (3.3, south - 1.3, .12), (2.86, south - .7, s + .13), .05); rope(m, (4.25, south - .66, .13), (4.98, south - .55, s + .1), .05)
+    lighthouse(m, (9.75, -4.95, -.05)); L.spots.append((9.75, -4.95, .5))
+    for x, y in L.gates + L.treasuries:   # площадка под воротами, если рядом вода
+        if L.wet(x, y + 1): m.box('stone2', (1.34, .24, -BED - .012), at=(x - .08, -y - .6, BED), bevel=.008)
+    for x in (-1.45, .1, 1.5, 3.4, 5.6, 8.4): m.lathe('dark', [(.045, 0), (.035, .07), (.055, .09), (.05, .12)], 7, at=(x, south + .93 if x not in (5.6,) else south + .93, 0))
+    for _ in range(46):   # гребни волн
+        a = random.uniform(math.pi * 1.03, math.pi * 1.97); k = random.uniform(.5, .95); x, y = L.cx + math.cos(a) * L.Rx * k, L.cy + math.sin(a) * L.Ry * k
+        if y > south - .1: continue
+        w = random.uniform(.12, .3); water.sheet('glass:foam', [(x - w, y, s + .005), (x, y - .035, s + .005), (x + w, y, s + .005), (x, y - .008, s + .005)], [(0, 1, 2, 3)])
+
+
 def cottage(m, at, rot, roof, s, i):
     """Простой домик окраины."""
     with m.move(at, rot, scale=s):
@@ -208,8 +277,10 @@ if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for d in data:
         if args and d['id'] not in args: continue
-        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c'), metal=(.55, .36)); K.AO_CELL = .42
+        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', deep='#2f6a86', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c'), metal=(.55, .36)); K.AO_CELL = .42
         random.seed(d['id'] + '1'); land = Land(d); m, water = T.Town('land'), T.Town('water')
-        land.field(m, water); land.around(m, water); land.stand(m); m.bm.normal_update(); water.bm.normal_update(); land.plant(m, BVHTree.FromBMesh(m.bm), BVHTree.FromBMesh(water.bm) if water.bm.faces else None); m.finish(ground=False); water.finish(ao=False)
+        land.field(m, water); land.around(m, water); land.stand(m); m.bm.normal_update(); water.bm.normal_update(); 
+        if land.sea: harbor(m, water, land)
+        land.plant(m, BVHTree.FromBMesh(m.bm), BVHTree.FromBMesh(water.bm) if water.bm.faces else None); m.finish(ground=False); water.finish(ao=False)
         if not len(K.MODELS[-1].data.polygons): K.MODELS.pop()   # на холме воды нет
         K.export(f"public/models/land_{d['id']}.glb"); print(f"  подставка: центр ({land.cx}, {land.cy}), полуоси {land.Rx + .44:.2f} × {land.Ry + .44:.2f}, стол на высоте {TABLE}")

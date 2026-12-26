@@ -68,6 +68,22 @@ test('числа в тексте и эффектах берутся из num', (
   }
 })
 
+test('описания с числами на каждом уровне читаются как обычная фраза', () => {
+  const plural = (n: number, f: string[]) => (!Number.isInteger(n) ? f[1] : n % 100 > 10 && n % 100 < 20 ? f[2] : n % 10 === 1 ? f[0] : n % 10 > 1 && n % 10 < 5 ? f[1] : f[2])
+  for (const x of things) for (const level of x.perLevel ? [0, 1, 2] : [0]) {
+    const line = lines(x.text)[Math.min(level, lines(x.text).length - 1)]!
+    const text = line.replace(/\{([abc])(?::([^}]*))?\}/g, (_, k: 'a', forms?: string) => {
+      const v = (x.num as NumTable)[k]!, n = typeof v === 'number' ? v : v[level]!
+      return String(n) + (forms ? ' ' + plural(n, forms.split('|')) : '')
+    }).replace(/\[\[\w+\|([^\]]+)\]\]/g, '$1')
+    assert.ok(/^[А-ЯЁ0-9]/.test(text), text)
+    assert.ok(!/\d [А-ЯЁ]/.test(text), `большая буква после числа: ${text}`)
+    assert.ok(!/[a-z{}[\]|]/.test(text), `осталась разметка: ${text}`)
+    assert.ok(!/(^|\D)[234] (могил|кубиков|очков|раз|клеток|монет|ходов|двойников|булыжников)(?![а-яё])/.test(text), `склонение: ${text}`)
+    assert.ok(!/(^|\D)[5-9] (могилы|кубика|очка|раза|клетки|монеты|хода|двойника|булыжника)(?![а-яё])/.test(text), `склонение: ${text}`)
+  }
+})
+
 test('подсказки об огне и торговле называют все такие здания', () => {
   for (const tag of ['fire', 'trade'] as const) {
     const text = TERMS.find((t) => t.id === tag)!.text

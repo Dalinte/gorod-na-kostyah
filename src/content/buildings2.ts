@@ -53,7 +53,7 @@ const painter: BuildingDef[] = [
     id: 'signpainter', name: 'Вывесочник', guild: 'painter', rarity: 'uncommon',
     num: { a: [2, 3, 5] },
     effects: [{ on: 'pass', perLaunch: 'a', do: { op: 'paint', color: 'prev' } }],
-    text: '{a:Раз|Раза|Раз} за запуск красит кубик в краски [[prev|предыдущего]].',
+    text: '{a:раз|раза|раз} за запуск красит кубик в краски [[prev|предыдущего]].',
     tip: 'Ставь после красильни: докрасит тех, на кого ей не хватило краски.',
   },
   {
@@ -134,7 +134,7 @@ const monk: BuildingDef[] = [
     id: 'reliquary', name: 'Реликварий', guild: 'monk', rarity: 'rare',
     num: { a: [2, 3, 5] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, once: true, perLaunch: 'a', do: { op: 'face', add: 5 } }],
-    text: '{a:Кубик|Кубика|Кубиков} за запуск становятся шестёрками.',
+    text: '{a:кубик|кубика|кубиков} за запуск становятся шестёрками.',
     tip: 'Ставь у ворот: дальше все здания увидят шестёрки, а в казне соберётся Пятерня.',
   },
 ]
@@ -205,7 +205,7 @@ const glass: BuildingDef[] = [
     id: 'kaleidoscope', name: 'Калейдоскоп', guild: 'glass', rarity: 'rare',
     num: { a: [2, 3, 5], b: 2 },
     effects: [{ on: 'broken', perLaunch: 'a', do: { op: 'twin', evenTwins: true, count: 'b' } }],
-    text: '{a:Раз|Раза|Раз} за запуск из разбитого кубика вылетают {b} [[twin|двойника]].',
+    text: '{a:раз|раза|раз} за запуск из разбитого кубика вылетают {b} [[twin|двойника]].',
     tip: 'Двойники стекла тоже стеклянные и тоже бьются.',
   },
 ]
@@ -248,7 +248,7 @@ const grave: BuildingDef[] = [
     id: 'crypt', name: 'Склеп', guild: 'grave', rarity: 'uncommon',
     num: { a: [1, 2, 3] },
     effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'revive' } }],
-    text: '{a:Раз|Раза|Раз} за запуск возвращает в лоток кубик, который сгорел или разбился.',
+    text: '{a:раз|раза|раз} за запуск возвращает в лоток кубик, который сгорел или разбился.',
     tip: 'Улица ему не нужна. Жги дерево и бей стекло без потерь.',
   },
   {
@@ -273,7 +273,7 @@ const grave: BuildingDef[] = [
     id: 'mausoleum', name: 'Мавзолей', guild: 'grave', rarity: 'rare',
     num: { a: [6, 4, 3] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
-    text: '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждые {a} [[grave|могил]] в городе.',
+    text: '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
     tip: 'К концу забега могил набирается два-три десятка.',
   },
   {

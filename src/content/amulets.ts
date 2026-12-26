@@ -195,7 +195,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 5 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
-    text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} [[grave|могил]] в городе.',
+    text: 'Увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
   },
   {
     id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 16 },

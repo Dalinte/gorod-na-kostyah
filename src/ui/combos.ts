@@ -2,8 +2,12 @@ import type { App } from '../app/contract.ts'
 import type { ComboId, NodeId } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { COMBOS, OLD_CITY } from '../content/index.ts'
+import { dieFigure } from './dieart.ts'
 import { combo, icon, openCombos, pip } from './look.ts'
 import { tip } from './tip.ts'
+
+/** Образец комбинации. Радуге важны не точки, а шесть разных видов кубиков: их и рисуем. */
+const sample = (id: ComboId) => id === 'rainbow' ? h('span', { class: 'combo-dice kinds' }, (['bone', 'wood', 'gold', 'jade', 'iron', 'mirror'] as const).map((kind) => dieFigure(kind))) : h('span', { class: 'combo-dice' }, combo(id).sample.map((p) => pip(p)))
 
 /** Доска комбинаций. В забеге видны множители с учётом указов, нынешняя комбинация горит. */
 export class ComboBoard {
@@ -25,7 +29,8 @@ export class ComboBoard {
       const level = levels[c.id] ?? 0, spent = once && used.includes(c.id)
       const row = h('div', { class: `combo-row${level ? ' raised' : ''}${spent ? ' spent' : ''}` },
         h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs),
-        h('span', { class: 'combo-dice' }, c.sample.map((p) => pip(p))), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
+        sample(c.id), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
+      tip(row, () => ({ title: c.name, body: () => sample(c.id), text: `${c.needs}.${spent ? ' В этом раунде она уже была.' : ''}` }), 200)
       this.rows.set(c.id, row)
       return row
     }), ...(lesson ? [h('p', { class: 'sheet combo-note' }, 'Казна сама берёт лучшую комбинацию.')] : []), ...COMBOS.filter((c) => !lesson && !list.includes(c)).map((c) => {

@@ -49,5 +49,12 @@ export const stonesFor = (n: number) => `${num(n)} ${plural(n, 'булыжник
 export const points = (n: number) => `${num(n)} ${plural(n, 'очко', 'очка', 'очков')}`
 export const candlesFor = (n: number) => `${num(n)} ${plural(n, 'свечу', 'свечи', 'свечей')}`
 export const FACES = ['', 'единица', 'двойка', 'тройка', 'четвёрка', 'пятёрка', 'шестёрка'] as const
+/** Кого: «перетащи пятёрку», «перерисует пятёрку в двойку». */
+export const FACES_WHOM = ['', 'единицу', 'двойку', 'тройку', 'четвёрку', 'пятёрку', 'шестёрку'] as const
+/** Места очереди по порядку: «на второе место». */
+export const PLACES = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое', 'седьмое', 'восьмое'] as const
+
+/** Каким по счёту: «станет шестым в лотке». */
+export const RANKED = ['', 'первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым', 'седьмым', 'восьмым', 'девятым'] as const
 
 export const setupTerms = () => defineTerms(Object.fromEntries(TERMS.map((t) => [t.id, { title: t.name, text: t.text }])))

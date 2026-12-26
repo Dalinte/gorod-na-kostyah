@@ -503,6 +503,10 @@ export interface TutorialStep {
   master?: ServiceId
   /** Предметы, которые ждут этой подсказки и въезжают на стол вместе с ней. */
   brings?: readonly DeskItem[]
+  /** Показать, только если среди карт лежит одна из этих. Её имя встанет в тексте на место {карта}. */
+  cards?: readonly string[]
+  /** Прочесть мало: подсказка возвращается, пока игрок не сделает сам. */
+  insists?: true
   /** Предмет, рядом с которым стоит подсказка. */
   at: TutorialAnchor
   text: string
@@ -511,12 +515,12 @@ export interface TutorialStep {
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
 export type DeskItem = 'board' | 'rounds' | 'offers' | 'stones' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
 export type TutorialMoment =
-  | 'runStart' | 'rolled' | 'rerolled' | 'launched' | 'scored' | 'worked' | 'offered' | 'taken' | 'takenAgain' | 'bent'
+  | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'scales' | 'comboTable' | 'offers' | 'abacus'
-  | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
+  | 'queue' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────
 // 4. Состояние забега

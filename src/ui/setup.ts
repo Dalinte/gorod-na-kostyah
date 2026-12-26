@@ -2,7 +2,9 @@ import type { App } from '../app/contract.ts'
 import type { GuildId, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
 import { h, num, plural } from './dom.ts'
-import { crest, icon, land, landCard, node } from './look.ts'
+import { dieFigure } from './dieart.ts'
+import { crest, dieKind, icon, land, landCard, node } from './look.ts'
+import { describe } from './text.ts'
 import { tip } from './tip.ts'
 
 const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens']) => string | undefined) => lit.map((id) => pick(node(id).opens)).filter((x): x is string => !!x)
@@ -18,6 +20,7 @@ export class Setup {
   private readonly lands = h('div', { class: 'cards-land' })
   private readonly guilds = h('div', { class: 'crests' })
   private readonly gifts = h('div', { class: 'gift-notes' })
+  private readonly ask = h('h2')
   private readonly steps = h('div', { class: 'stairs' })
   private readonly stepText = h('div', { class: 'step-text' })
   private readonly go: HTMLButtonElement
@@ -34,7 +37,7 @@ export class Setup {
     this.el = h('section', { class: 'setup place-screen', 'aria-label': 'Сборы в забег' },
       h('div', { class: 'headline' }, h('h1', null, 'Куда поедешь строить?')), this.lands,
       h('div', { class: 'setup-row' },
-        h('div', { class: 'board setup-guilds' }, h('h2', null, 'Выбери две гильдии'), this.guilds, this.gifts),
+        h('div', { class: 'board setup-guilds' }, this.ask, h('p', { class: 'guild-why' }, 'Их здания будут попадаться среди карт.'), this.guilds, this.gifts),
         h('div', { class: 'board setup-steps' }, h('h2', null, 'Ступень сложности'), this.steps, this.stepText)),
       h('div', { class: 'setup-bar' }, h('button', { class: 'patch', type: 'button', onclick: back }, 'Назад'), this.go))
   }
@@ -64,13 +67,17 @@ export class Setup {
           on && h('span', { class: 'land-foot' }, `${l.tributes.length} ${plural(l.tributes.length, 'раунд', 'раунда', 'раундов')}, дань до ${num(l.tributes.at(-1)!)}`)), won !== undefined && h('span', { class: 'land-won' }, won ? `Пройдена ${won}-я ступень` : 'Пройдена'))
     }))
     this.guilds.classList.toggle('many', REAL_GUILDS.length > 4)
+    // Пока открыты ровно две, выбирать не из чего: это просто твои гильдии.
+    this.ask.textContent = guilds.size > 2 ? 'Выбери две гильдии' : 'Твои гильдии'
     this.guilds.replaceChildren(...REAL_GUILDS.map((g) => {
       const on = guilds.has(g.id), at = this.pair.indexOf(g.id), door = OLD_CITY.find((n) => n.opens.guild === g.id)
       const el = h('button', { class: `crest-pick${at >= 0 ? ' on' : ''}${on ? '' : ' shut'}`, type: 'button', 'aria-pressed': at >= 0, 'aria-disabled': !on, onclick: () => { if (on) this.toggle(g.id) } }, crest(g.id), !on && icon('lock', 'crest-lock'), h('b', null, g.name))
       tip(el, () => ({ title: g.name, text: g.motto, foot: on ? undefined : `Эту гильдию открывает ${door?.name ?? 'старый город'}.` }))
       return el
     }))
-    this.gifts.replaceChildren(...this.pair.map((id) => { const g = GUILDS.find((x) => x.id === id)!; return h('p', null, h('b', null, g.name, ': '), g.gift.text) }), this.pair.length < 2 ? h('p', null, `Выбери ещё ${2 - this.pair.length === 1 ? 'одну' : 'две'}.`) : '')
+    this.gifts.replaceChildren(...this.pair.map((id) => { const g = GUILDS.find((x) => x.id === id)!; const die = g.gift.dice?.[0]
+      // Имя подаренного кубика ничего не говорит, пока не видно, что он умеет.
+      return h('div', { class: 'gift-note' }, die ? dieFigure(die) : crest(g.id, 'fig'), h('p', null, h('b', null, `Подарок гильдии «${g.name}». `), g.gift.text, die && h('span', { class: 'gift-does' }, ' ', describe(dieKind(die))))) }), this.pair.length < 2 ? h('p', null, `Выбери ещё ${2 - this.pair.length === 1 ? 'одну' : 'две'}.`) : '')
     const top = this.topStep
     this.steps.style.setProperty('--rise', `${5.2 / STEPS.length}rem`)
     this.steps.replaceChildren(...Array.from({ length: STEPS.length + 1 }, (_, i) => h('button', { class: `stair${i === this.step ? ' on' : ''}${i < this.step ? ' under' : ''}`, type: 'button', disabled: i > top, 'aria-pressed': i === this.step, style: { '--i': i }, 'aria-label': i ? `Ступень ${i}: ${STEPS[i - 1]!.name}` : 'Без ступени', onclick: () => { this.step = i; this.update() } }, i > top ? icon('lock') : String(i))))

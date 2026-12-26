@@ -30,13 +30,17 @@ export class Abacus {
   private readonly got = h('b', { class: 'got' })
   private readonly need = h('span', { class: 'need' })
   private readonly guess = h('div', { class: 'guess' })
+  /** Печать на костяшках: дань собрана или сколько до неё не хватило. */
+  private readonly stamp = h('div', { class: 'abacus-stamp', role: 'status' })
   private round = -1
+  /** Прошлый прогноз в этом же броске: по нему видно, что перестановка сделала хуже. */
+  private before = { key: '', total: 0 }
 
   constructor(app: App) {
     this.app = app
     this.beads = Array.from({ length: ALL }, (_, i) => h('i', { class: 'bead', style: { '--i': i % BEADS, '--r': Math.floor(i / BEADS), '--d': `${(i % BEADS) * 24}ms` } }))
     this.el = h('section', { class: 'abacus', tabindex: '0', 'aria-label': 'Счёты: собранная дань' },
-      h('div', { class: 'abacus-body' }, this.beads),
+      h('div', { class: 'abacus-body' }, this.beads, this.stamp),
       h('div', { class: 'abacus-sum' }, this.got, this.need), this.guess)
     tip(this.el, () => {
       const run = this.app.run
@@ -47,7 +51,15 @@ export class Abacus {
   update(run: RunState) {
     if (this.round !== run.round) { this.round = run.round; this.got.dataset.n = '0' }
     this.show(run.gathered, run.tribute, true)
+    const won = run.gathered >= run.tribute, lost = run.phase === 'lost'
+    this.stamp.textContent = won ? 'Дань собрана' : lost ? `Не хватило ${num(run.tribute - run.gathered)}` : ''
+    this.stamp.classList.toggle('on', won || lost)
+    this.stamp.classList.toggle('short', !won)
+    if (!won) this.el.classList.remove('feast')
   }
+
+  /** Дань только что собрана: счёты вспыхивают, костяшки пробегают волной, на них падает печать. */
+  feast() { this.el.classList.remove('feast'); void this.el.offsetWidth; this.el.classList.add('feast') }
 
   beat(event: LaunchEvent) {
     if (event.e !== 'total') return
@@ -67,7 +79,11 @@ export class Abacus {
     if (guess) {
       const left = tribute - gathered - guess.total
       this.guess.classList.toggle('enough', left <= 0)
-      this.guess.replaceChildren('Запуск принесёт ', h('b', null, num(guess.total)), left <= 0 ? ' и соберёт дань' : '')
+      this.guess.replaceChildren('Запуск принесёт ', h('b', null, num(guess.total)), left <= 0 ? ' и соберёт дань' : ', не хватит ', left <= 0 ? '' : h('b', null, num(left)))
+      const run = this.app.run!, key = [run.seed, run.stats.launches, run.rerollsUsed].join(), worse = key === this.before.key && guess.total < this.before.total
+      this.before = { key, total: guess.total }
+      this.guess.classList.remove('worse')
+      if (worse) { void this.guess.offsetWidth; this.guess.classList.add('worse') }
     }
   }
 }

@@ -1,19 +1,29 @@
 import type { App, Scene } from '../app/contract.ts'
 import type { Paint } from '../core/types.ts'
-import { did, type Account, type Fate, type Step } from './account.ts'
+import { did, type Account, type Fate, type Owner, type Step } from './account.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
 import { amuletArt, combo, figure, paintDot, pip, prop } from './look.ts'
-import { amount, points } from './text.ts'
+import { amount } from './text.ts'
 import type { Place } from './tip.ts'
 
 const LOST: Record<Fate, string> = { stalled: 'застрял', broken: 'разбился', left: 'остался у здания', gate: 'не выехал' }
 
-const art = (s: Step): HTMLElement => s.by === 'amulet' ? amuletArt(s.id, 'fig') : s.by === 'building' ? figure(s.id) : s.by === 'die' ? dieFigure(s.id) : s.by === 'paint' ? h('span', { class: 'fig ledger-dot' }, paintDot(s.id as Paint)) : prop('scroll', 'fig')
+function art(x: { by: Owner; id: string }): HTMLElement {
+  switch (x.by) {
+    case 'amulet': return amuletArt(x.id, 'fig')
+    case 'building': case 'piece': return figure(x.id)
+    case 'die': return dieFigure(x.id)
+    case 'paint': return h('span', { class: 'fig ledger-dot' }, paintDot(x.id as Paint))
+    case 'pips': return h('span', { class: 'fig ledger-pips one' }, pip(6))
+    case 'engraved': return h('span', { class: 'fig ledger-cut' }, '+')
+    default: return prop('scroll', 'fig')
+  }
+}
 const times = (n: number) => `× ${amount(n)}`
 /** «Подкова прибавила 2», «Огарок умножил на 1,5». Справа от фразы стоит множитель, который вышел после неё. */
 const change = (s: Step) => s.how === 'mul' ? `${did(s.name, 'умножил')} на ${amount(s.amount)}` : s.amount < 0 ? `${did(s.name, 'убавил')} ${amount(-s.amount)}` : `${did(s.name, 'прибавил')} ${amount(s.amount)}`
-const line = (pic: Node, text: (Node | string)[], value: string, cls = '') => h('li', { class: cls }, pic, h('span', null, text), h('b', null, value))
+const line = (pic: Node, text: (Node | string | false)[], value: string, cls = '') => h('li', { class: cls }, pic, h('span', null, text), h('b', null, value))
 
 /** Страница свитка: кубики, множитель, итог, в том же порядке, в каком казна считала. */
 function page(a: Account): HTMLElement {
@@ -21,14 +31,15 @@ function page(a: Account): HTMLElement {
   return h('div', { class: 'ledger-page' },
     h('h2', null, 'Откуда взялись очки'),
     h('section', null,
-      h('header', null, h('h3', null, 'Кубики привезли'), h('b', null, num(a.sum))),
+      h('header', null, h('h3', null, a.direct ? 'Казна собрала' : 'Кубики привезли'), h('b', null, num(a.sum))),
       h('div', { class: 'ledger-dice' },
-        a.loads.map((d) => h('span', { class: 'load' }, pip(d.pips), h('b', null, num(d.points)))),
+        a.loads.map((d) => h('span', { class: d.pays === d.points ? 'load' : 'load void' }, pip(d.pips), d.pays !== d.points && h('s', null, num(d.points)), h('b', null, num(d.pays)))),
         a.twins.count > 0 && h('span', { class: 'load wide' }, `${num(a.twins.count)} ${plural(a.twins.count, 'двойник', 'двойника', 'двойников')}`, h('b', null, num(a.twins.points))),
+        a.direct !== 0 && h('span', { class: 'load wide' }, 'без кубиков', h('b', null, num(a.direct))),
         a.lost.map((d) => h('span', { class: 'load lost' }, pip(d.pips), LOST[d.fate]))),
-      a.gifts.length > 0 && h('ul', null, a.gifts.map((g) => line(art(g), [`${did(g.name, 'добавил')} казне`], num(g.amount)))),
-      a.helpers.length > 0 && h('ul', { class: 'ledger-help' }, h('li', { class: 'cap' }, a.helpers.length > 1 ? 'Больше всех помогли' : 'Кубикам помогла постройка'),
-        a.helpers.map((x) => line(figure(x.def), [x.name, h('small', null, `${num(x.acts)} ${plural(x.acts, 'срабатывание', 'срабатывания', 'срабатываний')}`)], points(x.points))))),
+      h('ul', { class: 'ledger-help' }, h('li', { class: 'cap' }, 'Из чего они сложились'),
+        a.shares.map((x) => line(art(x), [x.name, x.acts > 0 && h('small', null, `${num(x.acts)} ${plural(x.acts, 'раз', 'раза', 'раз')}`)], num(x.amount))),
+        a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'здание', 'здания', 'зданий') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
     h('section', null,
       h('header', null, h('h3', null, 'Множитель'), h('b', { class: 'mult' }, times(a.mult))),
       h('ul', { class: 'ledger-mult' },

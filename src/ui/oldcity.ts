@@ -1,12 +1,12 @@
 import type { App } from '../app/contract.ts'
-import type { NodeDef, NodeId, ProfileState } from '../core/types.ts'
+import type { ComboId, NodeDef, NodeId, ProfileState } from '../core/types.ts'
 import { OLD_CITY } from '../content/index.ts'
 import { countTo } from './abacus.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
-import { amuletArt, crest, figure, house, icon, land, landCard, node, pip } from './look.ts'
+import { amulet, amuletArt, building, combo, crest, dieKind, figure, guild, house, icon, land, landCard, node, piece, pip } from './look.ts'
 import { closePop, popOwner, showPop } from './pop.ts'
-import { candlesFor } from './text.ts'
+import { candlesFor, describe } from './text.ts'
 import { tip } from './tip.ts'
 
 type State = 'lit' | 'open' | 'shut' | 'far'
@@ -39,6 +39,22 @@ function emblem(def: NodeDef): HTMLElement | null {
   if (o.rules?.hooks) return amuletArt('skeletonKey')
   if (o.rules?.shopAmulets) return amuletArt('purse')
   return null
+}
+
+/** Комбинации, для которых мало пяти кубиков: сколько их должно лежать в лотке. */
+const CROWD: Partial<Record<ComboId, string>> = { rainbow: 'шесть', stairs: 'шесть', seven: 'семь' }
+/** Что даст дом: каждая вещь с картинкой и своим описанием. Одни имена ничего не говорят тому, кто их ещё не видел. */
+function goods(def: NodeDef): HTMLElement | null {
+  const o = def.opens, row = (pic: Node, name: string, text: (Node | string)[]) => h('li', null, pic, h('span', null, h('b', null, name), h('span', null, text)))
+  const rows = [
+    ...(o.guild ? [row(crest(o.guild, 'fig'), guild(o.guild).name, [guild(o.guild).motto])] : []),
+    ...(o.buildings ?? []).map((id) => row(figure(id), building(id).name, describe(building(id)))),
+    ...(o.dice ?? []).map((id) => row(dieFigure(id), dieKind(id).name, describe(dieKind(id)))),
+    ...(o.amulets ?? []).map((id) => row(amuletArt(id, 'fig'), amulet(id).name, describe(amulet(id)))),
+    ...(o.pieces ?? []).map((id) => row(figure(id), piece(id).name, describe(piece(id)))),
+    ...(o.combos ?? []).map((id) => row(h('span', { class: 'fig emblem-pips' }, combo(id).sample.slice(0, 2).map((p) => pip(p))), combo(id).name, [`${combo(id).needs}. Множитель ${combo(id).mult}.${CROWD[id] ? ` Понадобятся ${CROWD[id]} кубиков в лотке.` : ''}`])),
+  ]
+  return rows.length ? h('ul', { class: 'opens' }, rows) : null
 }
 
 const W = 1000, H = 620
@@ -126,7 +142,7 @@ export class OldCity {
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
       h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
-    tip(el, () => (popOwner() === def.id ? null : { title: def.name, text: def.text, foot: this.why(def) }), 200)
+    tip(el, () => (popOwner() === def.id ? null : { title: def.name, ...(goods(def) ? { body: () => goods(def)! } : { text: def.text }), foot: this.why(def) }), 200)
     return el
   }
 
@@ -142,7 +158,7 @@ export class OldCity {
   private open(def: NodeDef, el: HTMLElement) {
     if (popOwner() === def.id) { closePop(); return }
     const state = this.state(def, this.app.profile), can = state === 'open' && def.cost <= this.app.profile.candles
-    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), h('p', null, def.text),
+    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), goods(def) ?? h('p', null, def.text),
       can ? h('button', { class: 'plate', type: 'button', onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }) } }, 'Зажечь', h('span', { class: 'cost' }, icon('candle'), String(def.cost))) : h('p', { class: 'kind' }, this.why(def)))
   }
 }

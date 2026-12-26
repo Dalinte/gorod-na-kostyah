@@ -1,7 +1,9 @@
 import { PIECES, TUTORIAL } from '../content/index.ts'
 import type { DeskItem, RunState, TutorialMoment, TutorialStep } from '../core/types.ts'
-import { cardsDone, mastersOf } from '../ui/desk.ts'
+import { cardsDone, mastersOf, onDesk } from '../ui/desk.ts'
 import { Guide } from '../ui/guide.ts'
+import { building } from '../ui/look.ts'
+import { bestMove, moveWords } from '../ui/order.ts'
 import type { App, Ui } from './contract.ts'
 import { onSettings, settings } from './settings.ts'
 
@@ -33,23 +35,34 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'runStart': return build && launches === 0
       case 'rolled': return tray && (!s.scripted || (launches === 0 && run.rerollsUsed === 0))
       case 'rerolled': return tray && run.rerollsUsed > 0
+      case 'orderPays': return tray && !!bestMove(app)
       case 'scored': return build && launches > 0
       case 'offered': return !!run.offers && (!s.scripted || cards === 0)
       case 'taken': return build && cards > 0
-      case 'takenAgain': return build && cards > 1
+      // Новая клетка улицы берёт булыжник: пока запас пуст, учить изгибу рано.
+      case 'takenAgain': return build && cards > 1 && run.stones > 0
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length
       case 'roadsShown': return run.phase === 'roads'
-      case 'hung': return run.amulets.length > 0
-      case 'trialShown': return run.trials.length > 0 && (build || tray)
+      // Порядок амулетов важен, когда их хотя бы два.
+      case 'hung': return run.amulets.length > 1
+      case 'trialShown': return onDesk(run).has('trial') && run.trials.length + run.nextTrials.length > 0 && (build || tray || run.phase === 'shop')
       case 'pieceTaken': return build && run.pieceBox.length > 0
       case 'signLaid': return build && run.board.pieces.some((p) => isSign(p.def) && !p.street)
       default: return lately.has(s.when) && build
     }
   }
+  /** Карта, о которой говорит шаг: сейчас она лежит среди предложенных. */
+  const card = (s: TutorialStep) => app.run?.offers?.find((o) => o.kind === 'building' && s.cards?.includes(o.def))
+  /** Слова шага: имя карты и самый выгодный перенос подставляются из забега. */
+  const words = (s: TutorialStep): string => {
+    const offer = card(s), move = s.when === 'orderPays' ? bestMove(app) : null, m = move && moveWords(app, move)
+    return s.text.replace('{карта}', offer?.kind === 'building' ? building(offer.def).name : '').replace('{кубик}', m?.die ?? '').replace('{место}', m?.place ?? '')
+  }
   const stands = (s: TutorialStep): boolean => {
     const run = app.run
     return !known(s.id) && s.run <= Math.min(3, app.profile.runs + 1) && (!s.scripted || !!run?.tutorial)
-      && (!s.has || !!run?.board.buildings.some((b) => b.def === s.has)) && (!s.master || (!!run && mastersOf(run, app.profile).fresh.includes(s.master)))
+      && (!s.has || !!run?.board.buildings.some((b) => b.def === s.has)) && (!s.master || (!!run && mastersOf(run, app.profile, settings.hints).fresh.includes(s.master)))
+      && (!s.cards || !!card(s))
       && holds(s, run)
   }
   /** Предмет такого шага приедет вместе с ним, поэтому ждать его на экране не надо: хватит свободного стола. */
@@ -63,23 +76,27 @@ export function mountTutorial(app: App, ui: Ui): void {
   const turn = () => {
     clearTimeout(timer)
     const now = guide.now && TUTORIAL.find((s) => s.id === guide.now!.id)
-    if (now && !known(now.id) && stands(now) && settings.hints) return
+    if (now && !known(now.id) && stands(now) && settings.hints) {
+      // Перебросил кубики, и лучший ход уже другой: подсказка говорит о новом.
+      if (words(now) !== guide.now!.text) { guide.show({ ...guide.now!, text: words(now) }); refresh() }
+      return
+    }
     if (now) {
       // Условие кончилось. Прочитанный шаг больше не нужен, непрочитанный вернётся в следующий раз.
-      if (settings.hints && guide.seenFor > READ) learn(now.id)
+      if (settings.hints && guide.seenFor > READ && !now.insists) learn(now.id)
       finish()
       return
     }
     if (!settings.hints) return
     const waiting = TUTORIAL.filter(stands), next = waiting.find(ready)
-    if (next) { guide.show({ id: next.id, text: next.text, at: () => (app.busy ? null : ui.place(next.at)), closes: next.until === 'closed' }); refresh() }
+    if (next) { guide.show({ id: next.id, text: words(next), at: () => (app.busy ? null : ui.place(next.at)), closes: next.until === 'closed' }); refresh() }
     // Место подсказки может освободиться без событий игры: закрылось меню, доехала анимация.
     else if (waiting.length) timer = window.setTimeout(turn, 300)
   }
 
   /** Игрок сделал то, о чём говорит шаг: он больше не нужен, даже если его не успели показать. */
   const did = (moment: TutorialMoment) => {
-    for (const s of TUTORIAL) if (s.until === moment && (stands(s) || moment === 'bent' || moment === 'nodeLit')) learn(s.id)
+    for (const s of TUTORIAL) if (s.until === moment && (stands(s) || moment === 'bent' || moment === 'ordered' || moment === 'nodeLit')) learn(s.id)
   }
 
   const refresh = ui.follow({
@@ -90,6 +107,7 @@ export function mountTutorial(app: App, ui: Ui): void {
     },
     nod() { if (guide.now?.closes) { learn(guide.now.id); finish() } },
     explained() { learn('why'); lately.delete('worked'); turn() },
+    about: () => guide.now?.id ?? null,
   })
 
   let worked = false

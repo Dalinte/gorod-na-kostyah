@@ -1,29 +1,40 @@
 import type { App, Hand } from '../app/contract.ts'
 import type { Offer, Rarity, RunState } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
+import { kinOf } from './account.ts'
 import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { RARITY, RARITY_HE, building, dieKind, figure, guild, hasFeature, icon, piece, stand } from './look.ts'
-import { coinsFor, describe, stonesFor } from './text.ts'
+import { RANKED, coinsFor, describe, stonesFor } from './text.ts'
 import { tip, type Tip } from './tip.ts'
 import type { Tray } from './tray.ts'
 
 interface Face { name: string; text: () => Node[]; about: string; rarity: Rarity; rank: string; figure: () => HTMLElement; tip?: string; note?: string; kind: string }
 
+const WHICH = { m: 'вторым', f: 'второй', n: 'вторым', pl: 'вторыми' } as const
+/** Выше третьего уровня не поднять: такая карта строит ещё одно здание. */
+function second(name: string, count: number): string {
+  const kin = kinOf(name), yours = { m: 'Твой', f: 'Твоя', n: 'Твоё', pl: 'Твои' }[kin], this_ = { m: 'этот', f: 'эта', n: 'это', pl: 'эти' }[kin]
+  return `${yours} ${name} уже третьего уровня, ${this_} станет ${count > 2 ? 'ещё одной постройкой' : WHICH[kin]}.`
+}
+
+/** Новый кубик станет ещё одним или займёт чужое место: игрок знает это до выбора. */
+export const placeOf = (run: RunState, trayMax: number) => run.dice.length < trayMax ? `Станет ${RANKED[run.dice.length + 1]} в лотке` : 'Займёт место одного из твоих'
+
 /** Как выглядит и что говорит карта предложения. */
-function offerFace(offer: Offer, run: RunState | null): Face {
+function offerFace(offer: Offer, run: RunState | null, trayMax: number): Face {
   switch (offer.kind) {
     case 'building': {
       const def = building(offer.def), same = run?.board.buildings.find((b) => b.def === offer.def)
       const raised = same ? Math.min(3, same.level + offer.level) as 1 | 2 | 3 : offer.level
       return {
         name: def.name, text: () => describe(def, raised, same && raised !== same.level ? same.level : undefined), about: typeof def.text === 'string' ? def.text : def.text[raised - 1]!, rarity: def.rarity, rank: RARITY[def.rarity],
-        figure: () => figure(def.id), tip: def.tip, kind: def.guild ? guild(def.guild).name : 'Общее здание',
-        note: same ? (raised === same.level ? 'Уже третьего уровня' : `Надстроит до ${raised}-го уровня`) : offer.level > 1 ? `${offer.level}-й уровень` : undefined,
+        figure: () => figure(def.id), tip: same && raised === same.level ? second(def.name, run!.board.buildings.filter((b) => b.def === offer.def).length + 1) : def.tip, kind: def.guild ? guild(def.guild).name : 'Общее здание',
+        note: same ? (raised === same.level ? `Встанет ${WHICH[kinOf(def.name)]}` : `Надстроит до ${raised}-го уровня`) : offer.level > 1 ? `${offer.level}-й уровень` : undefined,
       }
     }
-    case 'die': { const def = dieKind(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: RARITY_HE[def.rarity], figure: () => dieFigure(def.id), tip: def.tip, kind: 'Кубик в лоток' } }
+    case 'die': { const def = dieKind(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: RARITY_HE[def.rarity], figure: () => dieFigure(def.id), tip: def.tip, kind: 'Кубик в лоток', note: run ? placeOf(run, trayMax) : undefined } }
     case 'piece': { const def = piece(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: { common: 'Простая', uncommon: 'Знатная', rare: 'Легендарная' }[def.rarity], figure: () => figure(def.id), tip: def.tip, kind: 'Деталь улицы' } }
     case 'stones': return { name: 'Мешок булыжников', text: () => [document.createTextNode(`Добавляет в запас ${stonesFor(offer.amount)}. Улицу можно удлинить.`)], about: '', rarity: 'common', rank: 'Простой', figure: () => icon('stone', 'fig'), kind: 'Запас' }
   }
@@ -38,6 +49,8 @@ export class Offers {
   private readonly cards = h('div', { class: 'cards' })
   private readonly tools = h('div', { class: 'box-tools' })
   private readonly say = h('span', { class: 'box-left', role: 'status' })
+  /** Пока карта в руке, смотрят на город: надпись висит наверху и не закрывает нижний ряд клеток. */
+  readonly call = h('div', { class: 'aim-note', role: 'status' }, 'Выбери место в городе. Правая кнопка вернёт карту.')
   private shown: readonly Offer[] | null = null
   private town = ''
 
@@ -48,8 +61,8 @@ export class Offers {
     this.el = h('section', { class: 'box', 'aria-label': 'Предложение' }, h('div', { class: 'box-body' }), this.tools, this.cards)
   }
 
-  /** `held`: карты уже ждут, но коробка приедет позже, вместе со своей подсказкой. */
-  update(run: RunState, held = false) {
+  /** `held`: карты уже ждут, но коробка приедет позже. `refuse`: игрок уже знает, что такое монеты, и может взять их вместо карты. */
+  update(run: RunState, held: boolean, refuse: boolean) {
     const offers = held ? null : run.offers
     this.el.classList.toggle('in', !!offers)
     this.el.toggleAttribute('inert', !offers)
@@ -66,16 +79,17 @@ export class Offers {
     this.tools.replaceChildren(
       this.say,
       ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, `Сменить за ${coinsFor(change)}`)]),
-      // Единственную карту первого урока берут, от неё не отказываются.
-      offers.length > 1 && h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, `Отказаться и взять ${coinsFor(RUN.skipCoins)}`) || '')
+      // Единственную карту первого урока берут, от неё не отказываются. И пока монет на столе нет, их не предлагают.
+      offers.length > 1 && refuse && h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, `Отказаться и взять ${coinsFor(RUN.skipCoins)}`) || '')
     this.hand(this.app.hand)
   }
 
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
     const left = this.app.run?.picksLeft ?? 0, holding = hand.kind === 'offer'
-    this.say.textContent = holding ? 'Выбери место в городе. Правая кнопка вернёт карту' : left ? `Впереди ещё ${left} ${plural(left, 'предложение', 'предложения', 'предложений')}` : (this.app.run?.offers?.length ?? 0) > 1 ? 'Возьми одну карту' : 'Возьми карту'
-    this.say.classList.toggle('call', holding)
+    this.say.textContent = left ? `Впереди ещё ${left} ${plural(left, 'предложение', 'предложения', 'предложений')}` : (this.app.run?.offers?.length ?? 0) > 1 ? 'Возьми одну карту' : 'Возьми карту'
+    this.call.classList.toggle('on', holding)
+    this.tools.classList.toggle('away', holding)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))
   }
 
@@ -101,7 +115,7 @@ export class Offers {
   }
 
   private card(offer: Offer, i: number, run: RunState) {
-    const face = offerFace(offer, run)
+    const face = offerFace(offer, run, this.app.rules().trayMax)
     const el = h('button', { class: `card ${face.rarity}`, type: 'button', style: { '--i': i }, onclick: () => void this.pick(i) },
       h('span', { class: 'card-fig' }, stand(face.rarity), face.figure(), h('span', { class: 'rank' }, face.rank), face.note && h('span', { class: 'note' }, face.note)),
       h('span', { class: 'card-tag sheet' }, h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-text' }, face.text())), h('kbd', null, String(i + 1)))

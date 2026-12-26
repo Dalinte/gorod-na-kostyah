@@ -23,6 +23,7 @@ import { Ledger } from './ledger.ts'
 import { icon } from './look.ts'
 import { confirm, openPause, openSettings } from './menus.ts'
 import { Offers } from './offers.ts'
+import { bestMove } from './order.ts'
 import { OldCity } from './oldcity.ts'
 import { closePop, sayNo } from './pop.ts'
 import { PieceBox, Purse } from './purse.ts'
@@ -32,7 +33,7 @@ import { Screens } from './screens.ts'
 import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { candlesFor, setupTerms } from './text.ts'
-import { hideTip, tip, type Place } from './tip.ts'
+import { hideTip, hushTips, tip, type Place } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
@@ -75,8 +76,15 @@ export const mountUi: MountUi = (app, root, scene) => {
     put(purse.coins, 'coins', 'left', 'Ими платят в лавке'); put(purse.stones, 'stones', 'left', 'Из них сложена улица'); put(purse.range, 'range', 'left', 'Столько клеток проедет кубик')
     put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.pause, 'pace', 'right', 'Остановит кубики'); put(tools.board, 'board', 'right')
   }
+  /** Дань только что собрана: около секунды стол молчит, карты и подсказки ждут. Пробел обрывает миг. */
+  let feast = 0
+  const endFeast = () => { clearTimeout(feast); feast = 0; if (app.run) arrange(app.run) }
+  /** Забег кончился, но игрок ещё смотрит на казну и свиток. К итогам ведёт большая кнопка. */
+  let lingering = false
   /** Карты ждут за краем стола, пока игрок дочитывает подсказку: большая кнопка тогда закрывает её. */
-  const action = () => mainAction(app, scene, app.run?.offers && !here.has('offers') ? () => lesson?.nod() : null)
+  const action = () => feast ? { label: 'Дальше', run: endFeast }
+    : lingering ? { label: 'К итогам', run: () => { lingering = false; paint() }, glow: true }
+    : mainAction(app, scene, app.run?.offers && !here.has('offers') ? () => lesson?.nod() : null)
 
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
   const codex = () => openCodex(app, screens), options = () => openSettings(screens)
@@ -99,7 +107,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (away === 'title') return title.el
     if (away === 'setup') return setup.el
     if (away === 'city' || !run) return city.el
-    if (run.phase === 'won' || run.phase === 'lost') return end.el
+    if (run.phase === 'won' || run.phase === 'lost') return lingering ? null : end.el
     // Награда ждёт выбора раньше лавки: она уже лежит на столе, когда лавка открылась.
     if (run.rewards.length) return reward.el
     return run.phase === 'shop' ? shop.el : run.phase === 'roads' ? roads.el : null
@@ -126,7 +134,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
 
   const frozen = h('div', { class: 'frozen', role: 'status' }, h('b', null, 'Пауза'), 'Нажми P, и кубики поедут дальше.')
-  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el, ledger.el, frozen)
+  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el, ledger.el, offers.call, frozen)
   root.append(desk)
 
   function act() {
@@ -183,7 +191,8 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** То, что зависит от нынешней подсказки: какие предметы уже приехали. */
   function arrange(run: RunState) {
     lay(run)
-    rounds.update(run, here.has('trial')); offers.update(run, !here.has('offers'))
+    rounds.update(run, here.has('trial')); offers.update(run, !here.has('offers') || !!feast, here.has('coins'))
+    tray.lead(lesson?.about() === 'order' ? bestMove(app) : null)
     dock.update(run.unlocked, run.comboLevels, run.usedCombos, app.rules().comboOnce > 0, run.tutorial)
     dock.el.classList.toggle('in', here.has('board') && !run.offers && (run.phase === 'tray' || app.busy))
     dock.follow(app)
@@ -192,10 +201,10 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Забег, каким он был до последней перемены: с ним сверяется разбор запуска. */
   let past: RunState | null = null
   /** Последний разбор лежит рядом с забегом: перезагрузка его не теряет. */
-  const kept = slot<{ seed: string; launches: number; account: Account }>('ledger', 1)
+  const kept = slot<{ seed: string; launches: number; account: Account }>('ledger', 2)
   // Разбор живёт до следующего броска. В обучении свиток появляется, когда уже есть что разбирать: сработало здание.
   function explain(run: RunState | null, events: readonly GameEvent[]) {
-    const show = (account: Account | null) => ledger.show(account, !!run?.tutorial && !account?.helpers.length)
+    const show = (account: Account | null) => ledger.show(account, !!run?.tutorial && !account?.helped)
     const fresh = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
     if (run && fresh) { kept.save({ seed: run.seed, launches: run.stats.launches, account: fresh }); show(fresh) }
     else if (!run || run.phase === 'tray') show(null)
@@ -204,8 +213,12 @@ export const mountUi: MountUi = (app, root, scene) => {
     past = run
   }
   app.on('state', ({ run, events }) => {
-    closePop()
+    closePop(); hushTips()
+    const launched = events.some((e) => e.e === 'total'), won = launched && !!run && run.gathered >= run.tribute
     explain(run, events)
+    clearTimeout(feast); feast = 0
+    lingering = launched && (run?.phase === 'won' || run?.phase === 'lost')
+    if (won) { feast = window.setTimeout(endFeast, 1150); abacus.feast() }
     // Новый забег начался или старый закончился: уходим с заставки и сборов, после конца идём в старый город.
     if (run && events.length) away = null
     else if (!run && away === null) away = 'city'
@@ -213,8 +226,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     tray.update(run, events)
     paint()
   })
-  app.on('profile', () => { if (away === 'setup') setup.update() })
-  app.on('busy', (on) => { tray.busy(on); paint() })
+  app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })
+  app.on('busy', (on) => { hushTips(); tray.busy(on); paint() })
   app.on('hand', (hand) => { offers.hand(hand); ledger.aside(hand.kind !== 'empty'); if (app.run) pieces.update(app.run, hand) })
   app.on('beat', ({ event, skipped }) => {
     abacus.beat(event); hooks.beat(event, skipped); purse.beat(event)
@@ -261,7 +274,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     const run = keys[e.code]
     if (!run || (e.shiftKey && e.code.startsWith('Arrow'))) return
     e.preventDefault()
-    if (!e.repeat) run()
+    if (e.repeat) return
+    hushTips()
+    run()
   })
 
   warmUp()
@@ -283,17 +298,17 @@ export const mountUi: MountUi = (app, root, scene) => {
     const cells = run.board.streets[0]!.cells, [x, y] = cells[Math.floor(cells.length / 2)]!
     return run.board.buildings.some((b) => b.cell[0] === x && b.cell[1] === y + 1) ? p : { ...p, side: 'bottom' }
   }
-  // Справа от крайнего мастера свободно, а над ним стоят товары.
-  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`); return el && (el.nextElementSibling ? rect(el) : beside(el)) }
+  // Подсказка о мастере встаёт справа от него, а если там товары и соседи, ложится на его же карточку.
+  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), on = rect(el?.querySelector('.smith-tag')); return r && { ...r, side: 'right', ...(on && { on }) } }
   const places: Record<TutorialAnchor, () => Place | null> = {
-    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
+    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),
-    hooks: () => rect(hooks.el), trial: () => { const r = rect(seal.el); return r && { ...r, side: 'left' } }, roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
+    hooks: () => rect(hooks.el), trial: () => { const r = rect(seal.el); return r && { ...r, side: 'left' } }, roads: () => around(...document.querySelectorAll('.sign')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }
   // Пока открыта доска поверх стола или развёрнут свиток, подсказки обучения ждут.
   return {
-    place: (anchor) => (screens.open || ledger.unrolled ? null : places[anchor]()),
+    place: (anchor) => (screens.open || ledger.unrolled || feast ? null : places[anchor]()),
     follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },
   }
 }

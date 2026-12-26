@@ -1,4 +1,5 @@
 import { h } from './dom.ts'
+import { boxAt, boxesOf, costOf, findSpot, type Box, type Side, type Spot } from './room.ts'
 import { rich, type Place } from './tip.ts'
 
 // Подсказка обучения стоит рядом с предметом, о котором говорит. Что и когда сказать, решает src/app/tutorial.ts.
@@ -33,6 +34,9 @@ export class Guide {
   show(hint: Hint) {
     this.hide()
     this.now = hint
+    this.spot = null
+    this.over = false
+    this.bubble.style.width = this.bubble.style.minHeight = ''
     this.seenFor = 0
     this.last = performance.now()
     this.bubble.replaceChildren(h('p', null, rich(hint.text)), ...(hint.closes ? [h('button', { class: 'hint-ok', onclick: () => this.closed() }, 'Понятно')] : []))
@@ -63,21 +67,43 @@ export class Guide {
     this.stand(p)
   }
 
+  private spot: Spot | null = null
+  /** Рядом с предметом места нет: подсказка лежит на нём самом. */
+  private over = false
+  private judged = 0
   private stand(p: Place) {
-    const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, gap = 26
+    const w = p.w ?? 0, hgt = p.h ?? 0, at = { x: p.x, y: p.y, w, h: hgt }
     Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
-    const beside = p.side === 'right' ? p.x + w + gap : p.side === 'left' ? p.x - gap - bw : -1
-    if (beside > 8 && beside + bw < innerWidth - 8) {
-      const y = Math.max(12, Math.min(innerHeight - bh - 12, p.y + hgt / 2 - bh / 2))
-      this.bubble.dataset.side = p.side!
-      this.bubble.style.setProperty('--tail', `${Math.max(20, Math.min(bh - 20, p.y + hgt / 2 - y))}px`)
-      this.bubble.style.transform = `translate(${Math.round(beside)}px, ${Math.round(y)}px)`
+    let bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight
+    // Место выбираем несколько раз в секунду и без нужды не меняем: прыгающую подсказку не прочесть.
+    const now = performance.now()
+    if (!this.over && (!this.spot || now - this.judged > 300 || !boxAt(this.spot, bw, bh, at, GAP))) {
+      this.judged = now
+      const sides: Side[] = [...new Set<Side>([p.side ?? 'top', 'top', 'bottom', 'right', 'left'])], blocks = blocksOf(at), best = findSpot(bw, bh, at, GAP, sides, blocks)
+      if (!this.spot || costOf(this.spot, bw, bh, at, GAP, sides, blocks) > best.cost + 3) this.spot = best.spot
+      this.over = !!p.on && best.cost > 3
+    }
+    if (this.over && p.on) {
+      this.bubble.dataset.side = 'on'
+      this.bubble.style.width = `${p.on.w}px`
+      bh = this.bubble.offsetHeight
+      this.bubble.style.transform = `translate(${Math.round(p.on.x)}px, ${Math.round(p.on.y + p.on.h - Math.max(bh, p.on.h))}px)`
+      this.bubble.style.minHeight = `${p.on.h}px`
       return
     }
-    const fits = p.y + hgt + gap + bh < innerHeight - 12, above = !(p.side === 'bottom' && fits) && p.y - bh - gap > 8
-    const x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
-    this.bubble.dataset.side = above ? 'top' : 'bottom'
-    this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
-    this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
+    const { side } = this.spot!, box = boxAt(this.spot!, bw, bh, at, GAP) ?? { x: 12, y: 12 }
+    this.bubble.dataset.side = side
+    this.bubble.style.setProperty('--tail', side === 'left' || side === 'right' ? `${Math.max(20, Math.min(bh - 20, p.y + hgt / 2 - box.y))}px` : `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - box.x))}px`)
+    this.bubble.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`
   }
+}
+
+const GAP = 26
+/** Чего подсказка не закрывает: сначала то, из чего выбирают, потом остальные вещи стола. */
+const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .seat, .tray-combo.on, .dock.in, .scales:not([data-mode=off]) .scales-board, .ledger-place.on .tally:not(.under), .shop-side>*, .tips.on .tip'
+const THINGS = '.tray, .abacus, .rounds, .res:not(.gone), .knob:not(.gone), .hooks:not(.gone), .box.in, .piecebox:not(.empty)'
+function blocksOf(at: Box): { box: Box; weight: number }[] {
+  // Сам предмет подсказки считается отдельно, поэтому вещи внутри него пропускаем.
+  const inside = (b: Box) => b.x >= at.x - 2 && b.y >= at.y - 2 && b.x + b.w <= at.x + at.w + 2 && b.y + b.h <= at.y + at.h + 2
+  return [...boxesOf(CHOICES).map((box) => ({ box, weight: 3 })), ...boxesOf(THINGS).map((box) => ({ box, weight: 0.6 }))].filter((x) => !inside(x.box))
 }

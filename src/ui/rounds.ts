@@ -1,6 +1,6 @@
 import type { App } from '../app/contract.ts'
 import type { RunState } from '../core/types.ts'
-import { h, plural } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { icon, land, prop, seal, trial } from './look.ts'
 import { tip } from './tip.ts'
 
@@ -32,16 +32,25 @@ export class Rounds {
     const next = Math.ceil(run.round / 3) * 3
     this.path.replaceChildren(...Array.from({ length: all }, (_, i) => {
       const n = i + 1, state = n < run.round ? 'done' : n === run.round ? 'now' : 'later'
-      if (n % 3 || !trials) return h('i', { class: `peg ${state}` }, prop(n < run.round ? 'bead' : 'darkBead'))
+      if (n % 3 || !trials) { const el = h('i', { class: `peg ${state}` }, prop(n < run.round ? 'bead' : 'darkBead')); tip(el, () => ({ title: `Раунд ${n}`, text: this.tribute(n) })); return el }
       const known = n === run.round ? run.trials[0] : n === next ? run.nextTrials[0] : undefined
       const el = h('i', { class: `peg trial-peg ${state}` }, known ? seal(known) : prop('scroll'))
-      tip(el, () => (known ? { title: trial(known).name, text: trial(known).text, foot: n === run.round ? 'Действует сейчас' : `Ждёт в ${n}-м раунде` } : { title: 'Испытание', text: state === 'done' ? 'Это испытание пройдено.' : 'Каждый третий раунд приносит особое правило. Печать откроется за два раунда.' }))
+      tip(el, () => (known ? { title: trial(known).name, text: `${trial(known).text}\n${this.tribute(n)}`, foot: n === run.round ? 'Действует сейчас' : `Ждёт в ${n}-м раунде` } : { title: 'Испытание', text: state === 'done' ? 'Это испытание пройдено.' : `Каждый третий раунд приносит особое правило. Печать откроется за два раунда.\n${this.tribute(n)}` }))
       return el
     }))
   }
+
+  /** Какая дань у раунда: игрок заранее видит, к чему готовить город. */
+  private tribute(n: number): string {
+    const run = this.app.run!
+    if (n < run.round) return 'Дань этого раунда собрана.'
+    if (n === run.round) return `Дань этого раунда ${num(run.tribute)}.`
+    // Перед испытанием развилки нет: такая дань уже известна точно.
+    return `Дань будет ${num(this.app.tribute(n))}.${n % 3 && !run.tutorial ? ' Дорога может её изменить.' : ''}`
+  }
 }
 
-/** Печать испытания на краю стола: её видно за два раунда, а в самом раунде рядом висит правило. */
+/** Печать испытания на краю стола. Правило видно сразу, за два раунда: к нему готовят город и покупки. */
 export class TrialSeal {
   readonly el = h('section', { class: 'trial', 'aria-label': 'Испытание' })
   private key = ''
@@ -55,9 +64,7 @@ export class TrialSeal {
     this.el.classList.toggle('now', now)
     this.el.replaceChildren(...list.map((id) => {
       const def = trial(id)
-      const card = h('div', { class: 'trial-card', tabindex: '0' }, seal(id), h('div', { class: 'sheet trial-note' }, h('h3', null, def.name), h('p', null, now ? def.text : `Ждёт в ${at}-м раунде`)))
-      tip(card, () => (now ? null : { title: def.name, text: def.text, foot: `Начнётся в ${at}-м раунде` }))
-      return card
+      return h('div', { class: 'trial-card' }, seal(id), h('div', { class: 'sheet trial-note' }, h('h3', null, def.name), h('p', null, def.text), !now && h('small', null, `Ждёт в ${at}-м раунде`)))
     }))
   }
 }

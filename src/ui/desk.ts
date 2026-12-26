@@ -40,10 +40,13 @@ const VISITS: readonly (readonly ServiceId[])[] = [['architect'], ['mason', 'eng
 /** Столько лавок в обучающем забеге: после третьего раунда сразу победа. */
 const LESSONS = 2
 
-/** Кто стоит за прилавком и кто из них пришёл впервые. С третьего забега и без обучения все на месте. */
-export function mastersOf(run: RunState, profile: ProfileState): { here: readonly ServiceId[]; fresh: readonly ServiceId[] } {
+/**
+ * Кто стоит за прилавком и кто из них сейчас рассказывает о себе. Новички выходят по одному: следующий ждёт за дверью,
+ * пока игрок не дочитает про прошлого. С третьего забега, без обучения и без подсказок (`talk`) все на месте сразу.
+ */
+export function mastersOf(run: RunState, profile: ProfileState, talk = true): { here: readonly ServiceId[]; fresh: readonly ServiceId[] } {
   const before = run.tutorial ? 0 : profile.tutorial === 'done' && profile.runs === 1 ? LESSONS : null
   if (before === null) return { here: COUNTER, fresh: [] }
-  const visit = before + run.round, come = VISITS.slice(0, visit).flat()
-  return { here: COUNTER.filter((id) => come.includes(id)), fresh: VISITS[visit - 1] ?? [] }
+  const come = VISITS.slice(0, before + run.round).flat(), silent = talk ? come.filter((id) => !profile.hints.includes(id)) : [], waiting = silent.slice(1)
+  return { here: COUNTER.filter((id) => come.includes(id) && !waiting.includes(id)), fresh: silent.slice(0, 1) }
 }

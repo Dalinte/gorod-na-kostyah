@@ -2,7 +2,12 @@
 //   npm run shot -- --steps tools/steps/ui-check.ts --wait 0
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
-import { accountOf } from '../../src/ui/account.ts'
+import { core } from '../../src/core/index.ts'
+import { accountOf, type Account } from '../../src/ui/account.ts'
+import { anyRun } from '../../tests/play.ts'
+
+/** Сумма строк свитка вместе с остатком. */
+const rowsOf = (a: Account) => a.shares.reduce((n, x) => n + x.amount, 0) + (a.rest?.amount ?? 0)
 
 export default async (first: Page) => {
   const base = new URL(first.url()).origin, bad: string[] = []
@@ -69,8 +74,8 @@ export default async (first: Page) => {
     await p.keyboard.press('KeyZ'); await p.waitForTimeout(200); check('Z возвращает амулет', (await run<number>(p, 'r.amulets.length')) === charms.length)
     await p.keyboard.press('Space'); await p.waitForTimeout(120); check('бросок ждёт карту', (await run(p, 'r.phase')) === 'build' && (await p.locator('.oops.on').isVisible()))
     await p.keyboard.press('Digit1'); await p.waitForTimeout(120); check('1 берёт здание в руку', (await run(p, 'g.hand.kind')) === 'offer')
-    const over = await p.evaluate(() => { const tools = document.querySelector('.box-tools')!.getBoundingClientRect(), box = document.querySelector('.box')!.getBoundingClientRect(); return tools.top < box.top })
-    check('плашка о месте в городе стоит над коробкой', over && (await p.locator('.box-left.call').isVisible()))
+    const over = await p.evaluate(() => document.querySelector('.aim-note')!.getBoundingClientRect().bottom < innerHeight * 0.2)
+    check('надпись о месте висит наверху и не закрывает нижний ряд клеток', over && (await p.locator('.aim-note.on').isVisible()) && !(await p.locator('.box-tools.away').evaluate((e) => Number(getComputedStyle(e).opacity) > 0.1)))
     await p.keyboard.press('Escape'); await p.waitForTimeout(120); check('Esc возвращает карту', (await run(p, 'g.hand.kind')) === 'empty' && (await p.locator('.menu').count()) === 0)
     const house = await run<{ id: number; x: number; y: number }>(p, '(() => { const b = r.board.buildings[0], q = window.scene.place({ building: b.id }); return { id: b.id, x: q.x + (q.w ?? 0) / 2, y: q.y + (q.h ?? 0) * 0.6 } })()')
     await p.mouse.move(house.x - 6, house.y); await p.mouse.move(house.x, house.y, { steps: 3 }); await p.waitForTimeout(350); check('наведение на здание показывает подсказку', await p.locator('.tips.on').isVisible())
@@ -91,14 +96,23 @@ export default async (first: Page) => {
     await p.keyboard.press('Space'); await p.waitForTimeout(500); check('пробел уводит из лавки', (await run(p, 'r.phase')) !== 'shop')
     // Второй забег: мастера приходят по одному, с третьего все на месте. Профиль и номер раунда подменяем.
     const counter = async (runs: number, round: number) => {
-      await p.evaluate(([n, r]) => { const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: n }); g.run = { ...g.run, round: r }; g.emit('state', { run: g.run, events: [{ e: 'shopOpened' }] }) }, [runs, round])
+      await p.evaluate(([n, r]) => { const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: n, hints: ['architect', 'mason', 'engraver', ...['wax', 'joiner', 'buyer'].slice(0, (r as number) - 1)] }); g.run = { ...g.run, round: r }; g.emit('state', { run: g.run, events: [{ e: 'shopOpened' }] }) }, [runs, round])
       return p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id + (e.classList.contains('comes') ? '+' : '')).join())
     }
     await open(p, 'shop')
     for (const [runs, round, who] of [[1, 1, 'architect,engraver,mason,wax+'], [1, 2, 'architect,engraver,mason,wax,joiner+'], [1, 3, 'architect,engraver,mason,wax,joiner,buyer+'], [1, 4, 'architect,engraver,mason,wax,joiner,buyer'], [2, 1, 'architect,engraver,mason,wax,joiner,buyer']] as const) { const now = await counter(runs, round); check(`забег ${runs + 1}, лавка ${round}: ${who}`, now === who, now) }
     await open(p, 'reward'); await p.keyboard.press('Space'); await p.waitForTimeout(200); check('пробел не уводит мимо награды', (await run<number>(p, 'r.rewards.length')) === 1 && (await p.locator('.reward.on').isVisible())); await p.locator('.gift').first().click(); await p.waitForTimeout(400); check('награда взята, открылась лавка', (await run<number>(p, 'r.rewards.length')) === 0 && (await p.locator('.shop.on').isVisible()))
-    await open(p, 'roads'); await p.keyboard.press('Digit2'); await p.waitForTimeout(400); check('2 выбирает дорогу', (await run(p, 'r.phase')) === 'build' && (await run(p, 'r.road')) !== null)
+    await open(p, 'roads'); check('вывески называют саму дань', await p.evaluate(() => { const g = (window as unknown as { game: { run: { round: number; roads: string[] }; tribute(n: number, r: string): number } }).game; return [...document.querySelectorAll('.sign-tribute b')].map((e) => Number(e.textContent!.replace(/\D/g, ''))).join() === g.run.roads.map((r) => g.tribute(g.run.round + 1, r)).join() }))
+    await p.keyboard.press('Digit2'); await p.waitForTimeout(400); check('2 выбирает дорогу', (await run(p, 'r.phase')) === 'build' && (await run(p, 'r.road')) !== null)
+    // Последний запуск проигран: итоги ждут большой кнопки, а на счётах видно, сколько не хватило.
+    await open(p, 'tray'); await p.evaluate(() => { const g = (window as unknown as { game: { run: object; emit(e: string, v: unknown): void; send(c: object): void } }).game; g.run = { ...g.run, launchesLeft: 1, tribute: 9_999_999 }; g.emit('state', { run: g.run, events: [] }); g.send({ type: 'launch' }) }); await p.waitForTimeout(500); await p.keyboard.press('Space'); await free(p); await p.waitForTimeout(500)
+    check('после проигранного запуска итоги ждут', (await run(p, 'r.phase')) === 'lost' && !(await p.locator('.end.on').count()) && (await p.locator('.go').textContent())!.startsWith('К итогам')); check('на счётах видно, сколько не хватило', /^Не хватило \d/.test((await p.locator('.abacus-stamp.on').textContent()) ?? '')); await p.screenshot({ path: '.shots/ui-lost-last.png' })
+    await p.keyboard.press('Space'); await p.waitForTimeout(500); check('кнопка «К итогам» открывает их', await p.locator('.end.on').isVisible())
     await open(p, 'lost'); check('итог назван', (await p.locator('.end h1').textContent()) === 'Дань не собрана'); await p.getByRole('button', { name: 'В старый город' }).click(); await p.waitForTimeout(600); check('после итога открыт старый город', await p.locator('.oldcity.on').isVisible())
+    await p.goto(`${base}/?fixture=launch-rich`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await p.waitForTimeout(700)
+    const turned = p.locator('.tag.turned').first(); check('на бирке видно, какой грань была и какой станет', (await turned.locator('.pip').count()) === 2)
+    const spot = (await turned.boundingBox())!; await p.mouse.move(spot.x + 4, spot.y + 4); await p.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2, { steps: 3 }); await p.waitForTimeout(500); check('наведение называет, кто её перерисует', /перерису(ет|ют) .+ в .+/.test((await p.locator('.tips.on').textContent().catch(() => '')) ?? '')); await p.screenshot({ path: '.shots/ui-turned.png' })
+    await p.keyboard.press('KeyR'); await p.waitForTimeout(250); check('пояснение уходит, когда игрок что-то сделал', !(await p.locator('.tips.on').count()))
     const can = await p.locator('.home.open:not(.poor)').count(); check('свечей хватает хотя бы на один дом', can > 0)
     if (can) { const lit = await run<number>(p, 'g.profile.lit.length'); await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(700); await p.screenshot({ path: '.shots/ui-lighting.png' }); check('дом зажжён', (await run<number>(p, 'g.profile.lit.length')) === lit + 1) }
     await p.getByRole('button', { name: 'Собраться в забег' }).click(); await p.waitForTimeout(400); check('сборы открыты', await p.locator('.setup.on').isVisible())
@@ -122,15 +136,22 @@ export default async (first: Page) => {
     // Рассказы без действия закрываем по одному, пока очередь не дойдёт до карт.
     for (let i = 0; i < 8 && !(await p.locator('.hint.on', { hasText: 'Возьми Кузницу' }).count()); i++) { const ok = p.locator('.hint.on .hint-ok'); if (await ok.count()) await ok.click(); await p.waitForTimeout(600) }
     await hint('Возьми Кузницу'); check('подсказка о картах не закрывает плашку', await apart('.hint', '.box-tools')); await p.screenshot({ path: '.shots/ui-lesson-offers.png' })
-    await p.keyboard.press('Digit1'); await p.waitForTimeout(350); check('и с картой в руке не закрывает', (await apart('.hint', '.box-tools')) && (await p.locator('.box-left.call').isVisible())); await p.screenshot({ path: '.shots/ui-lesson-hand.png' })
+    await p.keyboard.press('Digit1'); await p.waitForTimeout(350); check('и с картой в руке не закрывает', (await apart('.hint', '.aim-note')) && (await p.locator('.aim-note.on').isVisible())); await p.screenshot({ path: '.shots/ui-lesson-hand.png' })
   }
   // Разбор запуска складывается ровно в те числа, которые посчитала казна. Браузер для этого не нужен.
   for (const name of ['simple', 'rich', 'crowd', 'rare', 'wave2']) {
     const tape = JSON.parse(readFileSync(`tests/fixtures/launch-${name}.json`, 'utf8')), a = accountOf(tape.before, tape.events, tape.after)
-    const sum = a ? a.loads.reduce((n, d) => n + d.points, 0) + a.twins.points + a.gifts.reduce((n, g) => n + g.amount, 0) : 0
+    const sum = a ? rowsOf(a) : 0, dice = a ? a.loads.reduce((n, d) => n + d.pays, 0) + a.twins.points + a.direct : 0
     const mult = a ? a.steps.reduce((m, s) => (s.how === 'mul' ? Math.floor(m * s.amount) : m + s.amount), a.combo.mult) : 0
-    check(`разбор ${name}: очки и множитель сходятся с казной`, a && sum === a.sum && Math.abs(mult - a.mult) < 0.02, a && [sum, a.sum, mult, a.mult])
+    check(`разбор ${name}: очки и множитель сходятся с казной`, a && sum === a.sum && dice === a.sum && Math.abs(mult - a.mult) < 0.02, a && [sum, dice, a.sum, mult, a.mult])
   }
+  // То же на случайных забегах: строки свитка складываются ровно в сумму казны, что бы ни случилось по дороге.
+  let launches = 0, wrong = 0
+  for (let i = 0; i < 120; i++) anyRun(`свиток-${i}`, (before, command) => {
+    const done = command.type === 'launch' ? core.apply(before, command) : null, a = done?.ok ? accountOf(before, done.events, done.state) : null
+    if (a) { launches++; if (rowsOf(a) !== a.sum) wrong++ }
+  }, i % 2 ? 6 : 0)
+  check(`свиток сходится в случайных забегах, запусков ${launches}`, launches > 300 && !wrong, wrong)
   // Две вкладки разом: больше сцен на одной видеокарте только мешают друг другу.
   const second = await first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })
   second.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); second.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) })

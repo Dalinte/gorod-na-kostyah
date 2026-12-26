@@ -119,6 +119,8 @@ export interface Lesson {
   nod(): void
   /** Игрок развернул свиток с разбором запуска. */
   explained(): void
+  /** Какая подсказка сейчас на экране. */
+  about(): string | null
 }
 
 /** Интерфейс: `src/ui/index.ts` отдаёт `mountUi: MountUi`. */

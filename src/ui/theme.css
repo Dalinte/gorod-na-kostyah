@@ -59,6 +59,7 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 .hint.on{pointer-events:none}.hint-ok{pointer-events:auto}.hint.on.ghost{opacity:.14}
 .hint::after{background:#e9d3a4;box-shadow:.1rem .1rem 0 .04rem #c9a24b}.hint[data-side=bottom]::after{box-shadow:-.1rem -.1rem 0 .04rem #c9a24b}
 .hint[data-side=right]::after{left:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0;box-shadow:-.1rem .1rem 0 .04rem #c9a24b}
+.hint[data-side=on]{max-width:none;padding:.8rem .9rem;display:grid;align-content:space-between;justify-items:center;text-align:center}.hint[data-side=on]::after{left:50%;top:-.5rem;box-shadow:-.1rem -.1rem 0 .04rem #c9a24b}
 .hint[data-side=left]::after{left:auto;right:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0;box-shadow:.1rem -.1rem 0 .04rem #c9a24b}
 .hint-ok{font:800 max(15px,1.2rem)/1 "Alegreya",serif;padding:.5rem 1rem;background:#c9a24b;color:var(--ink);box-shadow:0 .15rem 0 #7c5a1e}.hint-ok:hover{background:#dcb75c}
 
@@ -72,3 +73,8 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 /* Меньше движения: анимации сразу стоят в конце, бесконечные не мигают */
 .calm *,.calm *::before,.calm *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important;animation-delay:0s!important}}
+
+/* Что даст дом старого города: вещь, имя и что она делает */
+.opens{margin:.2rem 0 0;padding:0;list-style:none;display:grid;gap:.55rem;text-align:left}.opens li{display:grid;grid-template-columns:3.4rem 1fr;gap:.8rem;align-items:center}.opens li>.fig{width:3.4rem;height:3.4rem;object-fit:contain}.opens li>.sp{width:3.4rem}
+.opens li>span:last-child{display:grid;line-height:1.18}.opens .emblem-pips{display:flex;gap:.1rem;align-items:center;justify-content:center}.opens .emblem-pips .pip{width:1.5rem;height:1.5rem}
+.combo-dice.kinds{display:inline-flex}.combo-dice.kinds .fig{width:1.75em;height:1.75em;margin:0 -.1em}.tip .combo-dice{display:flex;gap:.2rem;margin:.15rem 0 .35rem;font-size:1.25em}

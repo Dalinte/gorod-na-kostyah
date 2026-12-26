@@ -1,4 +1,5 @@
 import type { App, Hand } from '../app/contract.ts'
+import { graphOf } from '../core/board.ts'
 import type { CityEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { countTo } from './abacus.ts'
 import { h, plural } from './dom.ts'
@@ -15,6 +16,8 @@ export class Purse {
   readonly coins: HTMLElement
   private readonly app: App
   private readonly notes = h('div', { class: 'gains', role: 'status' })
+  /** Длина улицы в ходах: игрок сравнивает её с запасом хода и не считает клетки пальцем. */
+  private readonly way = h('small', { class: 'way' })
   private readonly rows: Record<'coins' | 'stones' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
 
   constructor(app: App) {
@@ -27,10 +30,11 @@ export class Purse {
     this.rows = {
       coins: row('coin', 'Монеты', 'За них торгует лавка. Монеты приносят пройденные раунды, неистраченные запуски и отказ от карт.'),
       stones: row('stone', 'Булыжники', 'Каждая клетка улицы держится на одном. Сними клетку, и булыжник вернётся в запас.'),
-      range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Если хода не хватит, он застрянет и не принесёт очков.'),
+      range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Ниже написано, сколько ходов займёт улица от ворот до казны. Если хода не хватит, кубик застрянет и не принесёт очков.'),
       graves: row('grave', 'Могилы', plain(TERMS.find((t) => t.id === 'grave')?.text ?? '')),
     }
     this.range = this.rows.range.row
+    this.range.querySelector('div')!.append(this.way)
     this.stones = this.rows.stones.row
     this.coins = this.rows.coins.row
     this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.rows.graves.row, this.notes)
@@ -41,6 +45,10 @@ export class Purse {
     this.set('coins', run.coins, plural(run.coins, 'монета', 'монеты', 'монет'))
     this.set('stones', run.stones, plural(run.stones, 'булыжник', 'булыжника', 'булыжников'))
     this.set('range', range, plural(range, 'ход', 'хода', 'ходов'))
+    // Сколько ходов съест дорога от ворот до казны: горка стоит два, спуск ничего, ухаб дороже. Из двух ворот берём дальние.
+    const graph = graphOf(run.land, run.board), way = 1 + Math.max(0, ...graph.gates.map((g) => graph.dist[g]!))
+    this.way.textContent = Number.isFinite(way) ? `улица ${way}` : ''
+    this.way.classList.toggle('long', way > range)
     // Могилы видны, когда от них есть толк: играют могильщики или первый кубик уже погиб.
     const graves = run.graves ?? 0
     this.rows.graves.row.classList.toggle('hide', !graves && !run.guilds.includes('grave'))

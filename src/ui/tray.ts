@@ -7,9 +7,12 @@ import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
 import { h, num, plural } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
+import { kinOf } from './account.ts'
 import { PAINTS, combo, dieKind, icon, paintDot, pip } from './look.ts'
+import type { OrderMove } from './order.ts'
 import { hideTip, tip } from './tip.ts'
-import { FACES, describe } from './text.ts'
+import { FACES, FACES_WHOM, describe } from './text.ts'
+import { makerOf } from './who.ts'
 
 /** Кубик в лотке: трёхмерный предмет и кнопка над ним. Кнопка ловит мышь и клавиатуру, предмет рисует холст. */
 interface Seat {
@@ -73,6 +76,11 @@ export class Tray {
   private readonly canvas = h('canvas', { class: 'tray-dice', 'aria-hidden': 'true' })
   private readonly row = h('div', { class: 'seats' })
   private readonly sign = h('div', { class: 'tray-combo', role: 'status' })
+  /** Золотая скоба под левым местом: этот кубик выедет первым. */
+  private readonly first = h('div', { class: 'tray-first', 'aria-hidden': 'true' }, 'первый')
+  /** Куда нести кубик, о котором говорит подсказка. */
+  private readonly goalMark = h('div', { class: 'tray-goal', 'aria-hidden': 'true' })
+  private leading: OrderMove | null = null
   private readonly seats = new Map<number, Seat>()
   private order: number[] = []
   private hovered: number | null = null
@@ -87,6 +95,7 @@ export class Tray {
     this.app = app
     this.el = h('section', { class: 'tray', 'aria-label': 'Лоток с кубиками' },
       h('div', { class: 'tray-body' }), h('div', { class: 'tray-gate' }, icon('gate')), this.canvas, this.row, this.sign, this.bar)
+    this.row.append(this.first, this.goalMark)
     tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик выедет из ворот первым. Перетащи кубики, чтобы поменять порядок.' }))
     this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305' }))
@@ -153,6 +162,16 @@ export class Tray {
     return true
   }
 
+  /** Показать перенос: кубик и место, куда его нести, светятся. null: показывать нечего. */
+  lead(move: OrderMove | null) {
+    if (move?.die === this.leading?.die && move?.to === this.leading?.to) return
+    this.leading = move
+    for (const [id, seat] of this.seats) seat.el.classList.toggle('lead', move?.die === id)
+    this.placeButtons()
+  }
+  /** Место кубика в лотке: рядом с ним встаёт подсказка о переносе. */
+  seat(die: number): HTMLElement | null { return this.seats.get(die)?.el ?? null }
+
   /** Стрелки водят фокус по кубикам, Enter выбирает, Shift со стрелкой двигает кубик в очереди. */
   focusBy(step: number) {
     const now = this.order.findIndex((id) => this.seats.get(id)?.el === document.activeElement), n = this.order.length
@@ -213,6 +232,10 @@ export class Tray {
     el.addEventListener('pointerenter', () => { this.hovered = seat.id; this.wake() })
     el.addEventListener('pointerleave', () => { if (this.hovered === seat.id) this.hovered = null; this.wake() })
     tip(el, () => (this.held || this.app.busy ? null : dieTip(seat.die, seat.face)), 650)
+    // Бирка с двумя гранями говорит, кто перерисует кубик, а сам он в это время светится в городе.
+    tip(tag, () => { const by = this.held ? [] : this.turns(seat.id); return by.length ? { title: 'Грань изменится', text: by.map((x) => x.text).join('\n') } : null }, 120)
+    tag.addEventListener('pointerenter', () => { const house = this.turns(seat.id).findLast((x) => x.building !== null)?.building; if (house !== undefined && house !== null) this.app.hover({ building: house }) })
+    tag.addEventListener('pointerleave', () => this.app.hover(null))
     return seat
   }
 
@@ -314,6 +337,13 @@ export class Tray {
   private placeButtons() {
     const list = this.preview ?? this.order
     list.forEach((id, i) => { this.seats.get(id)?.el.style.setProperty('--x', `${Math.round(this.held?.id === id ? this.held.x * this.perUnit - this.shift : this.slotPx(i, list.length))}px`) })
+    this.first.classList.toggle('on', list.length > 1)
+    this.first.style.setProperty('--x', `${Math.round(this.slotPx(0, list.length))}px`)
+    this.first.style.width = `${Math.round(this.stepPx(list.length) * 0.86)}px`
+    // Кубик ляжет с того края места, с которого он приехал: слева, когда его несут вперёд.
+    const move = this.leading, n = list.length
+    this.goalMark.classList.toggle('on', !!move && !this.app.busy)
+    if (move) this.goalMark.style.setProperty('--x', `${Math.round(this.slotPx(move.to, n) + (move.to < move.from ? -0.5 : 0.5) * this.stepPx(n))}px`)
   }
 
   /**
@@ -371,6 +401,19 @@ export class Tray {
     this.el.classList.add('thud')
   }
 
+  /** Кто и во что перерисует этот кубик по дороге: по одной фразе на каждую перемену грани. */
+  private turns(die: number): { text: string; building: number | null }[] {
+    const run = this.app.run, guess = run?.phase === 'tray' && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast() : null
+    const runner = guess?.runners.find((r) => r.die === die)?.runner
+    if (!run || !guess || runner === undefined) return []
+    const kinds = new Map(guess.events.flatMap((e) => (e.e === 'depart' || e.e === 'twin' ? [[e.runner, e.kind] as const] : [])))
+    return guess.events.flatMap((e) => {
+      if (e.e !== 'face' || e.runner !== runner) return []
+      const { name } = makerOf(run, e.source, (r) => kinds.get(r) ?? 'bone')
+      return [{ text: `${name} ${kinOf(name) === 'pl' ? 'перерисуют' : 'перерисует'} ${FACES_WHOM[e.from]} в ${FACES_WHOM[e.to]}.`, building: e.source.by === 'building' ? e.source.id : null }]
+    })
+  }
+
   // ───────── Подписи ─────────
   private paint() {
     const run = this.app.run
@@ -388,14 +431,14 @@ export class Tray {
       const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, t = run.tray.find((x) => x.die === id)
       const fate = guess?.runners.find((r) => r.die === id)
       const free = t && t.freeRerollsLeft > 0 && run.phase === 'tray'
-      seat.el.className = `seat${chosen ? ' chosen' : ''}${showCombo && inCombo.has(id) ? ' combo' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
+      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${showCombo && inCombo.has(id) ? ' combo' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
       seat.lit = !!showCombo && inCombo.has(id)
       let says = ''
       const idle = run.phase !== 'tray' || foggy
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
       gift.classList.toggle('on', !!free)
-      const note = JSON.stringify([idle, !!guess, fate?.fate, fate?.pips, fate?.points, fate?.burns, fate?.paints, face.pips]), same = note === seat.note
+      const note = JSON.stringify([idle, !!guess, fate?.fate, fate?.pips, fate?.points, fate?.pays, fate?.burns, fate?.paints, face.pips]), same = note === seat.note
       seat.note = note
       if (idle) seat.tag.replaceChildren()
       else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; if (!same) seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
@@ -403,12 +446,12 @@ export class Tray {
       else if (fate.fate === 'broken') { says = 'Разобьётся.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
       else if (fate.fate === 'left') { says = 'Останется у здания и до казны не доедет.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'останется')) }
       else {
-        const paints = fate.paints ?? []
-        says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
-        if (!same) seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', { class: seat.worth && seat.worth !== fate.points ? 'bump' : '' }, num(fate.points)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
-        seat.worth = fate.points
+        const paints = fate.paints ?? [], turned = fate.pips !== face.pips, worthless = fate.points > 0 && fate.pays === 0
+        says = `Доедет: ${turned ? `${FACES[face.pips]} станет ${FACES[fate.pips]}` : FACES[fate.pips]}, очков ${fate.pays}.${worthless ? ` Ещё ${fate.points} казна не зачтёт.` : ''}${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
+        if (!same) seat.tag.replaceChildren(...(turned ? [pip(face.pips), h('i', { class: 'turn' }, '→'), pip(fate.pips, 'new')] : [pip(fate.pips)]), ...(worthless ? [h('s', null, num(fate.points))] : []), h('b', { class: seat.worth && seat.worth !== fate.pays ? 'bump' : '' }, num(fate.pays)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
+        seat.worth = fate.pays
       }
-      seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate && !chosen && fate.pips !== face.pips ? ' turned' : ''}`
+      seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate?.fate === 'arrived' && fate.pips !== face.pips ? ' turned' : ''}${fate?.fate === 'arrived' && fate.points > 0 && fate.pays === 0 ? ' void' : ''}`
       seat.el.setAttribute('aria-pressed', String(chosen))
       seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })

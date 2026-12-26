@@ -230,7 +230,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   // Над большой кнопкой лежат кубики, поэтому подсказка о ней стоит справа.
   const beside = (el: Element): Place | null => { const r = rect(el); return r && { ...r, side: 'right' } }
   const places: Record<TutorialAnchor, () => Place | null> = {
-    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street: () => scene.place('street'), scales: () => scene.place('treasury'),
+    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street: () => scene.place('street'), scales: () => around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
   }

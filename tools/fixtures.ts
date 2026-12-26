@@ -41,11 +41,11 @@ function plan(p: Plan): RunState {
   const launch = p.launch ?? 1
   return {
     ...state, round: p.round, phase: 'tray', offers: null, picksLeft: 0, rewards: [], launch, launchesLeft: 4 - launch, gathered: p.gathered ?? 0,
-    tribute: { suburb: [400, 1350, 3000], river: [1300, 4300, 8500, 15000, 22000, 32000], hill: [1900, 6000, 10500, 18000, 27000, 40000] }[p.land as 'hill']![p.round - 1]!,
+    tribute: { suburb: [400, 1350, 3000], river: [1300, 4300, 8500, 15000, 22000, 32000], hill: [1900, 6000, 10500, 18000, 27000, 40000], harbor: [2100, 6800, 12000, 21000, 32000, 48000] }[p.land as 'hill']![p.round - 1]!,
     extraRules: p.range ? { range: p.range } : {}, coins: p.coins ?? 6, stones: p.stones ?? 2, dice, tray, sample: tray,
     rerollsLeft: 0, rerollsUsed: 2, amulets: p.amulets.map(([a, charge]) => ({ id: a, charge: charge ?? 0 })),
     board: {
-      streets: [{ id: 'main', cells: p.street }, ...(p.sides ?? [])], buildings,
+      streets: [{ id: 'main', cells: p.street }, ...state.board.streets.slice(1), ...(p.sides ?? [])], buildings,
       pieces: [...state.board.pieces, ...(p.pieces ?? [])],
     },
     nextId: id, stats: { ...state.stats, launches: (p.round - 1) * 2 + launch - 1, roundsWon: p.round - 1 },
@@ -102,6 +102,19 @@ record('launch-crowd', plan({
   ],
   dice: [['bone', 6, 3], ['bone', 6], ['bone', 5], ['double', 6], ['gold', 3], ['loaded', 6], ['bone', 6], ['bone', 2]],
   amulets: [['mirrorKey'], ['handMirror'], ['sleighBells'], ['candleEnd'], ['crookedCrown']],
+}))
+
+// Вторая волна: две красильни, стекло на один запуск бьётся, последний кубик остаётся на Алтаре, двое ворот.
+record('launch-wave2', plan({
+  land: 'harbor', guilds: ['painter', 'glass'], round: 5, range: 4, coins: 8, stones: 4, launch: 2, gathered: 7000,
+  street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [7, 2], [8, 2]],
+  buildings: [
+    ['hermitage', [1, 0]], ['redDye', [2, 0], 2], ['glassworks', [1, 2], 2], ['candleshop', [3, 0]], ['forge', [2, 2]], ['dryer', [3, 2], 2],
+    ['palette', [5, 0]], ['annealer', [6, 0]], ['blueDye', [1, 3], 2], ['pattern', [2, 3]], ['chandelier', [3, 3], 2], ['wake', [4, 3]],
+    ['altar', [7, 1], 2], ['kaleidoscope', [7, 3]], ['hearse', [8, 3]], ['bottlery', [8, 1]], ['vespers', [7, 0]],
+  ],
+  dice: [['glass', 6], ['painted', 5], ['bone', 6, 4], ['snowball', 3], ['marble', 6], ['bone', 2]],
+  amulets: [['ribbon'], ['brush'], ['glassEye']],
 }))
 
 // ───────── Состояния для экранов: играет простой жадный игрок ─────────

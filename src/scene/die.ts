@@ -21,6 +21,8 @@ interface Look {
   /** Узор поверх основного цвета. */
   grain?: (c: CanvasRenderingContext2D, size: number, rnd: () => number) => void
   glow?: string
+  /** Светлый край прозрачного кубика: без задних граней стекло держится на нём. */
+  edge?: string
 }
 
 const streaks = (color: string, count: number, width: number, bend: number) => (c: CanvasRenderingContext2D, s: number, rnd: () => number) => {
@@ -61,8 +63,8 @@ const LOOKS: Record<DieKindId, Look> = {
   iron: { base: '#3b3e45', pip: '#e9e4d6', rough: 0.5, metal: 0.8, grain: specks('#8a8f99', 60, 3) },
   mirror: { base: '#dbe9f0', pip: '#27435a', rough: 0.06, metal: 1 },
   lead: { base: '#747b87', pip: '#1d2026', rough: 0.62, metal: 0.55, grain: specks('#3c4048', 60, 4) },
-  glass: { base: '#f2a033', pip: '#fff3d6', rough: 0.06, metal: 0, alpha: 0.62, glow: '#c25a00' },
-  ice: { base: '#c9ecf8', pip: '#1f4c6b', rough: 0.1, metal: 0, alpha: 0.6, grain: streaks('#ffffff', 12, 3, 90), glow: '#2d7ea8' },
+  glass: { base: '#f5ab3f', pip: '#3a1a04', rough: 0.06, metal: 0, alpha: 0.82, glow: '#c25a00', edge: '#ffe6b0' },
+  ice: { base: '#c9ecf8', pip: '#123a58', rough: 0.1, metal: 0, alpha: 0.8, edge: '#ffffff', grain: streaks('#ffffff', 12, 3, 90), glow: '#2d7ea8' },
   double: { base: '#f0dcc4', pip: '#8a2f1d', rough: 0.42, metal: 0, grain: streaks('#d2ab84', 9, 2.4, 26) },
   snowball: { base: '#f3f8fd', pip: '#5f87ad', rough: 0.85, metal: 0, radius: 0.1, grain: specks('#c3d9ec', 60, 5) },
   marble: { base: '#ece9e4', pip: '#3a3f4a', rough: 0.18, metal: 0, grain: streaks('#9aa0aa', 7, 3.2, 120) },
@@ -162,10 +164,11 @@ function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
       envMapIntensity: look.alpha ? 1.8 : look.metal > 0.5 ? 1.5 : 1,
     })
     if (twin) rim(m, TWIN_RIM)
+    else if (look.edge) rim(m, rimOf(look.edge, 1.7))
     return m
   }
-  // У прозрачного кубика сначала рисуется дальняя стенка, потом ближняя.
-  const materials = look.alpha !== undefined && !twin ? [make(THREE.BackSide), make(THREE.FrontSide)] : [make(THREE.FrontSide)]
+  // Задние грани не рисуем: их точки просвечивали бы и мешали читать верхнюю.
+  const materials = [make(THREE.FrontSide)]
   const skin = { key, users: 1, sheet, materials }
   skins.set(key, skin)
   return skin
@@ -227,11 +230,13 @@ export class DieView {
   private readonly faces: readonly Face[]
   private readonly meshes: THREE.Mesh[] = []
   private readonly twin: boolean
+  private readonly kind: DieKindId
   /** Свои материалы кубика: появляются, когда он горит, гаснет или покрашен. */
   private own: { list: THREE.MeshStandardMaterial[]; rim: Rim } | null = null
 
   constructor(die: { kind: DieKindId; faces: readonly Face[] }, twin = false) {
     this.twin = twin
+    this.kind = die.kind
     this.faces = die.faces
     this.skin = skinOf(die.kind, die.faces, twin)
     this.shape = shapeOf(die.kind)
@@ -262,7 +267,7 @@ export class DieView {
 
   /** Краски на кубике: одна красит его целиком, две и три смешиваются, а край берёт последнюю. Пусто: свой цвет. */
   paint(paints: readonly Paint[]) {
-    if (!paints.length) { if (this.own) this.tint('#ffffff', this.twin ? '#c4ecff' : '#000000', this.twin ? 2.4 : 0); return }
+    if (!paints.length) { const edge = LOOKS[this.kind]?.edge; if (this.own) this.tint('#ffffff', this.twin ? '#c4ecff' : edge ?? '#000000', this.twin ? 2.4 : edge ? 1.7 : 0); return }
     const mix = new THREE.Color(0, 0, 0), one = new THREE.Color()
     for (const p of paints) mix.add(one.set(PAINTS[p]))
     mix.multiplyScalar(1 / paints.length).lerp(one.set('#ffffff'), 0.22)
@@ -270,7 +275,7 @@ export class DieView {
   }
 
   private personal() {
-    const r = rimOf(this.twin ? '#c4ecff' : '#000000', this.twin ? 2.4 : 0), made = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+    const edge = LOOKS[this.kind]?.edge, r = this.twin ? rimOf('#c4ecff', 2.4) : rimOf(edge ?? '#000000', edge ? 1.7 : 0), made = new Map<THREE.Material, THREE.MeshStandardMaterial>()
     for (const mesh of this.meshes) {
       const base = mesh.material as THREE.MeshStandardMaterial
       let m = made.get(base)

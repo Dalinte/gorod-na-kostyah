@@ -29,7 +29,7 @@ const DISPLAY = {
 const REST = 60000
 
 export const createScene: CreateScene = async (app, canvas, overlay) => {
-  const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.7, exposure: 1.06, sun: { color: '#ffdcb4', intensity: 3.2, area: 8.5 }, fov: 30, adaptive: true })
+  const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.62, exposure: 1.12, sun: { color: '#ffd8a8', intensity: 3.5, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
   // Без зданий и ворот играть нельзя: сбой не прячем, его покажет экран загрузки.
   await Promise.all([
@@ -49,18 +49,30 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
   const pace = () => {
     stage.speed = app.paused ? 0 : settings.speed
     ride.calm = world.still = settings.calm
-    stage.lively = !settings.calm && !covered && document.hasFocus() && performance.now() - touched < REST
+    const idle = performance.now() - touched
+    stage.lively = !settings.calm && !covered && document.hasFocus() && idle < REST
+    // Игрок задумался: дым и вода идут вдвое реже, на глаз это не видно, а греет меньше.
+    stage.rest = idle > REST / 5 ? 57 : 24
     if (!stage.lively) fx.rest()
   }
   onSettings(pace)
   app.on('paused', pace)
   addEventListener('focus', pace)
   addEventListener('blur', pace)
-  const stir = () => { const asleep = !stage.lively; touched = performance.now(); if (asleep) pace() }
+  const stir = () => { const slow = !stage.lively || stage.rest > 24; touched = performance.now(); if (slow) pace() }
   for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) addEventListener(type, stir, { passive: true })
   setInterval(() => { if (stage.lively) pace() }, 5000)
   // Заставка, старый город, лавка и итоги закрывают стол целиком: под ними рисовать нечего.
-  if (root) new MutationObserver(() => { covered = [...root.children].some((el) => el.classList.contains('place-screen') && !el.hasAttribute('inert')); pace() }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] })
+  if (root) {
+    const look = () => {
+      const screens = [...root.children].filter((el) => el.classList.contains('place-screen'))
+      for (const el of screens) watch.observe(el, { attributes: true, attributeFilter: ['class'] })
+      const now = screens.some((el) => el.classList.contains('on'))
+      if (now !== covered) { covered = now; pace() }
+    }
+    const watch = new MutationObserver(look)
+    watch.observe(root, { childList: true })
+  }
   addEventListener('pointermove', (e) => { if (!settings.calm) world.glance((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1) }, { passive: true })
 
   let warm = 0
@@ -86,8 +98,16 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
         if (shown !== run) return
         // Без забега на столе в полутьме стоит маленький город. Заодно земля первого забега уже загружена.
         const land = LANDS.find((l) => l.id === (run ? run.land : 'suburb'))!
-        if (world.ground?.land.id !== land.id) city.clear()
+        if (world.ground?.land.id !== land.id) {
+          // Пока новая земля грузится, на столе пусто и темно, потом свет разгорается.
+          city.clear(); scales.stand(null); scales.hide()
+          world.group.visible = false
+          halos.power.value = 0
+          grade.dim(1, true)
+        }
         await world.show(land)
+        world.group.visible = true
+        halos.power.value = 1
         const ground = world.ground!, [x, y] = land.treasuries[0]!
         scales.stand(ground.at([x + 1, y]))
         grade.dim(run ? 0 : 0.9, !run)
@@ -104,8 +124,9 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
     },
     skip() { ride.skip() },
     place(what) {
+      // Земля ещё грузится: у стола пока чужие координаты.
       const g = world.ground, run = app.run
-      if (!g || !run) return null
+      if (!g || !run || g.land.id !== run.land || !world.group.visible) return null
       const [low, high, wide] = what === 'gate' || what === 'treasury' ? [0, 1.5, 0.7] : what === 'street' ? [0, 0.2, 0.5] : [0, 1, 0.5]
       const main = run.board.streets[0]!.cells
       const cell = typeof what === 'object' ? ('cell' in what ? what.cell : city.houses.get(what.building)?.cell) : what === 'gate' ? main[0]! : what === 'treasury' ? main.at(-1)! : main[Math.floor(main.length / 2)]!

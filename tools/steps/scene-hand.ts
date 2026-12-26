@@ -14,7 +14,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   }
   const click = async () => { await page.mouse.down(); await page.mouse.up() }
   await run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], tutorial: false, seed: "proba" }); document.querySelectorAll(".hint, .screen").forEach(e => e.remove())')
-  await page.waitForTimeout(900)
+  await page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
+  await page.waitForTimeout(700)
   await run('document.querySelectorAll(".screen").forEach(e => e.remove())')
   await state('начало')
   await run('game.hold({ kind: "offer", offer: 0 })')
@@ -25,6 +26,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.waitForTimeout(500)
   await state('здание на улице')
   await run('game.run.offers && game.hold({ kind: "offer", offer: 1 })')
+  // Мышь у верхнего края клетки, а сверху уже стоит дом: улица сама обходит снизу.
+  await spot(2, 2, 0, -14)
+  console.log('сторона под мышью занята, курсор:', await run('document.querySelector("#scene").style.cursor'))
+  await shot('build-3-side')
   await spot(0, 0)
   await shot('build-3-refused')
   await spot(6, 1, 0, 14)

@@ -29,6 +29,8 @@ export class Stage {
   readonly camera: THREE.PerspectiveCamera
   readonly sun: THREE.DirectionalLight
   maxPixelRatio = 2
+  /** Сколько миллисекунд отдыхать между кадрами фона: 24 это 30 кадров в секунду, 57 это 15. */
+  rest = 24
   /** Часы игры: идут со скоростью игры и стоят на паузе. По ним живут частицы. */
   readonly clock = { value: 0 }
   /** Часы фона: идут ровно, пока сцена рисуется. */
@@ -200,7 +202,7 @@ export class Stage {
     }
     this.asleep = false
     if (this.playing || this.dirty) this.wake()
-    else if (breathing) this.nap = window.setTimeout(() => { this.nap = 0; this.wake() }, 24)
+    else if (breathing) this.nap = window.setTimeout(() => { this.nap = 0; this.wake() }, this.rest)
     else this.asleep = true
   }
 }

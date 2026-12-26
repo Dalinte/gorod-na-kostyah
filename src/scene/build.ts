@@ -203,6 +203,14 @@ export class Build {
     return a.dx * d[1] - a.dy * d[0] >= 0 ? 'left' : 'right'
   }
 
+  /** Дом на улице: обходим его со стороны мыши, а если там занято, то с другой. Отказ остаётся, когда не проходит ни одна. */
+  private around(a: Aim, make: (side: 'left' | 'right') => Command): Command {
+    const side = this.side(a), first = make(side)
+    if (!this.streetAt(a.cell) || this.app.preview(first).ok) return first
+    const second = make(side === 'left' ? 'right' : 'left')
+    return this.app.preview(second).ok ? second : first
+  }
+
   private wish(): Command | null {
     const a = this.aim, hand = this.app.hand, run = this.app.run!
     if (this.drag) {
@@ -212,8 +220,8 @@ export class Build {
     }
     if (!a) return null
     switch (hand.kind) {
-      case 'offer': return run.offers?.[hand.offer]?.kind === 'building' ? { type: 'take', offer: hand.offer, at: a.cell, side: this.side(a) } : null
-      case 'building': return { type: 'moveBuilding', building: hand.building, to: a.cell, side: this.side(a) }
+      case 'offer': return run.offers?.[hand.offer]?.kind === 'building' ? this.around(a, (side) => ({ type: 'take', offer: hand.offer, at: a.cell, side })) : null
+      case 'building': return this.around(a, (side) => ({ type: 'moveBuilding', building: hand.building, to: a.cell, side }))
       case 'piece': {
         if (!this.sign) return { type: 'layPiece', piece: hand.piece, at: a.cell }
         if (same(a.cell, this.sign) || !this.streetAt(a.cell)) return null
@@ -267,7 +275,7 @@ export class Build {
       const cells = passesOf(run.board, a.cell)
       this.touch(cells.map((cell) => ({ cell, at: a.cell })), true)
       // Над крышей висит карточка здания, поэтому число проездов стоит у порога.
-      this.tag(g.at(a.cell, 0.02).add(new THREE.Vector3(0, 0, 0.62)), cells.length ? drives(cells.length) : 'улица не рядом', cells.length ? GOLD : '#d8c4b0', 1.55, -0.2)
+      if (cells.length) this.tag(g.at(a.cell, 0.02).add(new THREE.Vector3(0, 0, 0.62)), drives(cells.length), GOLD, 1.55, -0.2)
       return
     }
     if (!this.streetAt(a.cell) || !this.open) return
@@ -308,7 +316,8 @@ export class Build {
     }
     if (!p) return
     const old = run.board.buildings.find((b) => same(b.cell, a.cell)), grown = old && p.board?.buildings.find((b) => b.id === old.id)
-    this.explain(p, run.stones, grown && grown.level > old.level ? grown.level : 0)
+    const held = hand.kind === 'building' ? run.board.buildings.find((b) => b.id === hand.building) : undefined
+    this.explain(p, run.board, run.stones, { level: grown && grown.level > old.level ? grown.level : 0, at: def ? a.cell : null, from: held?.cell ?? null })
     if (!p.ok || !p.board) return
     if (def) {
       // Здание: огоньки с каждой соседней клетки улицы.
@@ -327,15 +336,19 @@ export class Build {
     this.touch(links, true)
   }
 
-  private explain(p: BuildPreview, stones: number, level: number) {
+  /** Что изменит команда. Чего она не меняет, о том листок молчит. */
+  private explain(p: BuildPreview, old: Board, stones: number, about: { level: number; at: Cell | null; from: Cell | null }) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
-    const n = p.touches.length, spent = stones - p.stonesLeft, lines: (string | Node)[] = []
+    const spent = stones - p.stonesLeft, lines: (string | Node)[] = []
     if (p.before !== p.after) lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
-    if (level) lines.push(h('div', { class: 'plan-row' }, 'Надстроит до ', h('b', null, `${level}-го`), ' уровня'))
-    lines.push(h('div', { class: 'plan-row' }, h('b', null, String(n)), plural(n, 'проезд', 'проезда', 'проездов')))
+    if (about.level) lines.push(h('div', { class: 'plan-row' }, 'Надстроит до ', h('b', null, `${about.level}-го`), ' уровня'))
+    // Проезды: у здания в руке свои, у новой улицы общие по всему городу.
+    const all = (board: Board) => board.buildings.reduce((n, b) => n + passesOf(board, b.cell).length, 0)
+    const now = !p.board ? 0 : about.at ? passesOf(p.board, about.at).length : all(p.board), was = about.at ? (about.from ? passesOf(old, about.from).length : 0) : all(old)
+    if (now !== was) lines.push(h('div', { class: 'plan-row' }, ...(was ? [`${was} →`] : []), h('b', null, String(now)), plural(now, 'проезд', 'проезда', 'проездов')))
     if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
     if (p.stalled) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
-    this.note(true, lines)
+    if (lines.length) this.note(true, lines)
   }
 
   /** Листок у мыши. `ok` null: просто подсказка. */

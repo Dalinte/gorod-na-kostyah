@@ -8,6 +8,7 @@ import { coat, ghostPaint, strip, type Coat, type Models, type Part } from './mo
 import type { Stage } from './stage.ts'
 import { ease, tween } from './motion.ts'
 import { between, key, lineOf, same, SOUTH, yawTo, type Ground } from './path.ts'
+import { Turns } from './marks.ts'
 import { Paving, slabsOf } from './paving.ts'
 
 export interface House {
@@ -67,6 +68,7 @@ export class City {
   private readonly halos: Halos
   private readonly pieces = new Map<string, { key: string; object: THREE.Object3D; coat: Coat; def: string; cell: Cell; bump: number }>()
   private readonly studs: Studs
+  private readonly turns = new Turns()
   private readonly echoes: Echoes
   private ground!: Ground
   private streetKey = ''
@@ -84,7 +86,7 @@ export class City {
     this.paving.onLand = (at) => { fx.burst(DUST, 2, at, undefined, at.y, 0.8); fx.burst(PEBBLES, 2, at, undefined, at.y + 0.03, 0.6) }
     this.studs = new Studs()
     this.echoes = new Echoes(stage, models)
-    this.street.add(this.paving.group)
+    this.street.add(this.paving.group, this.turns.mesh)
     this.group.add(this.street, this.studs.mesh, this.echoes.group)
     stage.breathe((dt) => this.breathe(dt))
   }
@@ -95,6 +97,7 @@ export class City {
     for (const p of this.pieces.values()) { p.object.removeFromParent(); strip(p.object) }
     this.pieces.clear()
     this.paving.clear()
+    this.turns.mesh.visible = false
     this.streetKey = ''
     this.lights()
   }
@@ -373,6 +376,7 @@ export class City {
     if (now === this.streetKey) return
     this.streetKey = now
     this.paving.lay(slabsOf(run.board, this.ground), animate ? 0.045 : 0)
+    this.turns.draw(run.board.streets, this.ground)
     const left = new Set(this.pieces.keys())
     for (const p of run.board.pieces) {
       if (p.def === 'bridge') continue
@@ -414,8 +418,12 @@ export class City {
     this.halos.start()
     for (const h of this.houses.values()) {
       if (!h.home || h.closed) continue
-      const g = h.group.position
-      for (const l of this.models.lamps(h.def)) this.halos.add(g.x + l.at.x, g.y + l.at.y, g.z + l.at.z, l.size, l.color)
+      const g = h.group.position, lamps = this.models.lamps(h.def)
+      let sum = 0
+      color.setRGB(0, 0, 0)
+      for (const l of lamps) { this.halos.add(g.x + l.at.x, g.y + l.at.y, g.z + l.at.z, l.size, l.color); const w = l.size * l.size; sum += w; color.r += l.color.r * w; color.g += l.color.g * w; color.b += l.color.b * w }
+      // Свет из окон и печи ложится на землю перед домом.
+      if (sum > 0.05) this.halos.pool(g.x, g.y + 0.1, g.z + 0.5, 1.7, color.multiplyScalar(1 / sum), Math.min(0.42, 0.14 + sum * 0.2))
     }
     this.extra?.()
     this.halos.finish()

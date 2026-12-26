@@ -125,3 +125,40 @@ export class Trail {
     this.mesh.visible = n > 1
   }
 }
+
+/** Стрелки, написанные краской на камнях у указателей: куда свернёт кубик. Видны всегда, один вызов отрисовки на все. */
+export class Turns {
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#fff0c4', emissive: '#ffcf70', emissiveIntensity: 0.62, roughness: 0.7, transparent: true, opacity: 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }))
+  constructor() { this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1 }
+
+  draw(streets: readonly Street[], ground: Ground) {
+    const at: number[] = [], index: number[] = []
+    for (const s of streets) {
+      if (!s.from || !s.into) continue
+      const goal = s.cells[0] ?? s.into, d = between(s.from, goal), back = !s.cells.length
+      const a = ground.at(s.from, 0), b = ground.at(goal, 0), along = new THREE.Vector3(d[0], 0, d[1]), side = new THREE.Vector3(-d[1], 0, d[0])
+      // Высота на полпути: на склоне стрелка лежит вместе с улицей.
+      const lift = (k: number) => a.y + (b.y - a.y) * k + 0.066
+      const spot = (go: number, off: number) => a.clone().addScaledVector(along, go).addScaledVector(side, off).setY(lift(go))
+      // Возврат на соседнюю клетку той же улицы это петля вдоль бортика, поворот на свою дорогу это короткая прямая стрелка.
+      const curve = new THREE.CatmullRomCurve3(back ? [spot(-0.16, 0), spot(-0.1, 0.16), spot(0.16, 0.2), spot(0.5, 0.2), spot(0.78, 0.17), spot(0.86, 0.03)] : [spot(0.02, 0), spot(0.2, 0), spot(0.42, 0)])
+      const steps = back ? 22 : 5, w = 0.045, tip = curve.getPoint(1), aim = curve.getTangent(1).setY(0).normalize(), across = new THREE.Vector3(-aim.z, 0, aim.x)
+      const first = at.length / 3
+      for (let i = 0; i <= steps; i++) {
+        const p = curve.getPoint(i / steps), t = curve.getTangent(i / steps).setY(0).normalize()
+        at.push(p.x - t.z * w, p.y, p.z + t.x * w, p.x + t.z * w, p.y, p.z - t.x * w)
+        if (i < steps) { const k = first + i * 2; index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+      }
+      const n = at.length / 3
+      for (const [go, off] of [[0, 0.125], [0, -0.125], [0.17, 0]] as const) at.push(tip.x + aim.x * go + across.x * off, tip.y, tip.z + aim.z * go + across.z * off)
+      index.push(n, n + 1, n + 2)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+    g.setIndex(index)
+    this.mesh.geometry.dispose()
+    this.mesh.geometry = g
+    this.mesh.visible = index.length > 0
+  }
+}

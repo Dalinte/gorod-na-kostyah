@@ -24,10 +24,14 @@ export class Halos {
       vertexShader: /* glsl */`
         attribute vec4 spot, ink; uniform float uTime, uPower; varying vec2 vAt; varying vec3 vInk;
         void main() {
-          vec4 mv = viewMatrix * vec4(spot.xyz, 1.);
-          // Ореол стоит чуть ближе к камере, чем окно: стена его не режет.
-          mv.xyz *= 1. - spot.w * .42 / length(mv.xyz);
-          mv.xy += position.xy * spot.w;
+          vec4 mv;
+          if (spot.w < 0.) mv = viewMatrix * vec4(spot.xyz + vec3(position.x, 0., position.y * .8) * -spot.w, 1.);
+          else {
+            mv = viewMatrix * vec4(spot.xyz, 1.);
+            // Ореол стоит чуть ближе к камере, чем окно: стена его не режет.
+            mv.xyz *= 1. - spot.w * .42 / length(mv.xyz);
+            mv.xy += position.xy * spot.w;
+          }
           gl_Position = projectionMatrix * mv;
           float t = uTime * (1.3 + fract(ink.w * 7.31)) + ink.w * 40.;
           vInk = ink.rgb * uPower * (.9 + .1 * sin(t * 3.1) + .07 * sin(t * 7.7) * sin(t * 1.9));
@@ -50,6 +54,13 @@ export class Halos {
     // Зеркала и линзы светят слабее окон: в комнате при свечах главный свет тёплый.
     const k = (color.b > color.r ? 0.26 : 0.5) * (size > 0.8 ? 0.6 : 1) * force
     d[o + 4] = color.r * k; d[o + 5] = color.g * k; d[o + 6] = color.b * k; d[o + 7] = (x * 0.37 + z * 0.73 + y) % 1
+  }
+  /** Пятно света на земле перед домом: цвет берём у его же окон. */
+  pool(x: number, y: number, z: number, size: number, color: THREE.Color, force: number) {
+    if (this.count >= MAX) return
+    const o = this.count++ * STRIDE, d = this.data
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = -size
+    d[o + 4] = color.r * force; d[o + 5] = color.g * force; d[o + 6] = color.b * force; d[o + 7] = (x * 0.37 + z * 0.73) % 1
   }
   finish() { this.geometry.instanceCount = this.count; this.buffer.needsUpdate = true }
 }

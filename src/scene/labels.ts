@@ -96,7 +96,6 @@ export class Labels {
   }
   /** Сколько уже показывает растущая прибавка этого места: к ней добавится новая. */
   growing(key: string): string | null { return this.live.find((l) => l.key === key && l.age < l.life * 0.72)?.text ?? null }
-  clearPops() { for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.life > 0) this.live.splice(i, 1) }
 
   /** Держать элемент страницы над точкой сцены, пока не вызовут отмену. `body` даёт размер: по нему табличка сторонится интерфейса. */
   pin(el: HTMLElement, at: () => THREE.Vector3 | null, body = el): () => void {

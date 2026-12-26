@@ -155,12 +155,6 @@ export function coat(object: THREE.Object3D): Coat {
 }
 export function strip(object: THREE.Object3D) { object.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose() }) }
 
-/** Призрак постройки: одна полупрозрачная окраска поверх формы модели. */
-export function ghost(object: THREE.Object3D, color: THREE.ColorRepresentation, opacity = 0.55): THREE.Object3D {
-  const material = ghostPaint(color, opacity)
-  object.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = material; o.castShadow = false } })
-  return object
-}
 /** Светлая кайма по краям и бледная середина: силуэт здания виден, а клетка под ним не прячется. */
 export function ghostPaint(color: THREE.ColorRepresentation, opacity = 0.55): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, transparent: true, opacity, emissive: color, emissiveIntensity: 0.35, depthWrite: true })

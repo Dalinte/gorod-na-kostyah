@@ -190,7 +190,10 @@ export class Ride {
       const n = pack.length
       // В обычной пачке места постоянны, чтобы кубики не менялись ими на ходу. В большой видны самые дорогие.
       if (n > 1) pack.sort((a, b) => Number(a.twin) - Number(b.twin) || (n > PACK ? b.points - a.points : a.id - b.id))
+      // Втроём и больше на клетке тесно: число несёт только самый дорогой.
+      const best = n > 2 ? pack.slice(0, PACK).reduce((a, b) => (b.points > a.points ? b : a)) : null
       pack.forEach((r, i) => {
+        r.lead = !best || r === best
         const e = this.moves.get(r.id + '|' + (t + 1)), dir = e?.from ? between(e.from, e.to) : null
         const after = this.moves.get(r.id + '|' + (t + 2)), out = after?.from ? between(r.cell, after.to) : dir ?? EAST
         this.seat(r, i, n, out)
@@ -236,11 +239,11 @@ export class Ride {
       const tag = r.tag
       if (!tag) continue
       // В толпе число остаётся у тех, кто и правда вырос.
-      tag.on = !r.gone && !r.hidden && (!many || left <= CROWD || r.points >= this.bar)
+      tag.on = !r.gone && !r.hidden && r.lead && (!many || left <= CROWD || r.points >= this.bar)
       tag.at.copy(r.centre); tag.at.y += 0.3 * r.size
       tag.lift = 0.25
     }
-    for (const b of this.badges) if (b.lead) { b.label.at.copy(b.lead.centre); b.label.at.y += 0.46; b.label.lift = 0.3 }
+    for (const b of this.badges) if (b.lead) { b.label.at.copy(b.lead.centre); b.label.at.x += 0.4; b.label.at.y += 0.2; b.label.lift = 0.2 }
     if (many) this.weighBar()
   }
   private bar = 0

@@ -11,6 +11,26 @@ const FREE = { top: 116 / 1080, bottom: 284 / 1080, left: 188 / 1920, right: 84 
 /** Камера смотрит с юга под углом 51° к столу. */
 const VIEW = new THREE.Vector3(0, Math.sin(0.89), Math.cos(0.89))
 
+const FLAME = new THREE.Color('#ff9a44')
+
+/** Земля настольного макета: трава из мелкой крошки с пятнами светлее и темнее. Фактуру рисует сама видеокарта. */
+function soilPaint() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(0.7, 0.8, 0.74), roughness: 0.92 })
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec3 vPlace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlace = (modelMatrix * vec4(position, 1.)).xyz;')
+    s.fragmentShader = `varying vec3 vPlace;
+      float grain(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(grain(i), grain(i + vec2(1., 0.)), f.x), mix(grain(i + vec2(0., 1.)), grain(i + vec2(1., 1.)), f.x), f.y); }
+      ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        // Крошка видна только на зелёном: камень стены и дерево бортика остаются гладкими.
+        float grass = smoothstep(.02, .1, diffuseColor.g - max(diffuseColor.r * .92, diffuseColor.b));
+        float patches = cloud(vPlace.xz * .9) * .6 + cloud(vPlace.xz * 2.7 + 7.) * .4, tuft = cloud(vPlace.xz * 26.) * .6 + cloud(vPlace.xz * 55.) * .4;
+        diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.66, .74, .72), vec3(1.2, 1.1, .86), smoothstep(.25, .8, patches)) * (.8 + tuft * .4), grass);`)
+  }
+  m.customProgramCacheKey = () => 'soil'
+  return m
+}
+
 /** Стол, земля, свет и камера. */
 export class World {
   readonly stage: Stage
@@ -22,7 +42,7 @@ export class World {
   private readonly halos: Halos
   private readonly table: THREE.Mesh
   /** Земля темнее и холоднее построек: на ней видны кубики. */
-  private readonly soil = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(0.66, 0.8, 0.78), roughness: 0.88 })
+  private readonly soil = soilPaint()
   private readonly water: THREE.MeshStandardMaterial
   private readonly dust: Dust
   private readonly candles: { candle: Candle; x: number; y: number; scale: number }[] = []
@@ -105,7 +125,13 @@ export class World {
   }
 
   /** Огни ворот, казны и домиков на окраине. */
-  lamps() { for (const s of this.stands) for (const l of this.models.lamps(s.name)) this.halos.add(s.at.x + l.at.x, s.at.y + l.at.y, s.at.z + l.at.z, l.size, l.color, s.name === 'gate' ? 1.25 : 0.8) }
+  lamps() {
+    for (const s of this.stands) {
+      for (const l of this.models.lamps(s.name)) this.halos.add(s.at.x + l.at.x, s.at.y + l.at.y, s.at.z + l.at.z, l.size, l.color, s.name === 'gate' ? 1.25 : 0.8)
+      if (s.name === 'gate') this.halos.pool(s.at.x + 0.75, s.at.y + 0.1, s.at.z, 2, FLAME, 0.5)
+      if (s.name === 'treasury') this.halos.pool(s.at.x, s.at.y + 0.1, s.at.z + 0.55, 2.2, FLAME, 0.3)
+    }
+  }
 
   // ───────── Камера ─────────
 

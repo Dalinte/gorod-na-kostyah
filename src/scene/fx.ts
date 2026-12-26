@@ -49,7 +49,6 @@ const tint = (css: string) => {
 let seed = 20261226
 /** Своя случайность для красоты: снимки одной записи получаются одинаковыми. */
 export const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-export const reseed = (n = 20261226) => { seed = n }
 
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -102,14 +101,6 @@ export class Fx {
 
   /** Фон замер: дым не должен висеть в воздухе неподвижно. */
   rest() { if (!this.running && this.mesh.visible) { this.idle = -1; this.mesh.visible = false; this.stage.invalidate() } }
-
-  /** Забыть всё, что ещё летит. */
-  clear() {
-    for (let i = 0; i < CAPACITY; i++) this.data[i * STRIDE + 3] = -1e6
-    this.buffer.clearUpdateRanges()
-    this.buffer.needsUpdate = true
-    this.until = -1
-  }
 
   private one(p: Burst, at: THREE.Vector3, dir: THREE.Vector3, floor: number, power: number, delay: number) {
     const d = this.data, o = this.next * STRIDE, spread = p.spread ?? 1, around = p.around ?? 0

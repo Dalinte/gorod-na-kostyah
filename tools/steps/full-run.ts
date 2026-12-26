@@ -24,6 +24,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const phase = await run<string>('!game.run ? "none" : game.run.rewards.length ? "reward" : game.run.phase === "build" && game.run.offers ? "offers" : game.run.phase')
     if (phase === 'none') return
     if (phase === 'won' || phase === 'lost') {
+      // Последний запуск можно рассмотреть: итоги открывает большая кнопка.
+      await page.waitForTimeout(900); await shot(`run-${land}-last`)
+      if (!(await page.locator('.end').isVisible())) await page.keyboard.press('Space')
+      await page.locator('.end button').first().waitFor({ timeout: 8000 })
       await page.waitForTimeout(900); await say(phase === 'won' ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'); await shot(`run-${land}-${phase}`)
       await page.locator('.end button').first().click(); await page.waitForTimeout(1200); await shot(`run-${land}-city`); await say('старый город: свечей ' + await run('game.profile.candles'))
       return

@@ -35,11 +35,12 @@ export function wins(all: readonly Outcome[]) {
     const rounds = LANDS.find((l) => l.id === order.land)!.tributes.length
     const shops = list.flatMap((x) => x.notes.slice(1, -1).map((n) => n.coins))
     const won = list.flatMap((x) => x.notes.filter((n) => x.failed === null || n.round < x.failed))
+    const end = (f: (n: RoundNote) => number, show = num) => (last.length ? show(mean(last.map(f))) : '')
     rows.push([
       landName(order.land) + (order.tutorial ? ', обучение' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
       Array.from({ length: rounds }, (_, i) => pct((lost.get(String(i + 1))?.length ?? 0) / list.length).replace('%', '')).join(' '),
-      num(mean(won.map((n) => n.launches))), num(mean(last.map((n) => n.amulets))), num(mean(shops)), num(mean(last.map((n) => n.cells))), pct(mean(last.map((n) => n.free))),
-      num(mean(last.map((n) => n.buildings))), num(mean(last.map((n) => n.dice))), num(mean(list.map((x) => x.ms)) / 1000),
+      num(mean(won.map((n) => n.launches))), end((n) => n.amulets), num(mean(shops)), end((n) => n.cells), end((n) => n.free, pct), end((n) => n.buildings), end((n) => n.dice),
+      num(mean(list.map((x) => x.ms)) / 1000),
     ])
   }
   table(['Земля', 'Бот', 'Ступень', 'Открыто', 'Забегов', 'Победы', 'Проигрыши по раундам, %', 'Запусков за раунд', 'Амулетов', 'Монет без дела', 'Клеток улицы', 'Пусто', 'Зданий', 'Кубиков', 'Секунд'], rows)

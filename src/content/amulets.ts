@@ -69,7 +69,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Каждое здание срабатывает трижды в первый раз за запуск.',
   },
   {
-    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 8 },
+    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 11 },
     effects: [{ on: 'always', to: 'city', do: { op: 'boost', add: 'a', tag: 'fire' } }],
     text: 'Здания с [[fire|огнём]] добавляют на {a:очко|очка|очков} больше.',
   },
@@ -127,16 +127,22 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждый вид кубиков в казне, начиная с третьего.',
   },
   {
-    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'revive' } }],
-    text: '{a:раз|раза|раз} за запуск сгоревший или разбитый кубик возвращается в лоток.',
+    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 },
+    effects: [
+      { on: 'depart', if: { order: 'first' }, do: [{ op: 'kind', to: 'wood' }, { op: 'range', add: 'a' }] },
+      { on: 'grave', do: { op: 'revive' } },
+    ],
+    text: '[[first|Первый кубик]] выезжает [[wood|деревянным]] и едет на {a:клетку|клетки|клеток} дальше. Сгоревшие и разбитые кубики возвращаются в лоток.',
   },
 
   // ───────── Легендарные ─────────
   {
-    id: 'mirrorKey', name: 'Зеркальный ключ', rarity: 'rare', num: { a: 1 },
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'twinsCanTwin', add: 'a' } }],
-    text: 'Разрешает делать [[twin|двойников]] из двойников.',
+    id: 'mirrorKey', name: 'Зеркальный ключ', rarity: 'rare', num: { a: 1, b: 2 },
+    effects: [
+      { on: 'turn', once: true, perLaunch: 'b', do: { op: 'twin' } },
+      { on: 'always', do: { op: 'rule', rule: 'twinsCanTwin', add: 'a' } },
+    ],
+    text: 'Первые {b} кубика получают по [[twin|двойнику]] на первом повороте. Двойников можно делать и из двойников.',
   },
   {
     id: 'skeletonKey', name: 'Отмычка', rarity: 'rare', num: { a: 1 },
@@ -166,9 +172,12 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Шестёрка получает в казне {a} очков.',
   },
   {
-    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 3 },
-    effects: [{ on: 'broken', do: { op: 'mult', add: 'a' } }],
-    text: 'Когда разбивается кубик, увеличивает [[mult|множитель]] на {a}.',
+    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 1 },
+    effects: [
+      { on: 'arrive', if: { kind: 'glass' }, do: { op: 'mult', add: 'a' } },
+      { on: 'broken', do: { op: 'mult', add: 'a' } },
+    ],
+    text: 'Когда [[glass|стеклянный]] кубик доезжает или разбивается, увеличивает [[mult|множитель]] на {a}.',
   },
   {
     id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 2 },

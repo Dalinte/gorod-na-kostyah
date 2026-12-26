@@ -122,14 +122,14 @@ const town: BuildingDef[] = [
 const smith: BuildingDef[] = [
   {
     id: 'forge', name: 'Кузница', guild: 'smith', rarity: 'common', tags: ['fire'],
-    num: { a: [4, 9, 16] },
+    num: { a: [4, 10, 18] },
     effects: [{ on: 'pass', do: { op: 'points', add: 'a' } }],
     text: 'Добавляет кубику {a:очко|очка|очков}.',
     tip: 'Работает на любом кубике. Огни её улицей с трёх сторон.',
   },
   {
     id: 'furnace', name: 'Горн', guild: 'smith', rarity: 'common', tags: ['fire'],
-    num: { a: [1, 2, 3], b: [10, 18, 30] },
+    num: { a: [1, 2, 3], b: [11, 20, 33] },
     effects: [
       { on: 'pass', do: { op: 'points', add: { base: 'a', per: 'charge', each: 2, times: 'a', max: 'b' } } },
       { on: 'pass', do: { op: 'charge', add: 1 } },
@@ -146,7 +146,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'coalyard', name: 'Угольный двор', guild: 'smith', rarity: 'common',
-    num: { a: [5, 8, 13] },
+    num: { a: [6, 9, 15] },
     effects: [{ on: 'always', to: 'neighbours', do: { op: 'boost', add: 'a' } }],
     text: '[[near|Соседние]] здания добавляют на {a:очко|очка|очков} больше.',
     tip: 'Ему не нужна улица. Помогает любым зданиям, которые добавляют очки.',
@@ -160,7 +160,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'quench', name: 'Закалочная', guild: 'smith', rarity: 'uncommon',
-    num: { a: [8, 14, 23], b: 20 },
+    num: { a: [9, 16, 26], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: { base: 'a', per: 'points', each: 'b' } } }],
     text: 'Кубику, у которого не меньше {b} очков, добавляет {a:очко|очка|очков} и ещё по 1 за каждые {b} его очков.',
     tip: 'Место ей в конце улицы, после всех, кто добавляет очки: сильный кубик растёт быстрее слабого.',
@@ -178,7 +178,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'brander', name: 'Клеймильня', guild: 'smith', rarity: 'rare',
-    num: { a: [9, 15, 24] },
+    num: { a: [10, 17, 27] },
     effects: [{ on: 'pass', once: true, do: { op: 'engrave', add: 'a' } }],
     text: 'Навсегда [[engrave|гравирует]] {a:очко|очка|очков} на выпавшей грани каждого кубика.',
     tip: 'С каждым запуском весь запас становится ценнее. Чем раньше, тем лучше.',
@@ -232,7 +232,7 @@ const mirror: BuildingDef[] = [
   },
   {
     id: 'crooked', name: 'Кривое зеркало', guild: 'mirror', rarity: 'uncommon',
-    num: { a: [8, 6, 4], b: [4, 6, 8] },
+    num: { a: [8, 6, 4], b: [3, 5, 7] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'twin', flip: true } }],
     text: 'Каждый {a}-й проезд даёт кубику [[twin|двойника]] с [[flip|обратной гранью]], но не больше {b} за запуск.',
     tip: 'Считает проезды, поэтому любит изгибы. Делает из единиц шестёрки.',

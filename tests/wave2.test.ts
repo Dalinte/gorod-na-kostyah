@@ -68,11 +68,16 @@ test('осколки: Люстра, Лавка осколков, Калейдо�
   assert.deepEqual([launch(s, s.tray).dice.length, launch(saved, saved.tray).dice.length], [2, 3])
 })
 
-test('Ладанка с пеплом возвращает сгоревшие кубики, но не больше положенного', () => {
+test('Ладанка с пеплом выпускает первый кубик деревянным и возвращает сгоревшие', () => {
   const s = (amulets: string[]) => town({ street: LINE, dice: [['wood', 6], ['wood', 5], ['wood', 4], ['bone', 3]], buildings: [['forge', [3, 1]]], amulets })
   assert.equal(launch(s([]), s([]).tray).dice.length, 1)
   const l = launch(s(['ashes']), s(['ashes']).tray)
-  assert.deepEqual([l.dice.length, l.graves], [1 + num('ashes'), 3])
+  assert.deepEqual([l.dice.length, l.graves], [4, 3])
+  const bone = (amulets: string[]) => town({ street: LINE, dice: bones(6, 5), buildings: [['forge', [3, 1]]], amulets })
+  const plain = launch(bone([]), bone([]).tray), burnt = launch(bone(['ashes']), bone(['ashes']).tray)
+  assert.equal(burnt.runners[0]!.points, plain.runners[0]!.points * 3)
+  assert.equal(burnt.runners[1]!.points, plain.runners[1]!.points)
+  assert.deepEqual([burnt.dice.map((d) => d.kind), burnt.graves], [['bone', 'bone'], 1])
 })
 
 test('редкие стечения: Зеркальный ключ, Стеклянный глаз, Витражная, Мавзолей, часы и монета', () => {
@@ -81,6 +86,7 @@ test('редкие стечения: Зеркальный ключ, Стекля
   const forges = ([1, 2, 3, 4, 5, 6] as const).flatMap((x) => [['forge', [x, 1]], ['forge', [x, 3]]] as [string, Cell][]).filter(([, c]) => !(c[0] === 5 && c[1] === 3))
   const crash: Town = { dice: [['glass', 6], ['bone', 5]], buildings: forges }
   assert.equal(run({ ...crash, amulets: ['glassEye'] }).mult - run(crash).mult, num('glassEye'))
+  assert.equal(run({ dice: [['glass', 6], ['bone', 5]], amulets: ['glassEye'] }).mult - run({ dice: [['glass', 6], ['bone', 5]] }).mult, num('glassEye'))
   const late: Town = { ...crash, buildings: [...forges.slice(0, -2), ['stainedglass', [6, 1]]] }
   assert.ok(run(late).events.some((e) => e.e === 'act' && e.building === Math.max(...town({ street: LINE, ...late }).board.buildings.map((b) => b.id))))
   assert.equal(run({ dice: bones(6, 6), buildings: [['mausoleum', [1, 1]]], more: { graves: 13 } }).mult, 2 + Math.floor(13 / num('mausoleum')))

@@ -154,7 +154,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'annealer', name: 'Печь отжига', guild: 'glass', rarity: 'common', gentle: true,
-    num: { a: [8, 13, 21] },
+    num: { a: [7, 11, 18] },
     effects: [{ on: 'pass', if: { kind: 'glass' }, do: { op: 'points', add: 'a' } }],
     text: '[[glass|Стеклянному]] кубику добавляет {a:очко|очка|очков} и не трескает его.',
     tip: 'Единственное здание, которое стекло любит с трёх сторон.',
@@ -188,7 +188,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'stainedglass', name: 'Витражная', guild: 'glass', rarity: 'uncommon',
-    num: { a: [7, 11, 18] },
+    num: { a: [6, 10, 16] },
     effects: [
       { on: 'arrive', if: { kind: 'glass' }, do: { op: 'charge', add: 'a' } },
       { on: 'broken', do: { op: 'charge', add: 'a' } },

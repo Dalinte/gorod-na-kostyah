@@ -4,8 +4,8 @@ import type { StepDef } from '../core/types.ts'
 export const STEPS: readonly StepDef[] = [
   {
     step: 1, name: 'Тяжёлая дань',
-    text: 'Каждый раунд требует на 15% больше дани.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 15 } }],
+    text: 'Каждый раунд требует на 20% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 20 } }],
   },
   {
     step: 2, name: 'Скупая лавка',
@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 15%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 15 } }],
+    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 25%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
     doubleLastTrial: true,
   },
   {
@@ -52,7 +52,7 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 10, name: 'Королевская дань',
-    text: 'Каждый раунд требует ещё на 30% больше дани.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 30 } }],
+    text: 'Каждый раунд требует ещё на 35% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 35 } }],
   },
 ]

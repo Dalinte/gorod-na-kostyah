@@ -710,6 +710,8 @@ export type ProfileCommand =
   | { type: 'lightNode'; node: NodeId }
   | { type: 'finishRun'; run: RunState }
   | { type: 'hint'; id: string }
+  /** Игрок встретил предметы: справочник их открывает. */
+  | { type: 'seen'; ids: readonly string[] }
   | { type: 'tutorial'; state: 'done' | 'skipped' | 'new' }
 
 export interface NewRun {

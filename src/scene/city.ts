@@ -3,7 +3,7 @@ import type { Building, Cell, PlacedPiece, RunState } from '../core/types.ts'
 import type { Models } from './models.ts'
 import type { Stage } from './stage.ts'
 import { ease, tween } from './motion.ts'
-import { between, key, lineOf, NORTH, same, SOUTH, step, tileModel, tilesOf, yawTo, type Dir, type Ground, type Tile } from './path.ts'
+import { between, flip, higher, key, lineOf, NORTH, quarter, same, SOUTH, tileModel, tilesOf, yawTo, type Dir, type Ground, type Tile } from './path.ts'
 
 export interface House { id: number; def: string; level: number; cell: Cell; group: THREE.Group; body: THREE.Object3D }
 
@@ -93,7 +93,8 @@ export class City {
     const o = this.models.make(p.def)
     const line = run.board.streets.map(lineOf).find((l) => l.some((c) => same(c, p.cell)))!, i = line.findIndex((c) => same(c, p.cell))
     o.position.copy(this.ground.at(p.cell))
-    o.rotation.y = yawTo(line[i + 1] ? between(p.cell, line[i + 1]!) : SOUTH)
+    // Указатель стоит в углу клетки лицом к игроку, остальное лежит вдоль улицы.
+    if (!p.def.startsWith('sign')) o.rotation.y = yawTo(line[i + 1] ? between(p.cell, line[i + 1]!) : SOUTH)
     return o
   }
 }
@@ -112,9 +113,17 @@ export function roadObjects(board: Pick<RunState['board'], 'streets' | 'pieces'>
     out.push(o)
   }
   const flat = (tile: Tile) => {
-    const up = tile.arms.filter((d) => ground.inside(step(tile.cell, d)) && ground.level(step(tile.cell, d)) > ground.level(tile.cell))
+    const up = tile.arms.filter((d) => higher(ground, tile.cell, d))
     if (!up.length) { const m = tileModel(tile.arms); put(m.name, tile.cell, m.yaw); return }
-    // Склон лежит на нижней клетке: половина длины поднимается к верхней террасе.
+    // Склон лежит на нижней клетке и занимает её целиком, прямой или поворотом.
+    if (up.length === 1 && tile.arms.length === 2) {
+      const high = up[0]!, low = tile.arms.find((d) => !same(d, high))!
+      if (same(low, flip(high))) put('road_slope', tile.cell, yawTo(high) - yawTo(NORTH))
+      else if (same(high, quarter(low))) put('road_turn_up', tile.cell, yawTo(low))
+      else put('road_turn_down', tile.cell, yawTo(high))
+      return
+    }
+    // Ложбина или развилка на склоне: каждая сторона своей половинкой.
     for (const d of tile.arms) {
       if (up.some((u) => same(u, d))) put('road_slope', tile.cell, yawTo(d) - yawTo(NORTH), d, 0.5)
       else put('road_straight', tile.cell, yawTo(d), d, 0.5)

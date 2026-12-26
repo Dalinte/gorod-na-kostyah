@@ -84,8 +84,15 @@ export function tileModel(arms: readonly Dir[]): { name: string; yaw: number } {
 export function standing(ground: Ground, cell: Cell, from: Dir, to: Dir): THREE.Vector3 {
   const p = ground.at(cell, ROAD)
   if (!same(from, flip(to))) { p.x += (from[0] + to[0]) * 0.146; p.z += (from[1] + to[1]) * 0.146 }
+  // Склон занимает всю нижнюю клетку: в её середине улица на половине высоты.
+  if (higher(ground, cell, from) !== higher(ground, cell, to)) p.y += STEP / 2
   return p
 }
+
+/** Соседняя клетка в этой стороне стоит на террасе выше. */
+export const higher = (ground: Ground, cell: Cell, d: Dir) => ground.inside(step(cell, d)) && ground.level(step(cell, d)) > ground.level(cell)
+/** Четверть оборота, как её делает поворот модели: юг, восток, север, запад. */
+export const quarter = (d: Dir): Dir => [d[1], -d[0]]
 
 /** Середина стороны между соседними клетками. Высота берётся у верхней: склон лежит на нижней клетке. */
 export function edge(ground: Ground, a: Cell, b: Cell): THREE.Vector3 {

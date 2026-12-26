@@ -53,6 +53,7 @@ export class Game implements App {
     this.store(result.state)
     const settle = () => {
       this.run = result.state
+      this.meet(result.state)
       this.emit('state', { run: this.run, events: result.events })
     }
     if (command.type === 'launch') {
@@ -116,6 +117,7 @@ export class Game implements App {
     this.past = []
     this.run = state
     this.store(state)
+    this.meet(state)
     this.scene!.show(state)
     this.emit('state', { run: state, events })
   }
@@ -144,6 +146,16 @@ export class Game implements App {
 
   private emit<K extends keyof AppEvents>(event: K, value: AppEvents[K]) {
     for (const listen of [...(this.listeners.get(event) ?? [])]) (listen as (value: AppEvents[K]) => void)(value)
+  }
+  /** Всё, что игрок увидел в забеге, открывается в справочнике. */
+  private meet(run: RunState) {
+    const ids = new Set<string>([
+      ...run.board.buildings.map((b) => b.def), ...run.dice.map((d) => d.kind), ...run.amulets.map((a) => a.id), ...run.pieceBox, ...run.trials, ...run.nextTrials,
+      ...(run.offers ?? []).flatMap((o) => ('def' in o ? [o.def] : [])), ...(run.shop?.items ?? []).flatMap((i) => ('def' in i ? [i.def] : [])),
+      ...run.rewards.flatMap((r) => ('options' in r ? r.options : [])),
+    ])
+    const known = new Set(this.profile.seen), fresh = [...ids].filter((id) => !known.has(id))
+    if (fresh.length) this.sendProfile({ type: 'seen', ids: fresh })
   }
   private store(run: RunState) { if (this.keep) runSlot.save(run) }
   private setProfile(profile: ProfileState) {

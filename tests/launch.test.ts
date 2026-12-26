@@ -129,8 +129,9 @@ test('невозможное действие ничего не тратит: д
   const counts = events(s, 'counter')
   assert.deepEqual(counts.filter((e) => e.building === s.board.buildings[1]!.id).map((e) => e.to), [1, 2])
   assert.deepEqual(counts.filter((e) => e.building === s.board.buildings[2]!.id).map((e) => e.to), [1, 2])
-  // Портретист ждёт того, у кого грань другая: первый кубик и равная грань попытку не тратят.
-  assert.deepEqual(run(town({ street: LINE, buildings: [['portraitist', [3, 1]]], dice: bones(5, 5, 2, 1) })).runners.map((r) => r.pips), [5, 5, 5, 1])
+  // Портретист перерисовывает одного последнего, а за совпавшие грани платит каждому.
+  const art = run(town({ street: LINE, buildings: [['portraitist', [3, 1]]], dice: bones(5, 5, 2, 1) })).runners
+  assert.deepEqual(art.map((r) => [r.pips, r.points]), [[5, 5], [5, 5 + num('portraitist')], [2, 2], [2, 2 + num('portraitist')]])
 })
 
 test('новая грань у Театра отмечается после повторов этого проезда', () => {

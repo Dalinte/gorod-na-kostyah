@@ -28,8 +28,8 @@ export const GOALS = {
   to2: goal('to2', 'all', 1, 2), to4: goal('to4', 'all', 1, 2, 3, 4), to5: goal('to5', 'all', 1, 2, 3, 4, 5),
 } as const
 
-export type Order = 'group' | 'tail' | 'desc' | 'asc' | 'seven'
-export const ORDERS: readonly Order[] = ['group', 'desc', 'asc', 'tail', 'seven']
+export type Order = 'group' | 'tail' | 'desc' | 'asc' | 'seven' | 'odd'
+export const ORDERS: readonly Order[] = ['group', 'desc', 'asc', 'tail', 'seven', 'odd']
 
 /** Зеркальный кубик повторит соседа, поэтому его грань не важна: 0 подходит ко всему. */
 const seen = (d: Die, face: number) => (d.kind === 'mirror' ? 0 : d.faces[face]!.pips)
@@ -103,7 +103,7 @@ export function line(dice: readonly Die[], face: readonly number[], order: Order
   const more = (i: number) => dice[i]!.faces[face[i]!]!.engraved + dice[i]!.kept
   const key = (i: number) => {
     const p = pips[i]!
-    return order === 'desc' ? -p : order === 'asc' ? p : order === 'group' ? -count[p]! * 10 - p : order === 'tail' ? count[p]! * 10 - p : Math.abs(p - 3.5) * -10 - p
+    return order === 'desc' ? -p : order === 'asc' ? p : order === 'group' ? -count[p]! * 10 - p : order === 'tail' || order === 'odd' ? count[p]! * 10 - p : Math.abs(p - 3.5) * -10 - p
   }
   list.sort((a, b) => key(a) - key(b) || more(b) - more(a))
   if (order === 'seven') {
@@ -116,6 +116,8 @@ export function line(dice: readonly Die[], face: readonly number[], order: Order
     }
     list.splice(0, list.length, ...out)
   }
-  list.splice(order === 'tail' ? list.length : 1, 0, ...mirrors)
+  // Лишний кубик едет последним: Портретист придаст ему грань предыдущего.
+  if (order === 'odd' && list.length > 1) list.push(list.shift()!)
+  list.splice(order === 'tail' ? list.length : order === 'odd' ? list.length - 1 : 1, 0, ...mirrors)
   return list.map((i) => ({ die: dice[i]!.id, face: face[i]!, freeRerollsLeft: 0 }))
 }

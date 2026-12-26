@@ -380,6 +380,8 @@ export interface LandDef {
   treasuries: readonly Cell[]
   /** Главная улица в начале: от клетки у ворот до клетки у казны включительно. */
   street: readonly Cell[]
+  /** Земля с двумя воротами: улица от вторых ворот до клетки, где она вливается в главную. */
+  second?: { cells: readonly Cell[]; into: Cell }
   bridges?: readonly Cell[]
   /** Прибавка к базовому запасу хода. */
   range: number

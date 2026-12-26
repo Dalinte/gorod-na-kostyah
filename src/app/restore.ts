@@ -1,0 +1,22 @@
+import type { RunState } from '../core/types.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, STEPS, TRIALS } from '../content/index.ts'
+
+/** Предметы, с которыми игрок встретился в забеге: по ним открывается справочник. */
+export function itemsOf(run: RunState): Set<string> {
+  return new Set<string>([
+    ...run.board.buildings.map((b) => b.def), ...run.board.pieces.map((p) => p.def), ...run.pieceBox, ...run.dice.map((d) => d.kind),
+    ...run.amulets.map((a) => a.id), ...run.trials, ...run.nextTrials,
+    ...(run.offers ?? []).flatMap((o) => ('def' in o ? [o.def] : [])), ...(run.shop?.items ?? []).flatMap((i) => ('def' in i ? [i.def] : [])),
+    ...run.rewards.flatMap((r) => ('options' in r ? r.options : [])),
+  ])
+}
+
+const known = new Set<string>([AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, TRIALS].flatMap((list) => (list as readonly { id: string }[]).map((x) => x.id)))
+
+/** Можно ли продолжить сохранённый забег: после обновления игра обязана знать в нём каждый предмет. */
+export function intact(run: RunState): boolean {
+  try {
+    const decrees = (run.shop?.items ?? []).flatMap((i) => ('combo' in i ? [i.combo] : []))
+    return run.step <= STEPS.length && [...itemsOf(run), run.land, ...run.guilds, ...(run.roads ?? []), ...(run.road ? [run.road] : []), ...Object.keys(run.comboLevels), ...decrees].every((id) => known.has(id))
+  } catch { return false }
+}

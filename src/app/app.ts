@@ -1,5 +1,6 @@
 import type { Command, CoreApi, LaunchForecast, NewRun, ProfileState, RunState } from '../core/types.ts'
 import type { App, AppEvents, Hand, Scene } from './contract.ts'
+import { intact, itemsOf } from './restore.ts'
 import { slot } from './save.ts'
 
 const profileSlot = slot<ProfileState>('kosti.profile', 1)
@@ -35,7 +36,8 @@ export class Game implements App {
   /** Подключить сцену и показать сохранённый забег, если он есть. */
   start(scene: Scene, state?: RunState) {
     this.scene = scene
-    this.run = state ?? (this.keep ? runSlot.load() : null)
+    const saved = this.keep ? runSlot.load() : null
+    this.run = state ?? (saved && intact(saved) ? saved : null)
     scene.show(this.run)
     this.emit('state', { run: this.run, events: [] })
   }
@@ -57,7 +59,9 @@ export class Game implements App {
       this.emit('state', { run: this.run, events: result.events })
     }
     if (command.type === 'launch') {
+      // Сбой картинки не должен отнимать запуск: город показывается сразу в конечном виде, забег идёт дальше.
       const played = this.scene!.play(before, result.events, result.state, (event, skipped) => this.emit('beat', { event, skipped }))
+        .catch((e) => { console.error(e); this.scene!.show(result.state) })
       this.lock(played.then(settle))
     } else {
       for (const event of result.events) if (!('t' in event)) this.emit('city', event)
@@ -149,12 +153,7 @@ export class Game implements App {
   }
   /** Всё, что игрок увидел в забеге, открывается в справочнике. */
   private meet(run: RunState) {
-    const ids = new Set<string>([
-      ...run.board.buildings.map((b) => b.def), ...run.dice.map((d) => d.kind), ...run.amulets.map((a) => a.id), ...run.pieceBox, ...run.trials, ...run.nextTrials,
-      ...(run.offers ?? []).flatMap((o) => ('def' in o ? [o.def] : [])), ...(run.shop?.items ?? []).flatMap((i) => ('def' in i ? [i.def] : [])),
-      ...run.rewards.flatMap((r) => ('options' in r ? r.options : [])),
-    ])
-    const known = new Set(this.profile.seen), fresh = [...ids].filter((id) => !known.has(id))
+    const known = new Set(this.profile.seen), fresh = [...itemsOf(run)].filter((id) => !known.has(id))
     if (fresh.length) this.sendProfile({ type: 'seen', ids: fresh })
   }
   private store(run: RunState) { if (this.keep) runSlot.save(run) }

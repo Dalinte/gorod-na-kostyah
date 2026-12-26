@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { core } from '../src/core/index.ts'
 import { OLD_CITY } from '../src/content/index.ts'
 import type {
-  Building, Cell, Die, GameEvent, GuildId, LandId, Level, PlacedPiece, RunState, Street, TrayDie,
+  Building, Cell, Command, Die, GameEvent, GuildId, LandId, Level, PlacedPiece, RunState, Street, TrayDie,
 } from '../src/core/types.ts'
 
 const DIR = 'tests/fixtures'
@@ -103,3 +103,83 @@ record('launch-crowd', plan({
   dice: [['bone', 6, 3], ['bone', 6], ['bone', 5], ['double', 6], ['gold', 3], ['loaded', 6], ['bone', 6], ['bone', 2]],
   amulets: [['mirrorKey'], ['handMirror'], ['sleighBells'], ['candleEnd'], ['crookedCrown']],
 }))
+
+// ───────── Состояния для экранов: играет простой жадный игрок ─────────
+
+/** Лучшая команда стройки по примерке на прошлом броске. */
+function build(s: RunState): Command {
+  const land = s.board, cells = new Map<string, Cell>()
+  for (const c of land.streets.flatMap((x) => x.cells)) for (const [dx, dy] of [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+    const at: Cell = [c[0] + dx, c[1] + dy]
+    cells.set(String(at), at)
+  }
+  let best: Command = { type: 'skipOffer' }, gain = 1
+  s.offers!.forEach((o, offer) => {
+    const commands: Command[] = o.kind === 'building'
+      ? [...cells.values()].flatMap((at): Command[] => [{ type: 'take', offer, at, side: 'left' }, { type: 'take', offer, at, side: 'right' }])
+      : [{ type: 'take', offer, ...(s.dice.length >= core.rulesOf(s).trayMax ? { swap: s.dice[0]!.id } : null) }]
+    for (const c of commands) {
+      const p = core.previewBuild(s, c)
+      if (!p.ok) continue
+      const score = p.after / Math.max(1, p.before) + (o.kind === 'die' ? 0.35 : 0.01) - p.stalled
+      if (score > gain) { gain = score; best = c }
+    }
+  })
+  return best
+}
+
+/** Держит самую частую грань, остальные перебрасывает. */
+function rollOn(s: RunState): Command {
+  if (!s.rerollsLeft) return { type: 'launch' }
+  const pips = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips)
+  const count = (p: number) => pips.filter((x) => x === p).length
+  const keep = [...pips].sort((a, b) => count(b) - count(a) || b - a)[0]!
+  const dice = s.tray.filter((_, i) => pips[i] !== keep).map((q) => q.die)
+  return dice.length ? { type: 'reroll', dice } : { type: 'launch' }
+}
+
+function shopping(s: RunState): Command {
+  if (s.rewards[0]) {
+    if (s.rewards[0].kind === 'upgrade') return { type: 'takeReward', building: s.board.buildings.find((b) => b.level < 3)?.id }
+    return s.rewards[0].kind === 'amulet' && s.amulets.length >= core.rulesOf(s).hooks ? { type: 'takeReward' } : { type: 'takeReward', option: 0, swap: s.rewards[0].kind === 'die' && s.dice.length >= core.rulesOf(s).trayMax ? s.dice[0]!.id : undefined }
+  }
+  const item = s.shop!.items.findIndex((x) => !x.sold && x.price <= s.coins && x.kind === 'amulet' && s.amulets.length < core.rulesOf(s).hooks)
+  if (item >= 0) return { type: 'buy', item }
+  const poor = s.board.buildings.find((b) => b.level < 3 && core.priceOf(s, { service: 'architect', building: b.id }) <= s.coins)
+  return poor && !s.shop!.servicesUsed.includes('architect') ? { type: 'service', service: 'architect', building: poor.id } : { type: 'leaveShop' }
+}
+
+function next(s: RunState): Command {
+  if (s.rewards.length || s.phase === 'shop') return shopping(s)
+  if (s.phase === 'roads') return { type: 'chooseRoad', index: 0 }
+  if (s.phase === 'tray') return rollOn(s)
+  if (s.offers) return build(s)
+  return s.gathered >= s.tribute ? { type: 'openShop' } : { type: 'roll' }
+}
+
+const states: Record<string, RunState> = {}
+const LIT = ALL.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
+const want: Record<string, (s: RunState) => boolean> = {
+  start: (s) => s.round === 1 && s.stats.launches === 0 && s.offers !== null,
+  tray: (s) => s.phase === 'tray' && s.round === 2 && s.rerollsUsed === 1,
+  build: (s) => s.phase === 'build' && s.round === 4 && s.offers !== null && s.board.buildings.length >= 6 && s.amulets.length >= 2,
+  shop: (s) => s.phase === 'shop' && s.round === 4 && !s.rewards.length && !s.shop!.servicesUsed.length && !s.shop!.items.some((x) => x.sold),
+  roads: (s) => s.phase === 'roads' && s.round === 4,
+  reward: (s) => s.phase === 'shop' && s.rewards[0]?.kind === 'amulet' && s.round === 3,
+  won: (s) => s.phase === 'won',
+  lost: (s) => s.phase === 'lost' && s.round >= 3,
+}
+for (let i = 0; i < 60 && Object.keys(states).length < Object.keys(want).length; i++) {
+  let { state: s } = core.newRun({ land: 'river', step: 0, guilds: i % 2 ? ['smith', 'mirror'] : ['mirror', 'cheat'], seed: `states-${i}`, unlocked: LIT, tutorial: false })
+  for (let k = 0; k < 600; k++) {
+    for (const name of Object.keys(want)) if (!states[name] && want[name]!(s)) states[name] = s
+    if (s.phase === 'won' || s.phase === 'lost') break
+    const r = core.apply(s, next(s))
+    if (!r.ok) throw new Error(`Жадный игрок получил отказ: ${r.refusal}, ${JSON.stringify(next(s))}`)
+    s = r.state
+  }
+}
+save('states', states)
+for (const [name, s] of Object.entries(states)) console.log(`${name}: ${s.land}, раунд ${s.round}, зданий ${s.board.buildings.length}, амулетов ${s.amulets.length}, кубиков ${s.dice.length}`)
+const missing = Object.keys(want).filter((x) => !states[x])
+if (missing.length) throw new Error(`Не нашлось состояний: ${missing.join(', ')}`)

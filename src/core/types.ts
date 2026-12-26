@@ -572,6 +572,8 @@ export interface Shop {
   items: readonly ShopItem[]
   servicesUsed: readonly ServiceId[]
   refreshPrice: number
+  /** Сколько раз полки обновили за это посещение. */
+  refreshes?: number
 }
 
 /** Отдельный поток случайности на каждую цель. Состояние как в `src/core/rng.ts`. */
@@ -604,6 +606,8 @@ export interface RunState {
   coins: number
   stones: number                     // булыжники в запасе, без тех, что лежат на улице
   extraRules: Partial<Rules>         // куплено навсегда: воск, места в лотке
+  /** Сколько работ мастер сделал за забег: от этого растёт цена воска и мест в лотке. */
+  servicesDone?: Partial<Record<ServiceId, number>>
 
   dice: readonly Die[]
   tray: readonly TrayDie[]
@@ -800,6 +804,7 @@ export type CityEvent =
   | { e: 'raised'; building: number; level: Level }
   | { e: 'moved'; building: number; from: Cell; to: Cell }
   | { e: 'razed'; building: number; coins: number }
+  /** `stones` здесь и в `streetGone`: сколько булыжников теперь в запасе. */
   | { e: 'paved'; street: Street; stones: number }
   | { e: 'streetGone'; street: StreetId; stones: number }
   | { e: 'pieceLaid'; piece: PlacedPiece }
@@ -812,6 +817,7 @@ export type CityEvent =
   | { e: 'amuletSold'; index: number; coins: number }
   | { e: 'decree'; combo: ComboId; level: number }
   | { e: 'ruleGained'; rule: RuleId; to: number }
+  /** Прибавка со знаком: сколько монет и булыжников пришло или ушло. */
   | { e: 'money'; coins: number; stones: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' }
   | { e: 'roundWon'; round: number; launchesSpared: number }
   | { e: 'shopOpened'; shop: Shop }

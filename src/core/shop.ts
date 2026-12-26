@@ -1,0 +1,261 @@
+// Лавка после раунда: полки, мастера, амулеты, награды и развилка.
+import { COMBOS, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts'
+import { raise, refreshOffersPrice } from './build.ts'
+import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
+import { pickAmulets, pickDice } from './offers.ts'
+import { pick, weighted } from './rng.ts'
+import { giveReward, roundsIn, startRound } from './round.ts'
+import { rulesNow, rulesOf } from './rules.ts'
+import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
+import type { Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './types.ts'
+
+// ───────── Деньги после раунда ─────────
+
+/** «После раунда» у амулетов и зданий: монеты, булыжники и заряд. */
+function roundEnd(s: Draft, ev: Events) {
+  const give = (coins: number, stones: number) => {
+    s.coins += coins
+    s.stones += stones
+    if (coins || stones) ev.push({ e: 'money', coins, stones, why: 'amulet' })
+  }
+  const count = (per: string, charge: number) =>
+    per === 'coins' ? s.coins : per === 'charge' ? charge : per === 'buildings' ? s.board.buildings.length : 0
+  const run = (effects: ReturnType<typeof compiled>, charge: number): number => {
+    for (const e of effects.on.roundEnd ?? []) for (const a of e.actions) {
+      const n = typeof a.amount === 'number' ? a.amount
+        : Math.floor(Math.min(a.amount.max, a.amount.base + Math.floor(count(a.amount.per, charge) / a.amount.each) * a.amount.times))
+      if (a.op === 'coins') give(n, 0)
+      if (a.op === 'stones') give(0, n)
+      if (a.op === 'charge') charge += n
+      if (a.op === 'discharge') charge = 0
+    }
+    return charge
+  }
+  s.amulets = s.amulets.map((a) => {
+    const charge = run(compiled(amuletDef(a.id)), a.charge)
+    return charge === a.charge ? a : { ...a, charge }
+  })
+  for (const b of s.board.buildings) run(compiled(buildingDef(b.def), b.level), 0)
+}
+
+export const openShop: Handler<'openShop'> = (s, _c, ev) => {
+  if (s.phase !== 'build' || !roundIsWon(s)) return 'wrongPhase'
+  if (s.offers || s.rewards.length) return 'offerWaiting'
+  const rules = rulesNow(s)
+  s.phase = 'shop'
+  s.coins += rules.roundCoins
+  s.stones += rules.roundStones
+  ev.push({ e: 'money', coins: rules.roundCoins, stones: rules.roundStones, why: 'round' })
+  const spare = rules.spareCoins * s.launchesLeft
+  if (spare) { s.coins += spare; ev.push({ e: 'money', coins: spare, stones: 0, why: 'spare' }) }
+  if (rules.roundRange) {
+    s.extraRules = { ...s.extraRules, range: (s.extraRules.range ?? 0) + rules.roundRange }
+    ev.push({ e: 'ruleGained', rule: 'range', to: rules.range + rules.roundRange })
+  }
+  roundEnd(s, ev)
+
+  const reward = s.road ? roadDef(s.road).reward : {}
+  if (reward.coins || reward.stones) {
+    s.coins += reward.coins ?? 0
+    s.stones += reward.stones ?? 0
+    ev.push({ e: 'money', coins: reward.coins ?? 0, stones: reward.stones ?? 0, why: 'road' })
+  }
+  if (reward.dice) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.shop, reward.dice) })
+  if (reward.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, reward.amulets) })
+  for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade' })
+  if (isTrialRound(s.round)) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3) })
+
+  s.shop = { items: makeShelves(s), servicesUsed: [], refreshPrice: refreshPrice(s, 0), refreshes: 0 }
+  ev.push({ e: 'shopOpened', shop: s.shop })
+}
+
+const refreshPrice = (s: Draft, times: number) => {
+  const rules = rulesNow(s), paid = times - rules.freeRefreshes
+  return paid < 0 ? 0 : PRICES.refreshShop + paid + rules.shopPrice
+}
+
+function makeShelves(s: Draft): ShopItem[] {
+  const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
+  const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : []))
+  const items: ShopItem[] = pickAmulets(s, r, rules.shopAmulets, waiting)
+    .map((def) => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false }))
+  for (const def of pickDice(s, r, 1)) items.push({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false })
+  items.push({ kind: 'decree', combo: pick(r, COMBOS.filter((c) => open.has(c.id))).id, price: PRICES.decree + up, sold: false })
+  return items
+}
+
+// ───────── Покупки ─────────
+
+/** Лавка открыта и наград никто не ждёт. */
+const shopReady = (s: Draft): Refusal | null => (s.phase !== 'shop' || !s.shop ? 'wrongPhase' : s.rewards.length ? 'offerWaiting' : null)
+const pay = (s: Draft, ev: Events, price: number) => {
+  s.coins -= price
+  if (price) ev.push({ e: 'money', coins: -price, stones: 0, why: 'buy' })
+}
+
+function hang(s: Draft, ev: Events, id: string): Refusal | void {
+  if (s.amulets.length >= rulesNow(s).hooks) return 'noHooks'
+  const amulet = { id, charge: 0 }
+  s.amulets = [...s.amulets, amulet]
+  ev.push({ e: 'amuletHung', index: s.amulets.length - 1, amulet })
+}
+
+export const buy: Handler<'buy'> = (s, c, ev) => {
+  const wait = shopReady(s)
+  if (wait) return wait
+  const item = s.shop!.items[c.item]
+  if (!item || item.sold) return 'noSuchThing'
+  if (s.coins < item.price) return 'notEnoughCoins'
+  pay(s, ev, item.price)
+  s.shop = { ...s.shop!, items: s.shop!.items.map((x) => (x === item ? { ...item, sold: true } : x)) }
+  if (item.kind === 'amulet') return hang(s, ev, item.def)
+  if (item.kind === 'die') return addDie(s, ev, item.def, rulesNow(s).trayMax, c.swap)
+  const level = (s.comboLevels[item.combo] ?? 0) + 1
+  s.comboLevels = { ...s.comboLevels, [item.combo]: level }
+  ev.push({ e: 'decree', combo: item.combo, level })
+}
+
+export const refreshShop: Handler<'refreshShop'> = (s, _c, ev) => {
+  const wait = shopReady(s)
+  if (wait) return wait
+  const shop = s.shop!, times = (shop.refreshes ?? 0) + 1
+  if (s.coins < shop.refreshPrice) return 'notEnoughCoins'
+  pay(s, ev, shop.refreshPrice)
+  s.shop = { ...shop, items: makeShelves(s), refreshes: times, refreshPrice: refreshPrice(s, times) }
+  ev.push({ e: 'shopOpened', shop: s.shop })
+}
+
+function servicePrice(s: RunState, id: ServiceId, building?: number): number {
+  const def = SERVICES[id], up = def.priceUp ?? 0
+  if (id === 'buyer') return 0
+  const level = s.board.buildings.find((b) => b.id === building)?.level ?? 1
+  const times = id === 'architect' ? level - 1 : s.servicesDone?.[id] ?? 0
+  return def.price + up * times + rulesNow(s).shopPrice
+}
+
+export const service: Handler<'service'> = (s, c, ev) => {
+  const wait = shopReady(s)
+  if (wait) return wait
+  const shop = s.shop!, id = c.service, def = SERVICES[id]
+  if (!def) return 'noSuchThing'
+  if (shop.servicesUsed.includes(id)) return 'alreadyUsed'
+  const price = servicePrice(s, id, c.building)
+  if (s.coins < price) return 'notEnoughCoins'
+  const amount = def.amount ?? 0
+  const rule = (name: 'range' | 'trayMax') => {
+    s.extraRules = { ...s.extraRules, [name]: (s.extraRules[name] ?? 0) + amount }
+    ev.push({ e: 'ruleGained', rule: name, to: rulesNow(s)[name] })
+  }
+  pay(s, ev, price)
+  let refusal: Refusal | void = undefined
+  switch (id) {
+    case 'architect': refusal = raise(s, ev, c.building ?? -1, 1); break
+    case 'engraver': refusal = engrave(s, ev, c, amount); break
+    case 'mason':
+      s.stones += amount
+      ev.push({ e: 'money', coins: 0, stones: amount, why: 'buy' })
+      break
+    case 'wax': rule('range'); break
+    case 'joiner':
+      if (rulesNow(s).trayMax >= RUN.trayLimit) return 'wrongPhase'
+      rule('trayMax')
+      break
+    case 'buyer': {
+      if (!s.dice.some((d) => d.id === c.die)) return 'noSuchThing'
+      // Последние кубики не купит: лоток тут же пополнился бы костяными, и монеты вышли бы даром.
+      if (s.dice.length <= RUN.minDice) return 'wrongPhase'
+      s.dice = s.dice.filter((d) => d.id !== c.die)
+      s.sample = s.sample.filter((q) => q.die !== c.die)
+      s.coins += amount
+      ev.push({ e: 'dieSold', die: c.die!, coins: amount })
+      break
+    }
+  }
+  if (refusal) return refusal
+  s.shop = { ...shop, servicesUsed: [...shop.servicesUsed, id] }
+  s.servicesDone = { ...s.servicesDone, [id]: (s.servicesDone?.[id] ?? 0) + 1 }
+}
+
+function engrave(s: Draft, ev: Events, c: Parameters<typeof service>[1], amount: number): Refusal | void {
+  const die = s.dice.find((d) => d.id === c.die), was = die?.faces[c.face ?? -1], how = c.engrave
+  if (!die || !was || !how) return 'noSuchThing'
+  let to: Face
+  if ('pips' in how) {
+    if (!Number.isInteger(how.pips) || how.pips < 1 || how.pips > 6 || how.pips === was.pips) return 'noSuchThing'
+    to = { ...was, pips: how.pips }
+  } else if ('gold' in how) {
+    if (!openOf(s.unlocked).features.has('engraveGold') || was.gold) return 'noSuchThing'
+    to = { ...was, gold: true }
+  } else to = { ...was, engraved: was.engraved + amount }
+  s.dice = s.dice.map((d) => (d === die ? { ...d, faces: d.faces.map((f) => (f === was ? to : f)) } : d))
+  ev.push({ e: 'faceChanged', die: die.id, face: c.face!, to })
+}
+
+// ───────── Дальше по дороге ─────────
+
+export const leaveShop: Handler<'leaveShop'> = (s, _c, ev) => {
+  const wait = shopReady(s)
+  if (wait) return wait
+  const next = s.round + 1
+  s.shop = null
+  // Развилки бывают со второй земли и только перед обычным раундом.
+  if (s.land === LANDS[0]!.id || isTrialRound(next) || next > roundsIn(s)) return startRound(s, ev, next, null)
+  const r = s.rng.roads, roads: RoadId[] = [ROADS[0]!.id]
+  const more = openOf(s.unlocked).features.has('thirdRoad') ? 2 : 1
+  for (let i = 0; i < more; i++) roads.push(weighted(r, ROADS.filter((x) => !roads.includes(x.id)), (x) => x.weight).id)
+  s.phase = 'roads'
+  s.roads = roads
+  ev.push({ e: 'roadsShown', roads })
+}
+
+export const chooseRoad: Handler<'chooseRoad'> = (s, c, ev) => {
+  if (s.phase !== 'roads' || !s.roads) return 'wrongPhase'
+  const road = s.roads[c.index]
+  if (!road) return 'noSuchThing'
+  startRound(s, ev, s.round + 1, road)
+}
+
+export const takeReward: Handler<'takeReward'> = (s, c, ev) => {
+  const reward = s.rewards[0]
+  if (!reward) return 'wrongPhase'
+  if (reward.kind === 'upgrade') {
+    if (c.building !== undefined) {
+      const refusal = raise(s, ev, c.building, 1)
+      if (refusal) return refusal
+    }
+  } else if (c.option !== undefined) {
+    const id = reward.options[c.option]
+    if (!id) return 'noSuchThing'
+    // Кубик в начале забега ложится вместо костяного.
+    const start = s.stats.launches === 0
+    const swap = c.swap ?? (start ? s.dice.find((d) => d.kind === 'bone')?.id : undefined)
+    const refusal = reward.kind === 'amulet' ? hang(s, ev, id) : addDie(s, ev, id, rulesNow(s).trayMax, swap)
+    if (refusal) return refusal
+  }
+  s.rewards = s.rewards.slice(1)
+  if (s.rewards[0]) ev.push({ e: 'rewardWaiting', reward: s.rewards[0] })
+}
+
+// ───────── Амулеты ─────────
+
+export const orderAmulets: Handler<'orderAmulets'> = (s, c) => {
+  if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
+  if (c.order.length !== s.amulets.length || new Set(c.order).size !== c.order.length || c.order.some((i) => !s.amulets[i])) return 'noSuchThing'
+  s.amulets = c.order.map((i) => s.amulets[i]!)
+}
+export const sellAmulet: Handler<'sellAmulet'> = (s, c, ev) => {
+  if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
+  const a = s.amulets[c.index]
+  if (!a) return 'noSuchThing'
+  const coins = Math.floor(PRICES.amulet[amuletDef(a.id).rarity] * PRICES.sellShare)
+  s.amulets = s.amulets.filter((x) => x !== a)
+  s.coins += coins
+  ev.push({ e: 'amuletSold', index: c.index, coins })
+}
+
+export function priceOf(state: RunState, what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number {
+  if (what === 'refreshShop') return state.shop?.refreshPrice ?? PRICES.refreshShop + rulesOf(state).shopPrice
+  if (what === 'refreshOffers') return refreshOffersPrice(state)
+  if ('item' in what) return state.shop?.items[what.item]?.price ?? 0
+  return servicePrice(state, what.service, what.building)
+}

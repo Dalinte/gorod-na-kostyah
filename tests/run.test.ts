@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { core } from '../src/core/index.ts'
+import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
+import type { Command, NewRun, RunState } from '../src/core/types.ts'
+
+test('полный забег случайными командами не падает и не ломает город: 300 зёрен', () => {
+  const ends = { won: 0, lost: 0 }
+  for (let i = 0; i < 300; i++) {
+    // Каждому второму забегу дань почти прощается: так игра доходит до лавки, развилок и победы.
+    const { state } = anyRun(`run-${i}`, (before, command, after) => {
+      const bad = audit(after)
+      assert.equal(bad, null, `${bad}: зерно ${i}, ${JSON.stringify(command)}, раунд ${before.round}`)
+    }, i % 2 ? 6 : 0)
+    assert.ok(state.phase === 'won' || state.phase === 'lost', `забег ${i} не кончился: ${state.phase}`)
+    ends[state.phase as 'won']++
+  }
+  assert.ok(ends.won > 50 && ends.lost > 50, JSON.stringify(ends))
+})
+
+// Без подарков в начале забега: первым идёт предложение.
+const PLAIN = ALL_NODES.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
+const setup: NewRun = { land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN, tutorial: false }
+const replay = (s: NewRun, commands: readonly Command[], between: (x: RunState) => RunState = (x) => x) => {
+  let { state } = core.newRun(s)
+  for (const c of commands) {
+    const r = core.apply(between(state), c)
+    assert.ok(r.ok, JSON.stringify(c))
+    state = r.state
+  }
+  return state
+}
+
+test('одинаковое зерно и ходы дают одинаковый забег, сохранение посреди забега ничего не меняет', () => {
+  for (let i = 0; i < 25; i++) {
+    const { setup, state, taken } = anyRun(`same-${i}`)
+    assert.deepEqual(replay(setup, taken), state)
+    assert.deepEqual(replay(setup, taken, (x) => JSON.parse(JSON.stringify(x))), JSON.parse(JSON.stringify(state)))
+  }
+})
+
+test('команды не меняют прежнее состояние', () => {
+  for (let i = 0; i < 15; i++) {
+    const { setup, taken, state } = anyRun(`frozen-${i}`)
+    assert.deepEqual(replay(setup, taken, freeze), state)
+  }
+})
+
+test('лишний переброс не меняет лавку и предложения', () => {
+  const start = replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }])
+  const go = (commands: Command[]) => {
+    let s: RunState = { ...start, tribute: 1 }
+    for (const c of [...commands, { type: 'launch' }, { type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'openShop' }] as Command[]) {
+      const r = core.apply(s, c)
+      assert.ok(r.ok, JSON.stringify(c))
+      s = r.state
+    }
+    return s.shop
+  }
+  assert.deepEqual(go([]), go([{ type: 'reroll', dice: [start.tray[0]!.die] }, { type: 'reroll', dice: [start.tray[1]!.die] }]))
+})
+
+test('отказ не меняет состояние и называет причину', () => {
+  const { state } = core.newRun(setup), before = JSON.stringify(state)
+  const no = (c: Command, refusal: string, s = state) => {
+    const r = core.apply(s, c)
+    assert.ok(!r.ok && r.refusal === refusal, `${JSON.stringify(c)}: ${JSON.stringify(r).slice(0, 80)}`)
+  }
+  no({ type: 'roll' }, 'offerWaiting')
+  no({ type: 'launch' }, 'wrongPhase')
+  no({ type: 'take', offer: 0 }, 'needsCell')
+  no({ type: 'take', offer: 7, at: [1, 0] }, 'noSuchThing')
+  no({ type: 'take', offer: 0, at: [0, 0] }, 'cellTaken')
+  no({ type: 'take', offer: 0, at: [0, 1] }, 'cellTaken')
+  no({ type: 'take', offer: 0, at: [4, 0] }, 'cellTaken')
+  no({ type: 'pave', street: 'main', cells: [[0, 1], [1, 1]] }, 'streetBroken')
+  no({ type: 'layPiece', piece: 'ramp', at: [1, 1] }, 'noSuchThing')
+  no({ type: 'layPiece', piece: 'signLoop', at: [1, 0] }, 'signNeedsStreet')
+  no({ type: 'liftPiece', at: [4, 1] }, 'noSuchThing')
+  no({ type: 'buy', item: 0 }, 'wrongPhase')
+  no({ type: 'sellAmulet', index: 0 }, 'noSuchThing')
+  const river = LONG.map(([x, y]) => [x, y] as const)
+  no({ type: 'pave', street: 'main', cells: river }, 'needsBridge')
+  assert.equal(JSON.stringify(state), before)
+})
+const LONG = [[0, 1], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2], [6, 3], [6, 4], [7, 4]] as const
+
+test('после раунда приходят деньги, ход растёт, награды ждут до лавки', () => {
+  let s: RunState = { ...replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }]), tribute: 1, round: 3, road: 'jewellers' }
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state; return r.events }
+  go({ type: 'launch' })
+  assert.equal(s.picksLeft, 2, 'раунд, выигранный первым запуском, всё равно даёт три предложения')
+  assert.equal(core.apply(s, { type: 'openShop' }).ok, false)
+  for (let i = 0; i < 3; i++) go({ type: 'skipOffer' })
+  const { coins, stones } = s, range = core.rulesOf(s).range
+  go({ type: 'openShop' })
+  assert.equal(s.coins, coins + 5 + 4)
+  assert.equal(s.stones, stones + 2)
+  assert.equal(core.rulesOf(s).range, range + 1)
+  assert.deepEqual(s.rewards.map((r) => r.kind), ['amulet', 'amulet'])
+  assert.equal(core.apply(s, { type: 'leaveShop' }).ok, false)
+  go({ type: 'takeReward', option: 0 })
+  go({ type: 'takeReward' })
+  assert.equal(s.amulets.length, 1)
+  go({ type: 'leaveShop' })
+  assert.equal(s.phase, 'roads')
+  assert.equal(s.roads![0], 'quiet')
+  go({ type: 'chooseRoad', index: 1 })
+  assert.equal(s.round, 4)
+  assert.equal(s.nextTrials.length, 1)
+  assert.ok(s.tribute > 15000)
+})
+
+test('испытания видны заранее, не повторяются, на пятой ступени последнее двойное', () => {
+  for (let i = 0; i < 40; i++) {
+    const { state } = core.newRun({ ...setup, land: 'hill', step: 5, seed: `t${i}` })
+    assert.equal(state.nextTrials.length, 1)
+    const seen = [3, 6, 9].flatMap((round) => {
+      let s: RunState = { ...state, round: round - 1, phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 }, rewards: [], offers: null }
+      const r = core.apply(s, { type: 'leaveShop' })
+      assert.ok(r.ok)
+      s = r.state
+      assert.equal(s.trials.length, round === 9 ? 2 : 1)
+      return s.trials
+    })
+    assert.equal(new Set(seen).size, 4)
+    assert.equal(seen[0], state.nextTrials[0])
+  }
+})
+
+test('обучение: известный бросок, одна карта, свои предложения и «Горбатый мост»', () => {
+  let s: RunState = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'first-dice', unlocked: ['lampSquare'], tutorial: true }).state
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, c.type); s = r.state }
+  const offers = () => s.offers
+  assert.equal(offers(), null)
+  assert.equal(s.tribute, 150)
+  assert.deepEqual(s.nextTrials, ['humpback'])
+  go({ type: 'roll' })
+  assert.deepEqual(s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips), [6, 6, 4, 3, 1])
+  go({ type: 'launch' })
+  assert.equal(s.gathered, 40)
+  assert.deepEqual(s.offers, [{ kind: 'building', def: 'forge', level: 1 }])
+  go({ type: 'take', offer: 0, at: [3, 2] })
+  go({ type: 'roll' })
+  go({ type: 'launch' })
+  assert.equal(offers()!.length, 3)
+  assert.ok(offers()!.some((o) => o.kind === (s.gathered >= 150 ? 'building' : 'stones')))
+})

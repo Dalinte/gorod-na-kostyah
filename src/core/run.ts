@@ -1,14 +1,16 @@
 // Забег: начало и приём команд.
-import { RUN } from '../content/index.ts'
+import { RUN, TUTORIAL_RUN } from '../content/index.ts'
+import { moveBuilding, razeBuilding, refreshOffers, skipOffer, take } from './build.ts'
 import { guildDef, landDef, stepsUpTo } from './defs.ts'
 import { nextOffers } from './offers.ts'
 import { makeRng } from './rng.ts'
 import { startRewards, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
+import { buy, chooseRoad, leaveShop, openShop, orderAmulets, refreshShop, sellAmulet, service, takeReward } from './shop.ts'
 import { draftOf, makeDie, type Draft, type Events } from './state.ts'
+import { layPiece, liftPiece, pave } from './street.ts'
 import { firstSample, order, reroll, roll, runLaunch } from './tray.ts'
 import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from './types.ts'
-import { TUTORIAL_RUN } from '../content/index.ts'
 
 export function newRun(setup: NewRun): { state: RunState; events: readonly GameEvent[] } {
   const land = landDef(setup.land), seed = setup.seed
@@ -48,8 +50,16 @@ export function newRun(setup: NewRun): { state: RunState; events: readonly GameE
   return { state: s, events }
 }
 
-type Handlers = { [T in Command['type']]?: (s: Draft, c: never, ev: Events) => Refusal | void }
-const HANDLERS: Handlers = { roll, reroll, order }
+type Handlers = { [T in Exclude<Command['type'], 'launch'>]: (s: Draft, c: never, ev: Events) => Refusal | void }
+const giveUp = (s: Draft, _c: Command, ev: Events): Refusal | void => {
+  if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
+  s.phase = 'lost'
+  ev.push({ e: 'runLost', missing: Math.max(0, s.tribute - s.gathered) })
+}
+const HANDLERS: Handlers = {
+  take, skipOffer, refreshOffers, pave, layPiece, liftPiece, moveBuilding, razeBuilding, roll, reroll, order,
+  openShop, buy, service, refreshShop, leaveShop, orderAmulets, sellAmulet, chooseRoad, takeReward, giveUp,
+}
 
 /** Команды, которые открывают новую случайность: вернуться за них нельзя. */
 const REVEALS: ReadonlySet<Command['type']> = new Set(['roll', 'reroll', 'launch', 'refreshOffers', 'refreshShop', 'openShop', 'leaveShop', 'chooseRoad', 'giveUp'])
@@ -60,7 +70,7 @@ export function apply(state: RunState, command: Command): ApplyResult {
     if (state.phase !== 'tray') return { ok: false, refusal: 'wrongPhase' }
     runLaunch(state, s, events)
   } else {
-    const run = HANDLERS[command.type] as ((s: Draft, c: Command, ev: Events) => Refusal | void) | undefined
+    const run = HANDLERS[command.type] as unknown as ((s: Draft, c: Command, ev: Events) => Refusal | void) | undefined
     if (!run) return { ok: false, refusal: 'wrongPhase' }
     const refusal = run(s, command, events)
     if (refusal) return { ok: false, refusal }
@@ -70,6 +80,5 @@ export function apply(state: RunState, command: Command): ApplyResult {
     const more = rulesNow(s).rerolls - rulesOf(state).rerolls
     if (more) s.rerollsLeft = Math.max(0, s.rerollsLeft + more)
   }
-  const shown = events.some((e) => e.e === 'offered')
-  return { ok: true, state: s, events, undo: shown || REVEALS.has(command.type) ? 'clear' : 'keep' }
+  return { ok: true, state: s, events, undo: REVEALS.has(command.type) ? 'clear' : 'keep' }
 }

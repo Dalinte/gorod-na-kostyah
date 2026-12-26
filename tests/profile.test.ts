@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { core, newProfile } from '../src/core/index.ts'
+import type { ProfileState, RunState } from '../src/core/types.ts'
+import { town } from './play.ts'
+
+const end = (land: 'suburb' | 'river' | 'hill', phase: 'won' | 'lost', roundsWon: number, step = 0): RunState => {
+  const s = town({ land })
+  return { ...s, step, phase, stats: { ...s.stats, roundsWon } }
+}
+const finish = (p: ProfileState, run: RunState) => core.applyProfile(p, { type: 'finishRun', run })
+
+test('свечи: раунды, испытания, победа и первая победа на ступени', () => {
+  const p = newProfile()
+  assert.deepEqual(p.lit, ['lampSquare'])
+  assert.equal(finish(p, end('suburb', 'lost', 0)).candles, 4, 'первый забег приносит не меньше четырёх')
+  const old = { ...p, runs: 3 }
+  assert.equal(finish(old, end('suburb', 'lost', 0)).candles, 0)
+  const won = finish(old, end('suburb', 'won', 3))
+  assert.equal(won.candles, 3 + 1 + 3 + 5)
+  assert.ok(won.profile.lit.includes('riverGate') && !won.profile.lit.includes('hillGate'))
+  assert.equal(finish(won.profile, end('suburb', 'won', 3)).candles, 7)
+  assert.equal(finish(won.profile, end('suburb', 'won', 3, 1)).candles, 12)
+  assert.equal(finish(won.profile, end('suburb', 'won', 3, 1)).profile.wins.suburb, 1)
+})
+
+test('дом зажигается за свечи рядом с горящим', () => {
+  const p = { ...newProfile(), candles: 7 }
+  assert.equal(core.applyProfile(p, { type: 'lightNode', node: 'roadHouse' }).profile, p)
+  assert.equal(core.applyProfile(p, { type: 'lightNode', node: 'signWorkshop' }).profile, p, 'нужна победа')
+  const r = core.applyProfile(p, { type: 'lightNode', node: 'cheatHouse' })
+  assert.equal(r.candles, -4)
+  assert.equal(r.profile.candles, 3)
+  assert.ok(r.profile.lit.includes('cheatHouse'))
+  assert.equal(core.applyProfile(r.profile, { type: 'lightNode', node: 'cheatHouse' }).profile, r.profile)
+})
+
+test('встреченное и подсказки пишутся без повторов', () => {
+  let p = core.applyProfile(newProfile(), { type: 'seen', ids: ['forge', 'bone', 'forge'] }).profile
+  p = core.applyProfile(p, { type: 'seen', ids: ['bone', 'mill'] }).profile
+  assert.deepEqual(p.seen, ['forge', 'bone', 'mill'])
+  p = core.applyProfile(core.applyProfile(p, { type: 'hint', id: 'roll' }).profile, { type: 'hint', id: 'roll' }).profile
+  assert.deepEqual(p.hints, ['roll'])
+})

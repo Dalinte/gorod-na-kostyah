@@ -19,15 +19,19 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   if (await page.getByRole('button', { name: 'Продолжить забег' }).count()) await page.getByRole('button', { name: 'Продолжить забег' }).click()
   await page.waitForTimeout(500)
   let bad = 0, launches = 0, round = 0
+  const idle = () => page.waitForFunction('!game.busy', undefined, { timeout: 25000 })
   for (const [i, move] of tape.moves.entries()) {
+    // Бросок кубиков держит стол занятым: ход подаём, когда игрок и сам смог бы его сделать.
+    await idle()
     const now = await run<{ ok: boolean; is: string }>(`(() => { const ok = game.send(${JSON.stringify(move.command)}); return { ok, is: ok && !game.busy ? mark(game.run) : '' } })()`)
     if (!now.ok) { console.log(`ход ${i} не принят:`, JSON.stringify(move.command)); bad++; break }
     if (move.command.type === 'launch') {
       launches++
       const next = await run<number>('game.run.round')
-      if (next !== round) { round = next; await page.waitForTimeout(900); await shot(`replay-${tape.land}-${round}`) }
-      await page.waitForFunction('!game.busy', undefined, { timeout: 25000 })
-    } else await page.waitForTimeout(25)
+      // Первый запуск раунда смотрим целиком, остальные пропускаем пробелом, как нетерпеливый игрок.
+      if (next !== round) { round = next; await page.waitForTimeout(900); await shot(`replay-${tape.land}-${round}`) } else { await page.waitForTimeout(250); await run('scene.skip()') }
+    }
+    await idle()
     const is = await run<string>('mark(game.run)')
     if (is !== move.after) { console.log(`ход ${i} разошёлся: ${is} вместо ${move.after}`); if (++bad > 3) break }
   }

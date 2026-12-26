@@ -51,9 +51,9 @@ const painter: BuildingDef[] = [
   },
   {
     id: 'signpainter', name: 'Вывесочник', guild: 'painter', rarity: 'uncommon',
-    num: { a: [3, 5, 8] },
-    effects: [{ on: 'pass', perLaunch: 'a', do: { op: 'paint', color: 'prev' } }],
-    text: '{a:раз|раза|раз} за запуск красит кубик в краски [[prev|предыдущего]].',
+    num: { a: [3, 5, 8], b: [10, 16, 26] },
+    effects: [{ on: 'pass', perLaunch: 'a', do: [{ op: 'paint', color: 'prev' }, { op: 'points', add: 'b' }] }],
+    text: '{a:раз|раза|раз} за запуск красит кубик в краски [[prev|предыдущего]] и добавляет ему {b:очко|очка|очков}.',
     tip: 'Ставь после красильни: докрасит тех, на кого ей не хватило краски.',
   },
   {
@@ -118,7 +118,7 @@ const monk: BuildingDef[] = [
   },
   {
     id: 'vow', name: 'Дом обета', guild: 'monk', rarity: 'uncommon',
-    num: { a: [12, 20, 32] },
+    num: { a: [15, 24, 38] },
     effects: [{ on: 'pass', if: { noReroll: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если ты не перебрасывал кубики.',
     tip: 'С часовней и молельней хорош любой бросок, и перебросы не нужны.',

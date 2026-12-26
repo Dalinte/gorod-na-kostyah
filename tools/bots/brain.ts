@@ -1,5 +1,6 @@
 // Толковый и мастер. Мозг один: примерить всё, что можно сделать, на пробных бросках и взять лучшее.
-// Разница в глубине: сколько клеток, бросков и очередей перебрано, видит ли бот рост до конца забега, строит ли кольца.
+// Толковый смотрит на ход вперёд. Мастер ведёт замысел: видит рост до конца забега, копит могилы и гравировку, перекладывает кольца,
+// сносит слабое ради сильного, меняет плохие карты и полки за монеты, перебирает очередь по парам.
 import { LANDS } from '../../src/content/index.ts'
 import { amuletDef, buildingDef, compiled, openOf, pieceDef } from '../../src/core/defs.ts'
 import { core } from '../../src/core/index.ts'
@@ -37,9 +38,12 @@ export interface Skill {
   picky: number
   /** Насколько бот верит в замысел, который окупится позже: цена будущих могил. */
   plan: number
+  /** Сколько слабых зданий бот готов снести ради нового и сколько раз обновит полки лавки. */
+  rebuild: number
+  shelves: number
 }
-export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0.5, rings: 4, relay: false, picky: 0.05, plan: 0.08 }
-export const MASTER: Skill = { spots: 14, finals: 2, quick: 2, deep: 7, snakes: 1500, bends: 6, rolls: 5, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16 }
+export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0, rings: 4, relay: false, picky: -1, plan: 0, rebuild: 0, shelves: 3 }
+export const MASTER: Skill = { spots: 14, finals: 2, quick: 2, deep: 7, snakes: 1500, bends: 6, rolls: 5, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16, rebuild: 4, shelves: 6 }
 
 /** Цена запаса в долях очков: монета примерно 2%, булыжник и ход около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
 const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'stone' | 'range' | 'grow' | 'picky' | 'seat', number>>
@@ -249,10 +253,10 @@ export class Brain implements Bot {
 
   /** Здания, которые занимают хорошее место у улицы, а приносят меньше всех. */
   private weakest(s: RunState, w: readonly number[]): Building[] {
-    if (s.board.buildings.length < 6) return []
+    if (!this.k.rebuild || s.board.buildings.length < 6) return []
     const t = look1(s)
     return s.board.buildings.map((b, i) => ({ b, t: t[i]!, v: w[i]! * t[i]! })).filter((x) => x.t >= 2 && !needOf(x.b.def).neighbours)
-      .sort((x, y) => x.v - y.v).slice(0, this.k.pairs ? 4 : 2).map((x) => x.b)
+      .sort((x, y) => x.v - y.v).slice(0, this.k.rebuild).map((x) => x.b)
   }
 
   /** Перенести сильное здание туда, где улица касается его чаще. */
@@ -536,7 +540,7 @@ export class Brain implements Bot {
       }
       // Лишние монеты лучше потратить на новые полки: в последней лавке до конца, раньше с запасом.
       const spare = s.coins - s.shop!.refreshPrice - (this.shopsAhead(s) > 0 ? 6 : 3)
-      if (spare >= 0 && (s.shop!.refreshes ?? 0) < (this.k.pairs ? 6 : 3) && this.g.do({ type: 'refreshShop' })) { again = true; continue }
+      if (spare >= 0 && (s.shop!.refreshes ?? 0) < this.k.shelves && this.g.do({ type: 'refreshShop' })) { again = true; continue }
       break
     }
     this.hooks()

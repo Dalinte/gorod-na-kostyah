@@ -41,14 +41,14 @@ const town: BuildingDef[] = [
   },
   {
     id: 'gatehouse', name: 'Сторожка', guild: null, rarity: 'common',
-    num: { a: [18, 30, 48] },
+    num: { a: [22, 36, 58] },
     effects: [{ on: 'pass', if: { order: 'first' }, do: { op: 'points', add: 'a' } }],
     text: '[[first|Первому кубику]] добавляет {a:очко|очка|очков}.',
     tip: 'Растит один сильный кубик. Отправляй первым того, кого дальше умножат.',
   },
   {
     id: 'school', name: 'Школа', guild: null, rarity: 'common',
-    num: { a: [15, 24, 38] },
+    num: { a: [18, 30, 48] },
     effects: [{ on: 'pass', if: { prev: 'next' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грань на 1 больше, чем у [[prev|предыдущего кубика]].',
     tip: 'Собирай ряд и выпускай кубики по возрастанию.',
@@ -62,7 +62,7 @@ const town: BuildingDef[] = [
   },
   {
     id: 'sevens', name: 'Дом Семи', guild: null, rarity: 'uncommon',
-    num: { a: [25, 40, 65] },
+    num: { a: [32, 52, 84] },
     effects: [{ on: 'pass', if: { prev: 'seven' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грани этого и [[prev|предыдущего кубика]] в сумме дают 7.',
     tip: 'Чередуй в очереди 6 и 1, 5 и 2, 4 и 3.',
@@ -214,7 +214,7 @@ const mirror: BuildingDef[] = [
   },
   {
     id: 'gallery', name: 'Галерея', guild: 'mirror', rarity: 'common',
-    num: { a: [2, 3, 5], b: [10, 16, 26] },
+    num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'twins', times: 'a', max: 'b' } } }],
     text: 'Добавляет по {a:очку|очка|очков} за каждого [[twin|двойника]] в этом запуске, но не больше {b}.',
     tip: 'Ставь после всех зданий, которые делают двойников.',

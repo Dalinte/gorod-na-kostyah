@@ -5,7 +5,7 @@ import type { RoadDef } from '../core/types.ts'
  * Награду игрок получает, когда собирает дань этого раунда. Перед испытанием развилки нет.
  */
 export const ROADS: readonly RoadDef[] = [
-  { id: 'quiet', name: 'Тихая улица', text: 'Дань не вырастет, но и особой награды не будет.', tributePct: 0, reward: {}, weight: 0 },
+  { id: 'quiet', name: 'Тихая улица', text: 'Дань снизится на 15%, но награды не будет.', tributePct: -15, reward: {}, weight: 0 },
   { id: 'fair', name: 'Ярмарка', text: 'Дань вырастет на 20%. В награду получишь 6 монет.', tributePct: 20, reward: { coins: 6 }, weight: 30 },
   { id: 'quarry', name: 'Каменоломня', text: 'Дань вырастет на 15%. В награду получишь 6 булыжников и 4 монеты.', tributePct: 15, reward: { stones: 6, coins: 4 }, weight: 20 },
   { id: 'carvers', name: 'Улица костерезов', text: 'Дань вырастет на 20%. В награду выберешь кубик из трёх.', tributePct: 20, reward: { dice: 3 }, weight: 20 },

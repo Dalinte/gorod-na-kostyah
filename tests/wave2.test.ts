@@ -68,6 +68,13 @@ test('осколки: Люстра, Лавка осколков, Калейдо�
   assert.deepEqual([launch(s, s.tray).dice.length, launch(saved, saved.tray).dice.length], [2, 3])
 })
 
+test('Ладанка с пеплом возвращает сгоревшие кубики, но не больше положенного', () => {
+  const s = (amulets: string[]) => town({ street: LINE, dice: [['wood', 6], ['wood', 5], ['wood', 4], ['bone', 3]], buildings: [['forge', [3, 1]]], amulets })
+  assert.equal(launch(s([]), s([]).tray).dice.length, 1)
+  const l = launch(s(['ashes']), s(['ashes']).tray)
+  assert.deepEqual([l.dice.length, l.graves], [1 + num('ashes'), 3])
+})
+
 test('редкие стечения: Зеркальный ключ, Стеклянный глаз, Витражная, Мавзолей, часы и монета', () => {
   const shops: Town = { dice: bones(6), buildings: [['mirrorshop', [1, 1]], ['mirrorshop', [3, 1], 2]] }
   assert.deepEqual([run(shops).runners.length, run({ ...shops, amulets: ['mirrorKey'] }).runners.length], [3, 4])

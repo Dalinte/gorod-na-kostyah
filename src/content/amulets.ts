@@ -59,7 +59,7 @@ export const AMULETS: readonly AmuletDef[] = [
 
   // ───────── Знатные ─────────
   {
-    id: 'handMirror', name: 'Карманное зеркальце', rarity: 'uncommon', num: { a: 30 },
+    id: 'handMirror', name: 'Карманное зеркальце', rarity: 'uncommon', num: { a: 50 },
     effects: [{ on: 'twin', do: { op: 'points', add: 'a' } }],
     text: 'Новый [[twin|двойник]] получает {a} очков.',
   },
@@ -69,7 +69,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Каждое здание срабатывает трижды в первый раз за запуск.',
   },
   {
-    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 5 },
+    id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 8 },
     effects: [{ on: 'always', to: 'city', do: { op: 'boost', add: 'a', tag: 'fire' } }],
     text: 'Здания с [[fire|огнём]] добавляют на {a:очко|очка|очков} больше.',
   },
@@ -127,9 +127,9 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждый вид кубиков в казне, начиная с третьего.',
   },
   {
-    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 10 },
-    effects: [{ on: 'lost', do: { op: 'coins', add: 'a' } }],
-    text: 'Приносит {a} монет, когда кубик сгорает или разбивается.',
+    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 2 },
+    effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'revive' } }],
+    text: '{a:раз|раза|раз} за запуск сгоревший или разбитый кубик возвращается в лоток.',
   },
 
   // ───────── Легендарные ─────────
@@ -166,7 +166,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Шестёрка получает в казне {a} очков.',
   },
   {
-    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 2 },
+    id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'broken', do: { op: 'mult', add: 'a' } }],
     text: 'Когда разбивается кубик, увеличивает [[mult|множитель]] на {a}.',
   },
@@ -201,12 +201,12 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
   },
   {
-    id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 20 },
+    id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 35 },
     effects: [{ on: 'depart', if: { buried: true }, do: { op: 'points', add: 'a' } }],
     text: 'Кубик, который лежал в [[grave|могиле]], выезжает с {a} лишними очками.',
   },
   {
-    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 20, b: 6 },
+    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25, b: 5 },
     effects: [{ on: 'act', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
     text: 'Каждое {a}-е срабатывание зданий увеличивает [[mult|множитель]] на 1, но не больше чем на {b} за запуск.',
   },

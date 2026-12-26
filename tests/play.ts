@@ -2,7 +2,7 @@
 import { core } from '../src/core/index.ts'
 import { makeRng, int, pick, rand, shuffle, type RngState } from '../src/core/rng.ts'
 import { graphOf } from '../src/core/board.ts'
-import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY } from '../src/content/index.ts'
+import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY, STEPS } from '../src/content/index.ts'
 import type { Building, Cell, Command, Die, GuildId, Level, NewRun, PlacedPiece, RunState, Street } from '../src/core/types.ts'
 
 /** Число предмета из таблицы содержимого: тесты проверяют правило, а не сегодняшний баланс. */
@@ -104,7 +104,7 @@ export function audit(s: RunState): string | null {
   if (s.dice.some((d) => d.faces.length !== 6 || d.faces.some((f) => f.pips < 1 || f.pips > 6))) return 'грани испорчены'
   const land = LANDS.find((l) => l.id === s.land)!, g = graphOf(s.land, s.board)
   if (!Number.isFinite(g.dist[0]!)) return 'из ворот нет дороги в казну'
-  const gift = s.guilds.includes('road') ? 4 : 0
+  const gift = (s.guilds.includes('road') ? 4 : 0) + STEPS.filter((x) => x.step <= s.step).reduce((n, x) => n + (x.start?.stones ?? 0), 0)
   if (s.stones + g.size < land.stones + land.street.length + gift) return 'булыжники пропали'
   const cells = s.board.buildings.map((b) => String(b.cell))
   if (new Set(cells).size !== cells.length || s.board.buildings.some((b) => g.paved[b.cell[0] + b.cell[1] * land.size[0]])) return 'здание стоит на занятой клетке'

@@ -94,6 +94,13 @@ class Land:
             hi = (inner[i % n] + inner[(i - 1) % n]) / 2; back = smooth(.25, .75, (y - self.cy) / self.Ry)
             return hi * (1 - smooth(0, 1, t) * .75) + (.34 * back if t > .31 else 0) + (random.uniform(-.025, .035) if 0 < t < 1 else 0) - (1 - back) * .05 * t
         G = [[(*(p := spot(i, t)), height(i, *p, t)) for t in RINGS] for i in range(n)]; last = len(RINGS) - 1
+        for i in range(n):   # берега реки вне поля ломаные и почти не расходятся
+            if wet[i] == wet[i - 1]: continue
+            x0_, sy = G[i][0][0], math.copysign(1, G[i][last][1] - self.cy); turn = 1 if wet[i] else -1
+            for j in range(1, last + 1):
+                x, y, z = G[i][j]; x += (x0_ - x) * .5 * RINGS[j] + turn * (0, .1, -.12, -.12, .2, -.1, .16)[j]
+                if j == last: y = self.cy + sy * self.Ry * math.sqrt(1 - ((x - self.cx) / self.Rx) ** 2)
+                G[i][j] = (x, y, z)
         for i in range(n):
             k = (i + 1) % n; a, b = list(G[i]), list(G[k]); a[0], b[0] = (*a[0][:2], inner[i]), (*b[0][:2], inner[i])
             if wet[i]: drop = lambda q, e: (q[0], q[1], q[2] + e); wa, wb = [drop(q, SURFACE) for q in a], [drop(q, SURFACE) for q in b]; la, lb = a, b; a, b = [drop(q, BED) for q in a], [drop(q, BED) for q in b]
@@ -104,7 +111,9 @@ class Land:
                 if wet[i]:
                     water.sheet('glass:foam' if wall else 'glass:water', [wa[j], wb[j], wb[j + 1], wa[j + 1]], [(0, 2, 1), (0, 3, 2)] if (i + j) % 2 else [(0, 3, 1), (1, 3, 2)], jitter=.09)
                     for side, L in ((i - 1, la), (i + 1, lb)):
-                        if not wet[side % n]: m.quad('bank', (*L[j][:2], L[j][2] + BED), (*L[j + 1][:2], L[j + 1][2] + BED), L[j + 1], L[j], jitter=.12)
+                        if wet[side % n]: continue
+                        m.quad('bank', (*L[j][:2], L[j][2] + BED), (*L[j + 1][:2], L[j + 1][2] + BED), L[j + 1], L[j], jitter=.12)
+                        for s in (.25, .75) if j > 2 else (.5,): p = Vector(L[j]).lerp(Vector(L[j + 1]), s); W.boulder(m, (p.x, p.y, p.z - .09), random.uniform(.06, .1), random.choice(('stone', 'stone3')))
                 elif wall:   # гребень каменной стены
                     p, q = Vector(a[3]), Vector(b[3]); c = (p + q) / 2; L = (q - p).length; r = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
                     for e in (-.25, .25): m.box('stone', (L * .47, .12, .1 + rise * .35), at=c + (q - p) * e - Vector((0, 0, rise * .35)), rot=r, bevel=0, jitter=.14)
@@ -199,7 +208,7 @@ if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for d in data:
         if args and d['id'] not in args: continue
-        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c')); K.AO_CELL = .42
+        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c'), metal=(.55, .36)); K.AO_CELL = .42
         random.seed(d['id'] + '1'); land = Land(d); m, water = T.Town('land'), T.Town('water')
         land.field(m, water); land.around(m, water); land.stand(m); m.bm.normal_update(); water.bm.normal_update(); land.plant(m, BVHTree.FromBMesh(m.bm), BVHTree.FromBMesh(water.bm) if water.bm.faces else None); m.finish(ground=False); water.finish(ao=False)
         if not len(K.MODELS[-1].data.polygons): K.MODELS.pop()   # на холме воды нет

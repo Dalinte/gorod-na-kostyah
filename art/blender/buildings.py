@@ -8,7 +8,7 @@ import houses_town, houses_guilds  # noqa: рецепты записывают �
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 T.SPLIT = '--whole' not in args; names = [a for a in args if not a.startswith('--')]
-K.start(palette=T.PALETTE); K.AO_CELL = .27
+K.start(palette=T.PALETTE, metal=(.55, .36)); K.AO_CELL = .27
 T.build(names)
 K.export('public/models/buildings.glb')
 if T.SPLIT and not names and T.PARTS: json.dump(T.PARTS, open('public/models/parts.json', 'w'), indent=2)

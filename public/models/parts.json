@@ -1,0 +1,92 @@
+{
+  "mill": {
+    "node": "mill__wheel",
+    "at": [
+      0.13,
+      0.39,
+      0.22
+    ],
+    "axis": "z",
+    "kind": "spin"
+  },
+  "belfry": {
+    "node": "belfry__bell",
+    "at": [
+      0,
+      0.95,
+      0.03
+    ],
+    "axis": "z",
+    "kind": "swing"
+  },
+  "weighhouse": {
+    "node": "weighhouse__beam",
+    "at": [
+      0,
+      0.74,
+      0.27
+    ],
+    "axis": "z",
+    "kind": "swing"
+  },
+  "hammer": {
+    "node": "hammer__head",
+    "at": [
+      -0.26,
+      0.4,
+      0.19
+    ],
+    "axis": "z",
+    "kind": "swing"
+  },
+  "brander": {
+    "node": "brander__iron",
+    "at": [
+      0,
+      0.8,
+      0.22
+    ],
+    "axis": "y",
+    "kind": "pump"
+  },
+  "grinder": {
+    "node": "grinder__wheel",
+    "at": [
+      -0.05,
+      0.4,
+      0.16
+    ],
+    "axis": "z",
+    "kind": "spin"
+  },
+  "gambling": {
+    "node": "gambling__wheel",
+    "at": [
+      0,
+      0.5,
+      0.24
+    ],
+    "axis": "z",
+    "kind": "spin"
+  },
+  "milestone": {
+    "node": "milestone__arrow",
+    "at": [
+      0,
+      1.0,
+      0
+    ],
+    "axis": "y",
+    "kind": "spin"
+  },
+  "turntable": {
+    "node": "turntable__disk",
+    "at": [
+      0,
+      0.1,
+      0
+    ],
+    "axis": "y",
+    "kind": "spin"
+  }
+}

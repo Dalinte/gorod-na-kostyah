@@ -89,6 +89,7 @@ class Model:
         with self.move(at, rot, tilt): M = self.stack[-1].copy()
         tmp = bmesh.new(); vs = [tmp.verts.new(v) for v in verts]
         for f in faces: tmp.faces.new([vs[i] for i in f])
+        for v in [v for v in tmp.verts if not v.link_faces]: tmp.verts.remove(v)   # лишние точки не двигаются вместе с формой
         if recalc: bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
         if bevel:
             sharp = [e for e in tmp.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5]
@@ -203,7 +204,7 @@ class Model:
     def steps(self, paint, width, count=3, rise=.03, run=.045, at=(0, 0, 0), rot=0):
         """Ступени поднимаются к стене: верхняя примыкает к точке at, спуск идёт в сторону -Y."""
         with self.move(at, rot):
-            for i in range(count): self.box(paint, (width, run * (count - i), rise * (i + 1)), at=(0, -run * (count - i) / 2, 0), bevel=.005)
+            for i in range(count): self.box(paint, (width, run * (count - i), rise * (i + 1)), at=(0, -run * (count - i) / 2, 0), bevel=0)
 
     def fence(self, paint, a, b, height=.12, gap=.1):
         a, b = Vector(a), Vector(b); d = b - a; n = max(1, round(d.length / gap))

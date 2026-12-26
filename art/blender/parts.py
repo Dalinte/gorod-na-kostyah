@@ -140,7 +140,7 @@ class Town(K.Model):
         """Фахверковый этаж: стена, стойки по углам, обвязка, раскосы. studs это места стоек на фасаде по X."""
         x, y, z = size[0] / 2, size[1] / 2, size[2]; e = .006
         with self.move(at, rot):
-            self.box(wall, size, bevel=0)
+            self.nub(wall, size)
             for sx in (-1, 1):
                 for sy in (-1, 1): self.nub(wood, (w, w, z), at=(sx * (x - w / 2 + e), sy * (y - w / 2 + e), 0))
             for h in (0, z - w) + ((mid,) if mid else ()):
@@ -277,6 +277,13 @@ class Town(K.Model):
         self.ball(paint, r, at=(at[0], at[1], at[2] + r * .55), sides=7, rows=4, squash=.85, jitter=.1)
         if flowers:
             for i in range(n): a = 2.4 * i + .7; self.box(flowers, (r * .34, r * .34, r * .3), at=(at[0] + math.cos(a) * r * .72, at[1] + math.sin(a) * r * .72 - r * .1, at[2] + r * (.78 + .25 * (i % 2))), rot=i * 31, bevel=0, taper=.6)
+
+    def barrel(self, at=(0, 0, 0), r=.055, height=.13, paint='wood', hoop='metal:metal'):
+        with self.move(at):
+            self.lathe(paint, [(r * .8, 0), (r, height * .5), (r * .8, height)], 8, jitter=.1)
+            for z in (.16, .7):
+                p = lambda q, h: [(math.cos(math.pi * i / 4) * r * q, math.sin(math.pi * i / 4) * r * q, height * h) for i in range(8)]
+                self.sheet(hoop, p(.98, z) + p(.98, z + .14), [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)])
 
     def sack(self, at, r=.06, h=.11, paint='sack', rot=0): self.lathe(paint, [(r * .7, 0), (r, h * .35), (r * .8, h * .75), (r * .3, h * .88), (r * .45, h)], 7, at, rot=rot, jitter=.06)
 

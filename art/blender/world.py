@@ -404,4 +404,4 @@ def coins(m):
 
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    K.start(palette=dict(T.PALETTE, mortar='#4b4640', paving='#8f8b86', kerb='#726e6a')); T.build(args, limit=0); K.export('public/models/world.glb')
+    K.start(palette=dict(T.PALETTE, mortar='#4b4640', paving='#8f8b86', kerb='#726e6a'), metal=(.55, .36)); T.build(args, limit=0); K.export('public/models/world.glb')

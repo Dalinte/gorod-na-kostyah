@@ -11,8 +11,6 @@ export interface Plan { goal: Goal; order: Order }
 export interface Look {
   /** Среднее за запуск. */
   mean: number
-  /** Среднее прямо сейчас, без будущего роста. */
-  first: number
   /** Сколько монет и булыжников приносит запуск. */
   coins: number
   stones: number
@@ -55,17 +53,14 @@ export function after(s: RunState, l: Launched, grow: number): RunState {
 /** Город на `n` пробных бросках. `grow` 0: броски независимы, иначе запуски идут цепочкой. */
 export function look(s: RunState, plan: Plan, th: Throws, n: number, grow = 0): Look {
   const rules = rulesOf(s), all = Math.max(1, rules.launches)
-  let now = s, sum = 0, first = 0, coins = 0, stones = 0, stalled = 0, lost = 0, graves = 0
+  let now = s, sum = 0, coins = 0, stones = 0, stalled = 0, lost = 0, graves = 0
   for (let k = 0; k < n; k++) {
-    // Первые два запуска показывают город как есть, рост начинается с третьего.
-    if (k < 2) now = s
     const { face, used } = probe(now.dice, th, k, plan.goal, rules.rerolls), left = all - (k % all)
     const st: RunState = {
       ...now, rerollsLeft: rules.rerolls - used, rerollsUsed: used, launchesLeft: left, usedCombos: grow && left === all ? [] : now.usedCombos,
     }
     const l = run(st, line(st.dice, face, plan.order))
     sum += l.total
-    if (k < 2) first += l.total / Math.min(2, n)
     coins += l.coins - st.coins
     stones += l.stones - st.stones
     stalled += l.stalled
@@ -73,7 +68,7 @@ export function look(s: RunState, plan: Plan, th: Throws, n: number, grow = 0): 
     graves += l.graves - (st.graves ?? 0)
     if (grow) now = after(st, l, grow)
   }
-  return { mean: sum / n, first, coins: coins / n, stones: stones / n, stalled: stalled / n, lost: lost / n, graves: graves / n }
+  return { mean: sum / n, coins: coins / n, stones: stones / n, stalled: stalled / n, lost: lost / n, graves: graves / n }
 }
 
 /** Сколько раз улица касается каждого здания. */

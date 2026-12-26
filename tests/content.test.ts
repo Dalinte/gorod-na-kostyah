@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, REFUSALS, ROADS, STEPS, TERMS,
+  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PAINT_SETS, PIECES, REFUSALS, ROADS, STEPS, TERMS,
   TRIALS, TUTORIAL, TUTORIAL_RUN,
 } from '../src/content/index.ts'
 import type { Action, Effect, NumTable, Text } from '../src/core/types.ts'
@@ -90,6 +90,13 @@ test('подсказки об огне и торговле называют вс
     for (const b of BUILDINGS) if (b.tags?.includes(tag)) for (const word of b.name.split(' ')) {
       assert.ok(text.includes(word.slice(0, 4)), `${tag}: в подсказке нет «${b.name}»`)
     }
+  }
+})
+
+test('подсказка о краске называет те же прибавки, что и таблица', () => {
+  const text = TERMS.find((t) => t.id === 'paint')!.text
+  for (const [count, word] of [[4, 'четыре'], [5, 'пять'], [6, 'шесть']] as const) {
+    assert.ok(text.includes(`${word} ${PAINT_SETS.find((s) => s.count === count)!.mult}`), `${word}: в подсказке другое число`)
   }
 })
 

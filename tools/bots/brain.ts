@@ -63,6 +63,8 @@ export class Brain implements Bot {
   private plan: Plan = { goal: GOALS.same, order: 'group' }
   /** Лучшие замыслы прошлого раздумья: между раундами проверяются только они. */
   private liked: Goal[] = []
+  /** Горит ли дань, от 0 до 1: см. `hurry`. */
+  private rush = 0
   private thought = 0
 
   constructor(g: Game, r: RngState, k: Skill) {
@@ -146,22 +148,21 @@ export class Brain implements Bot {
   private deep(s: RunState, more: readonly Goal[] = []): number { return this.deepLook(s, more).u }
   private deepLook(s: RunState, more: readonly Goal[] = []): { u: number; mean: number; l: Look } {
     const n = this.k.deep, ahead = (roundsOf(s) - s.round) * LAUNCHES + s.launchesLeft
-    const grow = Math.max(1, ahead / n * (TUNE.grow ?? this.k.grow))
+    const grow = 1 + Math.max(0, ahead / n * (TUNE.grow ?? this.k.grow) - 1) * (1 - this.rush)
     let best: { u: number; mean: number; l: Look } | null = null
     for (const goal of new Set([this.plan.goal, ...more])) {
-      const l = look(s, { goal, order: this.plan.order }, this.th, n, grow), rush = this.rush(s, l.first)
-      const mean = Math.log(1 + l.mean) * (1 - rush) + Math.log(1 + l.first) * rush, u = mean + this.stock(s, l) * (1 - rush * 0.7)
+      const l = look(s, { goal, order: this.plan.order }, this.th, n, grow), mean = Math.log(1 + l.mean), u = mean + this.stock(s, l) * (1 - this.rush * 0.6)
       if (!best || u > best.u) best = { u, mean, l }
     }
     return best!
   }
 
-  /** Горит ли дань: 0, если город собирает её с запасом, почти 1, если не хватает. Тогда сила сейчас важнее роста. */
-  private rush(s: RunState, first: number): number {
-    const won = s.gathered >= s.tribute, base = LANDS.find((x) => x.id === s.land)!.tributes
-    const need = won || s.phase === 'shop' ? (base[s.round] ?? 0) * (1 + core.rulesOf(s).tributePct / 100) : s.tribute - s.gathered
-    const have = first * (won || s.phase === 'shop' ? core.rulesOf(s).launches : s.launchesLeft)
-    return need > 0 ? Math.max(0, Math.min(0.8, 1.6 - have / need)) : 0
+  /** Горит ли дань: 0, если город собирает её с запасом, почти 1, если не хватает. Тогда будущий рост ценится меньше. */
+  private hurry(s: RunState) {
+    const next = s.phase === 'shop' || s.gathered >= s.tribute, base = LANDS.find((x) => x.id === s.land)!.tributes, rules = core.rulesOf(s)
+    const need = next ? (base[s.round] ?? 0) * (1 + rules.tributePct / 100) : s.tribute - s.gathered
+    const have = look(s, this.plan, this.th, this.k.deep).mean * (next ? rules.launches : s.launchesLeft)
+    this.rush = need > 0 ? Math.max(0, Math.min(0.8, 1.5 - have / need)) : 0
   }
 
   private survey(s: RunState): Survey {
@@ -202,6 +203,7 @@ export class Brain implements Bot {
     const { s } = this.g, { k } = this
     this.fresh()
     this.think(s, Math.max(2, k.rolls - 1))
+    this.hurry(s)
     const { w } = this.survey(s), value = cellValues(s, w), rules = core.rulesOf(s)
     const found: { list: Command[]; next: RunState; more: readonly Goal[] }[] = [], stale = this.weakest(s, w)
     s.offers!.forEach((o, offer) => {
@@ -498,6 +500,7 @@ export class Brain implements Bot {
   private shop() {
     this.fresh()
     this.think()
+    this.hurry(this.g.s)
     // Список пересматривается целиком после обновления полок, а между покупками только лучшие из него.
     let list: { c: Command[]; u: number }[] = [], again = true
     for (let guard = 0; guard < 24; guard++) {
@@ -558,6 +561,7 @@ export class Brain implements Bot {
     const { s } = this.g, reward = s.rewards[0]!, rules = core.rulesOf(s)
     this.fresh()
     this.think()
+    this.hurry(s)
     const list: Command[][] = []
     const index = reward.kind === 'amulet' && s.amulets.length >= rules.hooks ? this.worst(s) : -1
     if (reward.kind === 'upgrade') {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { PAINT_SETS } from '../src/content/index.ts'
 import { core } from '../src/core/index.ts'
 import { launch } from '../src/core/launch.ts'
 import type { Cell, LaunchEvent, RunState } from '../src/core/types.ts'
@@ -19,8 +20,9 @@ test('красильня красит не больше трёх, вторая �
   assert.deepEqual(one.runners.map((r) => r.points), [6, 5, 4].map((p) => p + num('redDye', 'b')).concat(2, 1))
   assert.equal(only({ dice, buildings: [['redDye', [1, 1]]] }, 'paintSet')[0]!.add, 2)
   const two = only({ dice, buildings: [['redDye', [1, 1]], ['redDye', [2, 1]]] }, 'paintSet')[0]!
-  assert.deepEqual([two.color, two.runners.length, two.add], ['red', 5, 7])
-  assert.equal(only({ dice, buildings: [['redDye', [1, 1]], ['redDye', [2, 1]]], amulets: ['ribbon'] }, 'paintSet')[0]!.add, 14)
+  const five = PAINT_SETS.find((x) => x.count === 5)!.mult
+  assert.deepEqual([two.color, two.runners.length, two.add], ['red', 5, five])
+  assert.equal(only({ dice, buildings: [['redDye', [1, 1]], ['redDye', [2, 1]]], amulets: ['ribbon'] }, 'paintSet')[0]!.add, 2 * five)
 })
 
 test('краски складываются: Палитра платит за каждую, Набойная ищет общую с предыдущим', () => {

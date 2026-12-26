@@ -137,7 +137,7 @@ test('новая грань у Театра отмечается после по
   const s = town({ street: LINE, buildings: [['theatre', [3, 1]]], amulets: ['flint'], dice: bones(4, 4, 3) })
   assert.deepEqual(run(s).runners.map((r) => r.points), [4 + (1 + num('flint')) * num('theatre'), 4, 3 + num('theatre')])
   // Дом эха повторяет Театр с теми же обстоятельствами.
-  assert.deepEqual(points({ street: LINE, buildings: [['theatre', [3, 1]], ['echo', [4, 1], 3]], dice: bones(4) }), [4 + 2 * num('theatre')])
+  assert.deepEqual(points({ street: LINE, buildings: [['theatre', [3, 1]], ['echo', [4, 1], 2]], dice: bones(4) }), [4 + 2 * num('theatre')])
 })
 
 test('кольцо «По кругу» всегда кончается, и никто на нём не застревает: высоты и слияние учтены', () => {
@@ -238,7 +238,7 @@ test('кубиков на запуске не больше шестидесят�
     land: 'river', range: 9, amulets: ['mirrorKey'], dice: bones(6, 6, 6, 6, 6, 6, 6, 6),
     buildings: [
       ...([[0, 2], [1, 0], [1, 2], [2, 0], [2, 2], [3, 2], [5, 0]] as Cell[]).map((c) => ['mirrorshop', c, 3] as const),
-      ['crooked', [3, 0], 3], ['crooked', [5, 2], 3], ['factory', [5, 4], 3],
+      ['crooked', [3, 0], 3], ['crooked', [5, 2], 3], ['factory', [5, 4], 3], ['factory', [7, 3], 3],
     ],
   })
   assert.equal(run(s).runners.length, 60)

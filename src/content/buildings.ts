@@ -48,21 +48,21 @@ const town: BuildingDef[] = [
   },
   {
     id: 'school', name: 'Школа', guild: null, rarity: 'common',
-    num: { a: [12, 20, 32] },
+    num: { a: [15, 24, 38] },
     effects: [{ on: 'pass', if: { prev: 'next' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грань на 1 больше, чем у [[prev|предыдущего кубика]].',
     tip: 'Собирай ряд и выпускай кубики по возрастанию.',
   },
   {
     id: 'garden', name: 'Сад', guild: null, rarity: 'common',
-    num: { a: [3, 4, 6] },
+    num: { a: [4, 6, 10] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'emptySides', times: 'a' } } }],
     text: 'Добавляет по {a:очку|очка|очков} за каждую пустую клетку рядом с собой.',
     tip: 'Силён, пока города мало. Береги вокруг него пустое место.',
   },
   {
     id: 'sevens', name: 'Дом Семи', guild: null, rarity: 'uncommon',
-    num: { a: [20, 32, 50] },
+    num: { a: [25, 40, 65] },
     effects: [{ on: 'pass', if: { prev: 'seven' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грани этого и [[prev|предыдущего кубика]] в сумме дают 7.',
     tip: 'Чередуй в очереди 6 и 1, 5 и 2, 4 и 3.',
@@ -76,7 +76,7 @@ const town: BuildingDef[] = [
   },
   {
     id: 'belfry', name: 'Колокольня', guild: null, rarity: 'uncommon',
-    num: { a: [4, 7, 11] },
+    num: { a: [5, 8, 13] },
     effects: [{ on: 'act', do: { op: 'points', add: 'a' } }],
     text: 'Когда срабатывает [[near|соседнее]] здание, добавляет кубику {a:очко|очка|очков}.',
     tip: 'Ей не нужна улица. Поставь её между двумя-четырьмя занятыми зданиями.',
@@ -93,19 +93,19 @@ const town: BuildingDef[] = [
   },
   {
     id: 'theatre', name: 'Театр', guild: null, rarity: 'uncommon',
-    num: { a: [15, 24, 38] },
+    num: { a: [18, 30, 48] },
     effects: [{ on: 'pass', if: { newFace: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков} грани, которой в этом запуске здесь ещё не было.',
     tip: 'Любит ряды и разные грани. С одинаковыми кубиками почти молчит.',
   },
   {
     id: 'townhall', name: 'Ратуша', guild: null, rarity: 'uncommon',
-    num: { a: [3, 2, 1] },
-    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'buildings', each: 'a' } } }],
+    num: { a: [2, 1, 1], b: [1, 1, 2] },
+    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'buildings', each: 'a', times: 'b' } } }],
     text: [
-      'Добавляет по 1 очку за каждые 3 здания в городе.',
       'Добавляет по 1 очку за каждые 2 здания в городе.',
       'Добавляет по 1 очку за каждое здание в городе.',
+      'Добавляет по {b:очку|очка|очков} за каждое здание в городе.',
     ],
     tip: 'Растёт вместе с городом. К концу забега обгоняет почти всех.',
   },
@@ -122,14 +122,14 @@ const town: BuildingDef[] = [
 const smith: BuildingDef[] = [
   {
     id: 'forge', name: 'Кузница', guild: 'smith', rarity: 'common', tags: ['fire'],
-    num: { a: [4, 7, 12] },
+    num: { a: [4, 8, 14] },
     effects: [{ on: 'pass', do: { op: 'points', add: 'a' } }],
     text: 'Добавляет кубику {a:очко|очка|очков}.',
     tip: 'Работает на любом кубике. Огни её улицей с трёх сторон.',
   },
   {
     id: 'furnace', name: 'Горн', guild: 'smith', rarity: 'common', tags: ['fire'],
-    num: { a: [1, 2, 3], b: [8, 14, 22] },
+    num: { a: [1, 2, 3], b: [9, 16, 25] },
     effects: [
       { on: 'pass', do: { op: 'points', add: { base: 'a', per: 'charge', each: 2, times: 'a', max: 'b' } } },
       { on: 'pass', do: { op: 'charge', add: 1 } },
@@ -139,7 +139,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common',
-    num: { a: [2, 6, 13] },
+    num: { a: [3, 7, 14] },
     effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: { base: 'a', per: 'pips' } } }],
     text: '[[big|Крупной]] грани добавляет столько очков, сколько на ней точек, и ещё {a}.',
     tip: 'На шестёрках бьёт вдвое сильнее Кузницы. Подними грань до неё.',
@@ -160,7 +160,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'quench', name: 'Закалочная', guild: 'smith', rarity: 'uncommon',
-    num: { a: [9, 15, 24], b: 20 },
+    num: { a: [10, 17, 28], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков} кубику, у которого их уже не меньше {b}.',
     tip: 'Место ей в конце улицы, после всех, кто добавляет очки.',
@@ -185,7 +185,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'blast', name: 'Домна', guild: 'smith', rarity: 'rare', tags: ['fire'],
-    num: { a: [14, 26, 50] },
+    num: { a: [15, 30, 60] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
     text: 'Добавляет треть очков кубика, но не больше {a}.',
     tip: 'Ставь в конец улицы и огибай: каждый проезд считает треть заново.',
@@ -239,12 +239,12 @@ const mirror: BuildingDef[] = [
   },
   {
     id: 'echo', name: 'Дом эха', guild: 'mirror', rarity: 'uncommon',
-    num: { a: [3, 2, 1] },
-    effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'repeat' } }],
+    num: { a: [2, 1, 1], b: [0, 0, 8] },
+    effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'repeat' } }, { on: 'pass', do: { op: 'points', add: 'b' } }],
     text: [
       'На каждом {a}-м проезде повторяет действие здания, которое сработало на кубике перед ним.',
-      'На каждом {a}-м проезде повторяет действие здания, которое сработало на кубике перед ним.',
       'Повторяет действие здания, которое сработало на кубике перед ним.',
+      'Повторяет действие здания, которое сработало на кубике перед ним, и добавляет {b:очко|очка|очков}.',
     ],
     tip: 'Поставь сразу после самого сильного здания.',
   },
@@ -275,7 +275,7 @@ const mirror: BuildingDef[] = [
   },
   {
     id: 'factory', name: 'Фабрика двойников', guild: 'mirror', rarity: 'rare',
-    num: { a: [4, 3, 2] },
+    num: { a: [5, 4, 3] },
     effects: [{ on: 'pass', if: { nth: 'a' }, once: true, do: { op: 'twin', evenTwins: true } }],
     text: [
       'Каждый {a}-й кубик получает [[twin|двойника]], даже если он сам двойник.',
@@ -290,7 +290,7 @@ const mirror: BuildingDef[] = [
 const cheat: BuildingDef[] = [
   {
     id: 'den', name: 'Притон', guild: 'cheat', rarity: 'common',
-    num: { a: [9, 14, 23] },
+    num: { a: [9, 15, 26] },
     effects: [{ on: 'pass', if: { pips: [1] }, do: { op: 'points', add: 'a' } }],
     text: 'Единице добавляет {a:очко|очка|очков}.',
     tip: 'Перебрасывай до единиц и огибай его улицей.',
@@ -304,14 +304,14 @@ const cheat: BuildingDef[] = [
   },
   {
     id: 'grinder', name: 'Точильня', guild: 'cheat', rarity: 'common',
-    num: { a: [7, 12, 19] },
+    num: { a: [8, 14, 22] },
     effects: [{ on: 'pass', if: { pips: [2, 3, 4, 5, 6] }, do: [{ op: 'face', add: -1 }, { op: 'points', add: 'a' }] }],
     text: 'Стачивает грань на 1 и добавляет {a:очко|очка|очков}. Единицу не трогает.',
     tip: 'Огни её улицей, и двойки с тройками доедут до Притона единицами.',
   },
   {
     id: 'cardtable', name: 'Шулерский стол', guild: 'cheat', rarity: 'common',
-    num: { a: [12, 20, 32] },
+    num: { a: [14, 23, 37] },
     effects: [{ on: 'pass', if: { prev: 'lower' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если грань меньше, чем у [[prev|предыдущего кубика]].',
     tip: 'Выпускай кубики по убыванию.',
@@ -342,9 +342,9 @@ const cheat: BuildingDef[] = [
   },
   {
     id: 'snakeeyes', name: 'Змеиные глаза', guild: 'cheat', rarity: 'rare',
-    num: { a: [4, 7, 12] },
-    effects: [{ on: 'pass', if: { pips: [1] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 1 } }],
-    text: 'Первые {a:единица|единицы|единиц} увеличивают [[mult|множитель]] на 1 каждая.',
+    num: { a: [4, 6, 8], b: [1, 2, 3] },
+    effects: [{ on: 'pass', if: { pips: [1] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 'b' } }],
+    text: 'Первые {a:единица|единицы|единиц} увеличивают [[mult|множитель]] на {b} каждая.',
     tip: 'Двойники единиц тоже считаются.',
   },
   {
@@ -423,7 +423,7 @@ const road: BuildingDef[] = [
   },
   {
     id: 'turntable', name: 'Поворотный круг', guild: 'road', rarity: 'rare',
-    num: { a: [4, 6, 8] },
+    num: { a: [3, 5, 7] },
     effects: [{ on: 'pass', once: true, do: [{ op: 'range', add: 'a' }, { op: 'back', cells: 'a' }] }],
     text: '[[once|Однажды]] возвращает кубик на {a:клетку|клетки|клеток} назад и даёт ему столько же [[range|ходов]].',
     tip: 'Ставь сразу за самым плотным кварталом: кубик проедет его ещё раз.',

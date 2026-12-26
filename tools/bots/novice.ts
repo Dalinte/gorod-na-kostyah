@@ -6,7 +6,7 @@ import { needOf } from './sense.ts'
 import type { Command, RunState } from '../../src/core/types.ts'
 import { GOALS, stay } from './dice.ts'
 import { Game, type Bot } from './game.ts'
-import { bends, cellValues, spots } from './street.ts'
+import { bends, cellValues, shorter, spots } from './street.ts'
 
 export class Novice implements Bot {
   private readonly g: Game
@@ -71,7 +71,8 @@ export class Novice implements Bot {
     // Застрявших видно до броска: новичок укорачивает улицу, пока все не доедут.
     for (let i = 0; i < 8 && outcome(this.g.s).stalled > 0; i++) {
       const { s } = this.g, cuts = bends(s, cellValues(s, s.board.buildings.map(() => 1)), 0).filter((b) => b.more < 0)
-      if (!cuts.length || !this.g.do(pick(this.r, cuts).command)) break
+      const c = cuts.length ? pick(this.r, cuts).command : shorter(s, this.r, 40)[0]
+      if (!c || !this.g.do(c)) break
     }
     if (this.g.s.stones >= 2 && chance(this.r, 0.5)) {
       const { s } = this.g, more = bends(s, cellValues(s, s.board.buildings.map(() => 1)), 0).filter((b) => b.gain > 0)

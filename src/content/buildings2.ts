@@ -76,14 +76,14 @@ const painter: BuildingDef[] = [
 const monk: BuildingDef[] = [
   {
     id: 'candleshop', name: 'Свечная лавка', guild: 'monk', rarity: 'common', tags: ['fire'],
-    num: { a: [8, 13, 21] },
+    num: { a: [10, 17, 28] },
     effects: [{ on: 'pass', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
     text: 'Шестёрке добавляет {a:очко|очка|очков}.',
     tip: 'Подними грани до шестёрок и огибай её улицей.',
   },
   {
     id: 'oratory', name: 'Молельня', guild: 'monk', rarity: 'common',
-    num: { a: [3, 6, 11] },
+    num: { a: [4, 8, 14] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, do: [{ op: 'face', add: 1 }, { op: 'points', add: 'a' }] }],
     text: 'Поднимает грань на 1 и добавляет {a:очко|очка|очков}. Шестёрку не трогает.',
     tip: 'Огни её улицей, и тройка выедет шестёркой.',
@@ -97,7 +97,7 @@ const monk: BuildingDef[] = [
   },
   {
     id: 'cloister', name: 'Монастырский двор', guild: 'monk', rarity: 'common',
-    num: { a: [8, 13, 21] },
+    num: { a: [8, 14, 23] },
     effects: [{ on: 'pass', if: { alone: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков}, если рядом с ним нет других зданий.',
     tip: 'Обведи его улицей, и чужим зданиям не останется места.',
@@ -125,9 +125,9 @@ const monk: BuildingDef[] = [
   },
   {
     id: 'cathedral', name: 'Собор', guild: 'monk', rarity: 'rare',
-    num: { a: [4, 7, 12] },
-    effects: [{ on: 'pass', if: { pips: [6] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 1 } }],
-    text: 'Первые {a:шестёрка|шестёрки|шестёрок} увеличивают [[mult|множитель]] на 1 каждая.',
+    num: { a: [4, 6, 8], b: [1, 2, 3] },
+    effects: [{ on: 'pass', if: { pips: [6] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 'b' } }],
+    text: 'Первые {a:шестёрка|шестёрки|шестёрок} увеличивают [[mult|множитель]] на {b} каждая.',
     tip: 'Двойники шестёрок тоже считаются.',
   },
   {
@@ -154,7 +154,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'annealer', name: 'Печь отжига', guild: 'glass', rarity: 'common', gentle: true,
-    num: { a: [9, 14, 23] },
+    num: { a: [8, 13, 21] },
     effects: [{ on: 'pass', if: { kind: 'glass' }, do: { op: 'points', add: 'a' } }],
     text: '[[glass|Стеклянному]] кубику добавляет {a:очко|очка|очков} и не трескает его.',
     tip: 'Единственное здание, которое стекло любит с трёх сторон.',
@@ -178,7 +178,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'chandelier', name: 'Люстра', guild: 'glass', rarity: 'uncommon',
-    num: { a: [5, 8, 13] },
+    num: { a: [4, 7, 11] },
     effects: [
       { on: 'arrive', if: { kind: 'glass' }, to: 'street', do: { op: 'points', add: 'a' } },
       { on: 'broken', to: 'street', do: { op: 'points', add: 'a' } },
@@ -209,9 +209,9 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'kaleidoscope', name: 'Калейдоскоп', guild: 'glass', rarity: 'rare',
-    num: { a: [2, 3, 5], b: 3 },
+    num: { a: [2, 3, 5], b: [2, 3, 4] },
     effects: [{ on: 'broken', perLaunch: 'a', do: { op: 'twin', evenTwins: true, count: 'b' } }],
-    text: '{a:раз|раза|раз} за запуск из разбитого кубика вылетают {b} [[twin|двойника]].',
+    text: '{a:раз|раза|раз} за запуск из разбитого кубика вылетают [[twin|{b:двойник|двойника|двойников}]].',
     tip: 'Двойники стекла тоже стеклянные и тоже бьются.',
   },
 ]
@@ -248,10 +248,10 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'crypt', name: 'Склеп', guild: 'grave', rarity: 'uncommon',
-    num: { a: [1, 2, 3] },
-    effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'revive' } }],
-    text: '{a:раз|раза|раз} за запуск возвращает в лоток кубик, который сгорел или разбился.',
-    tip: 'Улица ему не нужна. Жги дерево и бей стекло без потерь.',
+    num: { a: [1, 2, 3], b: [2, 3, 4] },
+    effects: [{ on: 'grave', perLaunch: 'a', do: [{ op: 'revive' }, { op: 'mult', add: 'b' }] }],
+    text: '{a:раз|раза|раз} за запуск новая [[grave|могила]] прибавляет {b} к [[mult|множителю]], а пропавший кубик возвращается в лоток.',
+    tip: 'Улица ему не нужна. Жги дерево и бей стекло без потерь, а Погост даст могилу в каждом запуске.',
   },
   {
     id: 'bonecarver', name: 'Костяная мастерская', guild: 'grave', rarity: 'uncommon',
@@ -262,7 +262,7 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'chapelOfRest', name: 'Усыпальница', guild: 'grave', rarity: 'uncommon',
-    num: { a: [10, 16, 26] },
+    num: { a: [12, 20, 32] },
     effects: [{ on: 'pass', if: { buried: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков} кубику, который уже лежал в [[grave|могиле]].',
     tip: 'Похорони по разу каждый кубик, и она заработает на всех.',

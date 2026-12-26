@@ -10,7 +10,7 @@ import { GOALS, line, ORDERS, probe, stay, Throws, type Goal } from './dice.ts'
 import { look, run, type Look, type Plan } from './eye.ts'
 import { Game, roundsOf, type Bot } from './game.ts'
 import { goalsFor, goalsOf, needOf } from './sense.ts'
-import { bends, branches, cellValues, snakes, spots } from './street.ts'
+import { bends, branches, cellValues, shorter, snakes, spots } from './street.ts'
 
 export interface Skill {
   /** Сколько клеток примерить на одну карту и сколько из них проверить всерьёз. */
@@ -313,7 +313,7 @@ export class Brain implements Bot {
     for (let i = 0; i < 5; i++) {
       const { s } = this.g, { w, next, slack, stalled } = this.survey(s)
       if (i > 0 && stalled === 0) break
-      const cuts = stalled > 0 ? bends(s, cellValues(s, w), 1).filter((b) => b.more < 0).slice(0, this.k.bends).map((b) => b.command) : []
+      const cuts = stalled > 0 ? [...bends(s, cellValues(s, w), 1).filter((b) => b.more < 0).slice(0, this.k.bends).map((b) => b.command), ...shorter(s, this.r, 30).slice(0, 3)] : []
       const long = s.board.buildings.length ? s.board.streets.filter((x) => !x.from).flatMap((x) => snakes(s, x.id, { first: w, next }, slack - 1, this.r, this.k.snakes, this.k.bends)) : []
       let best: Command | null = null, top = this.quick(s, 3) + 0.004
       for (const c of [...cuts, ...long]) {

@@ -57,6 +57,18 @@ export function bends(s: RunState, value: readonly number[], lengthPrice: number
   return out.sort((a, b) => b.gain - a.gain)
 }
 
+/** Потянуть улицу мышью так, чтобы она стала короче: простые сдвиги не снимают её с дальней стороны здания. */
+export function shorter(s: RunState, r: RngState, tries: number): Command[] {
+  const { land } = graphOf(s.land, s.board), out: { c: Command; n: number }[] = []
+  for (let i = 0; i < tries; i++) {
+    const street = s.board.streets[int(r, 0, s.board.streets.length - 1)]!
+    if (street.cells.length < 3) continue
+    const grab = street.cells[int(r, 1, street.cells.length - 2)]!, cells = core.bendStreet(s, street.id, grab, land.cells[int(r, 0, land.cells.length - 1)]!)
+    if (cells && cells.length < street.cells.length) out.push({ c: { type: 'pave', street: street.id, cells }, n: cells.length - street.cells.length })
+  }
+  return out.sort((a, b) => a.n - b.n).map((x) => x.c)
+}
+
 /** Цена касаний: первое и каждое следующее. Зданию, которое действует однажды, второе не нужно. */
 export interface Worth { first: readonly number[]; next: readonly number[] }
 

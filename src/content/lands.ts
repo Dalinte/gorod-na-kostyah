@@ -6,7 +6,7 @@ import type { LandDef } from '../core/types.ts'
  */
 export const LANDS: readonly LandDef[] = [
   {
-    id: 'suburb', name: 'Предместье', wave: 1,
+    id: 'suburb', name: 'Предместье', where: 'в Предместье', wave: 1,
     text: 'Тихая окраина с прудом. Три раунда, чтобы освоиться.',
     size: [7, 5],
     map: [
@@ -24,7 +24,7 @@ export const LANDS: readonly LandDef[] = [
     tributes: [400, 1350, 3000],
   },
   {
-    id: 'river', name: 'Речной город', wave: 1,
+    id: 'river', name: 'Речной город', where: 'в Речном городе', wave: 1,
     text: 'Река делит город пополам. Улица пересекает её только по мосту, зато у воды сильны мельницы.',
     size: [8, 6],
     map: [
@@ -44,7 +44,7 @@ export const LANDS: readonly LandDef[] = [
     tributes: [1300, 4300, 8500, 15000, 22000, 32000],
   },
   {
-    id: 'hill', name: 'Холм', wave: 1,
+    id: 'hill', name: 'Холм', where: 'на Холме', wave: 1,
     text: 'Три террасы. Подъём отнимает лишний ход, спуск не отнимает ничего.',
     size: [9, 6],
     map: [
@@ -71,7 +71,7 @@ export const LANDS: readonly LandDef[] = [
     tributes: [1900, 6000, 10500, 18000, 27000, 40000, 58000, 85000, 120000],
   },
   {
-    id: 'harbor', name: 'Гавань', wave: 2,
+    id: 'harbor', name: 'Гавань', where: 'в Гавани', wave: 2,
     text: 'Двое ворот. Кубики выезжают из них по очереди, а казна одна.',
     size: [9, 6],
     map: [

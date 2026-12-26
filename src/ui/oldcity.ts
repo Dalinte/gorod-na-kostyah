@@ -133,7 +133,7 @@ export class OldCity {
   private why(def: NodeDef): string {
     const state = this.state(def, this.app.profile)
     if (state === 'lit') return 'Дом горит.'
-    if (state === 'shut') return `Сначала победи: ${land(def.afterWin!).name}.`
+    if (state === 'shut') return `Сначала победи ${land(def.afterWin!).where}.`
     if (state === 'far') return `Сначала зажги соседний дом: ${def.needs.map((id) => node(id).name).join(' или ')}.`
     const lack = def.cost - this.app.profile.candles
     return lack > 0 ? `Стоит ${candlesFor(def.cost)}. Не хватает ${lack}.` : `Можно зажечь за ${candlesFor(def.cost)}.`

@@ -60,7 +60,7 @@ export class Setup {
       const on = lands.has(l.id), won = wins[l.id], gate = OLD_CITY.find((n) => n.opens.land === l.id)
       return h('button', { class: `land${on ? '' : ' shut'}${l.id === this.land ? ' on' : ''}`, type: 'button', disabled: !on, 'aria-pressed': l.id === this.land, style: { '--i': i }, onclick: () => { this.land = l.id; this.step = Math.min(this.step, this.topStep); this.update() } },
         landCard(l.id, 'land-pic'), !on && icon('lock', 'land-lock'),
-        h('span', { class: 'sheet land-tag' }, h('span', { class: 'card-name' }, l.name), h('span', { class: 'card-text' }, on ? l.text : `Откроется, когда победишь: ${gate?.afterWin ? land(gate.afterWin).name : ''}.`),
+        h('span', { class: 'sheet land-tag' }, h('span', { class: 'card-name' }, l.name), h('span', { class: 'card-text' }, on ? l.text : `Откроется после победы ${gate?.afterWin ? land(gate.afterWin).where : 'в другой земле'}.`),
           on && h('span', { class: 'land-foot' }, `${l.tributes.length} ${plural(l.tributes.length, 'раунд', 'раунда', 'раундов')}, дань до ${num(l.tributes.at(-1)!)}`)), won !== undefined && h('span', { class: 'land-won' }, won ? `Пройдена ${won}-я ступень` : 'Пройдена'))
     }))
     this.guilds.classList.toggle('many', REAL_GUILDS.length > 4)

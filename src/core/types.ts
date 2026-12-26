@@ -407,6 +407,8 @@ export interface GuildDef {
 export interface LandDef {
   id: LandId
   name: string
+  /** Где победить: «в Предместье», «на Холме». Для фраз «после победы …». */
+  where: string
   text: string
   wave: 1 | 2
   size: readonly [width: number, height: number]

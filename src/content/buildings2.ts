@@ -213,7 +213,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'kaleidoscope', name: 'Калейдоскоп', guild: 'glass', rarity: 'rare',
-    num: { a: [2, 3, 5], b: [2, 3, 4] },
+    num: { a: [2, 3, 4], b: [2, 3, 4] },
     effects: [{ on: 'broken', perLaunch: 'a', do: { op: 'twin', evenTwins: true, count: 'b' } }],
     text: '{a:раз|раза|раз} за запуск из разбитого кубика вылетают [[twin|{b:двойник|двойника|двойников}]].',
     tip: 'Двойники стекла тоже стеклянные и тоже бьются.',
@@ -231,7 +231,7 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'gravedigger', name: 'Дом могильщика', guild: 'grave', rarity: 'common',
-    num: { a: [1, 2, 3], b: [3, 5, 8] },
+    num: { a: [1, 2, 3], b: [4, 8, 14] },
     effects: [{ on: 'pass', do: { op: 'points', add: { base: 'b', per: 'graves', times: 'a' } } }],
     text: 'Добавляет {b:очко|очка|очков} и ещё по {a} за каждую [[grave|могилу]] в городе.',
     tip: 'Построй рано: могилы копятся весь забег.',
@@ -245,14 +245,14 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'wake', name: 'Поминальная', guild: 'grave', rarity: 'common',
-    num: { a: [10, 16, 26], b: [20, 40, 80] },
+    num: { a: [12, 20, 32], b: [20, 50, 120] },
     effects: [{ on: 'pass', if: { maxPoints: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков} кубику, у которого их не больше {b}.',
     tip: 'Ставь у самых ворот, пока все кубики слабы.',
   },
   {
     id: 'crypt', name: 'Склеп', guild: 'grave', rarity: 'uncommon',
-    num: { a: [1, 2, 3], b: [2, 3, 4] },
+    num: { a: [1, 2, 3], b: [3, 5, 8] },
     effects: [{ on: 'grave', perLaunch: 'a', do: [{ op: 'revive' }, { op: 'mult', add: 'b' }] }],
     text: '{a:раз|раза|раз} за запуск новая [[grave|могила]] прибавляет {b} к [[mult|множителю]], а пропавший кубик возвращается в лоток.',
     tip: 'Улица ему не нужна. Жги дерево и бей стекло без потерь, а Погост даст могилу в каждом запуске.',
@@ -266,16 +266,20 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'chapelOfRest', name: 'Усыпальница', guild: 'grave', rarity: 'uncommon',
-    num: { a: [12, 20, 32] },
+    num: { a: [15, 24, 38] },
     effects: [{ on: 'pass', if: { buried: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет {a:очко|очка|очков} кубику, который уже лежал в [[grave|могиле]].',
     tip: 'Похорони по разу каждый кубик, и она заработает на всех.',
   },
   {
     id: 'mausoleum', name: 'Мавзолей', guild: 'grave', rarity: 'rare',
-    num: { a: [4, 3, 2] },
+    num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
-    text: '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
+    text: [
+      '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
+      '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждые [[grave|{a:могилу|могилы|могил}]] в городе.',
+      '[[first|Первый кубик]] увеличивает [[mult|множитель]] на 1 за каждую [[grave|могилу]] в городе.',
+    ],
     tip: 'К концу забега могил набирается два-три десятка.',
   },
   {

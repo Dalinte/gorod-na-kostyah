@@ -39,7 +39,7 @@ export interface Skill {
   plan: number
 }
 export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0.5, rings: 4, relay: false, picky: 0.05, plan: 0.08 }
-export const MASTER: Skill = { spots: 18, finals: 2, quick: 2, deep: 8, snakes: 2000, bends: 8, rolls: 7, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16 }
+export const MASTER: Skill = { spots: 14, finals: 2, quick: 2, deep: 7, snakes: 1500, bends: 6, rolls: 5, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16 }
 
 /** Цена запаса в долях очков: монета примерно 2%, булыжник и ход около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
 const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'stone' | 'range' | 'grow' | 'picky' | 'seat', number>>
@@ -157,8 +157,13 @@ export class Brain implements Bot {
     return best!
   }
 
-  /** Горит ли дань: 0, если город собирает её с запасом, почти 1, если не хватает. Тогда будущий рост ценится меньше. */
+  /**
+   * Горит ли дань: 0, если город собирает её с запасом, почти 1, если не хватает. Тогда будущий рост ценится меньше.
+   * Нужно только в начале: в поздних раундах такая осторожность отнимала у городов треть силы.
+   */
   private hurry(s: RunState) {
+    this.rush = 0
+    if (s.round > 2) return
     const next = s.phase === 'shop' || s.gathered >= s.tribute, base = LANDS.find((x) => x.id === s.land)!.tributes, rules = core.rulesOf(s)
     const need = next ? (base[s.round] ?? 0) * (1 + rules.tributePct / 100) : s.tribute - s.gathered
     const have = look(s, this.plan, this.th, this.k.deep).mean * (next ? rules.launches : s.launchesLeft)

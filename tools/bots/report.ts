@@ -101,6 +101,22 @@ export function styles(all: readonly Outcome[]) {
   console.log(`Побед ${won.length} из ${all.length}, это ${pct(avg)}\n`)
 }
 
+/**
+ * Победы пары по силе её гильдий. На восьми забегах пара прыгает на 17%, а у гильдии забегов в семь раз больше,
+ * поэтому шансы пары складываются из вкладов двух гильдий: логистическая модель с лёгким притяжением к среднему.
+ */
+function chances(list: readonly Outcome[]): (a: string, b: string) => number {
+  const ids = GUILDS.map((g) => g.id as string), b = [0, ...ids.map(() => 0)]
+  const row = (g: readonly string[]) => [0, ...g.map((x) => ids.indexOf(x) + 1)]
+  const odds = (g: readonly string[]) => 1 / (1 + Math.exp(-row(g).reduce((s, k) => s + b[k]!, 0)))
+  for (let t = 0; t < 3000; t++) {
+    const step = b.map((x, k) => (k ? -x : 0))
+    for (const x of list) { const miss = (x.win ? 1 : 0) - odds(x.order.guilds); for (const k of row(x.order.guilds)) step[k]! += miss }
+    step.forEach((d, k) => { b[k]! += d * 2 / list.length })
+  }
+  return (x, y) => odds([x, y])
+}
+
 const strength = (x: Outcome) => mean(x.notes.map((n) => Math.log2(Math.max(1, n.power) / n.tribute)))
 /** Пары гильдий и сами гильдии: победы и средняя сила к дани. */
 export function pairs(all: readonly Outcome[]) {
@@ -113,8 +129,11 @@ export function pairs(all: readonly Outcome[]) {
       const end = l.map((x) => { const n = x.notes.at(-1)!; return Math.log2(Math.max(1, n.power) / n.tribute) })
       return { w, s: mean(l.map(strength)), row: [title, l.length, pct(w), `×${(avg ? w / avg : 0).toFixed(2)}`.replace('.', ','), num(mean(l.map(strength))), num(mean(end))] }
     }
-    const head = ['Забегов', 'Победы', 'К средней', 'Сила, степени двойки', 'В последнем раунде']
-    table(['Пара', ...head], [...groups(list, (x) => [...x.order.guilds].sort().join())].map(([, l]) => row(l[0]!.order.guilds.map(name).join(' и '), l)).sort((a, b) => b.w - a.w || b.s - a.s).map((x) => x.row))
+    const head = ['Забегов', 'Победы', 'К средней', 'Сила, степени двойки', 'В последнем раунде'], chance = chances(list)
+    table(['Пара', ...head, 'Победы по силе гильдий', 'К средней'], [...groups(list, (x) => [...x.order.guilds].sort().join())].map(([, l]) => {
+      const [a, b] = l[0]!.order.guilds, c = chance(a, b)
+      return { ...row(l[0]!.order.guilds.map(name).join(' и '), l), c }
+    }).sort((a, b) => b.c - a.c).map((x) => [...x.row, pct(x.c), `×${(avg ? x.c / avg : 0).toFixed(2)}`.replace('.', ',')]))
     table(['Гильдия', ...head], GUILDS.map((g) => list.filter((x) => x.order.guilds.includes(g.id))).map((l, i) => ({ l, g: GUILDS[i]! })).filter((x) => x.l.length).map(({ l, g }) => row(name(g.id), l)).sort((a, b) => b.w - a.w || b.s - a.s).map((x) => x.row))
   }
 }

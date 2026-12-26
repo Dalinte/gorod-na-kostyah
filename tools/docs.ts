@@ -37,7 +37,7 @@ const opens = (kind: Kind, id: string) =>
   (OPEN_FROM_START[kind] as readonly string[]).includes(id) || id === 'bone' ? 'сразу' : OLD_CITY.find((n) => n.opens[kind]?.includes(id))?.name ?? 'нет'
 const tags = (list?: readonly string[]) => (list ?? []).map((t) => (t === 'fire' ? 'огонь' : 'торговля')).join(', ')
 
-const guilds = [{ id: null, name: 'Общие здания' }, ...GUILDS.filter((g) => g.wave === 1)]
+const guilds = [{ id: null, name: 'Общие здания' }, ...GUILDS]
 write('Город на костях', [
   ...guilds.map((g) => section(g.id ? `Здания: ${g.name.toLowerCase()}` : g.name, ['Здание', 'Код', 'Редкость', 'Метка', 'Что делает (уровни 1 / 2 / 3)', 'Совет', 'Открыто'],
     BUILDINGS.filter((b) => b.guild === g.id).map((b) => [b.name, `\`${b.id}\``, RARITY[b.rarity], tags(b.tags), describe(b.text, b.num), b.tip, opens('buildings', b.id)]))),
@@ -50,7 +50,7 @@ write('Город на костях', [
   section('Комбинации', ['Комбинация', 'Код', 'Что нужно', 'Множитель', 'Указ', 'Открыта'],
     COMBOS.map((c) => [c.name, `\`${c.id}\``, c.needs, c.mult, `+${c.up}`, c.hidden ? OLD_CITY.find((n) => n.opens.combos?.includes(c.id))?.name ?? 'нет' : 'сразу'])),
   section('Гильдии', ['Гильдия', 'Код', 'Чем занимается', 'Подарок'],
-    GUILDS.filter((g) => g.wave === 1).map((g) => [g.name, `\`${g.id}\``, g.motto, g.gift.text])),
+    GUILDS.map((g) => [g.name, `\`${g.id}\``, g.motto, g.gift.text])),
   section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Ход', 'Булыжники', 'Дань'],
     LANDS.map((l) => [l.name, `\`${l.id}\``, l.size.join('×'), l.tributes.length, `+${l.range}`, l.stones, l.tributes.map((t) => t.toLocaleString('ru-RU')).join(', ')])),
   section('Испытания', ['Испытание', 'Код', 'Правило', 'С круга'], TRIALS.map((t) => [t.name, `\`${t.id}\``, t.text, t.fromAct])),

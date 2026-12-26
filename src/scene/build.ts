@@ -153,8 +153,8 @@ export class Build {
       } else this.app.send({ type: 'layPiece', piece: hand.piece, at: this.aim.cell })
       return
     }
-    // Нельзя тоже отправляем: ядро назовёт причину, а интерфейс покажет её у курсора.
-    if (this.command) this.app.send(this.command)
+    // Нельзя тоже отправляем: отказ звучит и показан у курсора интерфейсом, поэтому свой листок убираем.
+    if (this.command && !this.app.send(this.command)) this.plan.classList.remove('on')
   }
 
   private lift(cell: Cell) {
@@ -284,6 +284,7 @@ export class Build {
     const a = this.aim, hand = this.app.hand, run = this.app.run!, canvas = this.stage.canvas, g = this.ground!
     canvas.style.cursor = this.drag ? 'grabbing' : 'pointer'
     if (hand.kind === 'offer' || hand.kind === 'building') this.freeCells(run.board)
+    if (hand.kind === 'building') this.city.fade(hand.building)
     if (hand.kind === 'piece') for (const s of run.board.streets) for (const c of s.cells) if (!this.sign || !same(c, this.sign)) this.frames.add(g.at(c, 0.085), PALE, 0.1)
     if (this.sign) this.frames.add(g.at(this.sign, 0.1), GOLD, 1)
     if (!a) return
@@ -306,7 +307,8 @@ export class Build {
       else { canvas.style.cursor = 'not-allowed'; this.note(false, [this.isEnd(this.drag.grab) ? 'Концы улицы закреплены у ворот и казны.' : 'Сюда улица не дотянется.']) }
     }
     if (!p) return
-    this.explain(p, run.stones)
+    const old = run.board.buildings.find((b) => same(b.cell, a.cell)), grown = old && p.board?.buildings.find((b) => b.id === old.id)
+    this.explain(p, run.stones, grown && grown.level > old.level ? grown.level : 0)
     if (!p.ok || !p.board) return
     if (def) {
       // Здание: огоньки с каждой соседней клетки улицы.
@@ -325,10 +327,11 @@ export class Build {
     this.touch(links, true)
   }
 
-  private explain(p: BuildPreview, stones: number) {
+  private explain(p: BuildPreview, stones: number, level: number) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
     const n = p.touches.length, spent = stones - p.stonesLeft, lines: (string | Node)[] = []
     if (p.before !== p.after) lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
+    if (level) lines.push(h('div', { class: 'plan-row' }, 'Надстроит до ', h('b', null, `${level}-го`), ' уровня'))
     lines.push(h('div', { class: 'plan-row' }, h('b', null, String(n)), plural(n, 'проезд', 'проезда', 'проездов')))
     if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
     if (p.stalled) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
@@ -352,6 +355,7 @@ export class Build {
     this.frames.clear(); this.dots.clear(); this.trail.clear()
     this.same.group.visible = this.fresh.group.visible = false
     this.city.street.visible = true
+    this.city.fade(null)
     this.plan.classList.remove('on')
     this.passes = []
     for (const t of this.tags) this.labels.drop(t)

@@ -63,11 +63,14 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
   if (root) new MutationObserver(() => { covered = [...root.children].some((el) => el.classList.contains('place-screen') && !el.hasAttribute('inert')); pace() }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] })
   addEventListener('pointermove', (e) => { if (!settings.calm) world.glance((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1) }, { passive: true })
 
+  let warm = 0
   let shown: RunState | null = null, ready: Promise<void> = Promise.resolve()
 
   const guess = () => {
     const f = app.run?.phase === 'tray' ? app.forecast() : null
-    if (app.run?.phase === 'tray') ride.prepare(app.run)
+    // Готовим кубики чуть позже броска: он идёт в лотке в этот же миг, и заминка была бы видна.
+    clearTimeout(warm)
+    if (app.run?.phase === 'tray') warm = window.setTimeout(() => { if (app.run?.phase === 'tray' && !app.busy) ride.prepare(app.run) }, 800)
     if (f && !app.rules().hideForecast) scales.forecast(f)
     else scales.hide()
     stage.invalidate()

@@ -169,6 +169,9 @@ export class City {
     })
   }
 
+  /** Здание, которое несут на новое место, бледнеет на старом. */
+  fade(id: number | null) { for (const h of this.houses.values()) h.coat.dim.value = h.closed ? 0.85 : h.id === id ? 0.7 : 0 }
+
   /** Подсветить здание под мышью. null гасит. */
   glow(id: number | null) {
     let changed = false

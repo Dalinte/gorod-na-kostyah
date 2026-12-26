@@ -1,0 +1,45 @@
+import type { TrialDef } from '../core/types.ts'
+
+/** Испытания ждут в каждом третьем раунде. Каждое бьёт по своей привычке игрока. */
+export const TRIALS: readonly TrialDef[] = [
+  {
+    id: 'collector', name: 'Сборщик', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'worthlessPips', add: 6 } }],
+    text: 'Шестёрки не приносят очков, но в комбинацию входят.',
+  },
+  {
+    id: 'humpback', name: 'Горбатый мост', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -3 } }],
+    text: 'Запас хода каждого кубика меньше на 3.',
+  },
+  {
+    id: 'fog', name: 'Туман', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'hideForecast', add: 1 } }],
+    text: 'Прогноз не виден. Считай сам.',
+  },
+  {
+    id: 'shortDay', name: 'Короткий день', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'launches', add: -1 } }],
+    text: 'В этом раунде только два запуска.',
+  },
+  {
+    id: 'narrowGate', name: 'Узкие ворота', fromAct: 1,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'departMax', add: -95 } }],
+    text: 'За запуск выезжают только первые 4 кубика.',
+  },
+  {
+    id: 'strike', name: 'Забастовка', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'strikeTop', add: 1 } }],
+    text: 'Здание, которое сработало чаще всех, в следующем запуске закрыто.',
+  },
+  {
+    id: 'auditor', name: 'Ревизор', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'comboOnce', add: 1 } }],
+    text: 'Комбинация, которая в этом раунде уже была, даёт множитель 1.',
+  },
+  {
+    id: 'glaze', name: 'Гололёд', fromAct: 2,
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'visitLimit', add: -97 } }],
+    text: 'Здание замечает один и тот же кубик не больше двух раз за запуск.',
+  },
+]

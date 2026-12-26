@@ -1,0 +1,884 @@
+/**
+ * Контракт ядра «Города на костях».
+ *
+ * Ядро это чистые функции: `apply(state, command)` возвращает новое состояние и журнал событий.
+ * Сцена, интерфейс и звук проигрывают журнал и сами ничего не считают.
+ * Правила словами лежат в `docs/GDD.md`. Здесь записано, как те же правила выглядят в данных.
+ *
+ * В запуске нет случайности: случай живёт в броске, предложениях, лавке и на развилках.
+ * Поэтому прогноз всегда точный.
+ */
+
+// ─────────────────────────────────────────────────────────────
+// 1. Простые типы
+// ─────────────────────────────────────────────────────────────
+
+/** Клетка поля: столбец слева направо и строка сверху вниз, отсчёт с нуля. */
+export type Cell = readonly [x: number, y: number]
+
+export type Pips = 1 | 2 | 3 | 4 | 5 | 6
+export type Level = 1 | 2 | 3
+export type PerLevel = readonly [number, number, number]
+
+/** Простое, знатное, легендарное. */
+export type Rarity = 'common' | 'uncommon' | 'rare'
+
+export type GuildId =
+  | 'smith' | 'mirror' | 'cheat' | 'road'        // первая волна
+  | 'painter' | 'monk' | 'glass' | 'grave'       // вторая волна
+
+/** Метка здания, на которую смотрят чужие эффекты. */
+export type BuildingTag = 'fire' | 'trade'
+
+export type Terrain = 'grass' | 'water' | 'grove' | 'rock'
+
+export type BuildingId = string
+export type DieKindId = string
+export type PieceId = string
+export type AmuletId = string
+export type ComboId = string
+export type TrialId = string
+export type LandId = string
+export type RoadId = string
+export type NodeId = string
+export type TermId = string
+
+// ─────────────────────────────────────────────────────────────
+// 2. Кирпичики эффектов: когда, при каком условии, на кого, что
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Число в эффекте. Буква берёт значение из `num` этого же предмета, по уровню здания.
+ * Тот же `num` подставляется в текст, поэтому описание не расходится с правилами.
+ */
+export type NumKey = 'a' | 'b' | 'c'
+export type Num = number | NumKey
+export type NumTable = Partial<Record<NumKey, number | PerLevel>>
+
+/** Что можно посчитать. Считается в тот миг, когда эффект срабатывает. */
+export type Counter =
+  // про кубик
+  | 'pips'            // точки на верхней грани
+  | 'points'          // очки кубика
+  | 'range'           // остаток хода
+  | 'steps'           // сколько клеток проехал, считая эту
+  | 'visits'          // какой по счёту проезд мимо этого здания, считая этот
+  // про владельца эффекта
+  | 'charge'          // накопленный заряд: у здания до конца запуска, у амулета до конца забега
+  | 'emptySides'      // пустые клетки со стороны здания: без улицы, здания и преграды
+  // про город
+  | 'buildings' | 'streetCells'
+  | 'twins'           // сколько двойников появилось в этом запуске
+  // про казну и запас
+  | 'arrived'         // сколько кубиков доехало, двойники тоже
+  | 'arrivedKinds'    // сколько разных видов кубиков доехало
+  | 'coins' | 'rerollsLeft'
+
+/** Величина: `min(max, base + floor(счётчик / each) * times)`, итог округляется вниз. */
+export interface Scaled {
+  base?: Num
+  per: Counter
+  each?: Num
+  times?: Num
+  max?: Num
+}
+export type Amount = Num | Scaled
+
+/**
+ * Когда. Имена общие, смысл зависит от владельца эффекта:
+ * - здание слышит кубики, которые проезжают мимо него;
+ * - вид кубика слышит только свой кубик, `pass` для него это проезд мимо любого здания;
+ * - деталь улицы слышит кубики на своей клетке;
+ * - амулет, испытание, ступень и гильдия слышат всех.
+ */
+export type Trigger =
+  | 'always'     // действует постоянно: правила забега и помощь соседям
+  | 'depart'     // кубик выезжает из ворот, до первой клетки
+  | 'step'       // кубик въехал на клетку улицы
+  | 'turn'       // улица повернула под кубиком
+  | 'pass'       // здание: кубик въехал на клетку рядом; деталь: кубик въехал на неё
+  | 'act'        // здание сработало на кубике. Для здания: сработал сосед
+  | 'twin'       // появился двойник
+  | 'stall'      // у кубика кончился ход. Для здания: он застрял рядом
+  | 'lost'       // кубик из запаса сгорел или разбился, его больше нет
+  | 'arrive'     // кубик въехал в казну
+  | 'score'      // казна считает итог, амулеты по порядку слева направо
+  | 'launchEnd'  // итог посчитан
+  | 'roundEnd'   // дань собрана
+
+/** Условие. Все заполненные поля должны выполниться. `nth` проверяется последним. */
+export interface Condition {
+  /** Верхняя грань одна из перечисленных. */
+  pips?: readonly Pips[]
+  twin?: boolean
+  minPoints?: Num
+  /**
+   * Порядок. Для здания `first` это первый кубик, который проехал мимо в этом запуске (все его проезды),
+   * для остальных владельцев это первый кубик очереди. `last` всегда последний кубик очереди.
+   * Двойник не бывает ни первым, ни последним.
+   */
+  order?: 'first' | 'last'
+  /**
+   * Сравнение с предыдущим кубиком. Это последний ДРУГОЙ кубик, который проехал мимо этого здания
+   * в этом запуске; берётся грань, с которой он отсюда уехал.
+   * same: грани равны; lower: эта меньше; next: эта больше ровно на 1; seven: в сумме 7.
+   */
+  prev?: 'same' | 'lower' | 'next' | 'seven'
+  /** Такой грани у этого здания в этом запуске ещё не было. */
+  newFace?: true
+  /** Ровно этот по счёту проезд кубика мимо здания. */
+  visit?: Num
+  /** Клетка, на которую въехал кубик, это поворот улицы. */
+  turning?: true
+  /** У здания есть сосед с такой местностью. */
+  terrain?: Terrain
+  /** Для `act`: метка сработавшего здания. */
+  tag?: BuildingTag
+  /** На кубике за этот запуск сработало не меньше стольких зданий. */
+  minActs?: Num
+  /** Для `score`: какая комбинация считается. */
+  combo?: readonly ComboId[]
+  /** Для `score`: доехало не больше стольких кубиков. */
+  maxArrived?: number
+  /** Всего клеток улицы не больше. */
+  maxStreet?: number
+  /** В этом запуске игрок ни разу не перебрасывал. */
+  noReroll?: true
+  /** Это последний запуск раунда. */
+  lastLaunch?: true
+  /** Каждый n-й раз. Счётчик у каждого эффекта свой, живёт весь забег и виден на здании. */
+  nth?: Num
+}
+
+/** На кого. По умолчанию кубик, из-за которого всё случилось. */
+export type Target =
+  | 'die'
+  | 'street'       // все кубики, которые сейчас в пути
+  | 'neighbours'   // соседние здания (для `always`)
+  | 'sides'        // здания, которые касаются этой клетки улицы (для деталей и `always`)
+  | 'city'         // все здания города (для `always`)
+
+export type Action =
+  /** Очки кубика. `mul` умножает всё, что накоплено. */
+  | { op: 'points'; add?: Amount; mul?: Num }
+  /**
+   * Верхняя грань от 1 до 6. Очки меняются на разницу граней. `flip` это 7 минус грань.
+   * `prev` берёт грань предыдущего кубика у этого здания, `ahead` грань, с которой выехал сосед впереди по очереди.
+   */
+  | { op: 'face'; add?: Num; set?: 'prev' | 'ahead'; flip?: true }
+  | { op: 'range'; add: Num }
+  /**
+   * Двойник: копия с той же гранью, видом, остатком хода и отметками «однажды», но с половиной очков
+   * (не меньше грани). Появляется на той же клетке и трогается на такт позже.
+   */
+  | { op: 'twin'; flip?: true; evenTwins?: true }
+  /** Ещё раз действует здание, которое сработало на этом кубике последним (кроме домов с `repeat`). */
+  | { op: 'repeat' }
+  /** Возвращает кубик по его следу. Невозможно, если потом не хватит хода до казны. */
+  | { op: 'back'; cells: Num }
+  /** В комбинации кубик заменяет любую грань. */
+  | { op: 'wild' }
+  /** Навсегда меняет выпавшую грань кубика из запаса: добавляет очки, задаёт точки. */
+  | { op: 'engrave'; add: Num; pips?: Pips }
+  /** Кубик сохранит набранные очки до следующего запуска. Две ночи подряд нельзя. */
+  | { op: 'keep'; add: Num }
+  /** Доедет, но после запуска исчезнет. */
+  | { op: 'burn' }
+  /** Исчезает сразу. */
+  | { op: 'break' }
+  /** Заряд владельца эффекта. */
+  | { op: 'charge'; add: Num }
+  | { op: 'discharge' }
+  /** Казна: очки к сумме, множитель. До подсчёта копятся, при `score` применяются сразу. */
+  | { op: 'sum'; add: Amount }
+  | { op: 'mult'; add?: Amount; mul?: Num }
+  | { op: 'coins'; add: Amount }
+  | { op: 'stones'; add: Num }
+  /** Помощь зданиям: каждая их добавка очков кубику больше на столько. */
+  | { op: 'boost'; add: Num; tag?: BuildingTag }
+  /** Помощь зданиям: каждое n-е срабатывание повторяется ещё раз. */
+  | { op: 'encore'; nth: Num }
+  /** Меняет правило забега, а у вида кубика правило этого кубика. */
+  | { op: 'rule'; rule: RuleId; add: Num }
+
+export interface Effect {
+  on: Trigger
+  if?: Condition
+  /** «Однажды»: не больше одного раза на кубик за запуск. Двойник наследует отметку. */
+  once?: true
+  /** Не больше стольких раз за запуск на всех. */
+  perLaunch?: Num
+  to?: Target
+  /** Действия идут по порядку. Если ни одно невозможно, эффект не сработал и счётчики не тратятся. */
+  do: Action | readonly Action[]
+}
+
+/** Правило забега это число. Итог равен основе из `src/content/rules.ts` плюс все прибавки. */
+export type RuleId =
+  | 'range'            // запас хода каждого кубика
+  | 'rerolls'          // перебросы на запуск
+  | 'launches'         // запуски на раунд
+  | 'departMax'        // сколько кубиков выезжает за запуск
+  | 'trayMax'          // мест в лотке
+  | 'hooks'            // крючков для амулетов
+  | 'picks'            // предложений за раунд
+  | 'offerCards'       // карт в одном предложении
+  | 'shopAmulets'      // амулетов на полке
+  | 'shopPrice'        // прибавка к каждой цене
+  | 'freeRefreshes'    // бесплатных обновлений лавки за посещение
+  | 'roundCoins'       // монет за пройденный раунд
+  | 'roundStones'      // булыжников за пройденный раунд
+  | 'roundRange'       // прибавка к запасу хода за пройденный раунд
+  | 'spareCoins'       // монет за неистраченный запуск
+  | 'tributePct'       // прибавка к дани в процентах
+  | 'onceLimit'        // сколько раз срабатывает «однажды»
+  | 'visitLimit'       // сколько проездов здание замечает один и тот же кубик
+  | 'worthlessPips'    // грань, которая не приносит очков (0: такой нет)
+  // переключатели: больше нуля значит «да»
+  | 'twinsCanTwin'     // двойника можно копировать
+  | 'twinsInCombo'     // двойники входят в комбинацию
+  | 'oneIsSix'         // в комбинации 1 и 6 это одна грань
+  | 'firstActTwice'    // первое за запуск срабатывание каждого здания повторяется
+  | 'hideForecast'     // прогноз скрыт
+  | 'comboOnce'        // комбинация, которая уже была в раунде, даёт множитель 1
+  | 'strikeTop'        // здание, сработавшее чаще всех, закрыто на следующий запуск
+  // только у вида кубика
+  | 'immune'           // здания его не замечают
+  | 'gain'             // добавки зданий умножаются на 1 + gain
+  | 'comboWeight'      // лишний вес в комбинации
+  | 'freeRerolls'      // бесплатные перебросы этого кубика, если перебрасывают его одного
+
+export type Rules = Record<RuleId, number>
+
+// ─────────────────────────────────────────────────────────────
+// 3. Содержимое (таблицы в src/content)
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Текст для игрока. Подстановки:
+ * `{a}` число из `num` по уровню, `{a:очко|очка|очков}` число с правильным словом,
+ * `[[twin|двойника]]` термин словаря с подсказкой (разметка из `src/ui/tip.ts`).
+ * Три строки пишутся, когда уровни звучат по-разному.
+ */
+export type Text = string | readonly [string, string, string]
+
+export interface BuildingDef {
+  id: BuildingId
+  name: string
+  /** null: общее здание, выпадает при любых гильдиях. */
+  guild: GuildId | null
+  rarity: Rarity
+  tags?: readonly BuildingTag[]
+  num: NumTable
+  effects: readonly Effect[]
+  text: Text
+  /** Совет в справочнике: случай, когда это здание лучшее. */
+  tip: string
+}
+
+export interface DieKindDef {
+  id: DieKindId
+  name: string
+  rarity: Rarity
+  faces?: readonly [Pips, Pips, Pips, Pips, Pips, Pips]
+  num: NumTable
+  effects: readonly Effect[]
+  text: string
+  tip: string
+}
+
+/** Правило указателя: кто сворачивает на боковую улицу. */
+export type SignRule =
+  | { pips: readonly Pips[] }
+  | { every: number }      // каждый n-й кубик, счёт с начала запуска
+  | { loop: true }        // если хватит хода проехать боковую улицу и потом доехать до казны
+
+export interface PieceDef {
+  id: PieceId
+  name: string
+  rarity: Rarity
+  /** Указатель создаёт боковую улицу. */
+  sign?: SignRule
+  /** Мост разрешает улице пройти по воде или пересечь другую улицу. */
+  bridge?: true
+  num: NumTable
+  effects: readonly Effect[]
+  text: string
+  tip: string
+}
+
+export interface AmuletDef {
+  id: AmuletId
+  name: string
+  rarity: Rarity
+  num: NumTable
+  effects: readonly Effect[]
+  text: string
+}
+
+export interface ComboDef {
+  id: ComboId
+  name: string
+  /** Короткое условие для таблицы. */
+  needs: string
+  /** Образец граней для картинки в таблице. */
+  sample: readonly Pips[]
+  mult: number
+  /** Прибавка к множителю за каждый указ. */
+  up: number
+  shape:
+    | { same: number }                 // столько одинаковых
+    | { pairs: 2 }                     // две пары разных граней
+    | { house: true }                  // тройка и пара
+    | { run: number }                  // столько граней подряд
+    | { all: Pips; min: number }       // все доехавшие с этой гранью, не меньше min
+    | { kinds: number }                // столько разных видов кубиков
+    | { any: true }
+  /** Открывается домом на карте старого города. */
+  hidden?: true
+}
+
+export interface TrialDef {
+  id: TrialId
+  name: string
+  text: string
+  effects: readonly Effect[]
+  /** С какого круга встречается: 1 это раунды 1–3, 2 это 4–6, 3 это 7–9. */
+  fromAct: 1 | 2 | 3
+}
+
+export interface GuildDef {
+  id: GuildId
+  name: string
+  /** Чем занимается, одной фразой. */
+  motto: string
+  wave: 1 | 2
+  color: string
+  /** Подарок в начале забега. */
+  gift: {
+    text: string
+    dice?: readonly DieKindId[]                 // заменяют костяные кубики
+    pieces?: readonly PieceId[]
+    stones?: number
+    engrave?: { pips: Pips; add: number }       // на всех стартовых кубиках
+  }
+  /** Во столько раз чаще третьей картой выпадает деталь улицы. */
+  pieceWeight?: number
+}
+
+export interface LandDef {
+  id: LandId
+  name: string
+  text: string
+  wave: 1 | 2
+  size: readonly [width: number, height: number]
+  /** Строки карты: `.` трава, `~` вода, `t` роща, `^` скала. */
+  map: readonly string[]
+  /** Высоты 0–2 той же формы. Нет поля: всё ровно. */
+  heights?: readonly string[]
+  gates: readonly Cell[]
+  treasuries: readonly Cell[]
+  /** Главная улица в начале: от клетки у ворот до клетки у казны включительно. */
+  street: readonly Cell[]
+  bridges?: readonly Cell[]
+  /** Прибавка к базовому запасу хода. */
+  range: number
+  /** Булыжники в запасе сверх начальной улицы. */
+  stones: number
+  tributes: readonly number[]
+}
+
+export interface StepDef {
+  step: number
+  name: string
+  text: string
+  effects: readonly Effect[]
+  /** Чего нельзя выразить правилом. */
+  start?: { dice?: number; stones?: number }
+  doubleLastTrial?: true
+}
+
+/** Развилка: какой раунд играть дальше. */
+export interface RoadDef {
+  id: RoadId
+  name: string
+  text: string
+  tributePct: number
+  reward: { coins?: number; stones?: number; amulets?: number; dice?: number; upgrade?: number }
+  weight: number
+}
+
+/** Дом на карте старого города. */
+export interface NodeDef {
+  id: NodeId
+  name: string
+  text: string
+  cost: number
+  /** Нужен хотя бы один горящий дом из списка. Пусто: доступен сразу. */
+  needs: readonly NodeId[]
+  /** Сначала нужна победа в этой земле. Дом с ценой 0 после неё зажигается сам. */
+  afterWin?: LandId
+  /** Место на карте, 0–1000 по ширине и 0–600 по высоте. */
+  at: readonly [number, number]
+  opens: {
+    land?: LandId
+    guild?: GuildId
+    buildings?: readonly BuildingId[]
+    dice?: readonly DieKindId[]
+    pieces?: readonly PieceId[]
+    amulets?: readonly AmuletId[]
+    combos?: readonly ComboId[]
+    rules?: Partial<Record<RuleId, number>>
+    /** Новые возможности, которые проверяет код. */
+    feature?: Feature
+  }
+}
+
+export type Feature =
+  | 'startAmulet'     // в начале забега выбрать амулет из трёх
+  | 'startDie'        // в начале забега заменить костяной кубик одним из трёх
+  | 'refreshOffers'   // менять предложения за монеты
+  | 'engraveGold'     // гравёр делает золотую грань
+  | 'thirdRoad'       // на развилке три дороги вместо двух
+
+export interface TermDef {
+  id: TermId
+  name: string
+  text: string
+}
+
+/** Шаг обучения: показать, когда сбылось `when`, убрать, когда сбылось `until`. */
+export interface TutorialStep {
+  id: string
+  /** Забег, в котором появляется: 1 это обучение, 2 и 3 следующие забеги. */
+  run: 1 | 2 | 3
+  when: TutorialMoment
+  /** Показать, только если этот предмет есть у игрока. */
+  has?: string
+  /** Предмет, рядом с которым стоит подсказка. */
+  at: TutorialAnchor
+  text: string
+  until: TutorialMoment
+}
+export type TutorialMoment =
+  | 'runStart' | 'rolled' | 'rerolled' | 'launched' | 'scored' | 'offered' | 'taken' | 'bent'
+  | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown'
+  | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
+export type TutorialAnchor =
+  | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'scales' | 'comboTable' | 'offers' | 'abacus'
+  | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity'
+
+// ─────────────────────────────────────────────────────────────
+// 4. Состояние забега
+// ─────────────────────────────────────────────────────────────
+
+/** Грань кубика из запаса. Её очки равны `pips + engraved`. */
+export interface Face {
+  pips: Pips
+  engraved: number
+  /** Золотая грань: кубик, выпавший ею и доехавший, приносит монету. */
+  gold?: true
+}
+
+export interface Die {
+  id: number
+  kind: DieKindId
+  faces: readonly Face[]     // всегда шесть
+  /** Очки, сохранённые на постоялом дворе. Прибавляются при следующем выезде. */
+  kept: number
+}
+
+/** Кубик в лотке. Порядок массива `tray` это порядок выезда. */
+export interface TrayDie {
+  die: number
+  face: number               // номер выпавшей грани, 0–5
+  freeRerollsLeft: number
+}
+
+export interface Building {
+  id: number
+  def: BuildingId
+  cell: Cell
+  level: Level
+  /** Счётчики `nth` по номеру эффекта. */
+  counters: readonly number[]
+}
+
+export type StreetId = string   // 'main', дальше 's1', 's2'
+
+/**
+ * Улица это клетки по порядку движения.
+ * Главная идёт от клетки у ворот до клетки у казны включительно.
+ * Боковая начинается после клетки указателя `from` и кончается перед клеткой `into`; может быть пустой.
+ */
+export interface Street {
+  id: StreetId
+  cells: readonly Cell[]
+  from?: Cell
+  into?: Cell
+}
+
+export interface PlacedPiece {
+  def: PieceId
+  cell: Cell
+  /** Боковая улица этого указателя. */
+  street?: StreetId
+  /** Мост, который был в земле с начала: его нельзя снять. */
+  fixed?: true
+}
+
+export interface Board {
+  streets: readonly Street[]
+  buildings: readonly Building[]
+  pieces: readonly PlacedPiece[]
+}
+
+export interface Amulet {
+  id: AmuletId
+  charge: number
+}
+
+export type Phase =
+  | 'build'    // стройка: взять предложение, гнуть улицу, ставить детали. Кончается броском
+  | 'tray'     // лоток: перебросы и очередь. Кончается запуском
+  | 'shop'     // лавка после раунда
+  | 'roads'    // развилка: каким будет следующий раунд
+  | 'won'
+  | 'lost'
+
+export type Offer =
+  | { kind: 'building'; def: BuildingId; level: Level }
+  | { kind: 'die'; def: DieKindId }
+  | { kind: 'piece'; def: PieceId }
+  | { kind: 'stones'; amount: number }
+
+/** Награда на выбор. Кубик в начале забега ложится вместо костяного. `upgrade` поднимает одно здание. */
+export type Reward =
+  | { kind: 'amulet'; options: readonly AmuletId[] }
+  | { kind: 'die'; options: readonly DieKindId[] }
+  | { kind: 'upgrade' }
+
+export type ShopItem =
+  | { kind: 'amulet'; def: AmuletId; price: number; sold: boolean }
+  | { kind: 'die'; def: DieKindId; price: number; sold: boolean }
+  | { kind: 'decree'; combo: ComboId; price: number; sold: boolean }
+
+/** Мастера: у каждого одна работа за посещение. */
+export type ServiceId = 'architect' | 'engraver' | 'mason' | 'wax' | 'joiner' | 'buyer'
+
+export interface Shop {
+  items: readonly ShopItem[]
+  servicesUsed: readonly ServiceId[]
+  refreshPrice: number
+}
+
+/** Отдельный поток случайности на каждую цель. Состояние как в `src/core/rng.ts`. */
+export type RngStream = 'roll' | 'offers' | 'shop' | 'roads'
+export type RngState = [number, number, number, number]
+
+export interface RunState {
+  version: 1
+  /** Зерно забега. Лишний переброс не меняет лавку: потоки независимы. */
+  seed: string
+  rng: Record<RngStream, RngState>
+
+  land: LandId
+  step: number                       // ступень сложности, 0–5
+  guilds: readonly [GuildId, GuildId]
+  /** Что открыто на карте старого города на миг начала забега. */
+  unlocked: readonly NodeId[]
+  tutorial: boolean
+
+  phase: Phase
+  round: number                      // с 1
+  road: RoadId | null
+  trials: readonly TrialId[]         // испытания текущего раунда
+  nextTrials: readonly TrialId[]     // ближайшее испытание, видно заранее
+  tribute: number
+  gathered: number
+  launch: number                     // какой по счёту запуск раунда, с 1
+  launchesLeft: number
+
+  coins: number
+  stones: number                     // булыжники в запасе, без тех, что лежат на улице
+  extraRules: Partial<Rules>         // куплено навсегда: воск, места в лотке
+
+  dice: readonly Die[]
+  tray: readonly TrayDie[]
+  rerollsLeft: number
+  rerollsUsed: number
+
+  board: Board
+  pieceBox: readonly PieceId[]       // детали, которые ждут места
+  amulets: readonly Amulet[]         // порядок на крючках слева направо
+  comboLevels: Partial<Record<ComboId, number>>
+
+  /** Текущее предложение и сколько их ещё впереди в этой стройке. */
+  offers: readonly Offer[] | null
+  picksLeft: number
+  offerRefreshes: number
+
+  shop: Shop | null
+  roads: readonly RoadId[] | null
+  /** Награды, которые ждут выбора: за испытание, за дорогу, в начале забега. Первая показана сейчас. */
+  rewards: readonly Reward[]
+
+  usedCombos: readonly ComboId[]     // в этом раунде
+  lastActs: Readonly<Record<number, number>>      // сколько раз сработало каждое здание в прошлом запуске
+  closedBuilding: number | null      // испытание «Забастовка»
+  /** Прошлый бросок в порядке очереди: на нём считается прогноз стройки. */
+  sample: readonly TrayDie[]
+  nextId: number
+  stats: RunStats
+}
+
+export interface RunStats {
+  bestLaunch: number
+  totalScore: number
+  launches: number
+  arrived: number
+  bestDie: number
+  mostArrived: number
+  roundsWon: number
+  /** Сколько очков и срабатываний принесло здание по его `id`. Для итогов забега. */
+  byBuilding: Readonly<Record<number, { acts: number; points: number }>>
+}
+
+// ─────────────────────────────────────────────────────────────
+// 5. Профиль: то, что остаётся между забегами
+// ─────────────────────────────────────────────────────────────
+
+export interface ProfileState {
+  version: 1
+  candles: number
+  lit: readonly NodeId[]
+  /** Наибольшая пройденная ступень в каждой земле. Нет записи: победы не было. */
+  wins: Partial<Record<LandId, number>>
+  runs: number
+  /** Коды предметов, которые игрок встречал: в справочнике они открыты. */
+  seen: readonly string[]
+  /** Показанные подсказки обучения. */
+  hints: readonly string[]
+  tutorial: 'new' | 'done' | 'skipped'
+  best: { launch: number; die: number; arrived: number }
+  settings: {
+    music: number            // 0–1
+    sound: number            // 0–1
+    speed: 1 | 2 | 4
+    calmMotion: boolean
+    hints: boolean
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 6. Команды
+// ─────────────────────────────────────────────────────────────
+
+export type Command =
+  // стройка
+  /**
+   * Взять карту. Зданию нужна клетка: пустая, клетка улицы (улица сама обойдёт здание, `side` выбирает сторону
+   * по ходу движения) или такое же здание, чтобы надстроить его. Кубику при полном лотке нужен `swap`.
+   */
+  | { type: 'take'; offer: number; at?: Cell; side?: 'left' | 'right'; swap?: number }
+  | { type: 'skipOffer' }
+  | { type: 'refreshOffers' }
+  /** Проложить улицу заново. У боковой можно сменить и клетку, куда она вливается. */
+  | { type: 'pave'; street: StreetId; cells: readonly Cell[]; into?: Cell }
+  | { type: 'layPiece'; piece: PieceId; at: Cell; branch?: { cells: readonly Cell[]; into: Cell } }
+  | { type: 'liftPiece'; at: Cell }
+  | { type: 'moveBuilding'; building: number; to: Cell; side?: 'left' | 'right' }
+  | { type: 'razeBuilding'; building: number }
+  | { type: 'roll' }
+  // лоток
+  | { type: 'reroll'; dice: readonly number[] }
+  | { type: 'order'; dice: readonly number[] }
+  | { type: 'launch' }
+  // лавка
+  | { type: 'openShop' }
+  | { type: 'buy'; item: number; swap?: number }
+  | { type: 'service'; service: ServiceId; building?: number; die?: number; face?: number; engrave?: EngraveChoice }
+  | { type: 'refreshShop' }
+  | { type: 'leaveShop' }
+  // амулеты: в любой фазе, кроме самого запуска
+  | { type: 'orderAmulets'; order: readonly number[] }
+  | { type: 'sellAmulet'; index: number }
+  // развилка и награды
+  | { type: 'chooseRoad'; index: number }
+  /** Забрать первую награду из очереди. Без `option` и `building` это отказ. */
+  | { type: 'takeReward'; option?: number; building?: number; swap?: number }
+  | { type: 'giveUp' }
+
+export type EngraveChoice = { pips: Pips } | { points: true } | { gold: true }
+
+export type ProfileCommand =
+  | { type: 'lightNode'; node: NodeId }
+  | { type: 'finishRun'; run: RunState }
+  | { type: 'settings'; patch: Partial<ProfileState['settings']> }
+  | { type: 'hint'; id: string }
+  | { type: 'tutorial'; state: 'done' | 'skipped' | 'new' }
+
+export interface NewRun {
+  land: LandId
+  step: number
+  guilds: readonly [GuildId, GuildId]
+  seed: string
+  unlocked: readonly NodeId[]
+  tutorial: boolean
+}
+
+/** Почему команда не принята. Состояние при этом не меняется. */
+export type Refusal =
+  | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'notEnoughStones' | 'noRerolls'
+  | 'cellTaken' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
+  | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet'
+
+/**
+ * Отмену ведёт интерфейс: он хранит прошлые состояния стройки и лавки. `undo: 'clear'` значит, что команда
+ * открыла новую случайность (бросок, обновление, запуск) и вернуться за неё нельзя.
+ */
+export type ApplyResult =
+  | { ok: true; state: RunState; events: readonly GameEvent[]; undo: 'keep' | 'clear' }
+  | { ok: false; refusal: Refusal }
+
+// ─────────────────────────────────────────────────────────────
+// 7. Журнал событий
+// ─────────────────────────────────────────────────────────────
+
+/** Кто это сделал. */
+export type Source =
+  | { by: 'building'; id: number }
+  | { by: 'piece'; cell: Cell }
+  | { by: 'amulet'; index: number }
+  | { by: 'die'; runner: number }        // свойство вида кубика
+  | { by: 'trial'; id: TrialId }
+  | { by: 'terrain' }
+  | { by: 'rule' }
+
+/**
+ * События запуска. `t` это такт: за такт каждый кубик проезжает одну клетку.
+ * Внутри такта события идут в том порядке, в каком стоят в журнале.
+ * Такты в секунды переводит сцена: например 160 мс и ещё 60 мс на каждое срабатывание в такте.
+ * `runner` это номер едущего кубика в этом запуске; у двойника он свой.
+ */
+export type LaunchEvent = { t: number } & (
+  | { e: 'depart'; runner: number; die: number; kind: DieKindId; pips: Pips; points: number; range: number }
+  | { e: 'move'; runner: number; from: Cell | null; to: Cell; street: StreetId; range: number; turning: boolean; slope: -1 | 0 | 1 }
+  /** Кубик выбрал поворот на указателе. */
+  | { e: 'sign'; runner: number; cell: Cell; turned: boolean }
+  /** Здание сработало. Последствия идут следом. `again`: это повтор и из-за кого. */
+  | { e: 'act'; building: number; runner: number; cell: Cell; again?: 'encore' | 'repeat' | 'answer' }
+  | { e: 'points'; runner: number; from: number; to: number; source: Source }
+  | { e: 'face'; runner: number; from: Pips; to: Pips; points: number; source: Source }
+  | { e: 'range'; runner: number; from: number; to: number; source: Source }
+  | { e: 'twin'; runner: number; of: number; kind: DieKindId; pips: Pips; points: number; range: number; cell: Cell; source: Source }
+  /** На улице больше нет места двойнику, его очки достались оригиналу. */
+  | { e: 'twinMerged'; runner: number; points: number; source: Source }
+  | { e: 'jump'; runner: number; from: Cell; to: Cell; source: Source }
+  | { e: 'wild'; runner: number; source: Source }
+  | { e: 'engrave'; runner: number; die: number; face: number; engraved: number; pips: Pips; source: Source }
+  | { e: 'charge'; owner: Source; to: number }
+  | { e: 'counter'; building: number; effect: number; to: number; of: number }
+  | { e: 'burn'; runner: number; source: Source }
+  | { e: 'break'; runner: number; die: number | null; source: Source }
+  | { e: 'stall'; runner: number; cell: Cell; kept: number | null }
+  | { e: 'arrive'; runner: number; pips: Pips; points: number }
+  /** Казна во время запуска: копятся очки и множитель. */
+  | { e: 'treasury'; sum: number; mult: number; source: Source }
+  | { e: 'coins'; add: number; to: number; source: Source }
+  | { e: 'stones'; add: number; to: number; source: Source }
+  // подсчёт
+  | { e: 'combo'; combo: ComboId; runners: readonly number[]; sum: number; mult: number }
+  | { e: 'scoreStep'; source: Source; sum: number; mult: number }
+  | { e: 'total'; sum: number; mult: number; total: number; gathered: number; tribute: number }
+  /** Кубик из запаса пропал насовсем. */
+  | { e: 'dieLost'; die: number; why: 'burn' | 'break' }
+)
+
+/** События вне запуска: у них нет такта, сцена проигрывает их подряд. */
+export type CityEvent =
+  | { e: 'rolled'; dice: readonly TrayDie[]; rerolled: readonly number[] }
+  | { e: 'offered'; offers: readonly Offer[]; picksLeft: number }
+  | { e: 'built'; building: Building }
+  | { e: 'raised'; building: number; level: Level }
+  | { e: 'moved'; building: number; from: Cell; to: Cell }
+  | { e: 'razed'; building: number; coins: number }
+  | { e: 'paved'; street: Street; stones: number }
+  | { e: 'streetGone'; street: StreetId; stones: number }
+  | { e: 'pieceLaid'; piece: PlacedPiece }
+  | { e: 'pieceBack'; piece: PieceId; cell: Cell }
+  | { e: 'pieceGained'; piece: PieceId }
+  | { e: 'dieGained'; die: Die; instead: number | null }
+  | { e: 'dieSold'; die: number; coins: number }
+  | { e: 'faceChanged'; die: number; face: number; to: Face }
+  | { e: 'amuletHung'; index: number; amulet: Amulet }
+  | { e: 'amuletSold'; index: number; coins: number }
+  | { e: 'decree'; combo: ComboId; level: number }
+  | { e: 'ruleGained'; rule: RuleId; to: number }
+  | { e: 'money'; coins: number; stones: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' }
+  | { e: 'roundWon'; round: number; launchesSpared: number }
+  | { e: 'shopOpened'; shop: Shop }
+  | { e: 'roadsShown'; roads: readonly RoadId[] }
+  | { e: 'rewardWaiting'; reward: Reward }
+  | { e: 'roundStarted'; round: number; tribute: number; trials: readonly TrialId[] }
+  | { e: 'buildingClosed'; building: number }
+  | { e: 'runWon' }
+  | { e: 'runLost'; missing: number }
+
+export type GameEvent = LaunchEvent | CityEvent
+
+// ─────────────────────────────────────────────────────────────
+// 8. Прогнозы: их считает то же ядро
+// ─────────────────────────────────────────────────────────────
+
+export interface LaunchForecast {
+  runners: readonly {
+    runner: number
+    die: number | null                      // null у двойника
+    fate: 'arrived' | 'stalled' | 'broken'
+    burns: boolean
+    pips: Pips
+    points: number
+    acts: number
+  }[]
+  combo: ComboId
+  sum: number
+  mult: number
+  total: number
+  /** Хватит ли вместе с уже собранным. */
+  enough: boolean
+  coins: number
+  events: readonly LaunchEvent[]
+}
+
+/** Что изменит стройка. `before` и `after` это итог прошлого броска в старом и новом городе. */
+export interface BuildPreview {
+  ok: boolean
+  refusal?: Refusal
+  /** Клетки улицы, которые касаются здания, или здания, которых касается новая улица. */
+  touches: readonly { cell: Cell; building: number }[]
+  streetCells: number
+  stonesLeft: number
+  /** Сколько кубиков прошлого броска застрянет. */
+  stalled: number
+  before: number
+  after: number
+}
+
+// ─────────────────────────────────────────────────────────────
+// 9. Что ядро отдаёт остальным
+// ─────────────────────────────────────────────────────────────
+
+export interface CoreApi {
+  newRun(setup: NewRun): { state: RunState; events: readonly GameEvent[] }
+  apply(state: RunState, command: Command): ApplyResult
+  forecast(state: RunState): LaunchForecast
+  previewBuild(state: RunState, command: Command): BuildPreview
+  /** Потянуть улицу: клетка `grab` едет к клетке `to`. Возвращает новую линию или null. */
+  bendStreet(state: RunState, street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
+  /** Все правила забега с прибавками амулетов, испытаний, зданий и ступени. */
+  rulesOf(state: RunState): Rules
+  /** Во что сейчас обходится любая покупка. */
+  priceOf(state: RunState, what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number
+  applyProfile(profile: ProfileState, command: ProfileCommand): { profile: ProfileState; candles: number }
+}

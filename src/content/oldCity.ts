@@ -1,0 +1,70 @@
+import type { LandId, NodeDef } from '../core/types.ts'
+
+/**
+ * Прокачка это карта старого города. Дом зажигается за свечи, если рядом горит хотя бы один дом из `needs`.
+ * Пять улиц расходятся от Фонарной площади: гильдии, кости, амулеты, казна и мостовая.
+ */
+export const OLD_CITY: readonly NodeDef[] = [
+  { id: 'lampSquare', name: 'Фонарная площадь', text: 'Отсюда начинается старый город.', cost: 0, needs: [], at: [500, 310], opens: {} },
+
+  // ───────── Улица гильдий ─────────
+  { id: 'cheatHouse', name: 'Дом шулеров', text: 'Открывает гильдию шулеров.', cost: 4, needs: ['lampSquare'], at: [430, 210], opens: { guild: 'cheat' } },
+  { id: 'roadHouse', name: 'Дом дорожников', text: 'Открывает гильдию дорожников.', cost: 8, needs: ['cheatHouse', 'signWorkshop'], at: [520, 130], opens: { guild: 'road' } },
+  { id: 'smithLoft', name: 'Кузнечный чердак', text: 'Кузнецы строят Монетный двор, Клеймильню и Домну.', cost: 5, needs: ['lampSquare'], at: [600, 215], opens: { buildings: ['mint', 'brander', 'blast'] } },
+  { id: 'mirrorLoft', name: 'Зеркальный чердак', text: 'Зеркальщики строят Дом эха, Зеркальный зал и Фабрику двойников.', cost: 5, needs: ['lampSquare', 'smithLoft'], at: [690, 150], opens: { buildings: ['echo', 'hall', 'factory'] } },
+  { id: 'cheatLoft', name: 'Тайная комната', text: 'Шулеры строят Краплёный цех, Змеиные глаза и Шутовской двор.', cost: 6, needs: ['cheatHouse'], at: [340, 130], opens: { buildings: ['filer', 'snakeeyes', 'jester'] } },
+  { id: 'roadLoft', name: 'Старая застава', text: 'Дорожники строят Постоялый двор, Поворотный круг и Триумфальную арку.', cost: 6, needs: ['roadHouse'], at: [600, 60], opens: { buildings: ['inn', 'turntable', 'arch'] } },
+
+  // ───────── Костяная улица ─────────
+  { id: 'boneCarver', name: 'Костерезная', text: 'В предложениях появляются подпиленный и вёрткий кубики.', cost: 3, needs: ['lampSquare'], at: [370, 330], opens: { dice: ['loaded', 'nimble'] } },
+  { id: 'iceHouse', name: 'Ледник', text: 'В предложениях появляются стеклянный и ледяной кубики.', cost: 4, needs: ['boneCarver'], at: [260, 280], opens: { dice: ['glass', 'ice'] } },
+  { id: 'foundry', name: 'Литейная', text: 'В предложениях появляются железный и свинцовый кубики.', cost: 4, needs: ['boneCarver'], at: [270, 390], opens: { dice: ['iron', 'lead'] } },
+  { id: 'cradle', name: 'Колыбельная', text: 'В предложениях появляется сросшийся кубик.', cost: 6, needs: ['iceHouse', 'foundry'], at: [160, 330], opens: { dice: ['double'] } },
+  { id: 'diceChest', name: 'Комод с кубиками', text: 'В начале забега ты меняешь один костяной кубик на любой из трёх.', cost: 8, needs: ['cradle'], at: [70, 280], opens: { feature: 'startDie' } },
+
+  // ───────── Улица ювелиров ─────────
+  { id: 'jeweller', name: 'Ювелир', text: 'В лавке появляются Компас, Жёлудь, Колокольчик, Ослиное ухо и Свинья-копилка.', cost: 3, needs: ['lampSquare'], at: [630, 330], opens: { amulets: ['compass', 'acorn', 'handbell', 'donkeyEar', 'piggy'] } },
+  { id: 'antiquary', name: 'Антиквар', text: 'В лавке появляются Огниво, Уголёк, Пробка, Клубок и Павлинье перо.', cost: 5, needs: ['jeweller'], at: [740, 280], opens: { amulets: ['flint', 'ember', 'cork', 'twine', 'peacock'] } },
+  { id: 'hermit', name: 'Дом отшельника', text: 'В лавке появляются Стоптанный сапог, Волчий клык и Ладанка с пеплом.', cost: 5, needs: ['jeweller'], at: [740, 390], opens: { amulets: ['shortBoot', 'wolfTooth', 'ashes'] } },
+  { id: 'jewelBox', name: 'Шкатулка', text: 'В начале забега ты выбираешь один амулет из трёх.', cost: 8, needs: ['antiquary', 'hermit'], at: [850, 330], opens: { feature: 'startAmulet' } },
+  { id: 'cellar', name: 'Подземелье', text: 'В лавке появляются легендарные амулеты: Зеркальный ключ, Отмычка, Шутовской колпак и Кривая корона.', cost: 8, needs: ['antiquary', 'hermit'], at: [850, 230], opens: { amulets: ['mirrorKey', 'skeletonKey', 'jesterCap', 'crookedCrown'] } },
+  { id: 'forgedRack', name: 'Кованая вешалка', text: 'Добавляет шестой крючок для амулетов.', cost: 10, needs: ['jewelBox', 'cellar'], at: [940, 280], opens: { rules: { hooks: 1 } } },
+
+  // ───────── Казённая улица ─────────
+  { id: 'treasurer', name: 'Дом казначея', text: 'Казна признаёт новые комбинации: Лестницу и Радугу.', cost: 4, needs: ['lampSquare'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
+  { id: 'snakePit', name: 'Змеиная яма', text: 'Казна признаёт Змеиный клубок и Семью.', cost: 6, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes', 'seven'] } },
+  { id: 'bigShop', name: 'Большая лавка', text: 'В лавке лежат три амулета вместо двух.', cost: 6, needs: ['treasurer'], at: [470, 540], opens: { rules: { shopAmulets: 1 } } },
+  { id: 'chaser', name: 'Чеканщик', text: 'Гравёр в лавке умеет золотить грань: она приносит монету.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
+
+  // ───────── Мостовая улица ─────────
+  { id: 'signWorkshop', name: 'Мастерская указателей', text: 'В предложениях появляются указатели «Чётные», «Мелочь» и «По очереди».', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['signEven', 'signSmall', 'signTurns'] } },
+  { id: 'roundabout', name: 'Дом на кольце', text: 'В предложениях появляются Мост и указатель «По кругу».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['bridge', 'signLoop'] } },
+  { id: 'marketplace', name: 'Дом у площади', text: 'В предложениях появляется Площадь.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['square'] } },
+  { id: 'archive', name: 'Городской архив', text: 'В городе строят Школу, Дом Семи и Театр.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
+  { id: 'oldBelfry', name: 'Старая звонница', text: 'В городе строят Колокольню, Амбар и Весовую.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
+  { id: 'changers', name: 'Меняльный ряд', text: 'Ты можешь сменить предложение за монеты.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { feature: 'refreshOffers' } },
+  { id: 'threeRoads', name: 'Дом у трёх дорог', text: 'На развилке три дороги вместо двух.', cost: 6, needs: ['changers'], at: [930, 420], opens: { feature: 'thirdRoad' } },
+
+  // ───────── Ворота в другие земли: зажигаются сами после победы ─────────
+  { id: 'riverGate', name: 'Речные ворота', text: 'Открывает Речной город и развилки между раундами.', cost: 0, needs: [], afterWin: 'suburb', at: [180, 480], opens: { land: 'river' } },
+  { id: 'hillGate', name: 'Ворота на холм', text: 'Открывает Холм.', cost: 0, needs: [], afterWin: 'river', at: [150, 150], opens: { land: 'hill' } },
+]
+
+/** Что открыто с самого начала, без единого дома. */
+export const OPEN_FROM_START = {
+  lands: ['suburb'] as readonly LandId[],
+  guilds: ['smith', 'mirror'],
+  buildings: [
+    'market', 'mill', 'bakery', 'junkshop', 'gatehouse', 'garden', 'chapel', 'townhall',
+    'forge', 'furnace', 'hammer', 'coalyard', 'engraver', 'quench',
+    'mirrorshop', 'twinhouse', 'gallery', 'portraitist', 'crooked', 'optician',
+    'den', 'tumbler', 'grinder', 'cardtable', 'gambling', 'pawnshop',
+    'stable', 'milestone', 'tavern', 'pavers', 'fountain', 'post',
+  ],
+  dice: ['wood', 'gold', 'jade', 'mirror'],
+  pieces: ['ramp', 'bump'],
+  amulets: [
+    'horseshoe', 'whistle', 'feather', 'rabbitFoot', 'cherries', 'ropeLadder', 'merchantSeal', 'purse',
+    'handMirror', 'candleEnd', 'sleighBells',
+  ],
+} as const

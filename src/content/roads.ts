@@ -1,0 +1,14 @@
+import type { RoadDef } from '../core/types.ts'
+
+/**
+ * Развилка перед обычным раундом. Первая дорога всегда тихая, остальные выпадают по весу.
+ * Награду игрок получает, когда собирает дань этого раунда. Перед испытанием развилки нет.
+ */
+export const ROADS: readonly RoadDef[] = [
+  { id: 'quiet', name: 'Тихая улица', text: 'Обычная дань, без особой награды.', tributePct: 0, reward: {}, weight: 0 },
+  { id: 'fair', name: 'Ярмарка', text: 'Дань больше на 20%. В награду 6 монет.', tributePct: 20, reward: { coins: 6 }, weight: 30 },
+  { id: 'quarry', name: 'Каменоломня', text: 'Дань больше на 15%. В награду 6 булыжников.', tributePct: 15, reward: { stones: 6 }, weight: 20 },
+  { id: 'carvers', name: 'Улица костерезов', text: 'Дань больше на 20%. В награду кубик на выбор из трёх.', tributePct: 20, reward: { dice: 3 }, weight: 20 },
+  { id: 'builders', name: 'Двор зодчих', text: 'Дань больше на 25%. В награду одно здание поднимется на уровень.', tributePct: 25, reward: { upgrade: 1 }, weight: 25 },
+  { id: 'jewellers', name: 'Квартал ювелиров', text: 'Дань больше на 35%. В награду амулет на выбор из трёх.', tributePct: 35, reward: { amulets: 3 }, weight: 25 },
+]

@@ -2,6 +2,7 @@ import type { CreateScene, MountSound, MountUi, Scene } from './app/contract.ts'
 import type { CoreApi, RunState } from './core/types.ts'
 import { Game } from './app/app.ts'
 import { mockCore, mockState } from './app/mock.ts'
+import { mountTutorial } from './app/tutorial.ts'
 
 // Части игры подключаются, когда появляются: пока папка исполнителя пуста, вместо неё работает заглушка.
 const parts = import.meta.glob(['./core/index.ts', './scene/index.ts', './ui/index.ts', './audio/index.ts'])
@@ -9,9 +10,10 @@ const load = async <T>(path: string): Promise<Partial<T>> => ((await parts[path]
 
 const query = new URLSearchParams(location.search)
 const mock = query.get('mock')
-// ?fixture=launch-rich открывает настоящую запись ядра. Только в рабочей сборке.
-const records = import.meta.env.MODE === 'work' ? import.meta.glob<{ default: { before: RunState } }>('../tests/fixtures/*.json') : {}
-const record = (await records[`../tests/fixtures/${query.get('fixture')}.json`]?.())?.default.before
+// ?fixture=launch-rich открывает настоящую запись ядра, ?state=shop настоящее состояние экрана. Только в рабочей сборке.
+const records = import.meta.env.MODE === 'work' ? import.meta.glob<{ default: Record<string, RunState> }>('../tests/fixtures/*.json') : {}
+const file = async (name: string) => (await records[`../tests/fixtures/${name}.json`]?.())?.default
+const record = query.has('state') ? (await file('states'))?.[query.get('state')!] : query.has('fixture') ? (await file(query.get('fixture')!))?.before : undefined
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 const root = document.querySelector<HTMLElement>('#ui')!
 const overlay = Object.assign(document.createElement('div'), { id: 'fx' })
@@ -32,7 +34,8 @@ const noScene: Scene = {
 
 const game = new Game(mock || !core ? mockCore : core, !mock && !record)
 const scene = (await createScene?.(game, canvas, overlay)) ?? noScene
-mountUi?.(game, root, scene)
+const ui = mountUi?.(game, root, scene)
+if (ui && !mock && !record) mountTutorial(game, ui, scene)
 mountSound?.(game)
 game.start(scene, mock ? mockState(mock) : record)
 Object.assign(window, { game, scene, ready: true })

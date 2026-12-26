@@ -46,12 +46,16 @@ export class Models {
   parts: Record<string, Part> = {}
   private readonly nodes = new Map<string, THREE.Object3D>()
   private readonly lit = new Map<string, readonly Lamp[]>()
+  /** Что уже приехало: после сбоя повторяем только недостающее. */
+  private readonly have = new Set<string>()
 
   /** prefix различает одноимённые узлы разных файлов: у каждой земли свои `land` и `water`. */
   async load(urls: string[], onProgress?: (done: number, total: number) => void, prefix = '') {
     let done = 0
     await Promise.all(urls.map(async (url) => {
+      if (this.have.has(url)) return
       const { scene } = await twice(() => loader.loadAsync(url))
+      this.have.add(url)
       for (const node of [...scene.children]) {
         node.position.set(0, 0, 0)
         flatten(node)

@@ -15,7 +15,25 @@ async function record(): Promise<RunState | undefined> {
   return file[state ?? 'before']
 }
 
+/** Экран загрузки. Со страницы он уходит, но не забывается: если город так и не приедет, скажем об этом на нём же. */
+const boot = document.querySelector<HTMLElement>('#boot')!
+/** Сценарии снимков ждут одного из двух: `opened` экран загрузки убран, `ready` можно играть. */
+const tell = (flags: { opened?: true; ready?: true }) => Object.assign(window, flags)
+
+function reveal() {
+  boot.classList.add('done')
+  setTimeout(() => { if (!boot.classList.contains('bad')) boot.remove(); tell({ opened: true }) }, 600)
+}
+/** Второй сбой загрузки: экран возвращается с причиной и кнопкой. */
+function fail(why: unknown) {
+  document.body.append(boot)
+  bootFailed(why)
+}
+
 async function open() {
+  // Картина заставки едет рядом с кодом, а не после него.
+  const title = new Image()
+  title.src = `${import.meta.env.BASE_URL}ui/title.webp`
   const [{ core }, { createScene }, { mountUi }, { mountSound }, shown] = await Promise.all([
     import('./core/index.ts'), import('./scene/index.ts'), import('./ui/index.ts'), import('./audio/index.ts'), record(),
   ])
@@ -28,20 +46,22 @@ async function open() {
   mountSound(game)
   game.start(scene, shown)
   Object.assign(window, { game, scene })
-  await firstLook()
+  // Запись ядра открывает сразу город: без моделей показывать нечего.
+  if (shown) { await scene.load(); reveal(); setTimeout(() => tell({ ready: true }), 600); return }
+  // Заставка это картинка: открываем её, а тяжёлые модели везём следом. Нажмёт игрок раньше, город дождётся на столе.
+  await firstLook(title)
+  reveal()
+  const models = scene.load()
+  models.catch(fail)
+  // В выпуске играть можно сразу. Сценарии рабочей сборки щёлкают по городу, поэтому ждут и его.
+  if (import.meta.env.MODE === 'work') await models.catch(() => {})
+  setTimeout(() => tell({ ready: true }), 600)
 }
 
-/** Заставка открывается целиком: ждём её картинку и заголовочный шрифт, но не дольше трёх секунд. */
-function firstLook() {
-  const picture = new Image()
-  picture.src = `${import.meta.env.BASE_URL}ui/title.webp`
-  const all = Promise.all([picture.decode(), document.fonts.load('800 2rem Alegreya', 'Город')]).catch(() => {})
+/** Заставка открывается целиком: ждём её картину и заголовочный шрифт, но не дольше трёх секунд. */
+function firstLook(title: HTMLImageElement) {
+  const all = Promise.all([title.decode(), document.fonts.load('800 2rem Alegreya', 'Город')]).catch(() => {})
   return Promise.race([all, new Promise((ok) => setTimeout(ok, 3000))])
 }
 
-// `ready` ждут сценарии снимков: он означает, что экран загрузки уже убран.
-open().then(() => {
-  const boot = document.querySelector<HTMLElement>('#boot')
-  boot?.classList.add('done')
-  setTimeout(() => { boot?.remove(); Object.assign(window, { ready: true }) }, 600)
-}, bootFailed)
+open().catch(fail)

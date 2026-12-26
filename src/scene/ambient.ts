@@ -51,6 +51,8 @@ export class Dust {
       fragmentShader: 'varying float vShow; void main() { float d = 1. - min(1., length(gl_PointCoord - .5) * 2.); gl_FragColor = vec4(vec3(1., .78, .46) * d * d * vShow * .5, 1.); }',
     }))
     this.points.frustumCulled = false
+    // Пока города нет, пылинкам негде плыть: без места они слиплись бы в одно пятно.
+    this.points.visible = false
     this.points.renderOrder = 10
     stage.onResize((_, h) => { (this.points.material as THREE.ShaderMaterial).uniforms.uSize!.value = h * 0.1 * Math.min(devicePixelRatio, 2) })
   }
@@ -58,6 +60,7 @@ export class Dust {
   spread(cols: number, rows: number) {
     for (let i = 0; i < MOTES; i++) this.at.setXYZ(i, -1 + ((i * 0.7548) % 1) * (cols + 1), 0.9 + ((i * 0.5698) % 1) * 1.6, -0.6 + ((i * 0.3247 + 0.2) % 1) * (rows + 0.6))
     this.at.needsUpdate = true
+    this.points.visible = true
   }
 }
 

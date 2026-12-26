@@ -28,5 +28,16 @@
 .plan-score i{font-style:normal;opacity:.7}.plan-score b{font-size:1.45em;line-height:1}
 .plan-score.up b{color:#1f6d34}.plan-score.down b{color:#a5301b}
 .plan-row{display:flex;align-items:center;gap:.35rem}.plan-row .sp{width:1.7rem;margin:-.2rem 0}
+.plan-row.small{font-size:max(12px,.82em);color:#6b4a30;margin-top:-.15rem}
+/* Копия листка после того, как улицу отпустили: секунду стоит, потом тает. */
+.plan.stay{opacity:1;animation:stay 1.5s forwards}
+@keyframes stay{0%,70%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
 .plan-row.bad{color:#a5301b;font-weight:800}
 .plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}
+
+/* Город в пути: подпись под кубиком, который перекатывается по пустому столу. */
+.waiting{width:0;height:0}
+.waiting span{position:absolute;left:0;top:4.6rem;transform:translateX(-50%);color:#f6e8c8;font-weight:500;font-size:max(16px,1.5rem);text-shadow:0 .1rem .3rem #000c;animation:waiting .5s both}
+@keyframes waiting{from{opacity:0}}
+/* Казны на столе ещё нет, поэтому и бирка с её счётом не показывается. */
+#ui.no-city>.desk>.ledger-place.on{visibility:hidden}

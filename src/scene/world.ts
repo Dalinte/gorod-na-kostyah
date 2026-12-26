@@ -46,7 +46,8 @@ export class World {
   private readonly water: THREE.MeshStandardMaterial
   private readonly dust: Dust
   private readonly candles: { candle: Candle; x: number; y: number; scale: number }[] = []
-  private readonly loaded = new Set<string>()
+  /** Земли в пути и на месте: одну и ту же не везём дважды. */
+  private readonly coming = new Map<string, Promise<void>>()
   private readonly stands: { name: string; at: THREE.Vector3 }[] = []
 
   // Камера: где стоит, куда клонится, как дрожит.
@@ -78,14 +79,33 @@ export class World {
     this.water = waterPaint(stage)
     this.dust = new Dust(stage)
     stage.scene.add(this.dust.points)
+    stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt) })
+  }
+
+  /** Модели приехали: на стол встают свечи. */
+  furnish() {
     // Свечи стоят там, где стол не закрыт интерфейсом: слева между монетами и ящиком, справа под запиской об испытании.
     for (const [x, y, scale, power, seed] of [[0.027, 0.632, 1.12, 9, 3], [0.977, 0.408, 1, 6, 11]] as const) {
-      const candle = new Candle(models.make('candle'), power, seed)
+      const candle = new Candle(this.models.make('candle'), power, seed)
       candle.group.scale.setScalar(scale)
       this.candles.push({ candle, x, y, scale })
-      stage.scene.add(candle.group)
+      this.stage.scene.add(candle.group)
     }
-    stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt) })
+    this.frame()
+  }
+
+  /** Середина свободного стола: здесь ждут город. */
+  get middle() { return this.home.look.clone().setY(this.table.position.y) }
+  /** Эта земля уже на столе. */
+  holds(land: LandDef) { return this.ground?.land.id === land.id && this.group.visible }
+
+  /** Привезти землю. Две попытки не удались: город встанет на простую, а в следующий раз попробуем снова. */
+  bring(land: LandDef): Promise<void> {
+    const old = this.coming.get(land.id)
+    if (old) return old
+    const way = this.models.load([`./models/land_${land.id}.glb`], undefined, `${land.id}:`).then(() => {}, () => { this.coming.delete(land.id); console.warn(`Земля «${land.id}» не загрузилась, показана простая`) })
+    this.coming.set(land.id, way)
+    return way
   }
 
   async show(land: LandDef | null) {
@@ -94,11 +114,7 @@ export class World {
     this.stands.length = 0
     this.ground = land && new Ground(land)
     if (!land) { this.stage.invalidate(); return }
-    const url = `./models/land_${land.id}.glb`
-    if (!this.loaded.has(url)) {
-      // Две попытки не удались: город встанет на простую землю, а в следующий раз попробуем снова.
-      try { await this.models.load([url], undefined, `${land.id}:`); this.loaded.add(url) } catch { console.warn(`Земля «${land.id}» не загрузилась, показана простая`) }
-    }
+    await this.bring(land)
     if (this.models.has(`${land.id}:land`)) {
       const base = this.models.make(`${land.id}:land`)
       base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = this.soil })

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { CreateScene, Scene } from '../app/contract.ts'
+import type { App, CreateScene, Scene } from '../app/contract.ts'
 import type { RunState } from '../core/types.ts'
 import { LANDS } from '../content/index.ts'
 import { onSettings, settings } from '../app/settings.ts'
@@ -13,6 +13,7 @@ import { Models, twice } from './models.ts'
 import { Ride } from './ride.ts'
 import { Scales } from './tally.ts'
 import { Stage } from './stage.ts'
+import { Wait } from './wait.ts'
 import { candleRoom, World } from './world.ts'
 import './scene.css'
 
@@ -27,21 +28,27 @@ const DISPLAY = {
 
 /** Через сколько миллисекунд без мыши и клавиш фон замирает. */
 const REST = 60000
+/** Сколько миллисекунд игрок смотрит на пустой стол, прежде чем на нём появится кубик ожидания. */
+const PATIENCE = 500
 
-export const createScene: CreateScene = async (app, canvas, overlay) => {
+/** Сцена, которая открывается пустой: стол и свет уже есть, дома доедут. */
+export interface CityScene extends Scene {
+  /**
+   * Привезти модели. Зовут, когда заставка уже на экране: ей они не нужны.
+   * Отказ приходит, только если игрок уже ждёт город, а две попытки подряд не удались.
+   */
+  load(): Promise<void>
+}
+
+export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement): Promise<CityScene> => {
   const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.62, exposure: 1.12, sun: { color: '#ffd8a8', intensity: 3.5, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
-  // Без зданий и ворот играть нельзя: сбой не прячем, его покажет экран загрузки.
-  await Promise.all([
-    models.load(['./models/buildings.glb', './models/world.glb']),
-    twice(async () => { const r = await fetch('./models/parts.json'); if (!r.ok) throw new Error('Не загрузились подвижные части зданий'); models.parts = await r.json() }),
-  ])
   const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), fx = new Fx(stage), labels = new Labels(stage, overlay)
   const city = new City(stage, models, fx, halos), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, labels, fx, scales, world, grade)
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
-  const build = new Build(app, stage, models, city, fx, labels, overlay)
+  const build = new Build(app, stage, models, city, fx, labels, overlay), wait = new Wait(stage, fx, labels)
 
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
   const root = document.querySelector('#ui')
@@ -68,15 +75,48 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
       const screens = [...root.children].filter((el) => el.classList.contains('place-screen'))
       for (const el of screens) watch.observe(el, { attributes: true, attributeFilter: ['class'] })
       const now = screens.some((el) => el.classList.contains('on'))
-      if (now !== covered) { covered = now; pace() }
+      if (now !== covered) { covered = now; pace(); mind() }
     }
     const watch = new MutationObserver(look)
     watch.observe(root, { childList: true })
   }
   addEventListener('pointermove', (e) => { if (!settings.calm) world.glance((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1) }, { passive: true })
 
-  let warm = 0
-  let shown: RunState | null = null, ready: Promise<void> = Promise.resolve()
+  // ───────── Город в пути ─────────
+
+  /** Модели на месте. До этого стол пуст, и всё, что просят показать, ждёт. */
+  let arrive = () => {}, begin = () => {}
+  const furnished = new Promise<void>((ok) => { arrive = ok }), started = new Promise<void>((ok) => { begin = ok })
+  /** Игрок смотрит на стол, а города на нём ещё нет. */
+  let expected = false, patience = 0, wake: (() => void) | null = null
+  const mind = () => {
+    if (!expected || covered) { clearTimeout(patience); patience = 0; if (wait.on) { wait.hide(); grade.focus(0) } return }
+    wake?.()
+    if (patience || wait.on) return
+    patience = window.setTimeout(() => {
+      patience = 0
+      wait.show(world.middle)
+      grade.dim(0.15); grade.focus(1, stage.project(world.middle), 0.32)
+    }, PATIENCE)
+  }
+  const expect = (on: boolean) => { expected = on; mind() }
+  /** Пустой тёмный стол: город ещё в пути или меняется земля. Бирка казны прячется вместе с казной. */
+  const curtain = () => {
+    city.clear(); scales.stand(null); scales.hide(); build.enter(null)
+    world.group.visible = false
+    halos.power.value = 0
+    grade.dim(1, true)
+    root?.classList.add('no-city')
+  }
+  curtain()
+
+  const goods = () => Promise.all([
+    models.load(['./models/buildings.glb', './models/world.glb']),
+    twice(async () => { const r = await fetch('./models/parts.json'); if (!r.ok) throw new Error('Не загрузились подвижные части зданий'); models.parts = await r.json() }),
+  ])
+
+  let warm = 0, shows = 0
+  let ready: Promise<void> = Promise.resolve()
 
   const guess = () => {
     const f = app.run?.phase === 'tray' ? app.forecast() : null
@@ -89,35 +129,50 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
   }
   app.on('state', guess)
 
-  const scene: Scene & { stage: Stage; parts: object } = {
+  const scene: CityScene & { stage: Stage; parts: object } = {
     /** Для снимков и замеров: ручной ход кадров, число вызовов отрисовки, внутренности. */
     stage, parts: { city, world, fx, labels, scales, ride, grade, halos, build },
-    show(run) {
-      shown = run
-      ready = ready.then(async () => {
-        if (shown !== run) return
-        // Без забега на столе в полутьме стоит маленький город. Заодно земля первого забега уже загружена.
-        const land = LANDS.find((l) => l.id === (run ? run.land : 'suburb'))!
-        if (world.ground?.land.id !== land.id) {
-          // Пока новая земля грузится, на столе пусто и темно, потом свет разгорается.
-          city.clear(); scales.stand(null); scales.hide()
-          world.group.visible = false
-          halos.power.value = 0
-          grade.dim(1, true)
+    async load() {
+      begin()
+      for (;;) {
+        try { await goods(); break } catch (why) {
+          if (expected && !covered) throw why
+          // Игрок ещё в меню: город ему пока не нужен. Повторим, когда он сядет за стол или вернётся сеть.
+          await new Promise<void>((ok) => { wake = ok; addEventListener('online', () => ok(), { once: true }) })
+          wake = null
         }
+      }
+      world.furnish(); scales.furnish()
+      arrive()
+    },
+    show(run) {
+      const turn = ++shows, land = LANDS.find((l) => l.id === (run ? run.land : 'suburb'))!
+      // Стол пустеет сразу, даже если прошлая просьба ещё в пути: игрок уже ждёт этот город.
+      if (!world.holds(land)) { curtain(); expect(!!run) }
+      // Землю забега везём вместе с домами. Маленький город под меню подождёт: сначала то, что нужно для игры.
+      if (run) void started.then(() => { if (turn === shows) return world.bring(land) })
+      ready = ready.then(async () => {
+        if (turn !== shows) return
+        await furnished
+        if (turn !== shows) return
         await world.show(land)
+        if (turn !== shows) return
+        expect(false)
         world.group.visible = true
         halos.power.value = 1
         const ground = world.ground!, [x, y] = land.treasuries[0]!
         scales.stand(ground.at([x + 1, y]))
         grade.dim(run ? 0 : 0.9, !run)
         build.enter(run ? ground : null)
+        // Без забега на столе в полутьме стоит маленький город. Заодно земля первого забега уже загружена.
         city.sync(run ?? DISPLAY, ground, false)
         guess()
+        // `place` снова отвечает: всё, что стоит на экране рядом с городом, занимает свои места.
+        root?.classList.remove('no-city')
+        if (run) dispatchEvent(new Event('resize'))
       })
     },
     async play(before, events, after, onBeat) {
-      shown = after
       await ready
       if (events.some((e) => 't' in e)) await ride.play(before, events, world.ground!, onBeat)
       if (world.ground) city.sync(after, world.ground, true, events)
@@ -138,4 +193,4 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
     },
   }
   return scene
-}
+}) satisfies CreateScene

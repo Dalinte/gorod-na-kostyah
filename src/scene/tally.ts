@@ -26,10 +26,12 @@ export class Scales {
   private readonly stage: Stage
   private readonly fx: Fx
   private readonly group = new THREE.Group()
-  private readonly beam: THREE.Object3D
-  private readonly pans: readonly [THREE.Group, THREE.Group]
+  private readonly models: Models
+  private readonly beam = new THREE.Group()
+  private readonly pans: readonly [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()]
   private readonly weights: THREE.Mesh[] = []
-  private readonly bowl: number
+  /** Дно чаши под точкой подвеса. */
+  private bowl = -0.385
   private readonly heap: Rider[] = []
   private at: THREE.Vector3 | null = null
   private tilt = 0; private spin = 0; private aim = 0
@@ -57,11 +59,19 @@ export class Scales {
   constructor(stage: Stage, models: Models, fx: Fx, labels: Labels) {
     this.stage = stage
     this.fx = fx
-    this.beam = models.make('scale_beam')
-    this.group.add(this.beam)
-    const hang = () => { const g = new THREE.Group(); g.add(models.make('scale_pan')); this.group.add(g); return g }
-    this.pans = [hang(), hang()]
-    this.bowl = new THREE.Box3().setFromObject(this.pans[0]).min.y + 0.045
+    this.models = models
+    this.group.add(this.beam, ...this.pans)
+    stage.scene.add(this.group)
+    this.group.visible = false
+    labels.pin(this.el, () => this.at && this.signAt, this.board)
+    this.hang()
+  }
+
+  /** Модели приехали: коромысло и чаши встают на ось, гири ждут в правой чаше. */
+  furnish() {
+    this.beam.add(this.models.make('scale_beam'))
+    for (const pan of this.pans) pan.add(this.models.make('scale_pan'))
+    this.bowl = new THREE.Box3().setFromObject(this.models.make('scale_pan')).min.y + 0.045
     const brass = new THREE.MeshStandardMaterial({ color: '#e0ab3c', roughness: 0.3, metalness: 0.85 })
     for (let i = 0; i < 6; i++) {
       const r = 0.085 - i * 0.007, w = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, 0.062, 14), brass)
@@ -70,10 +80,6 @@ export class Scales {
       this.pans[1].add(w)
       this.weights.push(w)
     }
-    stage.scene.add(this.group)
-    this.group.visible = false
-    labels.pin(this.el, () => this.at && this.signAt, this.board)
-    this.hang()
   }
 
   /** Поставить весы у казны этой земли. null: казны нет. */
@@ -112,17 +118,20 @@ export class Scales {
     this.left.textContent = '0'; this.cross.hidden = true
   }
 
-  /** Кубик упал в чашу. */
+  /** Кубик упал в чашу. `points` это то, что казна зачтёт. */
   land(r: Rider, points: number, crowd: boolean) {
     if (!this.counted) this.sum += points
     this.landed++
     this.spin += Math.min(3.2, 1.1 + Math.log10(1 + points) * 0.7) * (crowd ? 0.45 : 1)
     this.sway[0] += (rnd() - 0.5) * 5
     this.aim = 0.27 * (1 - Math.exp(-this.landed / 5))
-    this.beat(this.left, crowd ? 1.14 : 1.3)
     const at = this.mouth
-    this.fx.burst(GLINT, crowd ? 1 : 2, at)
-    if (!crowd) this.fx.burst(COINS, 3, at, undefined, this.at!.y + 0.05, 0.75)
+    // Без очков кубик просто падает в чашу: ни монет, ни блеска.
+    if (points) {
+      this.beat(this.left, crowd ? 1.14 : 1.3)
+      this.fx.burst(GLINT, crowd ? 1 : 2, at)
+      if (!crowd) this.fx.burst(COINS, 3, at, undefined, this.at!.y + 0.05, 0.75)
+    }
     const slot = HEAP[this.heap.length]
     if (slot) {
       this.heap.push(r)
@@ -134,6 +143,9 @@ export class Scales {
     } else r.object.visible = false
     this.wake()
   }
+
+  /** Очки кубику, который уже в чаше. */
+  owe(points: number) { if (this.counted) return; this.sum += points; this.beat(this.left, 1.2); this.wake() }
 
   /** Казна получила очки или множитель ещё по дороге. */
   gather(e: Extract<LaunchEvent, { e: 'treasury' }>, skipped: boolean) {

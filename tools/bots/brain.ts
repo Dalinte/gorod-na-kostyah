@@ -1,5 +1,6 @@
 // Толковый и мастер. Мозг один: примерить всё, что можно сделать, на пробных бросках и взять лучшее.
 // Разница в глубине: сколько клеток, бросков и очередей перебрано, видит ли бот рост до конца забега, строит ли кольца.
+import { LANDS } from '../../src/content/index.ts'
 import { amuletDef, buildingDef, compiled, openOf, pieceDef } from '../../src/core/defs.ts'
 import { core } from '../../src/core/index.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
@@ -148,10 +149,19 @@ export class Brain implements Bot {
     const grow = Math.max(1, ahead / n * (TUNE.grow ?? this.k.grow))
     let best: { u: number; mean: number; l: Look } | null = null
     for (const goal of new Set([this.plan.goal, ...more])) {
-      const l = look(s, { goal, order: this.plan.order }, this.th, n, grow), mean = Math.log(1 + l.mean), u = mean + this.stock(s, l)
+      const l = look(s, { goal, order: this.plan.order }, this.th, n, grow), rush = this.rush(s, l.first)
+      const mean = Math.log(1 + l.mean) * (1 - rush) + Math.log(1 + l.first) * rush, u = mean + this.stock(s, l) * (1 - rush * 0.7)
       if (!best || u > best.u) best = { u, mean, l }
     }
     return best!
+  }
+
+  /** Горит ли дань: 0, если город собирает её с запасом, почти 1, если не хватает. Тогда сила сейчас важнее роста. */
+  private rush(s: RunState, first: number): number {
+    const won = s.gathered >= s.tribute, base = LANDS.find((x) => x.id === s.land)!.tributes
+    const need = won || s.phase === 'shop' ? (base[s.round] ?? 0) * (1 + core.rulesOf(s).tributePct / 100) : s.tribute - s.gathered
+    const have = first * (won || s.phase === 'shop' ? core.rulesOf(s).launches : s.launchesLeft)
+    return need > 0 ? Math.max(0, Math.min(0.8, 1.6 - have / need)) : 0
   }
 
   private survey(s: RunState): Survey {
@@ -497,7 +507,7 @@ export class Brain implements Bot {
       again = false
       for (const x of list) {
         const next = follow(s, x.c)
-        x.u = next ? this.deep(next) : -Infinity
+        x.u = next ? this.deep(next, fresh(s, next)) : -Infinity
       }
       // Булыжники и воск не меняют пробный запуск: хватает их цены в запасе.
       const plain: { c: Command[]; u: number }[] = []
@@ -562,7 +572,7 @@ export class Brain implements Bot {
     for (const c of list) {
       const next = follow(s, c)
       if (!next) continue
-      const u = this.deep(next)
+      const u = this.deep(next, fresh(s, next))
       if (u > top) { top = u; best = c }
     }
     for (const c of best) this.g.do(c)
@@ -624,6 +634,8 @@ function look1(s: RunState): number[] {
   }
   return out
 }
+/** К чему тянет амулет, которого раньше не было. */
+const fresh = (s: RunState, next: RunState): Goal[] => next.amulets.filter((a) => !s.amulets.some((x) => x.id === a.id)).flatMap((a) => goalsOf(a.id, true))
 function follow(s: RunState, list: readonly Command[]): RunState | null {
   for (const c of list) {
     const next = Game.try(s, c)

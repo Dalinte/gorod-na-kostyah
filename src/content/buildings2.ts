@@ -13,7 +13,7 @@ const painter: BuildingDef[] = [
   },
   {
     id: 'blueDye', name: 'Лазурная красильня', guild: 'painter', rarity: 'common',
-    num: { a: [3, 4, 6], b: [2, 3, 5] },
+    num: { a: [4, 5, 7], b: [2, 3, 4] },
     effects: [{ on: 'pass', if: { lacks: 'blue' }, perLaunch: 'a', do: [{ op: 'paint', color: 'blue' }, { op: 'range', add: 'b' }] }],
     text: '[[paint|Красит]] в синий {a:кубик|кубика|кубиков} за запуск и даёт каждому {b:ход|хода|ходов}.',
     tip: 'Красит и удлиняет дорогу разом. Место ей у ворот.',
@@ -188,10 +188,14 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'stainedglass', name: 'Витражная', guild: 'glass', rarity: 'uncommon',
-    num: { a: [12, 20, 32] },
-    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'broken', times: 'a' } } }],
-    text: 'Добавляет по {a:очку|очка|очков} за каждый кубик, который разбился в этом запуске.',
-    tip: 'Ставь в конце улицы, когда всё, что могло, уже разбилось.',
+    num: { a: [7, 11, 18] },
+    effects: [
+      { on: 'arrive', if: { kind: 'glass' }, do: { op: 'charge', add: 'a' } },
+      { on: 'broken', do: { op: 'charge', add: 'a' } },
+      { on: 'pass', do: { op: 'points', add: { per: 'charge' } } },
+    ],
+    text: 'Добавляет по {a:очку|очка|очков} за каждый [[glass|стеклянный]] кубик, который в этом запуске уже доехал или разбился.',
+    tip: 'Пускай стекло вперёд: Витражная платит всем, кто едет следом.',
   },
   {
     id: 'bellows', name: 'Меха', guild: 'glass', rarity: 'uncommon',
@@ -227,9 +231,9 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'gravedigger', name: 'Дом могильщика', guild: 'grave', rarity: 'common',
-    num: { a: [1, 2, 3] },
-    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'graves', times: 'a' } } }],
-    text: 'Добавляет по {a:очку|очка|очков} за каждую [[grave|могилу]] в городе.',
+    num: { a: [1, 2, 3], b: [3, 5, 8] },
+    effects: [{ on: 'pass', do: { op: 'points', add: { base: 'b', per: 'graves', times: 'a' } } }],
+    text: 'Добавляет {b:очко|очка|очков} и ещё по {a} за каждую [[grave|могилу]] в городе.',
     tip: 'Построй рано: могилы копятся весь забег.',
   },
   {

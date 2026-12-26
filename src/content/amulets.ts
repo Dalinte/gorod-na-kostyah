@@ -75,8 +75,11 @@ export const AMULETS: readonly AmuletDef[] = [
   },
   {
     id: 'cork', name: 'Пробка', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'stall', do: { op: 'sum', add: { per: 'points', times: 'a' } } }],
-    text: '[[stall|Застрявший]] кубик отдаёт казне вдвое больше своих очков.',
+    effects: [
+      { on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } },
+      { on: 'stall', do: { op: 'sum', add: { per: 'points', times: 'a' } } },
+    ],
+    text: 'Увеличивает [[range|запас хода]] на {a}. [[stall|Застрявший]] кубик отдаёт казне вдвое больше своих очков.',
   },
   {
     id: 'twine', name: 'Клубок', rarity: 'uncommon', num: { a: 5 },
@@ -90,8 +93,8 @@ export const AMULETS: readonly AmuletDef[] = [
   },
   {
     id: 'wolfTooth', name: 'Волчий клык', rarity: 'uncommon', num: { a: 2 },
-    effects: [{ on: 'score', if: { maxArrived: 4 }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Удваивает [[mult|множитель]], если до казны доехало не больше четырёх кубиков.',
+    effects: [{ on: 'score', if: { maxArrived: 5 }, do: { op: 'mult', mul: 'a' } }],
+    text: 'Удваивает [[mult|множитель]], если до казны доехало не больше пяти кубиков.',
   },
   {
     id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3, b: 7 },
@@ -99,7 +102,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} доехавших кубика, но не больше чем на {b}.',
   },
   {
-    id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 8 },
+    id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 6 },
     effects: [{ on: 'score', if: { noReroll: true }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает [[mult|множитель]] на {a}, если ты не перебрасывал кубики.',
   },
@@ -124,7 +127,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждый вид кубиков в казне, начиная с третьего.',
   },
   {
-    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 },
+    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 10 },
     effects: [{ on: 'lost', do: { op: 'coins', add: 'a' } }],
     text: 'Приносит {a} монет, когда кубик сгорает или разбивается.',
   },
@@ -218,9 +221,12 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Кубик получает в казне по 1 очку за каждые {a} клетки, которые проехал.',
   },
   {
-    id: 'comb', name: 'Щербатый гребень', rarity: 'rare', num: { a: 1 },
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'rowGap', add: 'a' } }],
-    text: 'В ряду можно пропустить одну грань.',
+    id: 'comb', name: 'Щербатый гребень', rarity: 'rare', num: { a: 1, b: 6 },
+    effects: [
+      { on: 'always', do: { op: 'rule', rule: 'rowGap', add: 'a' } },
+      { on: 'score', if: { combo: ['shortRun', 'longRun', 'stairs'] }, do: { op: 'mult', add: 'b' } },
+    ],
+    text: 'В ряду можно пропустить одну грань. Любой ряд увеличивает [[mult|множитель]] ещё на {b}.',
   },
   {
     id: 'hourglass', name: 'Песочные часы', rarity: 'rare', num: { a: 1, b: 15 },

@@ -81,7 +81,7 @@ export const OFFER_LEVEL_WEIGHTS: readonly [PerLevel, PerLevel, PerLevel] = [
  * Как собирается предложение из трёх карт:
  * 1) здание одной из двух гильдий; 2) любое открытое здание; 3) жребий по этим весам.
  */
-export const THIRD_CARD_WEIGHTS = { die: 40, piece: 30, stones: 15, building: 15 } as const
+export const THIRD_CARD_WEIGHTS = { die: 40, piece: 30, stones: 10, building: 20 } as const
 /** Здание, которое уже стоит в городе, выпадает чаще, пока не дошло до третьего уровня. */
 export const OWNED_WEIGHT = 2
 

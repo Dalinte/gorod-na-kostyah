@@ -44,7 +44,7 @@ test('Алтарь забирает последний кубик в казну,
   assert.equal(buried.faces.find((x) => x.pips === 3)!.engraved, num('graveyard'))
   assert.equal(l.dice.length, 3, 'кубик остаётся в запасе')
   const next: RunState = { ...s, dice: l.dice, graves: 9 }
-  assert.equal(launch({ ...next, board: { ...next.board, buildings: [{ id: 90, def: 'gravedigger', cell: [2, 1], level: 1, counters: [] }] } }, next.tray).runners[0]!.points, 6 + 9 * num('gravedigger'))
+  assert.equal(launch({ ...next, board: { ...next.board, buildings: [{ id: 90, def: 'gravedigger', cell: [2, 1], level: 1, counters: [] }] } }, next.tray).runners[0]!.points, 6 + num('gravedigger', 'b') + 9 * num('gravedigger'))
 })
 
 test('стекло на один запуск: утраивает, бьётся на седьмом срабатывании и возвращается в лоток', () => {

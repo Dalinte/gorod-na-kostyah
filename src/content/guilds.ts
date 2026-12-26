@@ -5,7 +5,7 @@ export const GUILDS: readonly GuildDef[] = [
   {
     id: 'smith', name: 'Кузнецы', wave: 1, color: '#C8512B',
     motto: 'Добавляют очки и гравируют грани навсегда.',
-    gift: { text: 'На шестёрке каждого твоего кубика уже выгравировано 8 очков.', engrave: { pips: 6, add: 8 } },
+    gift: { text: 'На шестёрке каждого твоего кубика уже выгравировано 12 очков.', engrave: { pips: 6, add: 12 } },
   },
   {
     id: 'mirror', name: 'Зеркальщики', wave: 1, color: '#7FB2C9',

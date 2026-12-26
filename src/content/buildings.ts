@@ -83,7 +83,7 @@ const town: BuildingDef[] = [
   },
   {
     id: 'barn', name: 'Амбар', guild: null, rarity: 'uncommon',
-    num: { a: [4, 6, 10] },
+    num: { a: [5, 8, 13] },
     effects: [
       { on: 'pass', do: { op: 'charge', add: 'a' } },
       { on: 'pass', if: { order: 'last' }, do: [{ op: 'points', add: { per: 'charge' } }, { op: 'discharge' }] },
@@ -146,7 +146,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'coalyard', name: 'Угольный двор', guild: 'smith', rarity: 'common',
-    num: { a: [4, 6, 10] },
+    num: { a: [5, 8, 13] },
     effects: [{ on: 'always', to: 'neighbours', do: { op: 'boost', add: 'a' } }],
     text: '[[near|Соседние]] здания добавляют на {a:очко|очка|очков} больше.',
     tip: 'Ему не нужна улица. Помогает любым зданиям, которые добавляют очки.',
@@ -395,7 +395,7 @@ const road: BuildingDef[] = [
   },
   {
     id: 'fountain', name: 'Фонтан', guild: 'road', rarity: 'uncommon',
-    num: { a: [2, 3, 5], b: [12, 20, 35] },
+    num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'visits', times: 'a', max: 'b' } } }],
     text: 'Добавляет {a:очко|очка|очков}. С каждым новым проездом того же кубика добавка растёт ещё на {a}, пока не дойдёт до {b}.',
     tip: 'Поставь его в середину кольца.',

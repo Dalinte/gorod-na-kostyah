@@ -29,7 +29,12 @@ export function needOf(id: string): Need {
 /** К каким граням тянет предмет. */
 function goalsIn(c: Compiled, out: Set<Goal>) {
   for (const e of c.all) {
-    if (e.actions.some((a) => a.op === 'engrave')) out.add(GOALS.rich)
+    for (const a of e.actions) {
+      if (a.op === 'engrave') out.add(GOALS.rich)
+      if (a.rule === 'oneIsSix') out.add(GOALS.ends)
+      if (a.rule === 'rowGap') out.add(GOALS.run)
+      if (typeof a.amount === 'object' && a.amount.per === 'rerollsLeft') out.add(GOALS.none)
+    }
     // Здание двигает грани вверх или вниз: годятся все, которые доедут до края.
     for (const a of e.actions) if (a.op === 'face' && !a.flip && !a.set && typeof a.amount === 'number') {
       for (const g of a.amount > 0 ? [GOALS.from2, GOALS.from3, GOALS.big, GOALS.from5] : [GOALS.to2, GOALS.small, GOALS.to4, GOALS.to5]) out.add(g)
@@ -44,17 +49,20 @@ function goalsIn(c: Compiled, out: Set<Goal>) {
       else if (m === GOALS.small.mask) { out.add(GOALS.small); out.add(GOALS.sameSmall) }
       else if (m === GOALS.even.mask) { out.add(GOALS.even); out.add(GOALS.sameEven) }
     }
+    if (k.noReroll) out.add(GOALS.none)
     if (k.newFace || k.prev === 'next' || k.prev === 'lower' || k.combo?.includes('shortRun')) out.add(GOALS.run)
   }
 }
 
-const byBuilding = new Map<string, Goal[]>()
-export function goalsOf(id: string): Goal[] {
-  let list = byBuilding.get(id)
+const byItem = new Map<string, Goal[]>()
+/** Замыслы, ради которых берут здание или амулет: с ними его и надо примерять. */
+export function goalsOf(id: string, amulet = false): Goal[] {
+  const key = amulet ? `a:${id}` : id
+  let list = byItem.get(key)
   if (!list) {
     const out = new Set<Goal>()
-    goalsIn(compiled(buildingDef(id), 1), out)
-    byBuilding.set(id, (list = [...out]))
+    goalsIn(amulet ? compiled(amuletDef(id)) : compiled(buildingDef(id), 1), out)
+    byItem.set(key, (list = [...out]))
   }
   return list
 }

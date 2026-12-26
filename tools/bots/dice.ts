@@ -20,6 +20,8 @@ export const GOALS = {
   small: goal('small', 'all', 1, 2, 3),
   even: goal('even', 'all', 2, 4, 6),
   run: goal('run', 'run'),
+  /** С Шутовским колпаком единица и шестёрка это одна грань. */
+  ends: goal('ends', 'all', 1, 6),
   rich: goal('rich', 'rich', 1, 2, 3, 4, 5, 6),
   /** Для зданий, которые поднимают или стачивают грань: важно, чтобы она была не меньше или не больше нужной. */
   from2: goal('from2', 'all', 2, 3, 4, 5, 6), from3: goal('from3', 'all', 3, 4, 5, 6), from5: goal('from5', 'all', 5, 6),

@@ -60,7 +60,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const city = new OldCity(app, { setup: () => go2('setup'), resume: () => go2(null), codex, settings: options, title: () => go2('title') })
   const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'), (start) => {
     if (!app.run) { start(); return }
-    confirm(screens, 'Разобрать прошлый город?', `Тот забег закончится, ты получишь ${candlesFor(app.candles())}.`, 'Начать новый', () => { app.leaveRun(); start() })
+    confirm(screens, 'Разобрать прошлый город?', app.candles() ? `Тот забег закончится, ты получишь ${candlesFor(app.candles())}.` : 'Тот забег закончится. Свечей за него пока не положено.', 'Начать новый', () => { app.leaveRun(); start() })
   })
   const title = new Title(app, { resume: () => go2(null), city: () => go2('city'), setup: () => go2('setup'), codex, settings: options })
   /** Где игрок вне забега. null: он за столом, экран выбирает забег. */

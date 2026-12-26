@@ -11,7 +11,7 @@ import { RARITY_HE, amulet, amuletArt, combo, dieKind, icon, master, prop } from
 import { sayNo } from './pop.ts'
 import type { Screens } from './screens.ts'
 import { placeOf } from './offers.ts'
-import { coinsFor, describe } from './text.ts'
+import { coins, coinsFor, describe } from './text.ts'
 import { tip } from './tip.ts'
 
 const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', icon('coin'), String(n))
@@ -77,7 +77,7 @@ export class Shop {
     const note = used ? 'Работа сделана' : none ? 'Нечего поднимать' : full ? 'В лотке уже 8 мест' : null
     // Третий уровень дороже второго: без этих слов подорожавший Зодчий кажется случайностью.
     const high = id === 'architect' ? run.board.buildings.find((b) => b.level === 2) : undefined, third = high ? this.app.price({ service: id, building: high.id }) : 0
-    const dear = high && h('small', null, `До второго уровня ${third - (def.priceUp ?? 0)}, до третьего ${third}.`)
+    const dear = high && h('small', null, `Второй уровень стоит ${coins(third - (def.priceUp ?? 0))}, третий ${third}.`)
     const el = h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
       master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, def.text, dear),
         note ? h('b', { class: 'gone' }, note) : id === 'buyer' ? h('b', { class: 'price' }, '+', icon('coin'), String(def.amount ?? 0)) : price(cost, run.coins, new Set(costs).size > 1)))

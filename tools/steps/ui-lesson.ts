@@ -65,6 +65,16 @@ export default async (p: Page) => {
   }
   const launch = async () => { await p.keyboard.press('Space'); await p.waitForTimeout(700); await p.keyboard.press('Space'); await idle(); await p.waitForTimeout(450) }
   const ok = async () => { await p.locator('.hint.on .hint-ok').click(); await p.waitForTimeout(420) }
+  const promise = () => p.evaluate(() => (window as unknown as { game: { forecast(): { total: number } | null } }).game.forecast()?.total ?? 0)
+  /** Послушаться подсказки о порядке: взять светящийся кубик и отнести его к золотой метке. Возвращает, во сколько раз вырос запуск. */
+  let ordered = 0
+  const reorder = async () => {
+    const from = (await p.locator('.seat.lead').boundingBox())!, goal = (await p.locator('.tray-goal.on').boundingBox())!, was = await promise()
+    const x = goal.x + goal.width / 2 + (goal.x < from.x ? from.width / 2 : -from.width / 2), y = from.y + from.height * 0.6
+    await p.mouse.move(from.x + from.width / 2, y); await p.mouse.down(); await p.mouse.move((from.x + from.width / 2 + x) / 2, y - 8, { steps: 6 }); await p.mouse.move(x, y, { steps: 6 }); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700)
+    ordered = (await promise()) / Math.max(1, was)
+    return ordered
+  }
   /** Доиграть раунд до лавки: лучшая карта, бросок, запуск. */
   const finish = async () => {
     for (let i = 0; i < 24; i++) {
@@ -74,7 +84,7 @@ export default async (p: Page) => {
       const okay = p.locator('.hint.on .hint-ok')
       if (await okay.count()) { await okay.click({ timeout: 900 }).catch(() => {}); await p.waitForTimeout(350) }
       if (s.offers) await take(await p.evaluate(() => { const g = (window as unknown as { game: G }).game; let best = 0, top = -1; g.run.offers!.forEach((o, n) => { if (o.kind !== 'building') return; for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) { const v = g.preview({ type: 'take', offer: n, at: [x, y] }); if (v.ok && v.after > top) { top = v.after; best = n } } }); return best }))
-      else if (s.phase === 'tray') await launch()
+      else if (s.phase === 'tray') { await p.waitForTimeout(500); if ((await hint())?.startsWith('Порядок решает')) { await frame('15-порядок'); await reorder() } await launch() }
       else { await p.keyboard.press('Space'); await p.waitForTimeout(300); await idle() }
     }
     console.log('Застрял:', await game((g) => ({ phase: g.run.phase, round: g.run.round, launch: g.run.launch, offers: g.run.offers, hand: g.hand, houses: g.run.board.buildings.map((b) => b.def + b.cell.join()) })) , await hint()); await frame('застрял')
@@ -147,6 +157,7 @@ export default async (p: Page) => {
     }
   }
   // Второй забег: за прилавком прибавляется по одному мастеру, и каждый говорит о себе. Лавку берём из записи состояний, профиль подменяем.
+  console.log(ordered ? `подсказка о порядке пришла прямо в обучении, запуск вырос в ${ordered.toFixed(2)} раза` : 'в этом обучении переставлять было незачем')
   const shop = JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')).shop, told = TUTORIAL.filter((s) => s.run === 1).map((s) => s.id)
   for (const [round, id, says] of [[1, 'wax', 'Мастер по воску'], [2, 'joiner', 'Краснодеревщик'], [3, 'buyer', 'Скупщик']] as const) {
     await p.evaluate(([run, hints]) => {
@@ -167,10 +178,7 @@ export default async (p: Page) => {
   await put({ ...shop, amulets: shop.amulets.slice(0, 2), tutorial: false }, ['hooks'], { tutorial: 'done', runs: 4 }); check('при двух амулетах говорим о порядке и зачем он', await wait('Ставь левее те, что прибавляют'))
   // Порядок кубиков: подсказка называет ход, перетаскивание его делает и поднимает запуск хотя бы на четверть.
   await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, ['order'], { tutorial: 'done', runs: 4 }); check('подсказка называет перенос', await wait('Порядок решает. Перетащи'), await hint()); await p.waitForTimeout(1500); await frame('18-порядок')
-  const now = () => p.evaluate(() => (window as unknown as { game: { forecast(): { total: number } | null } }).game.forecast()?.total ?? 0), from = (await p.locator('.seat.lead').boundingBox())!, goal = (await p.locator('.tray-goal.on').boundingBox())!, before = await now()
-  const x = goal.x + goal.width / 2 + (goal.x < from.x ? from.width / 2 : -from.width / 2), y = from.y + from.height * 0.6
-  await p.mouse.move(from.x + from.width / 2, y); await p.mouse.down(); await p.mouse.move((from.x + from.width / 2 + x) / 2, y - 8, { steps: 6 }); await p.mouse.move(x, y, { steps: 6 }); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700)
-  check('перенос поднял запуск на четверть', (await now()) >= before * 1.25, [before, await now()]); check('подсказка о порядке ушла насовсем', !(await hint())?.includes('Порядок') && (await p.evaluate(() => (window as unknown as { game: { profile: { hints: string[] } } }).game.profile.hints.includes('order'))))
+  check('перенос поднял запуск на четверть', (await reorder()) >= 1.25, ordered); check('подсказка о порядке ушла насовсем', !(await hint())?.includes('Порядок') && (await p.evaluate(() => (window as unknown as { game: { profile: { hints: string[] } } }).game.profile.hints.includes('order'))))
   // Бирка «было → стало»: Портретист перерисует кубик, бирка называет его, а сам он светится в городе.
   const face = painted(); check('нашёлся бросок с Портретистом', face)
   if (face) {

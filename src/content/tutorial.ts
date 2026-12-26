@@ -13,7 +13,7 @@ export const TUTORIAL_RUN = {
   offers: [
     ['forge'],
     ['hammer', 'market', 'stones'],
-    ['mirrorshop', 'gatehouse', 'jade'],
+    ['mirrorshop', 'portraitist', 'jade'],
   ],
   trial: 'humpback',
 } as const

@@ -20,6 +20,7 @@ export interface Job {
   /** Состояния забега по времени: музыка меняет настроение. */
   states?: { at: number; run: RunState | null; events?: GameEvent[] }[]
   city?: { at: number; event: CityEvent }[]
+  cue?: { at: number; name: AppEvents['cue'] }[]
   pause?: { at: number; on: boolean }[]
   /** Кадров в секунду: для музыки хватает десяти. */
   fps?: number
@@ -58,6 +59,7 @@ export async function render(job: Job): Promise<Report> {
   const cues: { at: number; run: () => void }[] = []
   for (const s of job.states ?? []) cues.push({ at: s.at, run: () => { app.run = s.run; emit('state', { run: s.run, events: s.events ?? [] }) } })
   for (const c of job.city ?? []) cues.push({ at: c.at, run: () => emit('city', c.event) })
+  for (const c of job.cue ?? []) cues.push({ at: c.at, run: () => emit('cue', c.name) })
   for (const p of job.pause ?? []) cues.push({ at: p.at, run: () => emit('paused', p.on) })
   if (job.launch) {
     const { before, events, after, at } = job.launch, plan = score(events.filter((e): e is LaunchEvent => 't' in e)), speed = job.settings?.speed ?? 1, cut = job.skip ?? Infinity

@@ -40,7 +40,14 @@ export interface AppEvents {
   hover: Hover
   /** Игрок щёлкнул по зданию в городе: интерфейс предлагает перенести его или снести. */
   pick: { building: number }
+  /** Интерфейс просит звук к своей анимации. Зовётся в её начале. */
+  cue: Cue
 }
+/**
+ * `slide`: предмет въехал на стол по сукну и встал, касание через 0,26 с.
+ * `scroll`: свиток развернулся, шорох длится полсекунды.
+ */
+export type Cue = 'slide' | 'scroll'
 export type Hover = { building: number } | { cell: Cell } | null
 
 export interface App {

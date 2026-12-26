@@ -47,6 +47,7 @@ export const mountSound: MountSound = (app) => {
     hands.state(run, !events.length)
   })
   app.on('hand', (hand) => hands.hold(hand.kind))
+  app.on('cue', (name) => hands.cue(name))
   app.on('refused', () => hands.refuse())
   app.on('profile', (p) => hands.window(p.lit.length))
   app.on('paused', (on) => s.pause(on))

@@ -1,4 +1,4 @@
-import type { App } from '../app/contract.ts'
+import type { App, Cue } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import { BUILDINGS } from '../content/index.ts'
 import type { Cell, CityEvent, RunState } from '../core/types.ts'
@@ -121,6 +121,12 @@ export class HandSound {
     if (run.tray !== was.tray && run.tray.length && run.tray.length === was.tray.length) { this.s.hit('felt', { gain: 0.22 }); this.s.hit('click', { gain: 0.07, at: 0.01 }) }
     else if (run.amulets !== was.amulets && run.amulets.length === was.amulets.length) this.s.hit('chain', { gain: 0.07 })
     else if (run.board !== was.board || run.offers !== was.offers) { this.s.hit('page', { gain: 0.06, rate: 0.9 }); this.s.hit('wood', { gain: 0.1, at: 0.05, rate: 0.85 }) }
+  }
+
+  /** Звук к анимации интерфейса. Предметы въезжают по одному, поэтому каждый чуть отличается высотой. */
+  cue(name: Cue) {
+    if (name === 'slide') this.s.hit('slide', { gain: 0.13, rate: 0.95 + Math.random() * 0.1 })
+    else { this.last.set('page', performance.now() / 1000); this.s.hit('scroll', { gain: 0.12 }) }
   }
 
   /** Взял вещь в руку: лёгкий подъём с дерева. */

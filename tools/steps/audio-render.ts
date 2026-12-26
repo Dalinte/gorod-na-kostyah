@@ -41,6 +41,7 @@ const JOBS: Record<string, () => Job> = {
   'music-turns': () => music(null, { seconds: 48, states: [{ at: 0, run: null }, { at: 10, run: build1 }, { at: 20, run: states.shop! }, { at: 30, run: trial }], pause: [{ at: 40, on: true }, { at: 43, on: false }] }),
   'end-won': () => music(build1, { seconds: 16, states: [{ at: 0, run: build1 }, { at: 4, run: states.won!, events: [{ e: 'runWon' }] }] }),
   'end-lost': () => music(build1, { seconds: 16, states: [{ at: 0, run: build1 }, { at: 4, run: states.lost!, events: [{ e: 'runLost', missing: 5 }] }] }),
+  cues: () => ({ seconds: 5, settings: alone, states: [{ at: 0, run: build1 }], cue: [{ at: 0.5, name: 'slide' }, { at: 1.1, name: 'slide' }, { at: 1.7, name: 'slide' }, { at: 3, name: 'scroll' }] }),
   hands, mute: () => launch('launch-rich', { settings: { music: 0, sfx: 0 }, seconds: 3 }),
 }
 const asked = process.argv.slice(2), names = asked.length ? Object.keys(JOBS).filter((n) => asked.some((a) => n === a || (a.endsWith('*') && n.startsWith(a.slice(0, -1))))) : Object.keys(JOBS).filter((n) => /^launch-[a-z0-9]+$|^music-|^end-/.test(n))

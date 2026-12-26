@@ -221,6 +221,22 @@ export function page(seed: number): Wave {
   return finish(out)
 }
 
+/** Предмет въехал на стол: шорох по сукну нарастает и кончается мягким касанием через 0,26 с. */
+export function slide(seed: number): Wave {
+  const r = dice(seed + 371), out = blank(0.5)
+  hiss(out, r, { level: 0.5, tau: 0.02, attack: 0.24, low: 780, high: 160 })
+  strike(out, [[190 + r() * 40, 1, 0.024], [430 + r() * 60, 0.4, 0.013], [820, 0.12, 0.007]], 0.26, 1.1, 0.0012)
+  return finish(out)
+}
+
+/** Свиток развернулся: пергамент шуршит волнами, в конце валик касается стола. */
+export function scroll(seed: number): Wave {
+  const r = dice(seed + 391), out = blank(0.75)
+  for (let i = 0; i < 9; i++) hiss(out, r, { at: i * 0.048 + r() * 0.014, level: 0.55 - i * 0.035, tau: 0.02 + r() * 0.012, attack: 0.02, low: 1900, high: 380 })
+  strike(out, [[260, 0.5, 0.026], [540, 0.22, 0.014]], 0.47, 0.8, 0.001)
+  return finish(out)
+}
+
 // ───────── Струна ─────────
 
 interface Pluck { seconds?: number; bright?: number; ring?: number; at?: number; level?: number; place?: number }

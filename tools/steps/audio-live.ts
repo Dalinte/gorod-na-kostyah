@@ -1,6 +1,6 @@
 // Записать настоящий запуск в настоящей игре и сверить его с записью без сцены.
 //   npm run shot -- --query "?fixture=launch-crowd" --steps tools/steps/audio-live.ts
-// Пробует звук до первого нажатия, паузу, скрытие настроек в ноль и второй запуск музыки. WAV ложится в /tmp/kosti-audio/live.wav
+// Пробует звук до первого нажатия, паузу, скрытую вкладку и новый забег. WAV ложится в /tmp/kosti-audio/live.wav
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
@@ -29,9 +29,13 @@ export default async (page: Page) => {
   })
   const look = () => page.evaluate(() => { const w = window as unknown as { taps: number; made: number; ctx?: AudioContext; pcm: Float32Array[] }; const last = w.pcm.slice(-60); return { taps: w.taps, made: w.made, state: w.ctx?.state ?? 'нет', loud: Math.max(0, ...last.flatMap((p) => [...p].map(Math.abs))) } })
   console.log('До нажатия:', JSON.stringify(await look()))
+  await page.evaluate(() => { const w = window as unknown as { made: number; first: number; ticks: number; ctx?: AudioContext; t: number }; w.first = 0; w.ticks = 0; addEventListener('pointerdown', () => { const t0 = performance.now(); const id = setInterval(() => { w.ticks++; w.t = w.ctx?.currentTime ?? -1; if (w.made && !w.first) { w.first = Math.round(performance.now() - t0); clearInterval(id) } }, 20) }) })
   await page.mouse.click(5, 5)
   await page.waitForTimeout(500)
   console.log('После нажатия:', JSON.stringify(await look()))
+  await page.waitForFunction('made > 0', undefined, { timeout: 5000 })
+  console.log('Первая нота через, мс:', await page.evaluate('first'), 'тиков', await page.evaluate('ticks'), 'часы звука', await page.evaluate('t'))
+  if (process.env.SHORT) return
   await page.evaluate('game.send({ type: "launch" })')
   await page.waitForFunction('!game.busy', undefined, { timeout: 25000 })
   await page.waitForTimeout(2500)
@@ -42,6 +46,14 @@ export default async (page: Page) => {
   await page.evaluate('game.pause(false)')
   await page.waitForTimeout(1200)
   console.log('После паузы:', JSON.stringify(await look()))
+  const hide = (on: boolean) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, value: v }); document.dispatchEvent(new Event('visibilitychange')) }, on)
+  await hide(true)
+  await page.waitForTimeout(700)
+  console.log('Вкладка скрыта:', JSON.stringify(await look()))
+  await hide(false)
+  await page.evaluate('game.leaveRun(); game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], tutorial: false })').catch((e) => console.log('Новый забег не начался:', String(e)))
+  await page.waitForTimeout(1500)
+  console.log('Новый забег:', JSON.stringify(await look()))
   const [data, rate] = await page.evaluate(() => {
     const w = window as unknown as { pcm: Float32Array[]; rate: number }, all = new Float32Array(w.pcm.reduce((n, p) => n + p.length, 0))
     let at = 0

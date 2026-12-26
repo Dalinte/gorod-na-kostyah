@@ -1,5 +1,5 @@
 import {
-  brass, chain, chisel, clack, click, cobble, coin, drum, felt, flame, lute, page, RATE, shatter, table, VOICES, whoosh, wood,
+  brass, chain, chisel, clack, click, cobble, coin, drum, felt, flame, lute, page, RATE, scroll, shatter, slide, table, VOICES, whoosh, wood,
   type Voice, type Wave,
 } from './waves.ts'
 
@@ -7,7 +7,7 @@ import {
 const HITS = {
   clack: [10, clack], click: [4, click], felt: [6, felt], wood: [4, wood], cobble: [5, cobble], coin: [5, coin], chain: [2, chain],
   thump: [2, (i: number) => table(i, false)], table: [1, (i: number) => table(i, true)], drum: [1, (i: number) => drum(i, false)], rim: [1, (i: number) => drum(i, true)],
-  glass: [3, (i: number) => shatter(i, true)], bone: [2, (i: number) => shatter(i, false)], chisel: [2, chisel], whoosh: [2, whoosh], flame: [2, flame], page: [3, page],
+  glass: [3, (i: number) => shatter(i, true)], bone: [2, (i: number) => shatter(i, false)], chisel: [2, chisel], whoosh: [2, whoosh], flame: [2, flame], page: [3, page], slide: [3, slide], scroll: [2, scroll],
 } as const satisfies Record<string, readonly [number, (seed: number) => Wave]>
 export type Hit = keyof typeof HITS
 export type Tuned = Voice | 'brass' | 'lute'

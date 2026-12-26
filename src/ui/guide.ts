@@ -66,11 +66,12 @@ export class Guide {
   private stand(p: Place) {
     const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, gap = 26
     Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
-    if (p.side === 'right' && p.x + w + gap + bw < innerWidth - 8) {
+    const beside = p.side === 'right' ? p.x + w + gap : p.side === 'left' ? p.x - gap - bw : -1
+    if (beside > 8 && beside + bw < innerWidth - 8) {
       const y = Math.max(12, Math.min(innerHeight - bh - 12, p.y + hgt / 2 - bh / 2))
-      this.bubble.dataset.side = 'right'
+      this.bubble.dataset.side = p.side!
       this.bubble.style.setProperty('--tail', `${Math.max(20, Math.min(bh - 20, p.y + hgt / 2 - y))}px`)
-      this.bubble.style.transform = `translate(${Math.round(Math.min(innerWidth - bw - 12, p.x + w + gap))}px, ${Math.round(y)}px)`
+      this.bubble.style.transform = `translate(${Math.round(beside)}px, ${Math.round(y)}px)`
       return
     }
     const fits = p.y + hgt + gap + bh < innerHeight - 12, above = !(p.side === 'bottom' && fits) && p.y - bh - gap > 8

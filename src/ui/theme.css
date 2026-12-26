@@ -59,6 +59,7 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 .hint.on{pointer-events:none}.hint-ok{pointer-events:auto}.hint.on.ghost{opacity:.14}
 .hint::after{background:#e9d3a4;box-shadow:.1rem .1rem 0 .04rem #c9a24b}.hint[data-side=bottom]::after{box-shadow:-.1rem -.1rem 0 .04rem #c9a24b}
 .hint[data-side=right]::after{left:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0;box-shadow:-.1rem .1rem 0 .04rem #c9a24b}
+.hint[data-side=left]::after{left:auto;right:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0;box-shadow:.1rem -.1rem 0 .04rem #c9a24b}
 .hint-ok{font:800 max(15px,1.2rem)/1 "Alegreya",serif;padding:.5rem 1rem;background:#c9a24b;color:var(--ink);box-shadow:0 .15rem 0 #7c5a1e}.hint-ok:hover{background:#dcb75c}
 
 /* Отказ у курсора */

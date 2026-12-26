@@ -13,7 +13,7 @@ export interface Tip {
   about?: string
 }
 /** side: подсказка обучения встанет сбоку, когда над предметом лежит то, что нужно видеть. */
-export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'bottom' }
+export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom' }
 
 const terms = new Map<string, { title: string; text: string }>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */

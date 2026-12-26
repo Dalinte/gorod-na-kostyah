@@ -94,9 +94,9 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Удваивает [[mult|множитель]], если до казны доехало не больше четырёх кубиков.',
   },
   {
-    id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3 },
-    effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrived', each: 'a' } } }],
-    text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} доехавших кубика.',
+    id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3, b: 7 },
+    effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrived', each: 'a', max: 'b' } } }],
+    text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} доехавших кубика, но не больше чем на {b}.',
   },
   {
     id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 8 },
@@ -104,7 +104,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на {a}, если ты не перебрасывал кубики.',
   },
   {
-    id: 'handbell', name: 'Колокольчик', rarity: 'uncommon', num: { a: 4 },
+    id: 'handbell', name: 'Колокольчик', rarity: 'uncommon', num: { a: 3 },
     effects: [{ on: 'arrive', to: 'street', do: { op: 'points', add: 'a' } }],
     text: 'Когда кубик въезжает в казну, все, кто ещё едет по улице, получают {a} очка.',
   },
@@ -203,9 +203,9 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Кубик, который лежал в [[grave|могиле]], выезжает с {a} лишними очками.',
   },
   {
-    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25 },
-    effects: [{ on: 'act', if: { nth: 'a' }, do: { op: 'mult', add: 1 } }],
-    text: 'Каждое {a}-е срабатывание зданий увеличивает [[mult|множитель]] на 1.',
+    id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 20, b: 6 },
+    effects: [{ on: 'act', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
+    text: 'Каждое {a}-е срабатывание зданий увеличивает [[mult|множитель]] на 1, но не больше чем на {b} за запуск.',
   },
   {
     id: 'dominoes', name: 'Домино', rarity: 'uncommon', num: { a: 2 },
@@ -223,8 +223,8 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'В ряду можно пропустить одну грань.',
   },
   {
-    id: 'hourglass', name: 'Песочные часы', rarity: 'rare', num: { a: 1 },
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'launches', add: 'a' } }],
-    text: 'Даёт ещё один запуск в каждом раунде.',
+    id: 'hourglass', name: 'Песочные часы', rarity: 'rare', num: { a: 1, b: 15 },
+    effects: [{ on: 'always', do: [{ op: 'rule', rule: 'launches', add: 'a' }, { op: 'rule', rule: 'tributePct', add: 'b' }] }],
+    text: 'Даёт ещё один запуск в каждом раунде, но поднимает дань на {b}%.',
   },
 ]

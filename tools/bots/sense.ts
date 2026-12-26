@@ -29,6 +29,7 @@ export function needOf(id: string): Need {
 /** К каким граням тянет предмет. */
 function goalsIn(c: Compiled, out: Set<Goal>) {
   for (const e of c.all) {
+    if (e.actions.some((a) => a.op === 'engrave')) out.add(GOALS.rich)
     // Здание двигает грани вверх или вниз: годятся все, которые доедут до края.
     for (const a of e.actions) if (a.op === 'face' && !a.flip && !a.set && typeof a.amount === 'number') {
       for (const g of a.amount > 0 ? [GOALS.from2, GOALS.from3, GOALS.big, GOALS.from5] : [GOALS.to2, GOALS.small, GOALS.to4, GOALS.to5]) out.add(g)
@@ -64,6 +65,7 @@ export function goalsFor(s: RunState): Goal[] {
   for (const b of s.board.buildings) for (const g of goalsOf(b.def)) out.add(g)
   for (const a of s.amulets) goalsIn(compiled(amuletDef(a.id)), out)
   if (s.dice.some((d) => d.kind === 'loaded')) { out.add(GOALS.ones); out.add(GOALS.sixes) }
+  if (s.dice.some((d) => d.faces.some((f) => f.engraved >= 5))) out.add(GOALS.rich)
   if (s.trials.includes('collector')) out.add(GOALS.low)
   return [...out]
 }

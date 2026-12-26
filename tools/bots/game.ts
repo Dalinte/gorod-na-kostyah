@@ -1,5 +1,6 @@
 // Один забег глазами счетовода: передаёт команды ядру и записывает, что предлагали, что взяли и чем кончился раунд.
-import { launch } from '../../src/core/launch.ts'
+import { ARRIVED, LEFT } from '../../src/core/effects.ts'
+import { launch, type Launched } from '../../src/core/launch.ts'
 import { graphOf } from '../../src/core/board.ts'
 import { core } from '../../src/core/index.ts'
 import { LANDS } from '../../src/content/index.ts'
@@ -24,7 +25,12 @@ export interface RoundNote {
   range: number
   stalled: number
   combos: string[]
+  trials: string[]
+  road: string | null
+  /** Чем город живёт в лучшем запуске раунда: по этому видно, какой это город. */
+  life: Life
 }
+export interface Life { twins: number; painted: number; glass: number; ones: number; laps: number; left: number; graves: number }
 
 export type Tally = Record<string, number>
 const add = (t: Tally, k: string, n = 1) => { t[k] = (t[k] ?? 0) + n }
@@ -86,6 +92,8 @@ export class Game {
   }
   private short: number | null = null
   private stalled = 0
+  private life: Life = { twins: 0, painted: 0, glass: 0, ones: 0, laps: 0, left: 0, graves: 0 }
+  private best = -1
   private combos: string[] = []
 
   private afterLaunch(was: RunState) {
@@ -93,6 +101,10 @@ export class Game {
     const l = launch(was, was.tray, { quiet: true })
     this.stalled += l.stalled
     this.combos.push(l.combo)
+    if (l.total > this.best) {
+      this.best = l.total
+      this.life = lifeOf(l)
+    }
     const won = s.gathered >= s.tribute
     if (!won && s.phase !== 'lost') return
     if (s.phase === 'lost') this.failed = s.round
@@ -102,9 +114,10 @@ export class Game {
       round: was.round, tribute: this.short ?? s.tribute, gathered: s.gathered, launches: was.launch,
       power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
       coins: s.coins, stones: s.stones, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
-      amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos,
+      amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life,
     })
     this.short = null
+    this.best = -1
     this.stalled = 0
     this.combos = []
   }
@@ -127,6 +140,16 @@ export class Game {
     if (c.type === 'service') add(took, `s:${c.service}`)
     if (c.type === 'chooseRoad') add(took, `r:${was.roads![c.index]}`)
     if (c.type === 'takeReward' && c.option !== undefined) { const w = was.rewards[0]!; if ('options' in w) add(took, `${w.kind[0]}:${w.options[c.option]}`) }
+  }
+}
+
+function lifeOf(l: Launched): Life {
+  const home = l.runners.filter((r) => r.state === ARRIVED), own = home.filter((r) => r.of === null)
+  const laps = own.map((r) => { const n = new Map<number, number>(); for (const c of r.trail) n.set(c, (n.get(c) ?? 0) + 1); return Math.max(1, ...n.values()) - 1 })
+  return {
+    twins: l.runners.filter((r) => r.of !== null).length, painted: Math.max(...[1, 2, 4].map((bit) => own.filter((r) => r.paints & bit).length)),
+    glass: home.filter((r) => r.kind === 'glass').length, ones: own.length ? own.filter((r) => r.pips === 1).length / own.length : 0,
+    laps: laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : 0, left: l.runners.filter((r) => r.state === LEFT).length, graves: l.graves,
   }
 }
 

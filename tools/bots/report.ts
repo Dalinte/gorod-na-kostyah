@@ -1,5 +1,5 @@
 // Таблицы прогона: победы, раунды, пары гильдий, что берут и что пропускают.
-import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, SERVICES } from '../../src/content/index.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, SERVICES, TRIALS } from '../../src/content/index.ts'
 import type { Outcome, BotName } from './play.ts'
 import type { RoundNote } from './game.ts'
 
@@ -61,6 +61,44 @@ export function rounds(all: readonly Outcome[]) {
     const combos = groups(list.flatMap((x) => x.notes.flatMap((n) => n.combos.map((c) => ({ c, third: Math.ceil((n.round * 3) / x.notes.length) })))), (x) => x.c), total = [1, 2, 3].map((t) => [...combos.values()].flat().filter((x) => x.third === t).length)
     console.log('Комбинации в начале, середине и конце забега:', [...combos].sort((a, b) => b[1].length - a[1].length).map(([c, l]) => `${COMBOS.find((x) => x.id === c)!.name} ${[1, 2, 3].map((t) => pct(l.filter((x) => x.third === t).length / Math.max(1, total[t - 1]!)).replace('%', '')).join('/')}`).join(', ') + '\n')
   }
+}
+
+/** Во сколько раз испытание ослабляет город: сила этого раунда против середины между соседними. */
+export function trials(all: readonly Outcome[]) {
+  const by = new Map<string, { drop: number[]; lost: number }>()
+  for (const x of all) x.notes.forEach((n, i) => {
+    if (n.trials.length !== 1 || !i) return
+    const was = x.notes[i - 1]!, next = x.notes[i + 1], t = by.get(n.trials[0]!) ?? { drop: [], lost: 0 }
+    // В последнем раунде соседа справа нет: город вырос бы примерно в полтора раза.
+    t.drop.push(Math.log(Math.max(1, n.power)) - (next ? (Math.log(Math.max(1, was.power)) + Math.log(Math.max(1, next.power))) / 2 : Math.log(Math.max(1, was.power) * 1.5)))
+    if (x.failed === n.round) t.lost++
+    by.set(n.trials[0]!, t)
+  })
+  table(['Испытание', 'Код', 'Встретилось', 'Город сильнее или слабее обычного', 'Проиграно здесь'], [...by].map(([id, t]) => ({ id, t, m: mean(t.drop) })).sort((a, b) => a.m - b.m)
+    .map(({ id, t, m }) => [TRIALS.find((q) => q.id === id)!.name, `\`${id}\``, t.drop.length, `×${num(Math.exp(m))}`.replace(/,0$/, ''), pct(t.lost / t.drop.length)]))
+}
+
+const STYLES: readonly [name: string, how: string, is: (x: Outcome, n: RoundNote) => boolean][] = [
+  ['Карусель', 'кубик проезжает кольцо от 2 раз', (_x, n) => n.life.laps >= 2],
+  ['Короткая улица', 'до 12 клеток со Стоптанным сапогом', (x, n) => n.cells <= 12 && x.amulets.some((a) => a.def === 'shortBoot')],
+  ['Длинная улица', 'от 24 клеток', (_x, n) => n.cells >= 24],
+  ['Фабрика двойников', 'от 8 двойников за запуск', (_x, n) => n.life.twins >= 8],
+  ['Притон', 'половина кубиков приезжает единицами', (_x, n) => n.life.ones >= 0.5],
+  ['Одноцветный набор', 'от 5 кубиков одной краски', (_x, n) => n.life.painted >= 5],
+  ['Стекло', 'от 2 стеклянных в казне', (_x, n) => n.life.glass >= 2],
+  ['Похороны', 'от 8 могил', (_x, n) => n.life.graves >= 8],
+  ['Ряды', 'ряд в последнем раунде', (_x, n) => n.combos.some((c) => c === 'stairs' || c === 'longRun' || c === 'shortRun')],
+  ['Одинаковые грани', 'Пятерня и выше', (_x, n) => n.combos.some((c) => c === 'five' || c === 'six' || c === 'seven')],
+]
+/** Какие города доходят до победы. Один город бывает сразу нескольких видов. */
+export function styles(all: readonly Outcome[]) {
+  const won = all.filter((x) => x.win), avg = won.length / all.length
+  table(['Город', 'Признак', 'Среди побед', 'Среди всех, кто дошёл до последнего раунда', 'Гильдии'], STYLES.map(([name, how, is]) => {
+    const end = all.filter((x) => x.notes.length === LANDS.find((l) => l.id === x.order.land)!.tributes.length), list = won.filter((x) => is(x, x.notes.at(-1)!)), every = end.filter((x) => is(x, x.notes.at(-1)!))
+    const guilds = [...groups(list.flatMap((x) => x.order.guilds), (g) => g)].sort((a, b) => b[1].length - a[1].length).slice(0, 3).map(([g]) => GUILDS.find((x) => x.id === g)!.name.toLowerCase())
+    return [name, how, won.length ? pct(list.length / won.length) : '', end.length ? pct(every.length / end.length) : '', guilds.join(', ')]
+  }))
+  console.log(`Побед ${won.length} из ${all.length}, это ${pct(avg)}\n`)
 }
 
 const strength = (x: Outcome) => mean(x.notes.map((n) => Math.log2(Math.max(1, n.power) / n.tribute)))

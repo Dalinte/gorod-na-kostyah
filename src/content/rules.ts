@@ -102,7 +102,7 @@ export const SERVICES: Record<ServiceId, {
   name: string; text: string; price: number; priceUp?: number; amount?: number
 }> = {
   architect: { name: 'Зодчий', text: 'Поднимает здание на уровень выше.', price: 5, priceUp: 3 },
-  engraver: { name: 'Гравёр', text: 'Меняет одну грань: вырезает другие точки или гравирует 10 очков.', price: 3, amount: 10 },
+  engraver: { name: 'Гравёр', text: 'Меняет одну грань: вырезает другие точки или гравирует 20 очков.', price: 3, amount: 20 },
   mason: { name: 'Каменотёс', text: 'Продаёт 4 булыжника.', price: 3, amount: 4 },
   wax: { name: 'Мастер по воску', text: 'Натирает улицу воском: запас хода больше на 1 до конца забега.', price: 4, priceUp: 2, amount: 1 },
   joiner: { name: 'Краснодеревщик', text: 'Добавляет в лоток место для ещё одного кубика. Всего их бывает не больше 8.', price: 6, priceUp: 4, amount: 1 },

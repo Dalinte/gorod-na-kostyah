@@ -58,16 +58,16 @@ const painter: BuildingDef[] = [
   },
   {
     id: 'rainbowHouse', name: 'Радужный дом', guild: 'painter', rarity: 'rare',
-    num: { a: [3, 5, 8] },
-    effects: [{ on: 'pass', once: true, perLaunch: 'a', do: { op: 'paint', color: 'all' } }],
-    text: 'Первые {a:кубик|кубика|кубиков} получают все три [[paint|краски]].',
+    num: { a: [3, 5, 8], b: [10, 16, 26] },
+    effects: [{ on: 'pass', once: true, perLaunch: 'a', do: [{ op: 'paint', color: 'all' }, { op: 'points', add: 'b' }] }],
+    text: 'Первые {a:кубик|кубика|кубиков} получают все три [[paint|краски]] и по {b:очку|очка|очков}.',
     tip: 'Такой кубик подходит в любой набор, а Палитра платит за него втройне.',
   },
   {
     id: 'tapestry', name: 'Гобеленовая', guild: 'painter', rarity: 'rare',
-    num: { a: [5, 3, 2] },
-    effects: [{ on: 'pass', if: { painted: true, nth: 'a' }, do: { op: 'mult', add: 1 } }],
-    text: 'Каждый {a}-й проезд крашеного кубика увеличивает [[mult|множитель]] на 1.',
+    num: { a: [4, 3, 2], b: [4, 7, 12] },
+    effects: [{ on: 'pass', if: { painted: true, nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
+    text: 'Каждый {a}-й проезд крашеного кубика увеличивает [[mult|множитель]] на 1, но не больше чем на {b} за запуск.',
     tip: 'Огни её с трёх сторон или поставь у кольца.',
   },
 ]
@@ -161,9 +161,12 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'shardshop', name: 'Лавка осколков', guild: 'glass', rarity: 'common', tags: ['trade'],
-    num: { a: [2, 3, 4] },
-    effects: [{ on: 'broken', perLaunch: 1, do: { op: 'coins', add: 'a' } }],
-    text: 'Первый кубик, который разбился за запуск, приносит {a:монету|монеты|монет}.',
+    num: { a: [1, 2, 3] },
+    effects: [
+      { on: 'arrive', if: { kind: 'glass' }, perLaunch: 1, do: { op: 'coins', add: 'a' } },
+      { on: 'broken', perLaunch: 1, do: { op: 'coins', add: 'a' } },
+    ],
+    text: 'Первый доехавший [[glass|стеклянный]] кубик и первый разбитый приносят по {a:монете|монеты|монет}.',
     tip: 'Улица ей не нужна. Кубик, ставший стеклом на один запуск, бьётся без потерь.',
   },
   {
@@ -175,9 +178,12 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'chandelier', name: 'Люстра', guild: 'glass', rarity: 'uncommon',
-    num: { a: [20, 32, 50] },
-    effects: [{ on: 'broken', to: 'street', do: { op: 'points', add: 'a' } }],
-    text: 'Когда разбивается кубик, все кубики на улице получают {a:очко|очка|очков}.',
+    num: { a: [5, 8, 13] },
+    effects: [
+      { on: 'arrive', if: { kind: 'glass' }, to: 'street', do: { op: 'points', add: 'a' } },
+      { on: 'broken', to: 'street', do: { op: 'points', add: 'a' } },
+    ],
+    text: 'Когда [[glass|стеклянный]] кубик доезжает или разбивается, все кубики на улице получают {a:очко|очка|очков}.',
     tip: 'Пускай стекло вперёд: пока едут остальные, каждый осколок им на пользу.',
   },
   {
@@ -196,7 +202,7 @@ const glass: BuildingDef[] = [
   },
   {
     id: 'crystalPalace', name: 'Хрустальный дворец', guild: 'glass', rarity: 'rare',
-    num: { a: [1, 2, 3], b: [4, 5, 6] },
+    num: { a: [1, 1.5, 2], b: [4, 4.5, 5] },
     effects: [{ on: 'always', do: { op: 'tune', of: 'glass', key: 'a', add: 'a' } }],
     text: '[[glass|Стеклянный]] кубик умножает свои очки в казне не на 3, а на {b}.',
     tip: 'Улица ему не нужна. С ним даже один целый кубик решает раунд.',
@@ -214,9 +220,9 @@ const glass: BuildingDef[] = [
 const grave: BuildingDef[] = [
   {
     id: 'graveyard', name: 'Погост', guild: 'grave', rarity: 'common',
-    num: { a: [20, 32, 50] },
-    effects: [{ on: 'pass', if: { order: 'last' }, do: [{ op: 'engrave', add: 'a' }, { op: 'leave', give: 0 }] }],
-    text: '[[last|Последний кубик]] остаётся здесь. На его выпавшей грани навсегда [[engrave|гравируется]] {a:очко|очка|очков}.',
+    num: { a: [40, 65, 100] },
+    effects: [{ on: 'pass', if: { order: 'last' }, do: [{ op: 'engrave', add: 'a' }, { op: 'leave', give: 1 }] }],
+    text: '[[last|Последний кубик]] остаётся здесь и отдаёт казне свои очки. На его выпавшей грани навсегда [[engrave|гравируется]] {a:очко|очка|очков}.',
     tip: 'Каждый запуск растит один кубик. Ставь последним тот, чью грань хочешь вырастить.',
   },
   {
@@ -249,7 +255,7 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'bonecarver', name: 'Костяная мастерская', guild: 'grave', rarity: 'uncommon',
-    num: { a: [5, 10, 20] },
+    num: { a: [20, 32, 50] },
     effects: [{ on: 'pass', if: { order: 'last' }, once: true, do: { op: 'engrave', pips: 'prev', add: 'a' } }],
     text: '[[last|Последнему кубику]] навсегда вырезает на выпавшей грани точки [[prev|предыдущего]] и [[engrave|гравирует]] {a} очков.',
     tip: 'За несколько раундов делает кубик, на котором одни шестёрки. Или одни единицы.',

@@ -9,8 +9,8 @@ export const TRIALS: readonly TrialDef[] = [
   },
   {
     id: 'humpback', name: 'Горбатый мост', fromAct: 1,
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -3 } }],
-    text: 'Запас хода каждого кубика меньше на 3.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -4 } }],
+    text: 'Запас хода каждого кубика меньше на 4.',
   },
   {
     id: 'fog', name: 'Туман', fromAct: 1,
@@ -24,8 +24,8 @@ export const TRIALS: readonly TrialDef[] = [
   },
   {
     id: 'narrowGate', name: 'Узкие ворота', fromAct: 1,
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'departMax', add: -95 } }],
-    text: 'За запуск выезжают только первые 4 кубика.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'departMax', add: -94 } }],
+    text: 'За запуск выезжают только первые 5 кубиков.',
   },
   {
     id: 'strike', name: 'Забастовка', fromAct: 2,

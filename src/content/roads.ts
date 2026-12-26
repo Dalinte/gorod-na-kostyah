@@ -7,7 +7,7 @@ import type { RoadDef } from '../core/types.ts'
 export const ROADS: readonly RoadDef[] = [
   { id: 'quiet', name: 'Тихая улица', text: 'Дань не вырастет, но и особой награды не будет.', tributePct: 0, reward: {}, weight: 0 },
   { id: 'fair', name: 'Ярмарка', text: 'Дань вырастет на 20%. В награду получишь 6 монет.', tributePct: 20, reward: { coins: 6 }, weight: 30 },
-  { id: 'quarry', name: 'Каменоломня', text: 'Дань вырастет на 15%. В награду получишь 6 булыжников.', tributePct: 15, reward: { stones: 6 }, weight: 20 },
+  { id: 'quarry', name: 'Каменоломня', text: 'Дань вырастет на 15%. В награду получишь 6 булыжников и 4 монеты.', tributePct: 15, reward: { stones: 6, coins: 4 }, weight: 20 },
   { id: 'carvers', name: 'Улица костерезов', text: 'Дань вырастет на 20%. В награду выберешь кубик из трёх.', tributePct: 20, reward: { dice: 3 }, weight: 20 },
   { id: 'builders', name: 'Двор зодчих', text: 'Дань вырастет на 25%. В награду одно здание поднимется на уровень.', tributePct: 25, reward: { upgrade: 1 }, weight: 25 },
   { id: 'jewellers', name: 'Квартал ювелиров', text: 'Дань вырастет на 35%. В награду выберешь амулет из трёх.', tributePct: 35, reward: { amulets: 3 }, weight: 25 },

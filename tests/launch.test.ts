@@ -208,7 +208,7 @@ test('испытания: Сборщик, Узкие ворота, Ревизо�
   const trial = (id: string, t: Town, more: Partial<RunState> = {}) => run({ ...town(t), trials: [id], ...more })
   assert.equal(trial('collector', { dice: bones(6, 6, 1) }).sum, 1)
   assert.equal(trial('collector', { dice: bones(6, 6, 1) }).combo, 'pair')
-  assert.equal(trial('narrowGate', {}).runners.length, 4)
+  assert.equal(trial('narrowGate', { dice: bones(1, 2, 3, 4, 5, 6) }).runners.length, 5)
   assert.equal(trial('auditor', { dice: bones(2, 2) }, { usedCombos: ['pair'] }).mult, 1)
   assert.equal(trial('glaze', { street: AROUND, buildings: [['forge', [3, 2]]], dice: bones(1) }).sum, 9)
   const s = { ...town({ street: LINE, buildings: [['forge', [3, 1]], ['mill', [4, 1]]] }), trials: ['strike'], tribute: 1e9 }
@@ -237,7 +237,7 @@ test('кубиков на запуске не больше шестидесят�
   const s = town({
     land: 'river', range: 9, amulets: ['mirrorKey'], dice: bones(6, 6, 6, 6, 6, 6, 6, 6),
     buildings: [
-      ...([[0, 2], [1, 0], [1, 2], [2, 0], [2, 2], [3, 2]] as Cell[]).map((c) => ['mirrorshop', c, 3] as const),
+      ...([[0, 2], [1, 0], [1, 2], [2, 0], [2, 2], [3, 2], [5, 0]] as Cell[]).map((c) => ['mirrorshop', c, 3] as const),
       ['crooked', [3, 0], 3], ['crooked', [5, 2], 3], ['factory', [5, 4], 3],
     ],
   })

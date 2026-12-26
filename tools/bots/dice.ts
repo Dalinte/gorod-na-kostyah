@@ -2,8 +2,8 @@
 import { int, type RngState } from '../../src/core/rng.ts'
 import type { Die, TrayDie } from '../../src/core/types.ts'
 
-/** Чего бот добивается перебросами: `same` одинаковых граней, `all` любых из маски, `run` ряда, `none` ничего. */
-export interface Goal { id: string; mode: 'none' | 'same' | 'all' | 'run'; mask: number }
+/** Чего бот добивается перебросами: `same` одинаковых граней, `all` любых из маски, `run` ряда, `rich` граней с гравировкой, `none` ничего. */
+export interface Goal { id: string; mode: 'none' | 'same' | 'all' | 'run' | 'rich'; mask: number }
 export const maskOf = (pips: readonly number[]) => pips.reduce((m, p) => m | (1 << p), 0)
 const goal = (id: string, mode: Goal['mode'], ...pips: number[]): Goal => ({ id, mode, mask: maskOf(pips) })
 
@@ -20,6 +20,7 @@ export const GOALS = {
   small: goal('small', 'all', 1, 2, 3),
   even: goal('even', 'all', 2, 4, 6),
   run: goal('run', 'run'),
+  rich: goal('rich', 'rich', 1, 2, 3, 4, 5, 6),
   /** Для зданий, которые поднимают или стачивают грань: важно, чтобы она была не меньше или не больше нужной. */
   from2: goal('from2', 'all', 2, 3, 4, 5, 6), from3: goal('from3', 'all', 3, 4, 5, 6), from5: goal('from5', 'all', 5, 6),
   to2: goal('to2', 'all', 1, 2), to4: goal('to4', 'all', 1, 2, 3, 4), to5: goal('to5', 'all', 1, 2, 3, 4, 5),
@@ -38,10 +39,15 @@ export function stay(g: Goal, dice: readonly Die[], face: readonly number[]): bo
   if (g.mode === 'all') return pips.map((p) => p === 0 || (g.mask >> p & 1) === 1)
   const count = [0, 0, 0, 0, 0, 0, 0]
   pips.forEach((p, i) => { count[p]! += dice[i]!.kind === 'double' ? 2 : 1 })
-  if (g.mode === 'same') {
+  if (g.mode === 'same' || g.mode === 'rich') {
     let best = 0
     for (let p = 6; p > 0; p--) if (g.mask >> p & 1 && (!best || count[p]! > count[best]!)) best = p
-    return pips.map((p) => p === 0 || p === best)
+    if (g.mode === 'same') return pips.map((p) => p === 0 || p === best)
+    // Кубик с гравировкой ждёт одну из лучших своих граней, остальные собирают одинаковые.
+    return dice.map((d, i) => {
+      const top = Math.max(...d.faces.map((f) => f.engraved))
+      return pips[i] === 0 || (top >= 5 ? d.faces[face[i]!]!.engraved * 2 >= top : pips[i] === best)
+    })
   }
   // Ряд: окно, в котором уже больше всего разных граней; по одному кубику на грань.
   const size = Math.min(6, Math.max(4, dice.length)) === 6 ? 6 : 5

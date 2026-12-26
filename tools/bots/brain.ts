@@ -1,6 +1,6 @@
 // Толковый и мастер. Мозг один: примерить всё, что можно сделать, на пробных бросках и взять лучшее.
 // Разница в глубине: сколько клеток, бросков и очередей перебрано, видит ли бот рост до конца забега, строит ли кольца.
-import { amuletDef, buildingDef, compiled, pieceDef } from '../../src/core/defs.ts'
+import { amuletDef, buildingDef, compiled, openOf, pieceDef } from '../../src/core/defs.ts'
 import { core } from '../../src/core/index.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
 import type { Launched } from '../../src/core/launch.ts'
@@ -27,17 +27,22 @@ export interface Skill {
   /** Кругов перебора очереди и пробовать ли менять местами любую пару. */
   passes: number
   pairs: boolean
-  /** Видеть рост до конца забега: гравировку, могилы, доход. */
-  grow: boolean
+  /** Какую часть роста до конца забега бот держит в голове: гравировку, могилы, заряд. */
+  grow: number
   /** Сколько боковых улиц примерить и перекладывать ли их. */
   rings: number
   relay: boolean
+  /** Если лучшая карта прибавляет меньше этой доли, бот платит за новые. */
+  picky: number
+  /** Насколько бот верит в замысел, который окупится позже: цена будущих могил. */
+  plan: number
 }
-export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: false, rings: 4, relay: false }
-export const MASTER: Skill = { spots: 18, finals: 2, quick: 2, deep: 8, snakes: 2000, bends: 8, rolls: 7, passes: 3, pairs: true, grow: true, rings: 10, relay: true }
+export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0.5, rings: 4, relay: false, picky: 0.05, plan: 0.08 }
+export const MASTER: Skill = { spots: 18, finals: 2, quick: 2, deep: 8, snakes: 2000, bends: 8, rolls: 7, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16 }
 
-/** Цена запаса в долях очков: монета примерно 2%, булыжник и ход около 1%. */
-const COIN = 0.022, STONE = 0.009, RANGE = 0.009
+/** Цена запаса в долях очков: монета примерно 2%, булыжник и ход около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
+const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'stone' | 'range' | 'grow' | 'picky' | 'seat', number>>
+const COIN = TUNE.coin ?? 0.022, STONE = TUNE.stone ?? 0.009, RANGE = TUNE.range ?? 0.009
 /** Сколько запусков уходит на раунд. */
 const LAUNCHES = 2.3
 
@@ -99,9 +104,11 @@ export class Brain implements Bot {
 
   /** Чего добиваться перебросами и как выпускать в этом городе. Всё подряд бот примеряет раз в раунд. */
   private think(s: RunState = this.g.s, n = this.k.rolls) {
-    const full = this.thought !== s.round, { order } = this.plan
+    const { order } = this.plan, all = goalsFor(s), some = all.filter((g) => this.liked.includes(g) || g === this.plan.goal)
+    // После сноса здания прежние замыслы могли пропасть все разом.
+    const full = this.thought !== s.round || !some.length
     this.thought = s.round
-    const tried = goalsFor(s).filter((g) => full || this.liked.includes(g) || g === this.plan.goal)
+    const tried = (full ? all : some)
       .map((goal) => ({ goal, mean: look(s, { goal, order }, this.th, n).mean })).sort((a, b) => b.mean - a.mean)
     this.liked = tried.slice(0, 3).map((x) => x.goal)
     let best = tried[0]!.mean
@@ -119,11 +126,13 @@ export class Brain implements Bot {
   private stock(s: RunState, l: Look): number {
     const ahead = this.shopsAhead(s), rounds = Math.max(0, roundsOf(s) - s.round), more = rounds * LAUNCHES, rules = core.rulesOf(s)
     // Лишний запуск в раунде это ещё одна доля дани.
-    const extra = Math.log(Math.max(1, rules.launches) / 3)
+    const extra = Math.log(Math.max(1, rules.launches) / 3) - Math.log(1 + rules.tributePct / 100)
     if (ahead < 0) return extra
     const coins = Math.max(0, s.coins + (s.phase === 'shop' && ahead === 0 ? 0 : l.coins * more + roundIncome(s) * rounds)), stones = Math.max(0, s.stones + l.stones * more)
     const money = ahead > 0 || (s.phase !== 'shop' && ahead === 0 && s.round < roundsOf(s)) ? COIN * 14 * Math.log(1 + coins / 14) : 0
-    return extra + money + STONE * 10 * Math.log(1 + stones / 10) + RANGE * rules.range
+    // Могилы ничего не стоят сами, но у могильщиков на них держится полгильдии: бот копит их, как монеты.
+    const graves = s.guilds.includes('grave') ? this.k.plan * Math.min(1, more / 8) * Math.log(1 + ((s.graves ?? 0) + l.graves * more) / 5) : 0
+    return extra + money + graves + STONE * 10 * Math.log(1 + stones / 10) + RANGE * rules.range
   }
 
   /** Черновая оценка: пара независимых бросков. */
@@ -136,7 +145,7 @@ export class Brain implements Bot {
   private deep(s: RunState, more: readonly Goal[] = []): number { return this.deepLook(s, more).u }
   private deepLook(s: RunState, more: readonly Goal[] = []): { u: number; mean: number; l: Look } {
     const n = this.k.deep, ahead = (roundsOf(s) - s.round) * LAUNCHES + s.launchesLeft
-    const grow = this.k.grow ? Math.max(1, ahead / n) : 1
+    const grow = Math.max(1, ahead / n * (TUNE.grow ?? this.k.grow))
     let best: { u: number; mean: number; l: Look } | null = null
     for (const goal of new Set([this.plan.goal, ...more])) {
       const l = look(s, { goal, order: this.plan.order }, this.th, n, grow), mean = Math.log(1 + l.mean), u = mean + this.stock(s, l)
@@ -184,36 +193,67 @@ export class Brain implements Bot {
     this.fresh()
     this.think(s, Math.max(2, k.rolls - 1))
     const { w } = this.survey(s), value = cellValues(s, w), rules = core.rulesOf(s)
-    const found: { c: Command; next: RunState; more: readonly Goal[] }[] = []
+    const found: { list: Command[]; next: RunState; more: readonly Goal[] }[] = [], stale = this.weakest(s, w)
     s.offers!.forEach((o, offer) => {
-      const list: { c: Command; next: RunState; u: number }[] = []
-      const push = (c: Command) => {
-        const next = Game.try(s, c)
-        if (typeof next !== 'string') list.push({ c, next, u: 0 })
+      const all: { list: Command[]; next: RunState; u: number }[] = []
+      const push = (...list: Command[]) => {
+        const next = follow(s, list)
+        if (next) all.push({ list, next, u: 0 })
       }
       if (o.kind === 'building') {
         for (const b of s.board.buildings) if (b.def === o.def && b.level < 3) push({ type: 'take', offer, at: b.cell })
         for (const x of spots(s, value, w, needOf(o.def), k.spots)) push({ type: 'take', offer, at: x.at, side: x.side })
+        // На месте слабого здания новое может принести больше.
+        for (const b of stale) if (b.def !== o.def) push({ type: 'razeBuilding', building: b.id }, { type: 'take', offer, at: b.cell })
       } else if (o.kind === 'die') {
         if (s.dice.length < rules.trayMax) push({ type: 'take', offer })
         else for (const swap of this.weak(s)) push({ type: 'take', offer, swap })
       } else push({ type: 'take', offer })
       // Все клетки на одном броске, лучшие ещё на нескольких.
-      let left = list
+      let left = all
       for (const n of [1, 1 + k.quick]) if (left.length > k.finals) {
         for (const x of left) x.u = this.quick(x.next, n)
         left = left.sort((a, b) => b.u - a.u).slice(0, n === 1 ? k.finals + 2 : k.finals)
       }
       const more = o.kind === 'building' ? goalsOf(o.def) : []
-      for (const x of left) found.push({ c: x.c, next: o.kind === 'piece' ? this.withPiece(x.next, o.def) : x.next, more })
+      for (const x of left) found.push({ list: x.list, next: o.kind === 'piece' ? this.withPiece(x.next, o.def) : x.next, more })
     })
-    const none = { ...s, coins: s.coins + 1 }
-    let best: Command = { type: 'skipOffer' }, top = this.deep(none)
-    for (const { c, next, more } of found) {
+    const none = { ...s, coins: s.coins + 1 }, base = this.deep(none)
+    let best: Command[] = [{ type: 'skipOffer' }], top = base
+    for (const { list, next, more } of found) {
       const u = this.deep(next, more)
-      if (u > top) { top = u; best = c }
+      if (u > top) { top = u; best = list }
     }
-    if (!this.g.do(best)) this.g.do({ type: 'skipOffer' })
+    // Слабые карты дешевле сменить, чем взять.
+    const price = core.priceOf(s, 'refreshOffers')
+    if (top - base < (TUNE.picky ?? this.k.picky) && price <= 2 && s.coins >= price && openOf(s.unlocked).features.has('refreshOffers') && this.g.do({ type: 'refreshOffers' })) return
+    for (const c of best) if (!this.g.do(c)) return void this.g.do({ type: 'skipOffer' })
+  }
+
+  /** Здания, которые занимают хорошее место у улицы, а приносят меньше всех. */
+  private weakest(s: RunState, w: readonly number[]): Building[] {
+    if (s.board.buildings.length < 6) return []
+    const t = look1(s)
+    return s.board.buildings.map((b, i) => ({ b, t: t[i]!, v: w[i]! * t[i]! })).filter((x) => x.t >= 2 && !needOf(x.b.def).neighbours)
+      .sort((x, y) => x.v - y.v).slice(0, this.k.pairs ? 4 : 2).map((x) => x.b)
+  }
+
+  /** Перенести сильное здание туда, где улица касается его чаще. */
+  private move() {
+    for (let i = 0; i < 2; i++) {
+      const { s } = this.g
+      if (s.coins < 4) return
+      const { w } = this.survey(s), t = look1(s), value = cellValues(s, w)
+      const list = s.board.buildings.map((b, k) => ({ b, t: t[k]!, w: w[k]! })).filter((x) => x.t < 3 && !needOf(x.b.def).neighbours).sort((x, y) => y.w - x.w).slice(0, 3)
+      let best: Command | null = null, top = this.quick(s, 3) + 0.03
+      for (const { b, t } of list) for (const x of spots(s, value, w, needOf(b.def), 6)) {
+        const c: Command = { type: 'moveBuilding', building: b.id, to: x.at, side: x.side }, next = t < 3 && Game.try(s, c)
+        if (!next || typeof next === 'string') continue
+        const u = this.quick(next, 3)
+        if (u > top) { top = u; best = c }
+      }
+      if (!best || !this.g.do(best)) return
+    }
   }
 
   /** Кубики, которых не жалко: сначала костяные без гравировки. */
@@ -262,7 +302,10 @@ export class Brain implements Bot {
       const c = this.bestPiece(this.g.s, piece)
       if (c) this.g.do(c)
     }
-    if (this.k.relay) this.relay()
+    if (this.k.relay) {
+      this.relay()
+      this.move()
+    }
   }
 
   /** Вести улицу мимо зданий, пока это помогает. Если кто-то застревает, улица укорачивается. */
@@ -319,6 +362,8 @@ export class Brain implements Bot {
   private tray() {
     const { k } = this
     this.fresh()
+    // В тумане прогноза нет: бот играет замысел, который выбрал на стройке, и простую очередь.
+    if (core.rulesOf(this.g.s).hideForecast > 0) return this.blind()
     for (let guard = 0; guard < 12; guard++) {
       const { s } = this.g, dice = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!), face = s.tray.map((q) => q.face)
       const now = this.bestLine(s, dice, face)
@@ -346,6 +391,17 @@ export class Brain implements Bot {
       if (!this.g.do({ type: 'reroll', dice: free ? [free.die] : again.map((q) => q.die) })) break
     }
     this.queue()
+    this.g.do({ type: 'launch' })
+  }
+
+  private blind() {
+    for (let guard = 0; guard < 12; guard++) {
+      const { s } = this.g, dice = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!), keep = stay(this.plan.goal, dice, s.tray.map((q) => q.face))
+      const again = s.tray.filter((_, i) => !keep[i]), free = again.find((q) => q.freeRerollsLeft > 0)
+      if (!again.length || (s.rerollsLeft <= 0 && !free) || !this.g.do({ type: 'reroll', dice: free ? [free.die] : again.map((q) => q.die) })) break
+    }
+    const { s } = this.g
+    this.g.do({ type: 'order', dice: line(s.tray.map((q) => s.dice.find((d) => d.id === q.die)!), s.tray.map((q) => q.face), this.plan.order).map((q) => q.die) })
     this.g.do({ type: 'launch' })
   }
 
@@ -434,7 +490,7 @@ export class Brain implements Bot {
     this.think()
     // Список пересматривается целиком после обновления полок, а между покупками только лучшие из него.
     let list: { c: Command[]; u: number }[] = [], again = true
-    for (let guard = 0; guard < 16; guard++) {
+    for (let guard = 0; guard < 24; guard++) {
       const { s } = this.g, now = this.deepLook(s), base = now.u
       if (again) list = this.wares(s).map((c) => ({ c, u: 0 }))
       else list = list.slice(0, 4)
@@ -460,7 +516,9 @@ export class Brain implements Bot {
         if (best.c.length > 1) again = true
         continue
       }
-      if (s.coins >= s.shop!.refreshPrice + 6 && (s.shop!.refreshes ?? 0) < (this.k.pairs ? 3 : 1) && this.shopsAhead(s) >= 0 && this.g.do({ type: 'refreshShop' })) { again = true; continue }
+      // Лишние монеты лучше потратить на новые полки: в последней лавке до конца, раньше с запасом.
+      const spare = s.coins - s.shop!.refreshPrice - (this.shopsAhead(s) > 0 ? 6 : 3)
+      if (spare >= 0 && (s.shop!.refreshes ?? 0) < (this.k.pairs ? 6 : 3) && this.g.do({ type: 'refreshShop' })) { again = true; continue }
       break
     }
     this.hooks()
@@ -475,7 +533,7 @@ export class Brain implements Bot {
     if (price > s.coins) return null
     const die = { ...s.dice.find((d) => d.kind === 'bone') ?? s.dice[0]!, id: 9999 }
     const more = this.deep({ ...s, dice: [...s.dice, die], coins: s.coins - price })
-    return base + (more - base) * (s.dice.length < rules.trayMax ? 0.35 : 0.65)
+    return base + (more - base) * (s.dice.length < rules.trayMax ? 0.35 : 0.65) * (TUNE.seat ?? 1)
   }
 
   /** Сначала прибавляют, потом умножают. */

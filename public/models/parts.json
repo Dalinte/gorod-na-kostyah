@@ -88,5 +88,65 @@
     ],
     "axis": "y",
     "kind": "spin"
+  },
+  "yellowDye": {
+    "node": "yellowDye__paddle",
+    "at": [
+      0,
+      0.3,
+      0.12
+    ],
+    "axis": "y",
+    "kind": "spin"
+  },
+  "candleshop": {
+    "node": "candleshop__flame",
+    "at": [
+      0.1,
+      0.97,
+      -0.1
+    ],
+    "axis": "y",
+    "kind": "pump"
+  },
+  "altar": {
+    "node": "altar__flame",
+    "at": [
+      0,
+      0.64,
+      -0.02
+    ],
+    "axis": "y",
+    "kind": "pump"
+  },
+  "vespers": {
+    "node": "vespers__bells",
+    "at": [
+      0,
+      0.72,
+      -0.02
+    ],
+    "axis": "x",
+    "kind": "swing"
+  },
+  "chandelier": {
+    "node": "chandelier__lamp",
+    "at": [
+      0,
+      1.06,
+      0.02
+    ],
+    "axis": "z",
+    "kind": "swing"
+  },
+  "bellows": {
+    "node": "bellows__top",
+    "at": [
+      0.3,
+      0.6,
+      0
+    ],
+    "axis": "z",
+    "kind": "swing"
   }
 }

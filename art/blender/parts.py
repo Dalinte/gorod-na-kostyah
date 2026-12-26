@@ -13,7 +13,7 @@ import kit as K
 PALETTE = dict(
     wall='#ead9b5', wall2='#cfb58a', white='#e6dcc6', stone='#a39c8f', stone2='#7c766c', stone3='#8a8378', brick='#a3573c', brick2='#7f3f2e',
     wood='#6d4629', wood2='#a9774a', dark='#3b2418', black='#2a2422', thatch='#c7a45a',
-    smith='#c8512b', mirror='#5f9cbd', trick='#6b4a8c', road='#c99a3b', common='#99683a', slate='#5b6170', red='#a83a2c', green='#1f5b3f', leather='#6e1f2b', cream='#ecdcb8',
+    smith='#c8512b', mirror='#5f9cbd', trick='#6b4a8c', road='#c99a3b', dye='#9a3059', monk='#d9c27a', glass='#5fa88f', grave='#5b6470', common='#99683a', slate='#5b6170', red='#a83a2c', green='#1f5b3f', leather='#6e1f2b', cream='#ecdcb8',
     brass='#d2a545', gold='#e0b23e', iron='#5a5c66', steel='#9aa0aa', copper='#c4713f', silver='#b9cfdb', metal='#c9a24b',
     glow='#ffc766', fire='#ff9a3c', ember='#ff5f26', hot='#ffd98a', redglow='#ff4a32', sky='#a9dcef', blueglow='#8fd0ea',
     grass='#758f48', grass2='#66803f', leaf='#4d7a3c', pine='#3f6b3a', pine2='#345a34', blossom='#d98a9c', water='#4e8fa8', water2='#7fc0d2', earth='#8a6a45', cobble='#8f887b',

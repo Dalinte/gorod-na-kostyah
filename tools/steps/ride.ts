@@ -1,4 +1,4 @@
-// Запуск по кадрам: npm run shot -- --query "?mock=tray" --steps tools/steps/ride.ts
+// Запуск по кадрам: npm run shot -- --query "?fixture=launch-rich" --steps tools/steps/ride.ts
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.evaluate('window.beats = []; game.on("beat", b => beats.push([performance.now(), b.event.e])); window.t0 = performance.now(); game.send({ type: "launch" })')

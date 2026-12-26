@@ -40,6 +40,8 @@ export interface House {
   closed: boolean
   /** Под мышью. */
   pointed: boolean
+  /** Карта в руке может его надстроить: дом зовёт к себе. */
+  called: boolean
 }
 
 const color = new THREE.Color(), spot = new THREE.Vector3(), spot2 = new THREE.Vector3()
@@ -177,6 +179,15 @@ export class City {
   /** Здание, которое несут на новое место, бледнеет на старом. */
   fade(id: number | null) { for (const h of this.houses.values()) h.coat.dim.value = h.closed ? 0.85 : h.id === id ? 0.7 : 0 }
 
+  /** Когда дома начали звать: пульс идёт от середины, и без анимаций свет не застывает на слабой точке. */
+  private since = 0
+  /** Эти дома карта в руке может надстроить: они светятся целиком и дышат. */
+  beckon(ids: ReadonlySet<number>) {
+    let changed = false
+    for (const h of this.houses.values()) if (h.called !== ids.has(h.id)) { h.called = ids.has(h.id); if (h.called) h.rise = Math.max(h.rise, 1.1); changed = true }
+    if (changed) { this.since = this.age; this.wake() }
+  }
+
   /** Подсветить здание под мышью. null гасит. */
   glow(id: number | null) {
     let changed = false
@@ -217,10 +228,7 @@ export class City {
       h.body.scale.set(1 - h.squash * 0.55, 1 + h.squash, 1 - h.squash * 0.55)
       h.shine = h.shine < 0.012 ? 0 : h.shine * Math.exp(-dt * 8.5)
       h.tired = Math.max(0, h.tired - dt * 2.6)
-      const warm = h.heat * 0.3
-      h.coat.flash.value.copy(h.tone).multiplyScalar(h.shine)
-      if (warm > 0) h.coat.flash.value.add(color.set('#ff6a1c').multiplyScalar(warm))
-      if (h.pointed) h.coat.flash.value.add(color.set('#ffd08a').multiplyScalar(0.3))
+      this.light(h)
       const turning = this.swing(h, dt)
       busy = busy || !calm || h.shine > 0 || turning
     }
@@ -234,6 +242,14 @@ export class City {
     if (this.studs.move(dt)) busy = true
     if (this.echoes.move(dt)) busy = true
     return busy
+  }
+
+  /** Свет самого дома складывается из вспышки, жара, наведения и зова. */
+  private light(h: House) {
+    const flash = h.coat.flash.value.copy(h.tone).multiplyScalar(h.shine)
+    if (h.heat > 0) flash.add(color.set('#ff6a1c').multiplyScalar(h.heat * 0.3))
+    if (h.pointed) flash.add(color.set('#ffd08a').multiplyScalar(0.3))
+    if (h.called) flash.add(color.set('#ffb83a').multiplyScalar(0.5 + 0.28 * Math.sin((this.age - this.since) * 4.4)))
   }
 
   /** Подвижная часть: колесо крутится по инерции, колокол качается, молот бьёт. */
@@ -270,6 +286,7 @@ export class City {
   private breathe(dt: number) {
     this.age += dt
     for (const h of this.houses.values()) {
+      if (h.called) this.light(h)
       if (!h.part || !h.about) continue
       if (h.def === 'mill' && h.spin < 0.7) { h.angle += 0.5 * dt; h.part.rotation.z = -h.angle }
       if (h.about.kind === 'pump' && h.def !== 'brander') { const t = this.age * 9 + h.id * 2; h.part.scale.set(1 + Math.sin(t * 1.3) * 0.05, 1 + Math.sin(t) * 0.09 + Math.sin(t * 2.3) * 0.05 + h.shine * 0.8, 1) }
@@ -355,7 +372,7 @@ export class City {
     const heart = HEARTS[b.def] ?? [0, top * 0.55, 0.3]
     const h: House = {
       id: b.id, def: b.def, level: b.level, cell: b.cell, group, body, part, about, coat: coat(body), face: faceOf(b.def), heart: new THREE.Vector3(...heart), top,
-      lift: 0, rise: 0, squash: 0, push: 0, angle: 0, spin: 0, blow: 0, shine: 0, tone: new THREE.Color('#ffd76a'), heat: 0, tired: 0, home: true, closed: false, pointed: false,
+      lift: 0, rise: 0, squash: 0, push: 0, angle: 0, spin: 0, blow: 0, shine: 0, tone: new THREE.Color('#ffd76a'), heat: 0, tired: 0, home: true, closed: false, pointed: false, called: false,
     }
     this.group.add(group)
     this.houses.set(b.id, h)

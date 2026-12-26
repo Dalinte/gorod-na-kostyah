@@ -13,6 +13,8 @@ export interface Spot {
   at: THREE.Vector3
   /** Сторона, в которую клетка поднимается: свет ложится по склону. */
   rise?: readonly [number, number]
+  /** Здесь стоит дом, который можно надстроить: свет ложится кольцом вокруг него и горит сразу, без примерки. */
+  house?: boolean
   /** Место точно свободно, его можно показать сразу. Остальные проявятся после примерки. */
   sure: boolean
   /** Все способы занять это место. Каждый отвечает прибавкой к итогу или null, если так нельзя. */
@@ -22,6 +24,8 @@ export interface Spot {
 /** Сколько миллисекунд кадра можно отдать примеркам. */
 const SLICE = 4
 const ROOM = 64, STRIDE = 8, SPREAD = 0.55
+/** Насколько тише светят клетки, когда рядом зовёт дом. */
+const HUSH = 0.6
 
 /** Сколько мест горит ярче всех. Ничью за третье место берём, пока лучших немного, а слабую прибавку в лучшие не пускаем. */
 const BEST = 3, CROWDED = 5, WORTHY = 0.25
@@ -89,7 +93,7 @@ export class Heat {
     this.now = { key, city, weigh, spots: list, gains: memo ?? [], next: 0, best: null }
     this.mix.value = 0
     if (memo) this.settle(this.now)
-    else this.write(list.map(() => 0), list.map((s) => (s.sure ? 1 : 0)))
+    else this.write(list.map((s) => (s.house ? 1 : 0)), this.first(list))
     this.mesh.visible = list.length > 0
     this.wake()
   }
@@ -133,7 +137,12 @@ export class Heat {
     this.settle(n)
   }
 
-  private settle(n: Count) { this.write(n.weigh ? warmth(n.gains) : n.gains.map(() => 0), n.spots.map((s) => (s.sure ? 1 : 0)), n.gains.map((g) => (g === null ? 0 : 1))) }
+  /** Свет до примерки. Есть что надстроить: дом зовёт первым, а клетки отступают, даже самые сильные. */
+  private first(list: readonly Spot[]) { const called = list.some((s) => s.house); return list.map((s) => (!s.sure ? 0 : called && !s.house ? HUSH : 1)) }
+  private settle(n: Count) {
+    const called = n.spots.some((s) => s.house), heat = n.weigh ? warmth(n.gains) : n.gains.map(() => 0)
+    this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? v * 0.5 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : called && !n.spots[i]!.house ? HUSH : 1)))
+  }
 
   private write(heat: readonly number[], from: readonly number[], to: readonly number[] = from) {
     const d = this.data
@@ -141,8 +150,8 @@ export class Heat {
       const o = i * STRIDE
       d[o] = s.at.x; d[o + 1] = s.at.y; d[o + 2] = s.at.z
       // Склон: сторона подъёма одним числом, 0 это ровная клетка.
-      d[o + 3] = s.rise ? 1 + (s.rise[0] === 1 ? 0 : s.rise[1] === 1 ? 1 : s.rise[0] === -1 ? 2 : 3) : 0
-      d[o + 4] = heat[i]!; d[o + 5] = from[i]!; d[o + 6] = to[i]!; d[o + 7] = (i * 0.618) % 1
+      d[o + 3] = s.house ? 9 : s.rise ? 1 + (s.rise[0] === 1 ? 0 : s.rise[1] === 1 ? 1 : s.rise[0] === -1 ? 2 : 3) : 0
+      d[o + 4] = heat[i]!; d[o + 5] = from[i]!; d[o + 6] = to[i]!; d[o + 7] = s.house ? this.stage.breath.value : (i * 0.618) % 1
     })
     this.geometry.instanceCount = this.now!.spots.length
     this.buffer.needsUpdate = true
@@ -155,16 +164,17 @@ uniform float uMix, uQuiet, uTime; uniform vec2 uSkip;
 varying vec2 vAt; varying float vHeat, vShow;
 void main() {
   float e = 1. - pow(1. - uMix, 3.);
-  vec3 p = spot.xyz + position * .96;
-  if (spot.w > .5) {
+  vec3 p = spot.xyz + position * (spot.w > 8. ? 1.2 : .96);
+  if (spot.w > .5 && spot.w < 8.) {
     float side = spot.w - 1.;
     vec2 up = side < .5 ? vec2(1., 0.) : side < 1.5 ? vec2(0., 1.) : side < 2.5 ? vec2(-1., 0.) : vec2(0., -1.);
     p.y += (dot(position.xz, up) + .5) * .3;
   }
   vAt = position.xz * 2.;
-  vHeat = mood.x * e;
-  // Сильное место едва заметно дышит, как уголь.
-  vShow = mix(mood.y, mood.z, e) * mix(1., uQuiet, step(.001, vHeat) * .5 + .5) * (1. + .07 * vHeat * sin(uTime * 2.1 + mood.w * 6.28));
+  vHeat = mood.x * (spot.w > 8. ? 1. : e);
+  // Сильное место едва заметно дышит, как уголь. Кольцо вокруг дома бьётся заметно: дом зовёт.
+  float beat = spot.w > 8. ? .2 * sin((uTime - mood.w) * 4.4) : .07 * vHeat * sin(uTime * 2.1 + mood.w * 6.28);
+  vShow = mix(mood.y, mood.z, e) * mix(1., uQuiet, step(.001, vHeat) * .5 + .5) * (1. + beat);
   if (distance(spot.xz, uSkip) < .1) vShow = 0.;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`

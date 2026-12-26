@@ -308,6 +308,8 @@ export class Ride {
         if (!r) break
         r.points = e.to
         this.retag(r)
+        // Кубик уже в казне, а дом доплатил ему вслед.
+        if (r.paid) this.scales.owe(e.to - e.from)
         if (skipped) break
         const add = e.to - e.from, house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined
         if (r.tag) r.tag.bump = Math.max(r.tag.bump, 0.35)
@@ -414,7 +416,12 @@ export class Ride {
         if (!r) break
         r.points = e.points; r.pips = e.pips
         this.lose(r)
-        const rush = this.riders.size > CROWD, land = () => { this.scales.land(r, e.points, rush) }
+        r.paid = e.pays > 0
+        const rush = this.riders.size > CROWD, land = () => {
+          this.scales.land(r, e.pays, rush)
+          // Испытание обесценило грань или двойника: кубик в чаше, а счёт стоит на месте.
+          if (!skipped && e.points > 0 && !e.pays) this.word('без очков', this.scales.pan().setY(this.scales.mouth.y + 0.45), '#ff9a80', 'void', 1.5)
+        }
         if (skipped) { land(); break }
         r.object.visible = true
         r.jump(this.scales.pan, 0.7, 0.25 + r.lag * 0.6, 3, SMALL, land)

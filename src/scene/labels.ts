@@ -26,9 +26,11 @@ interface Held extends Label { width: number; measured: string; shift: number; s
 
 interface Pin { at: () => THREE.Vector3 | null; body: HTMLElement; w: number; h: number }
 
-const CHARS = '0123456789+−×.,→ абвгдеёжзийклмнопрстуфхцчшщъыьэюя', FONT = 92, CELL_W = 112, CELL_H = 136, SHEET = 1024, COLS = Math.floor(SHEET / CELL_W)
+const CHARS = '0123456789+−-×.,→ абвгдеёжзийклмнопрстуфхцчшщъыьэюя', FONT = 92, CELL_W = 112, CELL_H = 136, SHEET = 1024, COLS = Math.floor(SHEET / CELL_W)
 /** Докуда сверху достаёт интерфейс, в rem. */
 const ROOF = 7.6
+/** Высота таблички казны вместе с крупным итогом, в rem. */
+const TALLEST = 12.5
 const BASE = 100, PAD = 9, MAX = 720, STRIDE = 12
 interface Glyph { u: number; v: number; w: number; left: number; advance: number }
 
@@ -105,13 +107,23 @@ export class Labels {
     return () => { this.pinned.delete(el); el.remove() }
   }
 
+  /** Записка об испытании справа сверху. В раунде испытания она раскрыта и выше, поэтому меряем её саму. */
+  private notice: Element | null = null
+  private corner = { left: Infinity, bottom: 0 }
+  private seek() {
+    this.notice = document.querySelector('.trial')
+    if (this.notice) new ResizeObserver(() => { const r = this.notice!.getBoundingClientRect(); this.corner = r.height ? { left: r.left, bottom: r.bottom } : { left: Infinity, bottom: 0 }; this.stage.invalidate() }).observe(this.notice)
+  }
+
   private put(el: HTMLElement, { at, w, h }: Pin) {
     const point = at(), p = point && this.stage.project(point)
     if (p) {
       // Сверху справа висит записка об испытании, сверху по всей ширине идёт полоса интерфейса.
+      if (!this.notice) this.seek()
       p.y = Math.max(p.y, (ROOF + 0.4) * this.rem + h)
-      const edge = this.size.value.x - (p.y - h < 17.5 * this.rem ? 15.6 : 5) * this.rem
-      p.x = Math.min(p.x, edge - w / 2)
+      // Считаем по самой высокой табличке, с итогом: иначе она отпрыгивала бы от записки посреди счёта.
+      const beside = p.y - Math.max(h, TALLEST * this.rem) < this.corner.bottom + 0.6 * this.rem
+      p.x = Math.min(p.x, (beside ? this.corner.left - 0.7 * this.rem : this.size.value.x - 5 * this.rem) - w / 2)
     }
     const visible = p?.visible ? '' : 'hidden', move = p ? `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px` : ''
     if (el.style.visibility !== visible) el.style.visibility = visible

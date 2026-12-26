@@ -161,3 +161,10 @@ test('обучение ссылается на настоящие предмет
   for (const o of TUTORIAL_RUN.offers) for (const id of o) assert.ok(ids.has(id), id)
   assert.ok(TRIALS.some((t) => t.id === TUTORIAL_RUN.trial))
 })
+
+test('подсказки о заданном броске и первой карте живут только в обучающем забеге', () => {
+  const free = TUTORIAL.filter((s) => !s.scripted).map((s) => s.text).join(' ')
+  // Обучающий забег начинается с Пары шестёрок и Кузницы. Вне его такие слова сбивают с толку.
+  assert.doesNotMatch(free, /Две шестёрки|Кузниц/)
+  assert.ok(TUTORIAL.find((s) => s.when === 'runStart')?.scripted, 'обычный забег начинается со стройки, а не с броска')
+})

@@ -20,13 +20,13 @@ export const TUTORIAL_RUN = {
 
 /** Одна подсказка за раз. Следующая ждёт, пока игрок применит прошлую. */
 export const TUTORIAL: readonly TutorialStep[] = [
-  { id: 'roll', run: 1, when: 'runStart', at: 'rollButton', text: 'Брось кубики.', until: 'rolled' },
-  { id: 'reroll', run: 1, when: 'rolled', at: 'tray', text: 'Две шестёрки уже дают Пару. Выбери остальные кубики и перебрось их.', until: 'rerolled' },
+  { id: 'roll', run: 1, scripted: true, when: 'runStart', at: 'rollButton', text: 'Брось кубики.', until: 'rolled' },
+  { id: 'reroll', run: 1, scripted: true, when: 'rolled', at: 'tray', text: 'Две шестёрки уже дают Пару. Выбери остальные кубики и перебрось их.', until: 'rerolled' },
   { id: 'launch', run: 1, when: 'rerolled', at: 'launchButton', text: 'Запусти кубики. Они проедут по улице до казны.', until: 'launched' },
   { id: 'score', run: 1, when: 'scored', at: 'scales', text: 'Казна складывает очки кубиков и умножает сумму на комбинацию.', until: 'closed' },
   { id: 'tribute', run: 1, when: 'closed', at: 'abacus', text: 'За три запуска собери дань. Счёты показывают, сколько осталось.', until: 'closed' },
-  { id: 'build', run: 1, when: 'offered', at: 'offers', text: 'Возьми Кузницу и поставь прямо на улицу. Улица обойдёт её сама.', until: 'taken' },
-  { id: 'touch', run: 1, when: 'taken', at: 'street', text: 'Теперь каждый кубик проедет мимо Кузницы три раза и три раза получит очки.', until: 'rolled' },
+  { id: 'build', run: 1, scripted: true, when: 'offered', at: 'offers', text: 'Возьми Кузницу и поставь прямо на улицу. Улица обойдёт её сама.', until: 'taken' },
+  { id: 'touch', run: 1, scripted: true, when: 'taken', at: 'street', text: 'Теперь каждый кубик проедет мимо Кузницы три раза и три раза получит очки.', until: 'rolled' },
   { id: 'bend', run: 1, when: 'taken', at: 'street', text: 'Потяни улицу мышью, чтобы изогнуть её. Новая клетка берёт булыжник из запаса, снятая возвращает.', until: 'bent' },
   { id: 'orderTwin', run: 1, when: 'rolled', has: 'mirrorshop', at: 'tray', text: 'Первый кубик получит двойника. Перетащи вперёд тот, который хочешь удвоить.', until: 'ordered' },
   { id: 'orderFirst', run: 1, when: 'rolled', has: 'gatehouse', at: 'tray', text: 'Сторожка помогает первому кубику. Перетащи вперёд самый сильный.', until: 'ordered' },

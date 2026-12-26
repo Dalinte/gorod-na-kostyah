@@ -30,7 +30,7 @@ export function mountTutorial(app: App, ui: Ui, scene: Scene): Guide {
     if (moment === 'rolled') guide.did('bent')
     if (moment === 'launched') guide.did('ordered')
     const run = Math.min(3, app.profile.runs + 1)
-    guide.add(...TUTORIAL.filter((s) => s.when === moment && s.run <= run && (!s.has || has(s.has)))
+    guide.add(...TUTORIAL.filter((s) => s.when === moment && s.run <= run && (!s.scripted || app.run?.tutorial) && (!s.has || has(s.has)))
       .map((s) => ({ id: s.id, text: s.text, at: at(s), until: s.until === 'closed' ? undefined : s.until })))
   }
 

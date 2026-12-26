@@ -169,7 +169,7 @@ class Land:
         # Домики: сзади рядом, по бокам по одному-два.
         spots = [(self.cx + (i - 2.5) * self.Rx * .29, Y1 + (1.45 if 0 < i < 5 else 1.0) + (.12 if i % 2 else -.12)) for i in range(6)] + [(X0 - 1.25, Y0 + .55), (X1 + 1.3, Y1 - .7), (X0 - 1.2, Y1 - .6), (X1 + 1.25, Y0 + .6)]
         for i, (x, y) in enumerate(spots): put(x, y, .36, lambda x, y, z: cottage(m, (x, y, z), random.uniform(-14, 14), ROOFS[i % len(ROOFS)], random.uniform(.82, 1), i))
-        for _ in range(1100):
+        for _ in range(750 if self.d['id'] == 'hill' else 1100):   # у холма много треугольников уходит на обрывы
             a = random.uniform(0, 2 * math.pi); k = random.uniform(.55, .97) if random.random() < .75 else random.uniform(.4, 1); x, y = self.cx + math.cos(a) * self.Rx * k, self.cy + math.sin(a) * self.Ry * k; front = Y0 - y; c = random.random()
             if front > 0:   # спереди только низкое
                 if c < .4: put(x, y, .13, lambda x, y, z: m.bush((x, y, z), random.uniform(.07, .1), random.choice(('leaf', 'grass2')), random.choice(('blossom', None, 'cream')), 4))

@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 50%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 50 } }],
+    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 65%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 65 } }],
     doubleLastTrial: true,
   },
   {
@@ -52,7 +52,7 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 10, name: 'Королевская дань',
-    text: 'Каждый раунд требует ещё на 35% больше дани.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 35 } }],
+    text: 'Каждый раунд требует ещё на 20% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 20 } }],
   },
 ]

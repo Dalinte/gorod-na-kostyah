@@ -7,7 +7,7 @@ import { building, dieKind, figure, hasFeature, pip, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { coinsFor, describe, points } from './text.ts'
 import { tip } from './tip.ts'
-import { dieTip } from './tray.ts'
+import { dieTip, lying } from './tray.ts'
 
 // Выбор предмета поверх экрана: здание для Зодчего, кубик для Скупщика и для замены, грань для Гравёра.
 
@@ -52,7 +52,7 @@ const dieButton = (die: Die, click: () => void, face?: number) => {
 
 /** Кубик из лотка: его продают или кладут на его место новый. */
 export function chooseDie(run: RunState, screens: Screens, title: string, text?: string): Promise<number | null> {
-  return ask<number>(screens, { title, text, build: (done) => h('div', { class: 'pick-dice' }, run.tray.map((t) => dieButton(run.dice.find((d) => d.id === t.die)!, () => done(t.die), t.face))) })
+  return ask<number>(screens, { title, text, build: (done) => h('div', { class: 'pick-dice' }, lying(run).map((t) => dieButton(run.dice.find((d) => d.id === t.die)!, () => done(t.die), t.face))) })
 }
 
 /** Работа Гравёра: кубик, грань и что на ней вырезать. */
@@ -61,12 +61,12 @@ export function chooseEngraving(app: App, screens: Screens, price: number): Prom
   return ask(screens, {
     title: 'Гравёр ждёт кубик', text: 'Выбери кубик, потом грань, потом работу. Она останется до конца забега.', wide: true,
     build: (done) => {
-      let die = run.dice.find((d) => d.id === run.tray[0]?.die) ?? run.dice[0]!, face = 5, work: EngraveChoice = { points: true }
+      let die = run.dice.find((d) => d.id === lying(run)[0]?.die) ?? run.dice[0]!, face = 5, work: EngraveChoice = { points: true }
       const dice = h('div', { class: 'pick-dice' }), faces = h('div', { class: 'pick-faces' }), works = h('div', { class: 'pick-works' }), sum = h('p', { class: 'lead' })
       const same = (a: EngraveChoice, b: EngraveChoice) => JSON.stringify(a) === JSON.stringify(b)
       const go = h('button', { class: 'plate', type: 'button', onclick: () => done({ die: die.id, face, engrave: work }) }, `Вырезать за ${coinsFor(price)}`)
       const paint = () => {
-        dice.replaceChildren(...run.tray.map((t) => { const d = run.dice.find((x) => x.id === t.die)!, el = dieButton(d, () => { die = d; paint() }, t.face); el.classList.toggle('on', d === die); return el }))
+        dice.replaceChildren(...lying(run).map((t) => { const d = run.dice.find((x) => x.id === t.die)!, el = dieButton(d, () => { die = d; paint() }, t.face); el.classList.toggle('on', d === die); return el }))
         faces.replaceChildren(...die.faces.map((f, i) => h('button', { class: `pick-face${i === face ? ' on' : ''}`, type: 'button', 'aria-pressed': i === face, onclick: () => { face = i; paint() } }, pip(f.pips, f.gold ? 'gold' : ''), h('span', null, f.engraved ? `+${f.engraved}` : '\u00a0'))))
         const now = die.faces[face]!
         const option = (value: EngraveChoice, kid: Node | string, label: string, off = false) => h('button', { class: `pick-work${same(value, work) ? ' on' : ''}`, type: 'button', disabled: off, 'aria-pressed': same(value, work), 'aria-label': label, onclick: () => { work = value; paint() } }, kid)

@@ -12,7 +12,8 @@ export interface Tip {
   /** Текст, который игрок уже видит на самом предмете: из него берутся только термины. */
   about?: string
 }
-export type Place = { x: number; y: number; w?: number; h?: number }
+/** side: подсказка обучения встанет сбоку, когда над предметом лежит то, что нужно видеть. */
+export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' }
 
 const terms = new Map<string, { title: string; text: string }>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */

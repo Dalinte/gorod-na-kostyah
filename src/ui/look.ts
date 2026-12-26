@@ -1,4 +1,4 @@
-import type { AmuletId, BuildingId, ComboId, DieKindId, GuildId, NodeId, PieceId, Pips, Rarity, RoadId, RunState, ServiceId, TrialId } from '../core/types.ts'
+import type { AmuletId, BuildingId, ComboId, DieKindId, GuildId, NodeId, Paint, PieceId, Pips, Rarity, RoadId, RunState, ServiceId, TrialId } from '../core/types.ts'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, PIECES, ROADS, TRIALS } from '../content/index.ts'
 import { h } from './dom.ts'
 
@@ -51,17 +51,19 @@ const AMULET_ART: readonly AmuletId[] = [
   'purse', 'acorn', 'handMirror', 'flint', 'ember', 'cork', 'twine', 'shortBoot',
   'wolfTooth', 'sleighBells', 'donkeyEar', 'handbell', 'candleEnd', 'piggy', 'peacock', 'ashes',
   'mirrorKey', 'skeletonKey', 'jesterCap', 'crookedCrown',
+  'brush', 'censer', 'glassEye', 'shovel', 'needle', 'luckyCoin', 'ribbon', 'rosary',
+  'skull', 'raven', 'tambourine', 'dominoes', 'spyglass', 'comb', 'hourglass',
 ]
 export function amuletArt(id: AmuletId, cls = '') {
   const i = AMULET_ART.indexOf(id)
   if (i < 0) return prop('button', cls)
-  return i < 16 ? sprite('amulets-1', 4, 4, i, cls) : sprite('amulets-2', 4, 3, i - 16, cls)
+  return i < 16 ? sprite('amulets-1', 4, 4, i, cls) : i < 28 ? sprite('amulets-2', 4, 3, i - 16, cls) : sprite('amulets-3', 4, 4, i - 28, cls)
 }
 
 const GUILD_ART: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road', 'painter', 'monk', 'glass', 'grave']
 export const crest = (id: GuildId, cls = '') => sprite('guilds', 4, 2, GUILD_ART.indexOf(id), cls)
-const TRIAL_ART: readonly TrialId[] = ['collector', 'humpback', 'fog', 'shortDay', 'narrowGate', 'strike', 'auditor', 'glaze']
-export const seal = (id: TrialId, cls = '') => sprite('trials', 4, 2, TRIAL_ART.indexOf(id), cls)
+const TRIAL_ART: readonly TrialId[] = ['collector', 'humpback', 'fog', 'shortDay', 'narrowGate', 'strike', 'auditor', 'glaze', 'heavyHand', 'rain', 'feud', 'paleMoon']
+export const seal = (id: TrialId, cls = '') => { const i = TRIAL_ART.indexOf(id); return i < 8 ? sprite('trials', 4, 2, i, cls) : sprite('trials-2', 2, 2, i - 8, cls) }
 const MASTER_ART: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
 export const master = (id: ServiceId, cls = '') => sprite('masters', 3, 2, MASTER_ART.indexOf(id), cls)
 const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'builders', 'jewellers']
@@ -92,6 +94,15 @@ export function pip(pips: Pips, cls = ''): HTMLElement {
   const box = h('i', { class: `pip ${cls}`, role: 'img', 'aria-label': String(pips) })
   box.innerHTML = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5"/>${DOTS[pips].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${pips === 1 ? 3.4 : 2.5}"/>`).join('')}</svg>`
   return box
+}
+
+/** Краски отличаются цветом и формой: круг, ромб, треугольник. */
+export const PAINTS: Record<Paint, string> = { red: 'красная', blue: 'синяя', yellow: 'жёлтая' }
+const DROPS: Record<Paint, string> = { red: '<circle cx="8" cy="8" r="6"/>', blue: '<path d="M8 .8 15.2 8 8 15.2.8 8z"/>', yellow: '<path d="M8 1.2 15.4 14.4H.6z"/>' }
+export function paintDot(color: Paint): HTMLElement {
+  const el = h('i', { class: `paint paint-${color}`, role: 'img', 'aria-label': `${PAINTS[color]} краска` })
+  el.innerHTML = `<svg viewBox="0 0 16 16">${DROPS[color]}</svg>`
+  return el
 }
 
 export type { ComboId, DieKindId }

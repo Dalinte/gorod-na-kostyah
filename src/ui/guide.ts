@@ -37,7 +37,12 @@ export class Guide {
     if (!this.now) this.next()
   }
   /** Игра сообщает о действии: 'placed', 'launched'. */
-  did(action: string) { if (this.now?.until === action) this.done() }
+  did(action: string) {
+    // Шаг ещё ждал очереди, а игрок уже справился сам: объяснять нечего.
+    const passed = this.queue.filter((s) => s.until === action)
+    if (passed.length) { this.queue = this.queue.filter((s) => s.until !== action); for (const s of passed) this.seen.add(s.id); this.save([...this.seen]) }
+    if (this.now?.until === action) this.done()
+  }
   has(id: string) { return this.seen.has(id) }
   get active() { return this.now?.id ?? null }
   /** Пропустить обучение целиком. */

@@ -69,8 +69,10 @@ export class Setup {
     }))
     this.gifts.replaceChildren(...this.pair.map((id) => { const g = GUILDS.find((x) => x.id === id)!; return h('p', null, h('b', null, g.name, ': '), g.gift.text) }), this.pair.length < 2 ? h('p', null, `Выбери ещё ${2 - this.pair.length === 1 ? 'одну' : 'две'}.`) : '')
     const top = this.topStep
+    this.steps.style.setProperty('--rise', `${5.2 / STEPS.length}rem`)
     this.steps.replaceChildren(...Array.from({ length: STEPS.length + 1 }, (_, i) => h('button', { class: `stair${i === this.step ? ' on' : ''}${i < this.step ? ' under' : ''}`, type: 'button', disabled: i > top, 'aria-pressed': i === this.step, style: { '--i': i }, 'aria-label': i ? `Ступень ${i}: ${STEPS[i - 1]!.name}` : 'Без ступени', onclick: () => { this.step = i; this.update() } }, i > top ? icon('lock') : String(i))))
-    this.stepText.replaceChildren(...(this.step ? STEPS.slice(0, this.step).map((s) => h('p', null, h('b', null, `${s.name}. `), s.text)) : [h('p', null, top ? 'Обычные правила. Каждая ступень добавляет своё условие к прошлым.' : 'Обычные правила. Победи в этой земле, и откроется первая ступень.')]))
+    const now = STEPS[this.step - 1], past = STEPS.slice(0, Math.max(0, this.step - 1))
+    this.stepText.replaceChildren(...(now ? [h('p', null, h('b', null, `${now.name}. `), now.text), ...(past.length ? [h('p', { class: 'past' }, `Прошлые тоже действуют: ${past.map((s) => s.name).join(', ')}.`)] : [])] : [h('p', null, top ? 'Обычные правила. Каждая ступень добавляет своё условие к прошлым.' : 'Обычные правила. Победи в этой земле, и откроется первая ступень.')]))
     this.go.disabled = this.pair.length !== 2
   }
 

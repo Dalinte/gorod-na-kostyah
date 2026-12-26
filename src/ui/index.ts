@@ -25,7 +25,7 @@ import { Screens } from './screens.ts'
 import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { setupTerms } from './text.ts'
-import { hideTip, tip } from './tip.ts'
+import { hideTip, tip, type Place } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
@@ -66,9 +66,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (away === 'setup') return setup.el
     if (away === 'city' || !run) return city.el
     if (run.phase === 'won' || run.phase === 'lost') return end.el
-    if (run.phase === 'shop') return shop.el
-    if (run.phase === 'roads') return roads.el
-    return run.rewards.length ? reward.el : null
+    // Награда ждёт выбора раньше лавки: она уже лежит на столе, когда лавка открылась.
+    if (run.rewards.length) return reward.el
+    return run.phase === 'shop' ? shop.el : run.phase === 'roads' ? roads.el : null
   }
   function show() {
     const run = app.run, next = wanted()
@@ -91,7 +91,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next) { next.removeAttribute('inert'); root.append(next); void next.offsetWidth; next.classList.add('on') }
   }
 
-  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el)
+  const frozen = h('div', { class: 'frozen', role: 'status' }, h('b', null, 'Пауза'), 'Нажми P, и кубики поедут дальше.')
+  const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el, frozen)
   root.append(desk)
 
   function act() {
@@ -164,6 +165,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (event.e === 'depart') tray.depart(event.die)
     if (event.e === 'combo') dock.light(event.combo)
   })
+  app.on('city', (event) => { if (event.e === 'money') purse.note(event) })
   app.on('refused', async ({ refusal, command }) => {
     // Лоток полон: спрашиваем, какой кубик заменить, и повторяем ту же команду.
     if (refusal === 'needsSwap' && app.run && (command.type === 'buy' || command.type === 'takeReward')) {
@@ -173,6 +175,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     }
     sayNo(REFUSALS[refusal])
   })
+  app.on('paused', (on) => frozen.classList.toggle('on', on && !screens.open))
   tray.onChoice = paintBar
 
   // ───────── Клавиши ─────────
@@ -185,12 +188,14 @@ export const mountUi: MountUi = (app, root, scene) => {
     else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
   }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })
-  const swallow = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e)) e.preventDefault() }
+  // Клавиатурой выбрана кнопка на большом экране: пробел нажимает её, а не главное действие.
+  const onButton = () => !!place && document.activeElement instanceof HTMLButtonElement && document.activeElement.matches(':focus-visible')
+  const swallow = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e) && !screens.open && !onButton()) e.preventDefault() }
   addEventListener('keyup', swallow)
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
     if (e.code === 'Tab' && !e.shiftKey && app.run && !away && !place && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat) toggleBoard(); return }
-    if (screens.open || !app.run || away) return
+    if (screens.open || !app.run || away || (e.code === 'Space' && onButton())) return
     // Клавиши берём по месту на клавиатуре: раскладка у игрока русская.
     const keys: Record<string, () => void> = {
       Space: act, KeyR: reroll, KeyZ: () => app.undo(), KeyF: () => tools.nextSpeed(), KeyP: () => tools.togglePause(),
@@ -203,10 +208,12 @@ export const mountUi: MountUi = (app, root, scene) => {
   })
 
   const rect = (el: Element | null | undefined) => { const r = el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
-  const places: Record<TutorialAnchor, () => ReturnType<typeof rect>> = {
-    tray: () => rect(tray.el), rollButton: () => rect(go), launchButton: () => rect(go), street: () => scene.place('street') as ReturnType<typeof rect>, scales: () => scene.place('treasury') as ReturnType<typeof rect>,
-    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? rect(offers.el) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shop')),
-    hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.roads')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.oldcity')),
+  // Над большой кнопкой лежат кубики, поэтому подсказка о ней стоит справа.
+  const beside = (el: Element): Place | null => { const r = rect(el); return r && { ...r, side: 'right' } }
+  const places: Record<TutorialAnchor, () => Place | null> = {
+    tray: () => rect(tray.el), rollButton: () => beside(go), launchButton: () => beside(go), street: () => scene.place('street'), scales: () => scene.place('treasury'),
+    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? rect(offers.el) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shelf')),
+    hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
   }
   // Пока открыта доска поверх стола, подсказки обучения ждут.
   return { place: (anchor) => (screens.open ? null : places[anchor]()) }

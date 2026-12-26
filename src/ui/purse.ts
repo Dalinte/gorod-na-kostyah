@@ -1,9 +1,9 @@
 import type { App, Hand } from '../app/contract.ts'
-import type { LaunchEvent, PieceId, RunState } from '../core/types.ts'
+import type { CityEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { countTo } from './abacus.ts'
 import { h, plural } from './dom.ts'
 import { figure, icon, piece } from './look.ts'
-import { fill } from './text.ts'
+import { coinsFor, fill, stonesFor } from './text.ts'
 import { tip } from './tip.ts'
 
 /** Запас: монеты, булыжники и ход лежат на столе слева. */
@@ -11,6 +11,7 @@ export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
   private readonly app: App
+  private readonly notes = h('div', { class: 'gains', role: 'status' })
   private readonly rows: Record<'coins' | 'stones' | 'range', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
 
   constructor(app: App) {
@@ -26,7 +27,7 @@ export class Purse {
       range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Если хода не хватит, он застрянет и не принесёт очков.'),
     }
     this.range = this.rows.range.row
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row)
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.notes)
   }
 
   update(run: RunState) {
@@ -40,6 +41,16 @@ export class Purse {
   beat(event: LaunchEvent) {
     if (event.e === 'coins') this.set('coins', event.to, plural(event.to, 'монета', 'монеты', 'монет'))
     if (event.e === 'stones') this.set('stones', event.to, plural(event.to, 'булыжник', 'булыжника', 'булыжников'))
+  }
+
+  /** Откуда пришли монеты и булыжники: строка всплывает рядом с запасом и гаснет. */
+  note(event: Extract<CityEvent, { e: 'money' }>) {
+    const why = { round: 'за раунд', spare: 'за неистраченные запуски', road: 'за дорогу', skip: 'вместо карты', amulet: 'от амулета', buy: '' }[event.why]
+    const gains = [event.coins > 0 && coinsFor(event.coins), event.stones > 0 && stonesFor(event.stones)].filter(Boolean)
+    if (!why || !gains.length) return
+    const line = h('p', null, h('b', null, `+ ${gains.join(' и ')}`), ` ${why}`)
+    this.notes.append(line)
+    window.setTimeout(() => line.remove(), 3600)
   }
 
   private set(kind: 'coins' | 'stones' | 'range', n: number, word: string) {

@@ -15,7 +15,8 @@ type State = 'lit' | 'open' | 'shut' | 'far'
 const HOUSES: Record<NodeId, number> = {
   lampSquare: 0, cheatHouse: 1, cheatLoft: 1, roadHouse: 2, roadLoft: 2, smithLoft: 3, mirrorLoft: 4,
   boneCarver: 5, iceHouse: 5, foundry: 3, cradle: 5, diceChest: 8, jeweller: 6, antiquary: 6, hermit: 4, jewelBox: 6, cellar: 9, forgedRack: 3,
-  treasurer: 7, snakePit: 1, bigShop: 8, chaser: 7, signWorkshop: 10, roundabout: 2, marketplace: 8, archive: 9, oldBelfry: 9, changers: 8, threeRoads: 10, riverGate: 11, hillGate: 11,
+  treasurer: 7, snakePit: 1, bigShop: 8, chaser: 7, signWorkshop: 10, roundabout: 2, marketplace: 8, archive: 9, oldBelfry: 9, changers: 8, threeRoads: 10, riverGate: 11, hillGate: 11, harborGate: 11,
+  painterHouse: 8, painterLoft: 4, monkHouse: 9, monkLoft: 9, glassHouse: 6, glassLoft: 4, graveHouse: 1, graveLoft: 7, snowYard: 5, dyedChest: 5, curio: 6, deepCellar: 9,
 }
 
 /** Знак над крышей: что откроет дом. */
@@ -56,6 +57,8 @@ export class OldCity {
   private readonly candles = h('b')
   private readonly hint = h('p', { class: 'lead' })
   private readonly houses = new Map<NodeId, HTMLElement>()
+  /** Имена и цены лежат выше всех крыш: нижний сосед их не закроет. */
+  private readonly labels = new Map<NodeId, HTMLElement>()
   private lit = new Set<NodeId>()
 
   constructor(app: App, go: { setup: () => void; codex: () => void; settings: () => void; title: () => void }) {
@@ -84,10 +87,12 @@ export class OldCity {
     for (const def of OLD_CITY) {
       const state = this.state(def, profile), poor = def.cost > profile.candles
       let el = this.houses.get(def.id)
-      if (!el) { el = this.house(def); this.houses.set(def.id, el); this.map.append(el) }
+      if (!el) { el = this.house(def); this.houses.set(def.id, el); this.map.append(el, this.labels.get(def.id)!) }
       const lights = fresh.includes(def.id)
       el.className = `home ${state}${poor && state === 'open' ? ' poor' : ''}${lights ? ' lights' : ''}`
-      el.querySelector('.home-price')!.replaceChildren(...(state === 'open' ? [icon('candle'), String(def.cost)] : state === 'shut' ? [icon('lock')] : []))
+      const label = this.labels.get(def.id)!
+      label.className = `home-label ${state}${poor ? ' poor' : ''}`
+      label.replaceChildren(...(state === 'open' ? [h('span', { class: 'home-price' }, icon('candle'), String(def.cost))] : state === 'shut' ? [h('span', { class: 'home-price' }, icon('lock'))] : []), ...(state === 'far' ? [] : [h('span', { class: 'home-name' }, def.name)]))
       el.setAttribute('aria-label', `${def.name}. ${state === 'lit' ? 'Горит.' : state === 'open' ? `Можно зажечь за ${candlesFor(def.cost)}.` : 'Пока темно.'}`)
     }
     this.lit = new Set(profile.lit)
@@ -111,7 +116,8 @@ export class OldCity {
   private house(def: NodeDef) {
     const [x, y] = def.at, mark = emblem(def)
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
-      h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, x % 20 ? 'flip' : ''), mark && h('span', { class: 'home-mark' }, mark), h('span', { class: 'home-price' }), h('span', { class: 'home-name' }, def.name))
+      h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, x % 20 ? 'flip' : ''), mark && h('span', { class: 'home-mark' }, mark))
+    this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
     tip(el, () => (popOwner() === def.id ? null : { title: def.name, text: def.text, foot: this.why(def) }), 200)
     return el
   }

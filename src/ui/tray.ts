@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Die, GameEvent, LaunchForecast, RunState } from '../core/types.ts'
+import type { Die, GameEvent, LaunchForecast, RunState, TrayDie } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
 import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
 import { h, num } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
-import { combo, dieKind, icon, pip } from './look.ts'
+import { PAINTS, combo, dieKind, icon, paintDot, pip } from './look.ts'
 import { hideTip, tip } from './tip.ts'
 import { FACES, describe } from './text.ts'
 
@@ -47,6 +47,13 @@ function haloMap() {
 
 const TILT = (63 * Math.PI) / 180
 const DIE_REM = 6
+
+/** Что лежит в лотке. До броска он пуст в правилах, но кубики игрока никуда не делись: они лежат так, как легли в прошлый раз. */
+export function lying(run: RunState): readonly TrayDie[] {
+  if (run.tray.length) return run.tray
+  const known = run.sample.filter((t) => run.dice.some((d) => d.id === t.die))
+  return [...known, ...run.dice.filter((d) => !known.some((t) => t.die === d.id)).map((d) => ({ die: d.id, face: 5, freeRerollsLeft: 0 }))]
+}
 
 export class Tray {
   readonly el: HTMLElement
@@ -92,23 +99,26 @@ export class Tray {
   update(run: RunState | null, events: readonly GameEvent[]) {
     if (!run) return
     const rolled = events.find((e) => e.e === 'rolled')
+    // Пустой список переброшенных значит первый бросок: падают все.
+    const thrown = new Set(rolled ? (rolled.rerolled.length ? rolled.rerolled : rolled.dice.map((d) => d.die)) : [])
     const back = [...this.seats.values()].some((s) => s.away)
-    this.order = run.tray.map((t) => t.die)
+    const dice = lying(run)
+    this.order = dice.map((t) => t.die)
     for (const [id, seat] of this.seats) if (!this.order.includes(id)) this.drop(seat)
-    for (const t of run.tray) {
+    for (const t of dice) {
       const die = run.dice.find((d) => d.id === t.die)
       if (!die) continue
       let seat = this.seats.get(t.die)
       if (!seat) seat = this.make(die, t.face)
       else if (seat.die !== die && JSON.stringify(seat.die) !== JSON.stringify(die)) { seat.die = die; this.remake(seat) }
       seat.away = false
-      if (seat.face !== t.face && !rolled?.rerolled.includes(t.die)) { seat.face = t.face; seat.view.lay(t.face, seat.yaw) }
+      if (seat.face !== t.face && !thrown.has(t.die)) { seat.face = t.face; seat.view.lay(t.face, seat.yaw) }
     }
     this.el.dataset.phase = run.phase
     if (rolled) this.chosen.clear()
     for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
     this.settle(false)
-    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => rolled.rerolled.includes(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()))
+    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => thrown.has(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()))
     else if (back) for (const seat of this.seats.values()) seat.at.s = 0.02
     this.paint()
   }
@@ -164,7 +174,7 @@ export class Tray {
 
   private make(die: Die, face: number): Seat {
     const tag = h('span', { class: 'tag' })
-    const el = h('button', { class: 'seat', type: 'button' }, tag, h('span', { class: 'mark' }, icon('reroll')))
+    const el = h('button', { class: 'seat', type: 'button' }, tag, h('span', { class: 'mark' }, icon('reroll')), h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
     const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false }
     seat.view.lay(face, seat.yaw)
@@ -277,11 +287,11 @@ export class Tray {
       const k = settings.calm ? 1 : 1 - Math.exp(-dt * 17)
       let far = 0
       for (const seat of this.seats.values()) {
-        if (seat.flying) continue
-        const g = this.goal(seat), a = seat.at
         const shine = seat.lit && !this.app.busy ? 0.95 : 0, glow = seat.halo.material
         glow.opacity += (shine - glow.opacity) * k; far = Math.max(far, Math.abs(shine - glow.opacity) * 0.1)
         seat.halo.visible = glow.opacity > 0.01
+        if (seat.flying) continue
+        const g = this.goal(seat), a = seat.at
         for (const p of ['x', 'y', 'z', 's'] as const) { const d = g[p] - a[p]; far = Math.max(far, Math.abs(d)); a[p] += d * k }
         // Взятый и выбранный кубик чуть наклоняется к игроку: видно, что он уже не лежит.
         seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + (g.x - a.x) * -0.5)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.min(0.24, a.y * 0.75)))
@@ -297,41 +307,43 @@ export class Tray {
     list.forEach((id, i) => { this.seats.get(id)?.el.style.setProperty('--x', `${Math.round(this.held?.id === id ? this.held.x * this.perUnit - this.shift : this.slotPx(i, list.length))}px`) })
   }
 
-  /** Бросок: кубики вылетают из лотка, кувыркаются, стучат и ложатся выпавшей гранью вверх. */
+  /**
+   * Бросок. Кубики взлетают с закруткой, ударяются о дно чуть в стороне, дважды подскакивают и перекатываются на своё место
+   * выпавшей гранью вверх. Все летят в одну сторону, поэтому не проходят друг сквозь друга.
+   */
   private async toss(rolled: readonly { id: number; face: number }[]) {
+    const LAND = 0.44, drift = -(0.4 + Math.random() * 0.14), object = (seat: Seat) => seat.view.object
     const flights = rolled.map(({ id, face }, i) => {
       const seat = this.seats.get(id)
       if (!seat) return Promise.resolve()
       seat.face = face
       seat.yaw = (Math.random() - 0.5) * 0.3
       const end = faceUp(face, seat.yaw)
-      if (settings.calm) { seat.view.object.quaternion.copy(end); return tween(this.stage, 0.12, (k) => { seat.at.s = this.size * (0.8 + 0.2 * k); this.put(seat) }) }
+      if (settings.calm) { object(seat).quaternion.copy(end); return tween(this.stage, 0.12, (k) => { seat.at.s = this.size * (0.85 + 0.15 * k); this.put(seat) }) }
       seat.flying = true
-      const g = this.goal(seat), from = { ...seat.at }
-      // Кубик катится поперёк своей оси, поэтому ось берём перпендикулярно пути.
-      const side = (Math.random() - 0.5) * 1.5, away = -0.35 - Math.random() * 0.3, angle = Math.random() * Math.PI
-      const axis = new THREE.Vector3(Math.cos(angle), 0.25 * (Math.random() - 0.5), Math.sin(angle)).normalize()
-      const turns = Math.PI * (3 + Math.random() * 2) * (Math.random() < 0.5 ? -1 : 1), high = 0.95 + Math.random() * 0.4
-      const spin = new THREE.Quaternion(), m = new THREE.Matrix4(), object = seat.view.object
-      const time = 0.74 + i * 0.028 + Math.random() * 0.07
-      let hits = 0
+      const g = this.goal(seat), from = { ...seat.at }, start = object(seat).quaternion.clone()
+      const side = (drift + (Math.random() - 0.5) * 0.1) * this.size, deep = (Math.random() - 0.62) * 0.2, high = 0.72 + Math.random() * 0.3
+      // В воздухе кубик крутится как попало, на дне катится вправо: ось лежит поперёк пути.
+      const wild = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.7, Math.random() - 0.5).normalize(), air = Math.PI * (2.2 + Math.random() * 1.2)
+      const across = new THREE.Vector3(0, 0, 1), roll = Math.PI, a = new THREE.Quaternion(), b = new THREE.Quaternion(), m = new THREE.Matrix4()
+      const time = 0.78 + i * 0.022 + Math.random() * 0.05
+      let hit = false
       return tween(this.stage, time / Math.max(1, settings.speed * 0.75), (k) => {
-        // Три дуги: высокая, низкая и последний стук.
-        const [a, b, top] = k < 0.5 ? [0, 0.5, high] : k < 0.79 ? [0.5, 0.79, 0.24] : [0.79, 0.95, 0.055]
-        const u = Math.min(1, (k - a) / (b - a)), lift = 4 * top * u * (1 - u)
-        const n = k >= 0.95 ? 3 : k >= 0.79 ? 2 : k >= 0.5 ? 1 : 0
-        if (n > hits) { hits = n; if (n === 1) this.thud() }
-        const calm = ease.out(Math.min(1, k / 0.95))
-        spin.setFromAxisAngle(axis, turns * (1 - calm))
-        object.quaternion.copy(spin).multiply(end)
+        const up = Math.min(1, k / LAND), down = Math.max(0, (k - LAND) / (1 - LAND)), slide = 1 - (1 - down) ** 1.8
+        if (k >= LAND && !hit) { hit = true; if (i === 0) this.thud() }
+        // Высокая дуга, два подскока, дальше только перекат.
+        const [t0, t1, top] = k < LAND ? [0, LAND, high] : k < 0.68 ? [LAND, 0.68, 0.17] : [0.68, 0.82, 0.045], u = Math.min(1, (k - t0) / (t1 - t0))
+        a.setFromAxisAngle(wild, air * (1 - up)); b.setFromAxisAngle(across, roll * (1 - slide))
+        object(seat).quaternion.copy(a.multiply(b).multiply(end))
+        if (k < 0.1) object(seat).quaternion.slerpQuaternions(start, object(seat).quaternion.clone(), k / 0.1)
         // Кубик касается дна самым нижним углом, как бы он ни повернулся.
-        m.makeRotationFromQuaternion(object.quaternion)
-        const e = m.elements, reach = (Math.abs(e[1]!) + Math.abs(e[5]!) + Math.abs(e[9]!)) * (DIE / 2) * this.size
-        const wide = Math.sin(Math.PI * Math.min(1, k * 1.05)) // в середине полёта дальше всего от места
-        object.position.set(from.x + (g.x - from.x) * calm + side * wide * 0.55, reach + lift, away * wide)
-        object.scale.setScalar(this.size)
-      }, ease.linear).then(() => { seat.flying = false; Object.assign(seat.at, g, { y: 0, z: 0, s: this.size }); object.quaternion.copy(end); this.put(seat) })
+        const e = m.makeRotationFromQuaternion(object(seat).quaternion).elements, reach = (Math.abs(e[1]!) + Math.abs(e[5]!) + Math.abs(e[9]!)) * (DIE / 2) * this.size
+        const out = k < LAND ? ease.out(up) : 1 - slide
+        object(seat).position.set((k < LAND ? from.x : g.x) + side * out, reach + 4 * top * u * (1 - u) + from.y * (1 - up), from.z * (1 - up) + deep * out)
+        object(seat).scale.setScalar(from.s + (this.size - from.s) * Math.min(1, k * 6))
+      }, ease.linear).then(() => { seat.flying = false; Object.assign(seat.at, g, { y: 0, z: 0, s: this.size }); object(seat).quaternion.copy(end); this.put(seat) })
     })
+    this.wake()
     await Promise.all(flights)
     this.wake()
   }
@@ -362,20 +374,28 @@ export class Tray {
       seat.lit = !!showCombo && inCombo.has(id)
       let says = ''
       const idle = run.phase !== 'tray' || foggy
-      if (idle) seat.tag.replaceChildren(...(free ? [h('b', { class: 'free' }, `${t.freeRerollsLeft} бесплатно`)] : []))
+      const gift = seat.el.querySelector<HTMLElement>('.free')!
+      gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
+      gift.classList.toggle('on', !!free)
+      if (idle) seat.tag.replaceChildren()
       else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
       else if (fate.fate === 'stalled') { says = 'Застрянет, не хватит хода.'; seat.tag.replaceChildren(icon('boot', 'cross'), h('span', { class: 'bad' }, 'застрянет')) }
       else if (fate.fate === 'broken') { says = 'Разобьётся.'; seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
+      else if (fate.fate === 'left') { says = 'Останется у здания и до казны не доедет.'; seat.tag.replaceChildren(h('span', { class: 'bad' }, 'останется')) }
       else {
-        says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${fate.burns ? ' Сгорит после запуска.' : ''}`
-        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(fate.burns ? [h('span', { class: 'fire' }, 'сгорит')] : []))
+        const paints = fate.paints ?? []
+        says = `Доедет: ${FACES[fate.pips]}, очков ${fate.points}.${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
+        seat.tag.replaceChildren(pip(fate.pips, fate.pips !== face.pips ? 'new' : ''), h('b', null, num(fate.points)), ...(paints.length ? [h('span', { class: 'paints' }, paints.map((c) => paintDot(c)))] : []), ...(fate.burns ? [h('span', { class: 'fire' }, 'сгорит')] : []))
       }
       seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate && !chosen && fate.pips !== face.pips ? ' turned' : ''}`
       seat.el.setAttribute('aria-pressed', String(chosen))
-      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}`)
+      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
     if (this.asking) this.sign.replaceChildren(h('span', null, this.asking.text))
-    else if (guess) this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`))
+    else if (guess) {
+      const set = guess.events.find((e) => e.e === 'paintSet')
+      this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`), ...(set?.e === 'paintSet' ? [h('span', { class: 'paint-set' }, paintDot(set.color), `+ ${num(set.add)}`)] : []))
+    }
     else if (foggy && run.phase === 'tray') this.sign.replaceChildren(h('span', null, 'Туман скрыл прогноз'))
     this.sign.classList.toggle('on', !!this.asking || !!guess || (foggy && run.phase === 'tray' && !this.app.busy))
     this.sign.classList.toggle('plain', !!guess && !showCombo)

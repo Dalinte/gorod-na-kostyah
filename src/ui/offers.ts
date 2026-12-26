@@ -35,6 +35,7 @@ export class Offers {
   private readonly tray: Tray
   private readonly cards = h('div', { class: 'cards' })
   private readonly tools = h('div', { class: 'box-tools' })
+  private readonly say = h('span', { class: 'box-left', role: 'status' })
   private shown: readonly Offer[] | null = null
 
   constructor(app: App, tray: Tray) {
@@ -52,16 +53,19 @@ export class Offers {
       this.shown = offers
       this.cards.replaceChildren(...offers.map((offer, i) => this.card(offer, i, run)))
     }
-    this.hand(this.app.hand)
     const change = hasFeature(run, 'refreshOffers') ? this.app.price('refreshOffers') : null
     this.tools.replaceChildren(
-      h('span', { class: 'box-left' }, run.picksLeft > 1 ? `Впереди ещё ${run.picksLeft - 1} ${plural(run.picksLeft - 1, 'предложение', 'предложения', 'предложений')}` : 'Последнее предложение раунда'),
+      this.say,
       ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, `Сменить за ${coinsFor(change)}`)]),
       h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, `Отказаться и взять ${coinsFor(RUN.skipCoins)}`))
+    this.hand(this.app.hand)
   }
 
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
+    const left = this.app.run?.picksLeft ?? 0, holding = hand.kind === 'offer'
+    this.say.textContent = holding ? 'Выбери место в городе. Правая кнопка вернёт карту' : left ? `Впереди ещё ${left} ${plural(left, 'предложение', 'предложения', 'предложений')}` : 'Возьми одну карту'
+    this.say.classList.toggle('call', holding)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))
   }
 

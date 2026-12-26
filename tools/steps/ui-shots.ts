@@ -34,7 +34,8 @@ export default async function (first: Page, _shot: (name: string) => Promise<voi
       const [state, size = '1920x1080'] = item.split('@') as [string, string?], [mock, ...acts] = state.split(':') as [string, ...string[]]
       const [width, height] = size.split('x').map(Number) as [number, number]
       await page.setViewportSize({ width, height })
-      await page.goto(`${base}/${mock === 'title' ? '' : `?mock=${mock}`}`)
+      // real-shop открывает настоящее состояние из tests/fixtures/states.json, launch-rich настоящую запись запуска.
+      await page.goto(`${base}/${mock === 'title' ? '' : mock.startsWith('real-') ? `?state=${mock.slice(5)}` : mock.startsWith('launch-') ? `?fixture=${mock}` : `?mock=${mock}`}`)
       await page.waitForFunction('window.ready === true', undefined, { timeout: 20000 })
       await page.waitForTimeout(700)
       for (const act of acts) {

@@ -1,7 +1,7 @@
 import { hideTip } from './tip.ts'
 
 // Экраны лежат стопкой: сверху открытый, под ним игра. Esc закрывает верхний, фокус возвращается туда, откуда пришли.
-interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onClose?: () => void }
+interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onClose?: () => void; muted: Element[] }
 
 export class Screens {
   private readonly stack: Entry[] = []
@@ -22,8 +22,11 @@ export class Screens {
 
   show(el: HTMLElement, o: { closable?: boolean; onClose?: () => void } = {}) {
     hideTip()
-    this.stack.at(-1)?.el.setAttribute('inert', '')
-    this.stack.push({ el, back: document.activeElement, closable: o.closable ?? true, onClose: o.onClose })
+    // Всё, что лежит под новым экраном, не ловит ни мышь, ни клавиатуру, пока он открыт.
+    const muted = [...this.root.children].filter((c) => c !== el && !c.hasAttribute('inert'))
+    const back = document.activeElement
+    for (const c of muted) c.setAttribute('inert', '')
+    this.stack.push({ el, back, closable: o.closable ?? true, onClose: o.onClose, muted })
     el.classList.add('screen')
     el.setAttribute('role', 'dialog')
     this.root.append(el)
@@ -39,7 +42,7 @@ export class Screens {
     entry!.el.classList.remove('on')
     entry!.el.setAttribute('inert', '')
     window.setTimeout(() => entry!.el.remove(), 260)
-    this.stack.at(-1)?.el.removeAttribute('inert')
+    for (const c of entry!.muted) c.removeAttribute('inert')
     if (entry!.back instanceof HTMLElement) entry!.back.focus({ preventScroll: true })
     entry!.onClose?.()
   }

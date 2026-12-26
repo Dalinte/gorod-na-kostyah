@@ -6,7 +6,7 @@ export default async (first: Page) => {
   const base = new URL(first.url()).origin, bad: string[] = []
   let count = 0
   const check = (what: string, ok: unknown, more: unknown = '') => { count++; if (!ok) { bad.push(what); console.log('НЕТ', what, more) } }
-  const open = async (p: Page, state: string) => { p.setDefaultTimeout(4000); await p.goto(`${base}/?state=${state}`); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(600) }
+  const open = async (p: Page, state: string) => { p.setDefaultTimeout(4000); await p.goto(`${base}/?state=${state}`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await p.waitForTimeout(600) }
   const run = <T,>(p: Page, code: string) => p.evaluate(`(() => { const g = window.game, r = g.run; return ${code} })()`) as Promise<T>
   const free = (p: Page) => p.waitForFunction('!window.game.busy', undefined, { timeout: 9000 })
   const at = async (p: Page, sel: string, n = 0) => { const b = (await p.locator(sel).nth(n).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }

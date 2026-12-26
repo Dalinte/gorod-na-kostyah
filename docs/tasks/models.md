@@ -41,3 +41,4 @@
 - Коммить только свои файлы: `git add <пути>` и `git commit -m "…" -- <пути>`. Сообщение русское, без имён людей, в конце строка `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - Письмо: `$ORCA_CLI_COMMAND orchestration send --environment local --to orca_session_id:<чат координатора> --type handoff --subject 'Модели: …' --body '<до пяти строк>'`. Для вопроса `--type question`. Мелочи решай сам.
 - Тяжёлые команды запускай через `/srv/projects/city-builder/tools/heavy`, рендеры Blender, если понадобятся, через `blender-queue render`.
+- Боты, переборы, длинные тесты и любые расчёты дольше 20 секунд идут только через `/srv/projects/city-builder/tools/heavy`, по одному: мини-ПК греется.

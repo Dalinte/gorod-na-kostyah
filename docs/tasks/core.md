@@ -39,3 +39,4 @@
 ## Связь и коммиты
 - Коммить часто и только свои файлы: `git add <пути>` и `git commit -m "…" -- <пути>`. Сообщение русское, без имён людей, в конце строка `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - Письмо о сдаче: `$ORCA_CLI_COMMAND orchestration send --environment local --to orca_session_id:<чат координатора> --type handoff --subject 'Ядро: сдача N' --body '<до пяти строк>'`. Вопрос, без которого нельзя дальше: тот же вызов с `--type question`. Мелочи решай сам и запиши одной строкой в письме.
+- Боты, переборы, длинные тесты и любые расчёты дольше 20 секунд идут только через `/srv/projects/city-builder/tools/heavy`, по одному: мини-ПК греется.

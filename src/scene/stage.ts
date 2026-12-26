@@ -26,6 +26,8 @@ export class Stage {
   maxPixelRatio = 2
   private readonly tasks = new Set<(dt: number, time: number) => boolean | void>()
   private readonly resizeHooks = new Set<(w: number, h: number) => void>()
+  /** Вызывается после каждого нарисованного кадра: здесь встают на место подписи поверх сцены. */
+  readonly afterRender = new Set<() => void>()
   private dirty = true
   private last = 0
   private time = 0
@@ -79,7 +81,11 @@ export class Stage {
     return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight, visible: v.z < 1 }
   }
 
-  renderNow() { this.renderer.render(this.scene, this.camera); this.dirty = false }
+  renderNow() {
+    this.renderer.render(this.scene, this.camera)
+    this.dirty = false
+    for (const hook of this.afterRender) hook()
+  }
 
   private resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight

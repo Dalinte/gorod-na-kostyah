@@ -11,7 +11,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export class Models {
   private readonly nodes = new Map<string, THREE.Object3D>()
 
-  async load(urls: string[], onProgress?: (done: number, total: number) => void) {
+  /** prefix различает одноимённые узлы разных файлов: у каждой земли свои `land` и `water`. */
+  async load(urls: string[], onProgress?: (done: number, total: number) => void, prefix = '') {
     let done = 0
     await Promise.all(urls.map(async (url) => {
       const { scene } = await loader.loadAsync(url)
@@ -23,7 +24,7 @@ export class Models {
           // В glTF свечение не умеет брать цвет из вершин, поэтому материал подменяется здесь.
           if ((o.material as THREE.Material).name === 'glow') o.material = glow
         })
-        this.nodes.set(node.name, node)
+        this.nodes.set(prefix + node.name, node)
       }
       onProgress?.(++done, urls.length)
     }))

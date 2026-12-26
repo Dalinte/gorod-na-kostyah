@@ -143,7 +143,11 @@ export class Ledger {
     const board = this.board(), r = board?.getBoundingClientRect(), home = r ?? this.scene.place('treasury')
     this.tag.classList.toggle('under', !!board)
     if (!home) return
-    const w = r ? r.width : this.tag.offsetWidth, x = r ? r.x : home.x + ((home as { w?: number }).w ?? 0) / 2 - w / 2, y = r ? r.y : home.y - 4
+    const w = r ? r.width : this.tag.offsetWidth, y = r ? r.y : home.y - 4
+    let x = r ? r.x : home.x + ((home as { w?: number }).w ?? 0) / 2 - w / 2
+    // Карточка испытания с длинным правилом достаёт до казны: бирка отступает от неё влево.
+    const card = r ? undefined : document.querySelector('.trial:not(.hide):not(.gone) .trial-card:last-child')?.getBoundingClientRect()
+    if (card?.width && x + w > card.left - 8 && y < card.bottom + 6) x = card.left - 8 - w
     this.tag.style.width = r ? `${r.width}px` : ''
     this.tag.style.height = r ? `${r.height}px` : ''
     this.tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`

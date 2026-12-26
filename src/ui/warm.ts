@@ -14,7 +14,7 @@ export function warmUp() {
     image.onload = image.onerror = next
     image.src = picture(`${name}.webp`)
   }
-  const start = () => { void warmDice(); next(); next() }
+  const start = () => { warmDice(); next(); next() }
   if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 2500 })
   else setTimeout(start, 800)
 }

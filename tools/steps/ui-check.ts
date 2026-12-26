@@ -53,6 +53,7 @@ export default async (first: Page) => {
     const got = async () => Number((await p.locator('.got').textContent())!.replace(/\D/g, ''))
     for (let i = 0; i < 30 && (await got()) !== had + forecast; i++) await p.waitForTimeout(100)
     check('счёты показали прогноз запуска', (await got()) === had + forecast, [had, forecast, await got()])
+    check('рамка фокуса ушла с кубиков', !(await p.evaluate(() => !!document.activeElement?.closest('.seat'))))
     check('кубики вернулись в лоток', (await p.locator('.seat.away').count()) === 0 && (await p.locator('.seat').count()) > 0)
   }
   const build = async (p: Page) => {
@@ -66,6 +67,8 @@ export default async (first: Page) => {
     await p.keyboard.press('KeyZ'); await p.waitForTimeout(200); check('Z возвращает амулет', (await run<number>(p, 'r.amulets.length')) === charms.length)
     await p.keyboard.press('Space'); await p.waitForTimeout(120); check('бросок ждёт карту', (await run(p, 'r.phase')) === 'build' && (await p.locator('.oops.on').isVisible()))
     await p.keyboard.press('Digit1'); await p.waitForTimeout(120); check('1 берёт здание в руку', (await run(p, 'g.hand.kind')) === 'offer')
+    const over = await p.evaluate(() => { const tools = document.querySelector('.box-tools')!.getBoundingClientRect(), box = document.querySelector('.box')!.getBoundingClientRect(); return tools.top < box.top })
+    check('плашка о месте в городе стоит над коробкой', over && (await p.locator('.box-left.call').isVisible()))
     await p.keyboard.press('Escape'); await p.waitForTimeout(120); check('Esc возвращает карту', (await run(p, 'g.hand.kind')) === 'empty' && (await p.locator('.menu').count()) === 0)
     const house = await run<{ id: number; x: number; y: number }>(p, '(() => { const b = r.board.buildings[0], q = window.scene.place({ building: b.id }); return { id: b.id, x: q.x + (q.w ?? 0) / 2, y: q.y + (q.h ?? 0) * 0.6 } })()')
     await p.mouse.move(house.x - 6, house.y); await p.mouse.move(house.x, house.y, { steps: 3 }); await p.waitForTimeout(350); check('наведение на здание показывает подсказку', await p.locator('.tips.on').isVisible())
@@ -92,10 +95,27 @@ export default async (first: Page) => {
     await p.getByRole('button', { name: 'Собраться в забег' }).click(); await p.waitForTimeout(400); check('сборы открыты', await p.locator('.setup.on').isVisible())
     await p.getByRole('button', { name: 'Начать забег' }).click(); await p.waitForTimeout(700); check('забег начался', (await run(p, 'r && r.round')) === 1 && !(await p.locator('.setup.on').count()))
   }
-  const more = await Promise.all([0, 1].map(() => first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })))
+  /** Первый забег: подсказка обучения не закрывает ни кубики, ни плашку над картами. */
+  const lesson = async (p: Page) => {
+    p.setDefaultTimeout(6000)
+    await p.goto(`${base}/`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
+    await p.getByRole('button', { name: 'Начать игру' }).click(); await p.waitForTimeout(500)
+    const apart = (a: string, b: string) => p.evaluate(([x, y]) => { const p = document.querySelector(x!)?.getBoundingClientRect(), q = document.querySelector(y!)?.getBoundingClientRect(); return !!p && !!q && (p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top) }, [a, b])
+    const hint = async (text: string) => { await p.locator('.hint.on', { hasText: text }).waitFor({ timeout: 9000 }); await p.waitForTimeout(260) }
+    await hint('Брось кубики'); check('подсказка о броске не закрывает лоток', await apart('.hint', '.seats'))
+    await p.keyboard.press('Space'); await free(p); await hint('Выбери остальные'); check('подсказка о перебросе не закрывает кубики и комбинацию', (await apart('.hint', '.seats')) && (await apart('.hint', '.tray-combo')))
+    for (const n of [2, 3, 4]) await p.locator('.seat').nth(n).click()
+    await p.keyboard.press('KeyR'); await free(p); await hint('Запусти'); check('подсказка о запуске не закрывает кубики', await apart('.hint', '.seats'))
+    await p.keyboard.press('Space'); await p.waitForTimeout(400); await p.keyboard.press('Space'); await free(p)
+    check('рамка фокуса ушла с кубиков после запуска', !(await p.evaluate(() => !!document.activeElement?.closest('.seat'))))
+    for (const part of ['складывает очки', 'собери дань']) { await hint(part); await p.locator('.hint-ok').click(); await p.waitForTimeout(450) }
+    await hint('Возьми Кузницу'); check('подсказка о картах не закрывает плашку', await apart('.hint', '.box-tools')); await p.screenshot({ path: '.shots/ui-lesson-offers.png' })
+    await p.keyboard.press('Digit1'); await p.waitForTimeout(350); check('и с картой в руке не закрывает', (await apart('.hint', '.box-tools')) && (await p.locator('.box-left.call').isVisible())); await p.screenshot({ path: '.shots/ui-lesson-hand.png' })
+  }
+  const more = await Promise.all([0, 1, 2].map(() => first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })))
   for (const p of more) { p.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) }) }
   const safe = async (name: string, job: Promise<void>, p: Page) => { try { await job } catch (e) { bad.push(name); console.log('НЕТ', name, String(e).split('\n')[0]); await p.screenshot({ path: `.shots/ui-check-${name}.png` }) } }
-  await Promise.all([safe('tray', tray(first), first), safe('build', build(more[0]!), more[0]!), safe('shop', shop(more[1]!), more[1]!)])
+  await Promise.all([safe('tray', tray(first), first), safe('build', build(more[0]!), more[0]!), safe('shop', shop(more[1]!), more[1]!), safe('lesson', lesson(more[2]!), more[2]!)])
   console.log(bad.length ? `Не сошлось: ${bad.length} из ${count}` : `Всё сошлось: ${count}`)
   if (bad.length) throw new Error(bad.join('; '))
 }

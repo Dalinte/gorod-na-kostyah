@@ -1,17 +1,24 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { DieKindId, Pips } from '../core/types.ts'
+import type { DieKindDef, DieKindId, Pips } from '../core/types.ts'
 import { DICE } from '../content/index.ts'
 import { DIE, DieView } from '../scene/die.ts'
 import { h } from './dom.ts'
 
 // Портреты кубиков для карт, лавки и справочника. Снимаются один раз с тех же трёхмерных кубиков, что лежат в лотке.
 const SIDE = 224
-let shots: Promise<Map<DieKindId, string>> | null = null
+/** Каждый портрет готов сам по себе: первые видны сразу, остальных никто не ждёт. */
+const shots = new Map(DICE.map((d) => {
+  let give!: (src: string) => void
+  const src = new Promise<string>((ok) => { give = ok })
+  return [d.id, { src, give }] as const
+}))
+let started = false
 
 const pause = () => new Promise((ok) => setTimeout(ok))
+const cast = (def: DieKindDef) => new DieView({ kind: def.id, faces: (def.faces ?? [1, 2, 3, 4, 5, 6]).map((pips) => ({ pips: pips as Pips, engraved: 0 })) })
 
-async function shoot(): Promise<Map<DieKindId, string>> {
+async function shoot() {
   await pause()
   const canvas = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE })
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
@@ -26,19 +33,19 @@ async function shoot(): Promise<Map<DieKindId, string>> {
   const camera = new THREE.PerspectiveCamera(18, 1, 0.1, 20)
   camera.position.set(0, 1.62, 1.75)
   camera.lookAt(0, 0, 0)
-  const done = new Map<DieKindId, string>()
-  let warm = false
+  // Программ видеокарты всего две, для плотных и прозрачных кубиков: собираем обе в стороне, чтобы кадр игры не замер.
+  const samples = DICE.filter((d) => d.id === 'bone' || d.id === 'glass').map(cast)
+  scene.add(...samples.map((v) => v.object))
+  await renderer.compileAsync(scene, camera)
+  for (const v of samples) v.dispose()
   for (const def of DICE) {
-    const faces = (def.faces ?? [1, 2, 3, 4, 5, 6]).map((pips) => ({ pips: pips as Pips, engraved: 0 }))
-    const view = new DieView({ kind: def.id, faces })
+    const view = cast(def)
     view.lay(def.id === 'loaded' ? 0 : 4, 0.52)
     view.object.scale.setScalar(def.id === 'double' ? 1.02 : 1.2)
     view.object.position.y = -DIE * 0.02
     scene.add(view.object)
-    // Программы видеокарты собираются в стороне, а между кубиками отдаём кадр игре: экран не замирает.
-    if (!warm) { await renderer.compileAsync(scene, camera); warm = true }
     renderer.render(scene, camera)
-    done.set(def.id, canvas.toDataURL('image/webp', 0.92))
+    shots.get(def.id)!.give(canvas.toDataURL('image/webp', 0.92))
     view.dispose()
     await pause()
   }
@@ -46,14 +53,17 @@ async function shoot(): Promise<Map<DieKindId, string>> {
   pmrem.dispose()
   renderer.dispose()
   renderer.forceContextLoss()
-  return done
 }
 
-export const warmDice = () => (shots ??= shoot())
+export function warmDice() {
+  if (started) return
+  started = true
+  void shoot()
+}
 
 export function dieFigure(kind: DieKindId, cls = ''): HTMLElement {
-  const img = h('img', { class: `fig fig-die ${cls}`, alt: '', draggable: 'false' })
-  img.style.visibility = 'hidden'
-  void warmDice().then((all) => { img.src = all.get(kind) ?? ''; img.style.visibility = '' })
+  const img = h('img', { class: `fig fig-die wait ${cls}`, alt: '', draggable: 'false' })
+  warmDice()
+  void shots.get(kind)?.src.then((src) => { img.src = src; img.classList.remove('wait') })
   return img
 }

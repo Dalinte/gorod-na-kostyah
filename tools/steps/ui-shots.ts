@@ -58,6 +58,9 @@ export default async function (first: Page, _shot: (name: string) => Promise<voi
         else await page.evaluate((name) => (window as unknown as { shotAct?: (n: string) => void }).shotAct?.(name), act)
         await page.waitForTimeout(act === 'roll' ? 0 : 450)
       }
+      // Портреты кубиков снимаются после загрузки: ждём, пока проявятся все, что на экране.
+      await page.waitForFunction(() => !document.querySelector('.fig-die.wait'), undefined, { timeout: 9000 }).catch(() => problems.add(`${item}: портреты кубиков не готовы`))
+      await page.waitForTimeout(220)
       const path = `.shots/ui-${[mock, ...acts].join('-')}${size === '1920x1080' ? '' : size === '1366x768' ? '-1366' : `-${size}`}.png`
       await page.screenshot({ path })
       console.log(path)

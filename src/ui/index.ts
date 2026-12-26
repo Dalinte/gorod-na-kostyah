@@ -220,11 +220,18 @@ export const mountUi: MountUi = (app, root, scene) => {
   warmUp()
 
   const rect = (el: Element | null | undefined) => { const r = el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
+  /** Несколько вещей одним прямоугольником: подсказка встанет над всеми и ничего из них не закроет. */
+  const around = (...list: (Element | null)[]): Place | null => {
+    const all = list.map(rect).filter((r) => r !== null)
+    if (!all.length) return null
+    const x = Math.min(...all.map((r) => r.x)), y = Math.min(...all.map((r) => r.y))
+    return { x, y, w: Math.max(...all.map((r) => r.x + r.w)) - x, h: Math.max(...all.map((r) => r.y + r.h)) - y }
+  }
   // Над большой кнопкой лежат кубики, поэтому подсказка о ней стоит справа.
   const beside = (el: Element): Place | null => { const r = rect(el); return r && { ...r, side: 'right' } }
   const places: Record<TutorialAnchor, () => Place | null> = {
-    tray: () => rect(tray.el), rollButton: () => beside(go), launchButton: () => beside(go), street: () => scene.place('street'), scales: () => scene.place('treasury'),
-    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? rect(offers.el) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shelf')),
+    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), rollButton: () => beside(go), launchButton: () => beside(go), street: () => scene.place('street'), scales: () => scene.place('treasury'),
+    comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.signs')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
   }
   // Пока открыта доска поверх стола, подсказки обучения ждут.

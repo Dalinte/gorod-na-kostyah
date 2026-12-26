@@ -26,6 +26,9 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 .pip rect{fill:#f7ecd6;stroke:#6d4629;stroke-width:1}.pip circle{fill:#2a1a10}
 .pip.off{opacity:.45}.pip.gold rect{stroke:#e0a92e;stroke-width:2.4}
 
+/* Портрет кубика проявляется, когда снят */
+.fig-die{transition:opacity .2s}.fig-die.wait{opacity:0}
+
 /* Пластины */
 .plate,.patch{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.2rem 1.4rem;border:0 solid transparent;font:800 max(16px,1.5rem)/1 "Alegreya",serif;white-space:nowrap;transition:transform .12s var(--soft),filter .12s;will-change:transform}
 .plate{color:var(--ink);text-shadow:0 .06rem 0 #ffe9a866;border-width:.8rem 1rem;padding:0 .7rem;border-image:url("/ui/panel-brass.webp") 52 60 fill / .8rem 1rem / 0 stretch;filter:drop-shadow(0 .25rem .3rem #0009)}

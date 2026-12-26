@@ -118,6 +118,7 @@ export class Tray {
       if (seat.face !== t.face && !thrown.has(t.die)) { seat.face = t.face; seat.view.lay(t.face, seat.yaw) }
     }
     this.el.dataset.phase = run.phase
+    this.letGo()
     if (rolled) this.chosen.clear()
     for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
     this.settle(false)
@@ -136,7 +137,13 @@ export class Tray {
   }
 
   /** Сцена занята или свободна: прогнозы и выбор прячутся на время анимации. */
-  busy(on: boolean) { this.el.classList.toggle('busy', on); this.paint() }
+  busy(on: boolean) { this.el.classList.toggle('busy', on); this.letGo(); this.paint() }
+
+  /** Кубики больше не выбирают: рамка фокуса не должна висеть на них до следующего броска. */
+  private letGo() {
+    const now = document.activeElement
+    if (this.app.run?.phase !== 'tray' && !this.asking && now instanceof HTMLElement && this.row.contains(now)) now.blur()
+  }
 
   /** Снять выбор. false: снимать нечего. */
   cancel(): boolean {

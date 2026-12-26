@@ -91,7 +91,7 @@ export const createScene: CreateScene = async (app, canvas, overlay) => {
 
   const scene: Scene & { stage: Stage; parts: object } = {
     /** Для снимков и замеров: ручной ход кадров, число вызовов отрисовки, внутренности. */
-    stage, parts: { city, world, fx, labels, scales, ride, grade, halos },
+    stage, parts: { city, world, fx, labels, scales, ride, grade, halos, build },
     show(run) {
       shown = run
       ready = ready.then(async () => {

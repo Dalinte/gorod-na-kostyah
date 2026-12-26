@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Board, BuildPreview, Cell, Command, PlacedPiece, StreetId } from '../core/types.ts'
+import type { Board, BuildPreview, Cell, Command, PlacedPiece, RunState, StreetId } from '../core/types.ts'
 import { PIECES, REFUSALS } from '../content/index.ts'
 import { h, num, plural } from '../ui/dom.ts'
 import { icon } from '../ui/look.ts'
@@ -8,11 +8,12 @@ import { hideTip, showTip } from '../ui/tip.ts'
 import type { City } from './city.ts'
 import { DUST, MOTES } from './faces.ts'
 import type { Fx } from './fx.ts'
+import { Heat, type Spot } from './heat.ts'
 import type { Label, Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
 import { Paving, slabsOf } from './paving.ts'
-import { between, EAST, key, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
+import { between, EAST, higher, key, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
 import { Picker, type Stage } from './stage.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', PALE = '#ffe9c0'
@@ -48,6 +49,7 @@ export class Build {
   private readonly frames = new Marks('frame')
   private readonly dots = new Marks('dot')
   private readonly trail: Trail
+  private readonly heat: Heat
   private readonly tags: Label[] = []
 
   /** Призрак здания или детали: плавно идёт за мышью и чуть парит. */
@@ -72,10 +74,11 @@ export class Build {
     this.app = app; this.stage = stage; this.models = models; this.city = city; this.fx = fx; this.labels = labels
     this.picker = new Picker(stage)
     this.trail = new Trail(stage)
+    this.heat = new Heat(stage)
     this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
     this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
-    this.show.add(this.same.group, this.fresh.group, this.frames.mesh, this.dots.mesh, this.trail.mesh, this.phantom.group)
+    this.show.add(this.same.group, this.fresh.group, this.frames.mesh, this.dots.mesh, this.trail.mesh, this.heat.mesh, this.phantom.group)
     this.phantom.group.visible = false
     stage.scene.add(this.show)
     stage.breathe((dt) => this.breathe(dt))
@@ -237,7 +240,7 @@ export class Build {
   private update() {
     const canvas = this.stage.canvas
     if (!this.looking) {
-      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
+      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.heat.hide(); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
       return
     }
     const hand = this.app.hand, a = this.aim
@@ -252,6 +255,7 @@ export class Build {
       if (idle) this.point()
       else this.fit()
       if (idle || !a) this.phantom.group.visible = false
+      this.warm()
       this.keep()
     }
     this.follow()
@@ -263,6 +267,52 @@ export class Build {
     if (mark === this.hoverMark) return
     this.hoverMark = mark
     this.app.hover(what)
+  }
+
+  // ───────── Тепло мест ─────────
+
+  /** Осветить клетки, куда можно положить то, что в руке. Прогноз скрыт или броска ещё не было: светятся одинаково. */
+  private warm() {
+    const { hand, run } = this.app
+    if (!this.open || !run || hand.kind === 'empty') { this.heat.hide(); return }
+    const weigh = !this.fog && run.stats.launches > 0
+    this.heat.show(run, JSON.stringify([hand, this.sign, weigh]), weigh, () => this.places(run, weigh))
+    this.heat.under(this.aim?.cell ?? null)
+  }
+  private get fog() { return this.app.rules().hideForecast > 0 }
+
+  /** Все места для предмета в руке и чем проверить каждое. Считает их ядро, порядок и порции держит Heat. */
+  private places(run: RunState, weigh: boolean): Spot[] {
+    const g = this.ground!, { hand } = this.app, out: Spot[] = [], { board } = run, { tiles } = tilesOf(board), paved = board.streets.flatMap((s) => s.cells)
+    const gain = (command: Command) => { const p = this.app.preview(command); return p.ok ? p.after - p.before : null }
+    const add = (cell: Cell, sure: boolean, tries: Spot['tries']) => {
+      const road = tiles.get(key(cell)), up = road?.arms.filter((d) => higher(g, cell, d)) ?? []
+      out.push({ cell, at: g.at(cell, road ? 0.1 : 0.035), rise: up.length === 1 ? up[0] : undefined, sure, tries })
+    }
+    const joints = new Set(board.streets.flatMap((s) => [s.from, s.into]).filter((c) => !!c).map((c) => key(c)))
+    const offer = hand.kind === 'offer' ? run.offers?.[hand.offer] : undefined
+    for (let y = 0; y < g.land.size[1]; y++) for (let x = 0; x < g.land.size[0]; x++) {
+      const cell: Cell = [x, y], street = paved.some((c) => same(c, cell)), house = board.buildings.find((b) => same(b.cell, cell))
+      if (hand.kind === 'offer' || hand.kind === 'building') {
+        if (hand.kind === 'offer' && offer?.kind !== 'building') return []
+        const put = (side: 'left' | 'right') => () => gain(hand.kind === 'offer' ? { type: 'take', offer: hand.offer, at: cell, side } : { type: 'moveBuilding', building: hand.building, to: cell, side })
+        // Такое же здание можно надстроить. На улице дом встаёт с любой стороны, где пройдёт дорога.
+        if (house) { if (offer?.kind === 'building' && offer.def === house.def) add(cell, false, [put('left')]) }
+        else if (street) { if (!this.isEnd(cell) && !this.pieceAt(cell) && !joints.has(key(cell))) add(cell, true, [put('left'), put('right')]) }
+        else if (g.land.map[y]![x] === '.') add(cell, true, [put('left')])
+      } else if (hand.kind === 'piece') {
+        const { piece } = hand, branch = (from: Cell, into: Cell) => () => {
+          const cells = this.app.sideStreet(from, into)
+          return cells && gain({ type: 'layPiece', piece, at: from, branch: { cells, into } })
+        }
+        if (this.sign) { if (street && !same(cell, this.sign)) add(cell, true, [branch(this.sign, cell)]); continue }
+        if (house || (!street && g.land.map[y]![x] !== '~')) continue
+        // Указатель сам по себе ничего не меняет: его место стоит столько, сколько лучшая боковая улица отсюда.
+        const roads = weigh && street && this.isSign(piece) ? paved.filter((c) => !same(c, cell)).map((c) => branch(cell, c)) : []
+        add(cell, street, [() => gain({ type: 'layPiece', piece, at: cell }), ...roads])
+      }
+    }
+    return out
   }
 
   /** Пустая рука: здание показывает свои проезды, улица просит потянуть её, деталь рассказывает о себе. */
@@ -291,9 +341,7 @@ export class Build {
   private fit() {
     const a = this.aim, hand = this.app.hand, run = this.app.run!, canvas = this.stage.canvas, g = this.ground!
     canvas.style.cursor = this.drag ? 'grabbing' : 'pointer'
-    if (hand.kind === 'offer' || hand.kind === 'building') this.freeCells(run.board)
     if (hand.kind === 'building') this.city.fade(hand.building)
-    if (hand.kind === 'piece') for (const s of run.board.streets) for (const c of s.cells) if (!this.sign || !same(c, this.sign)) this.frames.add(g.at(c, 0.085), PALE, 0.1)
     if (this.sign) this.frames.add(g.at(this.sign, 0.1), GOLD, 1)
     if (!a) return
     const command = this.command, p = command && this.app.preview(command), ok = !!p?.ok
@@ -339,15 +387,16 @@ export class Build {
   /** Что изменит команда. Чего она не меняет, о том листок молчит. */
   private explain(p: BuildPreview, old: Board, stones: number, about: { level: number; at: Cell | null; from: Cell | null }) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
-    const spent = stones - p.stonesLeft, lines: (string | Node)[] = []
-    if (p.before !== p.after) lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
+    // Испытание «Туман»: прогноз не виден, поэтому ни очков, ни застрявших листок не называет.
+    const spent = stones - p.stonesLeft, lines: (string | Node)[] = [], fog = this.fog
+    if (p.before !== p.after && !fog) lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
     if (about.level) lines.push(h('div', { class: 'plan-row' }, 'Надстроит до ', h('b', null, `${about.level}-го`), ' уровня'))
     // Проезды: у здания в руке свои, у новой улицы общие по всему городу.
     const all = (board: Board) => board.buildings.reduce((n, b) => n + passesOf(board, b.cell).length, 0)
     const now = !p.board ? 0 : about.at ? passesOf(p.board, about.at).length : all(p.board), was = about.at ? (about.from ? passesOf(old, about.from).length : 0) : all(old)
     if (now !== was) lines.push(h('div', { class: 'plan-row' }, ...(was ? [`${was} →`] : []), h('b', null, String(now)), plural(now, 'проезд', 'проезда', 'проездов')))
     if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
-    if (p.stalled) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
+    if (p.stalled && !fog) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
     if (lines.length) this.note(true, lines)
   }
 
@@ -424,10 +473,6 @@ export class Build {
     const t = this.labels.hang(size, color, 50)
     t.at.copy(at); t.text = text; t.lift = lift; t.bump = 0.25
     this.tags.push(t)
-  }
-  private freeCells(board: Board) {
-    const g = this.ground!, busy = new Set([...board.streets.flatMap((s) => s.cells.map(key)), ...board.buildings.map((b) => key(b.cell))])
-    for (let y = 0; y < g.land.size[1]; y++) for (let x = 0; x < g.land.size[0]; x++) if (g.land.map[y]![x] === '.' && !busy.has(x + ',' + y)) this.frames.add(g.at([x, y], 0.03), PALE, 0.075)
   }
 
   /** Камни встают на место, призрак долетает до клетки: это быстрое движение, ему нужен каждый кадр. */

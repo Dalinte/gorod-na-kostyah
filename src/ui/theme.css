@@ -76,5 +76,5 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 
 /* Что даст дом старого города: вещь, имя и что она делает */
 .opens{margin:.2rem 0 0;padding:0;list-style:none;display:grid;gap:.55rem;text-align:left}.opens li{display:grid;grid-template-columns:3.4rem 1fr;gap:.8rem;align-items:center}.opens li>.fig{width:3.4rem;height:3.4rem;object-fit:contain}.opens li>.sp{width:3.4rem}
-.opens li>span:last-child{display:grid;line-height:1.18}.opens .emblem-pips{display:flex;gap:.1rem;align-items:center;justify-content:center}.opens .emblem-pips .pip{width:1.5rem;height:1.5rem}
+.opens li>span:last-child{display:grid;line-height:1.18}.opens .emblem-pips{display:flex;gap:.1rem;align-items:center;justify-content:center}.opens .emblem-pips .pip{width:1.5rem;height:1.5rem}.opens .emblem-pips .fig{width:1.9rem;height:1.9rem}
 .combo-dice.kinds{display:inline-flex}.combo-dice.kinds .fig{width:1.75em;height:1.75em;margin:0 -.1em}.tip .combo-dice{display:flex;gap:.2rem;margin:.15rem 0 .35rem;font-size:1.25em}

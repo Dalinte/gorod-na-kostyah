@@ -153,6 +153,11 @@ export default async (first: Page) => {
     if (a) { launches++; if (rowsOf(a) !== a.sum) wrong++ }
   }, i % 2 ? 6 : 0)
   check(`свиток сходится в случайных забегах, запусков ${launches}`, launches > 300 && !wrong, wrong)
+  // Прогрев не отнимает сеть у заставки: картины игры едут, только когда она уже открылась.
+  const fresh = await first.context().browser()!.newPage({ viewport: { width: 1366, height: 768 } })
+  await fresh.goto(base + '/', { timeout: 30000 }); await fresh.waitForFunction('window.opened === true', undefined, { timeout: 30000 }); await fresh.waitForTimeout(3200)
+  const came = await fresh.evaluate(() => { const at = (name: string) => performance.getEntriesByType('resource').find((e) => e.name.includes(name)) as PerformanceResourceTiming | undefined; return { title: Math.round(at('/ui/title')?.responseEnd ?? -1), props: Math.round(at('/ui/props')?.startTime ?? -1), box: Math.round(at('/ui/offerbox')?.startTime ?? -1) } })
+  check('прогрев ждёт, пока откроется заставка', came.title > 0 && came.box > came.title && came.props > came.title, came); await fresh.close()
   // Две вкладки разом: больше сцен на одной видеокарте только мешают друг другу.
   const second = await first.context().browser()!.newPage({ viewport: { width: 1920, height: 1080 } })
   second.on('pageerror', (e) => bad.push('Ошибка: ' + e.message)); second.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()) })

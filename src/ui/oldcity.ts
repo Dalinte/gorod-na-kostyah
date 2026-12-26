@@ -52,7 +52,7 @@ function goods(def: NodeDef): HTMLElement | null {
     ...(o.dice ?? []).map((id) => row(dieFigure(id), dieKind(id).name, describe(dieKind(id)))),
     ...(o.amulets ?? []).map((id) => row(amuletArt(id, 'fig'), amulet(id).name, describe(amulet(id)))),
     ...(o.pieces ?? []).map((id) => row(figure(id), piece(id).name, describe(piece(id)))),
-    ...(o.combos ?? []).map((id) => row(h('span', { class: 'fig emblem-pips' }, combo(id).sample.slice(0, 2).map((p) => pip(p))), combo(id).name, [`${combo(id).needs}. Множитель ${combo(id).mult}.${CROWD[id] ? ` Понадобятся ${CROWD[id]} кубиков в лотке.` : ''}`])),
+    ...(o.combos ?? []).map((id) => row(h('span', { class: 'fig emblem-pips' }, id === 'rainbow' ? [dieFigure('gold'), dieFigure('jade')] : combo(id).sample.slice(0, 2).map((p) => pip(p))), combo(id).name, [`${combo(id).needs}. Множитель ${combo(id).mult}.${CROWD[id] ? ` Понадобятся ${CROWD[id]} кубиков в лотке.` : ''}`])),
   ]
   return rows.length ? h('ul', { class: 'opens' }, rows) : null
 }

@@ -21,7 +21,7 @@ export const LANDS: readonly LandDef[] = [
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]],
     range: 0,
     stones: 4,
-    tributes: [600, 2800, 5500],
+    tributes: [600, 3000, 6000],
   },
   {
     id: 'river', name: 'Речной город', where: 'в Речном городе', wave: 1,

@@ -9,6 +9,8 @@ import type { Command, NewRun, Refusal, RunState } from '../../src/core/types.ts
 export interface RoundNote {
   round: number
   tribute: number
+  /** Дань земли без прибавок дорог и ступеней: в таблице она могла измениться уже после забега. */
+  base: number
   gathered: number
   launches: number
   /** Сколько очков город дал бы за все запуски раунда. Считается только в замере. */
@@ -111,7 +113,7 @@ export class Game {
     const rules = core.rulesOf(was), left = rules.launches - was.launch
     const grass = g.land.ground.filter((x) => x === 'grass').length
     this.notes.push({
-      round: was.round, tribute: this.short ?? s.tribute, gathered: s.gathered, launches: was.launch,
+      round: was.round, tribute: this.short ?? s.tribute, base: LANDS.find((l) => l.id === was.land)!.tributes[was.round - 1]!, gathered: s.gathered, launches: was.launch,
       power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
       coins: s.coins, stones: s.stones, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
       amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life,

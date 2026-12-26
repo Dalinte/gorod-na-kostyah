@@ -11,8 +11,7 @@ export function replay(all: readonly Outcome[], tributes: readonly number[]) {
   const lost = tributes.map(() => 0)
   let won = 0
   for (const x of all) {
-    const base = LANDS.find((l) => l.id === x.order.land)!.tributes
-    const at = x.notes.findIndex((n, i) => n.power < tributes[i]! * (n.tribute / base[i]!))
+    const at = x.notes.findIndex((n, i) => n.power < tributes[i]! * (n.tribute / n.base))
     if (at < 0) won++
     else lost[at]!++
   }
@@ -26,12 +25,12 @@ export function fit(all: readonly Outcome[], goal: number) {
     const weight = (i: number) => (i + 1.5) / (rounds * (rounds + 2) / 2), raw: number[] = []
     let alive = [...list]
     for (let i = 0; i < rounds; i++) {
-      const need = alive.map((x) => x.notes[i]!.power / (x.notes[i]!.tribute / base[i]!)).sort((a, b) => a - b), k = (1 - goal ** weight(i)) * alive.length
+      const need = alive.map((x) => x.notes[i]!.power / (x.notes[i]!.tribute / x.notes[i]!.base)).sort((a, b) => a - b), k = (1 - goal ** weight(i)) * alive.length
       // Между соседними забегами берём среднее в степенях: сила растёт умножением.
       const lo = need[Math.max(0, Math.floor(k) - 1)]!, hi = need[Math.min(need.length - 1, Math.floor(k))]!
       const t = Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * (k < 1 ? 0.5 : k - Math.floor(k)))
       raw.push(t)
-      alive = alive.filter((x) => x.notes[i]!.power / (x.notes[i]!.tribute / base[i]!) >= t)
+      alive = alive.filter((x) => x.notes[i]!.power / (x.notes[i]!.tribute / x.notes[i]!.base) >= t)
     }
     const now = replay(list, base), next = raw.map(round), then = replay(list, next)
     const pct = (x: number) => Math.round(x * 100)

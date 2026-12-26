@@ -21,7 +21,7 @@ export const LANDS: readonly LandDef[] = [
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]],
     range: 0,
     stones: 4,
-    tributes: [400, 1500, 3500],
+    tributes: [400, 1700, 4200],
   },
   {
     id: 'river', name: 'Речной город', where: 'в Речном городе', wave: 1,
@@ -41,7 +41,7 @@ export const LANDS: readonly LandDef[] = [
     bridges: [[4, 1]],
     range: 4,
     stones: 5,
-    tributes: [1200, 4200, 7000, 18000, 32000, 52000],
+    tributes: [1200, 4200, 6500, 18000, 32000, 48000],
   },
   {
     id: 'hill', name: 'Холм', where: 'на Холме', wave: 1,
@@ -89,6 +89,6 @@ export const LANDS: readonly LandDef[] = [
     second: { cells: [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [5, 3], [5, 2]], into: [6, 2] },
     range: 4,
     stones: 7,
-    tributes: [1600, 5500, 9500, 23000, 40000, 65000, 110000, 200000, 320000],
+    tributes: [1800, 6000, 10000, 28000, 48000, 65000, 130000, 210000, 330000],
   },
 ]

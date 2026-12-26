@@ -9,21 +9,18 @@ import { GOALS, stay } from './dice.ts'
 import { Game, type Bot } from './game.ts'
 import { bends, cellValues, shorter, spots } from './street.ts'
 
-/** Сколько мест новичок примеряет мышью для каждой карты, когда уже знает про подсказку. */
-const LOOKS = 2
+/** Клетки светятся тем ярче, чем больше прибавит карта. Новичок ставит здание на одну из стольких самых ярких. */
+const BRIGHT = 3
 
 export class Novice implements Bot {
   private readonly g: Game
   private readonly r: RngState
-  /**
-   * В обучении и в Предместье новичок ставит карты наугад. Кто открыл следующую землю, тот выиграл Предместье
-   * и научился смотреть на подсказку «было, станет», которую игра показывает у каждой карты.
-   */
-  private readonly reads: boolean
+  /** Как часто сравнивает карты между собой. В обучении и Предместье никогда: этому он учится там. */
+  private readonly wise: number
   constructor(g: Game, r: RngState) {
     this.g = g
     this.r = r
-    this.reads = g.s.land !== LANDS[0]!.id
+    this.wise = g.s.land === LANDS[0]!.id ? 0 : 0.5
   }
 
   step() {
@@ -49,40 +46,37 @@ export class Novice implements Bot {
     return false
   }
 
-  /** Навёл карту на пару мест, посмотрел подсказку «было, станет» и взял ту, что прибавляет больше. Лишний кубик хорош и без подсказки. */
-  private preview(s: RunState): boolean {
-    const now = outcome(s)
-    let best: Command | null = null, top = now.total
-    s.offers!.forEach((o, i) => {
-      if (o.kind === 'die' && s.dice.length < core.rulesOf(s).trayMax && now.total * 1.3 > top) { top = now.total * 1.3; best = { type: 'take', offer: i } }
-      if (o.kind !== 'building') return
-      const own = s.board.buildings.find((b) => b.def === o.def && b.level < 3), ones = s.board.buildings.map(() => 1)
-      const places: Command[] = own ? [{ type: 'take', offer: i, at: own.cell }]
-        : shuffle(this.r, spots(s, cellValues(s, ones), ones, needOf(o.def), 99).filter((x) => x.rank > 0)).slice(0, LOOKS).map((x) => ({ type: 'take', offer: i, at: x.at, side: x.side }))
-      for (const c of places) {
-        const next = Game.try(s, c)
-        if (typeof next === 'string' || outcome(next).stalled > now.stalled) continue
-        if (outcome(next).total > top) { top = outcome(next).total; best = c }
-      }
-    })
-    return best !== null && this.g.do(best)
+  /** Подсветка клеток: города, которые выйдут, если поставить карту, от самой большой прибавки. Где кто-то застрянет, не светится. */
+  private bright(s: RunState, list: readonly Command[]) {
+    const now = outcome(s), out: { c: Command; gain: number }[] = []
+    for (const c of shuffle(this.r, list)) {
+      const next = Game.try(s, c)
+      if (typeof next !== 'string' && outcome(next).stalled <= now.stalled) out.push({ c, gain: outcome(next).total - now.total })
+    }
+    return out.sort((a, b) => b.gain - a.gain).slice(0, BRIGHT)
+  }
+
+  /** Куда новичок поставит карту и насколько ярко светится её лучшая клетка. */
+  private card(s: RunState, offer: number): { c: Command; gain: number } | null {
+    const o = s.offers![offer]!, now = outcome(s).total
+    if (o.kind === 'die') {
+      const full = s.dice.length >= core.rulesOf(s).trayMax
+      // Прибавку от кубика подсветка не покажет, но лишний кубик хорош и так.
+      return { c: { type: 'take', offer, swap: full ? this.spare(s) : undefined }, gain: full ? 0 : now * 0.3 }
+    }
+    if (o.kind !== 'building') return { c: { type: 'take', offer }, gain: 0 }
+    const own = s.board.buildings.find((b) => b.def === o.def && b.level < 3), ones = s.board.buildings.map(() => 1)
+    const list: Command[] = own ? [{ type: 'take', offer, at: own.cell }]
+      : spots(s, cellValues(s, ones), ones, needOf(o.def), 99).filter((x) => x.rank > 0).map((x) => ({ type: 'take', offer, at: x.at, side: x.side }))
+    const best = this.bright(s, list)
+    return best.length ? { c: pick(this.r, best).c, gain: best[0]!.gain } : null
   }
 
   private offer(s: RunState) {
-    if (this.reads && this.preview(s)) return
-    for (const i of shuffle(this.r, s.offers!.map((_, i) => i))) {
-      const o = s.offers![i]!
-      if (o.kind === 'building') {
-        const own = s.board.buildings.find((b) => b.def === o.def && b.level < 3)
-        if (own && this.g.do({ type: 'take', offer: i, at: own.cell })) return
-        const ones = s.board.buildings.map(() => 1)
-        const list = spots(s, cellValues(s, ones), ones, needOf(o.def), 99).filter((x) => x.rank > 0)
-        if (this.safe(s, list.map((x) => ({ type: 'take', offer: i, at: x.at, side: x.side })), 8)) return
-        continue
-      }
-      const swap = o.kind === 'die' && s.dice.length >= core.rulesOf(s).trayMax ? this.spare(s) : undefined
-      if (this.g.do({ type: 'take', offer: i, swap })) return
-    }
+    const cards = shuffle(this.r, s.offers!.map((_, i) => i)).flatMap((i) => this.card(s, i) ?? [])
+    // Чаще берёт что приглянулось, но иногда сравнивает карты по яркости.
+    if (chance(this.r, this.wise)) cards.sort((a, b) => b.gain - a.gain)
+    for (const { c } of cards) if (this.g.do(c)) return
     this.g.do({ type: 'skipOffer' })
   }
   private spare(s: RunState) {

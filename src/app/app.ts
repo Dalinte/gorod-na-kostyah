@@ -1,5 +1,5 @@
 import type { Command, CoreApi, LaunchForecast, NewRun, ProfileState, RunState } from '../core/types.ts'
-import type { App, AppEvents, Hand, Scene } from './contract.ts'
+import type { App, AppEvents, Cue, Hand, Scene } from './contract.ts'
 import { intact, itemsOf } from './restore.ts'
 import { slot } from './save.ts'
 
@@ -98,6 +98,8 @@ export class Game implements App {
     this.paused = on
     this.emit('paused', on)
   }
+
+  cue(name: Cue) { this.emit('cue', name) }
 
   lock(until: Promise<unknown>) {
     if (this.locks++ === 0) { this.busy = true; this.emit('busy', true) }

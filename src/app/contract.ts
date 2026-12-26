@@ -67,6 +67,8 @@ export interface App {
   hover(what: Hover): void
   pick(building: number): void
   pause(on: boolean): void
+  /** Подать звук движению, о котором правила не знают: предмет въехал на стол, развернулся свиток. */
+  cue(name: Cue): void
   /** Занять игру на время своей анимации, например броска в лотке. */
   lock(until: Promise<unknown>): void
 

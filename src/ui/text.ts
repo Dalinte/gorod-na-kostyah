@@ -11,6 +11,9 @@ export function numAt(table: NumTable | undefined, key: NumKey, level: Level = 1
   return typeof v === 'number' ? v : v[level - 1]!
 }
 
+/** Дробь пишем через запятую: 2,5. Целые идут через общий num(). */
+export const amount = (n: number) => (Number.isInteger(n) ? num(n) : n.toLocaleString('ru-RU', { maximumFractionDigits: 2 }))
+
 // Числа помечены невидимыми знаками: по ним describe() выделяет их жирным, не мешая разметке терминов.
 const OPEN = '\u0001', SHUT = '\u0002'
 
@@ -18,7 +21,7 @@ function fillMarked(def: Described, level: Level, was?: Level): string {
   const raw = typeof def.text === 'string' ? def.text : def.text[level - 1]!
   return raw.replace(/\{([abc])(?::([^|}]+)\|([^|}]+)\|([^}]+))?\}/g, (_, key: NumKey, one?: string, few?: string, many?: string) => {
     const n = numAt(def.num, key, level), old = was ? numAt(def.num, key, was) : n
-    const shown = OPEN + (old === n ? num(n) : `${num(old)} → ${num(n)}`) + SHUT
+    const shown = OPEN + (old === n ? amount(n) : `${amount(old)} → ${amount(n)}`) + SHUT
     return one ? `${shown} ${plural(n, one, few!, many!)}` : shown
   })
 }

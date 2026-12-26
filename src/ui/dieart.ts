@@ -29,7 +29,7 @@ async function shoot(): Promise<Map<DieKindId, string>> {
     const faces = (def.faces ?? [1, 2, 3, 4, 5, 6]).map((pips) => ({ pips: pips as Pips, engraved: 0 }))
     const view = new DieView({ kind: def.id, faces })
     view.lay(def.id === 'loaded' ? 0 : 4, 0.52)
-    view.object.scale.setScalar(def.id === 'double' ? 1.12 : 1.36)
+    view.object.scale.setScalar(def.id === 'double' ? 1.02 : 1.2)
     view.object.position.y = -DIE * 0.02
     scene.add(view.object)
     renderer.render(scene, camera)

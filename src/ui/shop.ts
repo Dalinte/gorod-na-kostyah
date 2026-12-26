@@ -1,0 +1,84 @@
+import type { App } from '../app/contract.ts'
+import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
+import { SERVICES } from '../content/index.ts'
+import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
+import { dieFigure } from './dieart.ts'
+import { h } from './dom.ts'
+import { RARITY_HE, amulet, amuletArt, combo, dieKind, icon, master, prop } from './look.ts'
+import { sayNo } from './pop.ts'
+import type { Screens } from './screens.ts'
+import { coinsFor, describe } from './text.ts'
+import { tip } from './tip.ts'
+
+const ORDER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
+const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', icon('coin'), String(n))
+
+/** Лавка: товары стоят на полке с бирками, у прилавка ждут мастера. */
+export class Shop {
+  readonly el: HTMLElement
+  private readonly app: App
+  private readonly screens: Screens
+  private readonly shelf = h('div', { class: 'shelf' })
+  private readonly counter = h('div', { class: 'counter' })
+  private readonly side = h('div', { class: 'shop-side' })
+  private stock = ''
+
+  constructor(app: App, screens: Screens) {
+    this.app = app
+    this.screens = screens
+    this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.shelf, this.counter, this.side)
+  }
+
+  update(run: RunState) {
+    const shop = run.shop
+    if (!shop) return
+    const stock = JSON.stringify(shop.items.map((i) => ({ ...i, sold: 0 }))), fresh = stock !== this.stock
+    this.stock = stock
+    this.shelf.classList.toggle('fresh', fresh)
+    this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
+    this.counter.replaceChildren(...ORDER.map((id) => this.service(id, run)))
+    const refresh = this.app.price('refreshShop')
+    this.side.replaceChildren(
+      h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, refresh ? `Обновить полку за ${coinsFor(refresh)}` : 'Обновить полку бесплатно'),
+      h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше', h('kbd', null, 'Пробел')))
+  }
+
+  private item(item: ShopItem, i: number, run: RunState) {
+    const cost = this.app.price({ item: i }), poor = cost > run.coins
+    const face = item.kind === 'amulet' ? { name: amulet(item.def).name, kind: `${RARITY_HE[amulet(item.def).rarity]} амулет`, art: amuletArt(item.def), text: describe(amulet(item.def)), about: amulet(item.def).text }
+      : item.kind === 'die' ? { name: dieKind(item.def).name, kind: `${RARITY_HE[dieKind(item.def).rarity]} кубик`, art: dieFigure(item.def), text: describe(dieKind(item.def)), about: dieKind(item.def).text }
+        : { name: `Указ: ${combo(item.combo).name}`, kind: 'Указ казны', art: prop('scroll'), text: [document.createTextNode(`Увеличивает множитель этой комбинации на ${combo(item.combo).up} до конца забега.`)], about: '' }
+    const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${poor ? ' dear' : ''}`, type: 'button', style: { '--i': i }, disabled: item.sold, onclick: () => { if (poor) sayNo('Не хватает монет.'); else this.app.send({ type: 'buy', item: i }) } },
+      h('span', { class: 'ware-art' }, face.art), h('span', { class: 'sheet ware-tag' }, h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-text' }, face.text), item.sold ? h('b', { class: 'gone' }, 'Продано') : price(cost, run.coins)))
+    if (!item.sold) tip(el, () => ({ title: face.kind, about: face.about, foot: poor ? 'Не хватает монет.' : `Щёлкни, чтобы купить за ${coinsFor(cost)}.` }), 500)
+    return el
+  }
+
+  private service(id: ServiceId, run: RunState) {
+    const def = SERVICES[id], used = run.shop!.servicesUsed.includes(id)
+    const costs = id === 'architect' ? run.board.buildings.filter((b) => b.level < 3).map((b) => this.app.price({ service: id, building: b.id })) : [this.app.price({ service: id })]
+    const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
+    const off = used || none || full
+    const note = used ? 'Работа сделана' : none ? 'Нечего поднимать' : full ? 'В лотке уже 8 мест' : null
+    const el = h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}`, type: 'button', disabled: off, onclick: () => void this.order(id, cost, poor) },
+      master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, def.text),
+        note ? h('b', { class: 'gone' }, note) : id === 'buyer' ? h('b', { class: 'price' }, '+', icon('coin'), String(def.amount ?? 0)) : price(cost, run.coins, new Set(costs).size > 1)))
+    return el
+  }
+
+  private async order(id: ServiceId, cost: number, poor: boolean) {
+    if (poor) { sayNo('Не хватает монет.'); return }
+    const run = this.app.run!
+    if (id === 'architect') {
+      const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднимет Зодчий?', price: (b) => this.app.price({ service: id, building: b.id }) })
+      if (building !== null) this.app.send({ type: 'service', service: id, building })
+    } else if (id === 'engraver') {
+      const work = await chooseEngraving(this.app, this.screens, cost)
+      if (work) this.app.send({ type: 'service', service: id, ...work })
+    } else if (id === 'buyer') {
+      const die = await chooseDie(run, this.screens, 'Какой кубик отдать Скупщику?', `Кубик исчезнет из лотка, ты получишь ${coinsFor(SERVICES.buyer.amount ?? 0)}.`)
+      if (die !== null) this.app.send({ type: 'service', service: id, die })
+    } else this.app.send({ type: 'service', service: id })
+  }
+}
+

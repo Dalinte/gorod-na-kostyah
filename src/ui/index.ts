@@ -1,22 +1,32 @@
 import './theme.css'
 import './hud.css'
+import './screens.css'
 import type { MountUi } from '../app/contract.ts'
 import type { TutorialAnchor } from '../core/types.ts'
 import { REFUSALS } from '../content/index.ts'
 import { Abacus } from './abacus.ts'
 import { mainAction } from './action.ts'
 import { BuildingCard } from './buildingcard.ts'
+import { chooseDie } from './choose.ts'
+import { openCodex } from './codex.ts'
 import { ComboBoard } from './combos.ts'
 import { h, plural } from './dom.ts'
+import { End } from './end.ts'
 import { Hooks } from './hooks.ts'
 import { icon } from './look.ts'
+import { openPause, openSettings } from './menus.ts'
 import { Offers } from './offers.ts'
+import { OldCity } from './oldcity.ts'
 import { closePop, sayNo } from './pop.ts'
 import { PieceBox, Purse } from './purse.ts'
+import { RewardBox, Roads } from './roads.ts'
 import { Rounds, TrialSeal } from './rounds.ts'
 import { Screens } from './screens.ts'
+import { Setup } from './setup.ts'
+import { Shop } from './shop.ts'
 import { setupTerms } from './text.ts'
-import { tip } from './tip.ts'
+import { hideTip, tip } from './tip.ts'
+import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
 
@@ -26,7 +36,8 @@ export const mountUi: MountUi = (app, root, scene) => {
 
   // ───────── Стол ─────────
   const abacus = new Abacus(app), rounds = new Rounds(app), seal = new TrialSeal(), hooks = new Hooks(app), purse = new Purse(app)
-  const pieces = new PieceBox(app), tray = new Tray(app), offers = new Offers(app, tray), dock = new ComboBoard('dock'), card = new BuildingCard(app, scene)
+  const pieces = new PieceBox(app), tray = new Tray(app), offers = new Offers(app, tray), dock = new ComboBoard('dock')
+  new BuildingCard(app, scene)
   const tools = new Tools(app, { board: () => toggleBoard(), menu: () => screens.onEscape() })
 
   const again = h('button', { class: 'patch again', type: 'button', onclick: () => reroll() })
@@ -35,6 +46,50 @@ export const mountUi: MountUi = (app, root, scene) => {
   tray.bar.append(left, again, go)
   tip(left, () => ({ title: 'Перебросы', text: 'Щёлкни кубики, которые хочешь бросить заново, и перебрось их вместе.' }))
   tip(go, () => { const wait = mainAction(app, scene)?.wait; return wait ? { text: wait } : null })
+
+  // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
+  const codex = () => openCodex(app, screens), options = () => openSettings(screens)
+  const shop = new Shop(app, screens), roads = new Roads(app), reward = new RewardBox(app, screens)
+  const end = new End(app, (where) => { away = where === 'again' ? 'setup' : 'city'; app.leaveRun() })
+  const city = new OldCity(app, { setup: () => go2('setup'), codex, settings: options, title: () => go2('title') })
+  const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'))
+  const title = new Title(app, { resume: () => go2(null), city: () => go2('city'), setup: () => go2('setup'), codex, settings: options })
+  /** Где игрок вне забега. null: он за столом, экран выбирает забег. */
+  let away: 'title' | 'city' | 'setup' | null = ['mock', 'state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
+  let place: HTMLElement | null = null
+  function go2(where: typeof away) { away = where; show() }
+
+  /** Какой экран сейчас нужен. */
+  function wanted(): HTMLElement | null {
+    const run = app.run
+    if (away === 'title') return title.el
+    if (away === 'setup') return setup.el
+    if (away === 'city' || !run) return city.el
+    if (run.phase === 'won' || run.phase === 'lost') return end.el
+    if (run.phase === 'shop') return shop.el
+    if (run.phase === 'roads') return roads.el
+    return run.rewards.length ? reward.el : null
+  }
+  function show() {
+    const run = app.run, next = wanted()
+    if (next === title.el) title.update()
+    if (next === setup.el) { if (place !== next) setup.open(); else setup.update() }
+    if (next === city.el) city.update(app.profile, place !== next)
+    if (run) {
+      if (next === end.el) end.update(run)
+      if (next === shop.el) shop.update(run)
+      if (next === roads.el) roads.update(run)
+      if (next === reward.el) reward.update(run)
+    }
+    desk.classList.toggle('hide', !run || !!away)
+    desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next ? 'full' : ''
+    if (next === place) return
+    hideTip(); closePop()
+    const old = place
+    place = next
+    if (old) { old.classList.remove('on'); old.setAttribute('inert', ''); window.setTimeout(() => { if (place !== old) old.remove() }, 320) }
+    if (next) { next.removeAttribute('inert'); root.append(next); void next.offsetWidth; next.classList.add('on') }
+  }
 
   const desk = h('div', { class: 'desk' }, abacus.el, rounds.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, offers.el, tray.el)
   root.append(desk)
@@ -83,7 +138,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   // ───────── События приложения ─────────
   function paint() {
     const run = app.run
-    desk.classList.toggle('hide', !run)
+    show()
     if (!run) return
     desk.dataset.phase = run.phase
     desk.classList.toggle('busy', app.busy)
@@ -93,7 +148,15 @@ export const mountUi: MountUi = (app, root, scene) => {
     dock.follow(app)
     paintBar()
   }
-  app.on('state', ({ run, events }) => { closePop(); tray.update(run, events); paint() })
+  app.on('state', ({ run, events }) => {
+    closePop()
+    // Новый забег начался или старый закончился: уходим с заставки и сборов, после конца идём в старый город.
+    if (run && events.length) away = null
+    else if (!run && away === null) away = 'city'
+    tray.update(run, events)
+    paint()
+  })
+  app.on('profile', () => { if (away === 'setup') setup.update() })
   app.on('busy', (on) => { tray.busy(on); paint() })
   app.on('hand', (hand) => { offers.hand(hand); if (app.run) pieces.update(app.run, hand) })
   app.on('beat', ({ event, skipped }) => {
@@ -101,22 +164,37 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (event.e === 'depart') tray.depart(event.die)
     if (event.e === 'combo') dock.light(event.combo)
   })
-  app.on('refused', ({ refusal }) => sayNo(REFUSALS[refusal]))
+  app.on('refused', async ({ refusal, command }) => {
+    // Лоток полон: спрашиваем, какой кубик заменить, и повторяем ту же команду.
+    if (refusal === 'needsSwap' && app.run && (command.type === 'buy' || command.type === 'takeReward')) {
+      const swap = await chooseDie(app.run, screens, 'Какой кубик заменишь?', 'Лоток полон. Новый кубик ляжет на место выбранного.')
+      if (swap !== null) app.send({ ...command, swap })
+      return
+    }
+    sayNo(REFUSALS[refusal])
+  })
   tray.onChoice = paintBar
 
   // ───────── Клавиши ─────────
-  screens.onEscape = () => { if (closePop() || tray.cancel()) return }
+  const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place) void offers.pick(i) }
+  const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title') })
+  screens.onEscape = () => {
+    if (closePop() || tray.cancel()) return
+    if (away === 'setup') go2(app.profile.runs ? 'city' : 'title')
+    else if (away === 'city') go2('title')
+    else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
+  }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })
   const swallow = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e)) e.preventDefault() }
   addEventListener('keyup', swallow)
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
-    if (e.code === 'Tab' && !e.shiftKey && app.run && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat) toggleBoard(); return }
-    if (screens.open || !app.run) return
+    if (e.code === 'Tab' && !e.shiftKey && app.run && !away && !place && (!screens.open || board.el.isConnected)) { e.preventDefault(); if (!e.repeat) toggleBoard(); return }
+    if (screens.open || !app.run || away) return
     // Клавиши берём по месту на клавиатуре: раскладка у игрока русская.
     const keys: Record<string, () => void> = {
       Space: act, KeyR: reroll, KeyZ: () => app.undo(), KeyF: () => tools.nextSpeed(), KeyP: () => tools.togglePause(),
-      Digit1: () => void offers.pick(0), Digit2: () => void offers.pick(1), Digit3: () => void offers.pick(2), ArrowLeft: () => tray.focusBy(-1), ArrowRight: () => tray.focusBy(1),
+      Digit1: () => pick(0), Digit2: () => pick(1), Digit3: () => pick(2), ArrowLeft: () => tray.focusBy(-1), ArrowRight: () => tray.focusBy(1),
     }
     const run = keys[e.code]
     if (!run || (e.shiftKey && e.code.startsWith('Arrow'))) return
@@ -124,14 +202,14 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (!e.repeat) run()
   })
 
-  void card
-  const rect = (el: Element | null | undefined) => { const r = el?.getBoundingClientRect(); return r && r.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
+  const rect = (el: Element | null | undefined) => { const r = el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
   const places: Record<TutorialAnchor, () => ReturnType<typeof rect>> = {
     tray: () => rect(tray.el), rollButton: () => rect(go), launchButton: () => rect(go), street: () => scene.place('street') as ReturnType<typeof rect>, scales: () => scene.place('treasury') as ReturnType<typeof rect>,
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? rect(offers.el) : null), abacus: () => rect(abacus.el), shop: () => rect(document.querySelector('.shop')),
     hooks: () => rect(hooks.el), trial: () => rect(seal.el), roads: () => rect(document.querySelector('.roads')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.oldcity')),
   }
-  return { place: (anchor) => places[anchor]() }
+  // Пока открыта доска поверх стола, подсказки обучения ждут.
+  return { place: (anchor) => (screens.open ? null : places[anchor]()) }
 }
 
 const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement

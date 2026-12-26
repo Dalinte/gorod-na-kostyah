@@ -1,0 +1,76 @@
+import type { App } from '../app/contract.ts'
+import type { Reward, RunState } from '../core/types.ts'
+import { chooseBuilding } from './choose.ts'
+import { dieFigure } from './dieart.ts'
+import { h } from './dom.ts'
+import { RARITY_HE, amulet, amuletArt, dieKind, land, road, roadSign, stand } from './look.ts'
+import type { Screens } from './screens.ts'
+import { describe } from './text.ts'
+import { tip } from './tip.ts'
+
+/** Развилка: вывески висят на балке, под каждой бирка с данью и наградой. */
+export class Roads {
+  readonly el: HTMLElement
+  private readonly app: App
+  private readonly row = h('div', { class: 'signs' })
+  private readonly lead = h('p', { class: 'lead' })
+
+  constructor(app: App) {
+    this.app = app
+    this.el = h('section', { class: 'roads place-screen', 'aria-label': 'Развилка' }, h('div', { class: 'headline' }, h('h1', null, 'Какой дорогой пойдёшь?'), this.lead), h('div', { class: 'beam' }), this.row)
+  }
+
+  update(run: RunState) {
+    this.lead.textContent = `Впереди раунд ${Math.min(run.round + 1, land(run.land).tributes.length)}. Больше дань, лучше награда.`
+    this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
+      const def = road(id)
+      return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
+        roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, def.text)), h('kbd', null, String(i + 1)))
+    }))
+  }
+  pick(i: number) { if (this.app.run?.roads?.[i]) this.app.send({ type: 'chooseRoad', index: i }) }
+}
+
+/** Награда: шкатулка с тремя вещами. Берут одну или уходят ни с чем. */
+export class RewardBox {
+  readonly el: HTMLElement
+  private readonly app: App
+  private readonly screens: Screens
+  private readonly head = h('div', { class: 'headline' })
+  private readonly row = h('div', { class: 'gifts' })
+  private shown: Reward | null = null
+
+  constructor(app: App, screens: Screens) {
+    this.app = app
+    this.screens = screens
+    this.el = h('section', { class: 'reward place-screen', 'aria-label': 'Награда' }, this.head, this.row,
+      h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'takeReward' }) }, 'Отказаться от награды'))
+  }
+
+  update(run: RunState) {
+    const reward = run.rewards[0]
+    if (!reward) { this.shown = null; return }
+    if (reward === this.shown) return
+    this.shown = reward
+    if (reward.kind === 'upgrade') {
+      this.head.replaceChildren(h('h1', null, 'Зодчие поднимут одно здание'), h('p', { class: 'lead' }, 'Это награда за твою дорогу. Уровень останется до конца забега.'))
+      this.row.replaceChildren(h('button', { class: 'plate', type: 'button', onclick: () => void this.upgrade() }, 'Выбрать здание'))
+      return
+    }
+    const isAmulet = reward.kind === 'amulet'
+    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он будет помогать до конца забега.' : 'Он ляжет в лоток и останется до конца забега.'))
+    this.row.replaceChildren(...reward.options.map((id, i) => {
+      const def = isAmulet ? amulet(id) : dieKind(id)
+      const el = h('button', { class: 'gift', type: 'button', style: { '--i': i }, onclick: () => this.pick(i) },
+        h('span', { class: 'gift-fig' }, stand(def.rarity), isAmulet ? amuletArt(id, 'fig') : dieFigure(id), h('span', { class: 'rank' }, RARITY_HE[def.rarity])),
+        h('span', { class: 'sheet card-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-text' }, describe(def))), h('kbd', null, String(i + 1)))
+      tip(el, () => ({ about: def.text, text: isAmulet ? undefined : dieKind(id).tip, foot: 'Щёлкни, чтобы забрать.' }), 450)
+      return el
+    }))
+  }
+  pick(i: number) { const r = this.app.run?.rewards[0]; if (r && r.kind !== 'upgrade' && r.options[i]) this.app.send({ type: 'takeReward', option: i }) }
+  private async upgrade() {
+    const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднять на уровень?' })
+    if (building !== null) this.app.send({ type: 'takeReward', building })
+  }
+}

@@ -34,6 +34,8 @@ export const RARITY_HE: Record<Rarity, string> = { common: 'Простой', unc
 const url = (file: string) => `${import.meta.env.BASE_URL}ui/${file}`
 
 function sprite(sheet: string, cols: number, rows: number, i: number, cls = ''): HTMLElement {
+  // Чего нет на листе, то показываем пустой латунной пластиной, а не чужим рисунком.
+  if (i < 0) return prop('button', cls)
   return h('i', { class: `sp ${cls}`, 'aria-hidden': 'true', style: { 'background-image': `url(${url(sheet)}.webp)`, 'background-size': `${cols * 100}% ${rows * 100}%`, 'background-position': `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } })
 }
 
@@ -66,6 +68,10 @@ const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'buil
 export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id), cls)
 export const house = (i: number, cls = '') => sprite('houses', 4, 3, i, cls)
 export const picture = url
+
+// Открытки земель: у новой земли картинка появляется позже правил, до этого показываем изнанку открытки.
+const cards = new Set(Object.keys(import.meta.glob('/public/ui/land-*.webp')).map((p) => p.split('/').at(-1)!.slice(5, -5)))
+export const landCard = (id: string, cls = '') => (cards.has(id) ? h('img', { class: cls, src: url(`land-${id}.webp`), alt: '', draggable: 'false' }) : h('span', { class: `card-back ${cls}` }))
 
 // Снимки моделей появляются по мере готовности: чего ещё нет, то показываем знаком гильдии.
 const thumbs = new Set(Object.keys(import.meta.glob('/public/ui/thumbs/*.webp')).map((p) => p.split('/').at(-1)!.replace('.webp', '')))

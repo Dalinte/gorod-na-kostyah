@@ -1,18 +1,18 @@
 import './codex.css'
 import type { App } from '../app/contract.ts'
-import type { Level } from '../core/types.ts'
-import { AMULETS, BUILDINGS, DICE, GUILDS, PIECES, TERMS, TRIALS } from '../content/index.ts'
+import type { GuildId, Level } from '../core/types.ts'
+import { AMULETS, BUILDINGS, DICE, GUILDS, OPEN_FROM_START, PIECES, TERMS, TRIALS } from '../content/index.ts'
 import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { formula, glyph } from './glyph.ts'
-import { dieKind, guild, pip, seal, stand } from './look.ts'
+import { crest, dieKind, node, pip, seal, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { plain } from './text.ts'
 
-/** Страница книги: рисунок в списке и рассказ о предмете. */
-interface Entry { id: string; name: string; art: () => HTMLElement; group?: string; story: () => (Node | null)[] }
-interface Chapter { name: string; entries: Entry[] }
+/** Страница книги: рисунок в списке и рассказ о предмете. `guild`: чей это дом, `null` общий. */
+interface Entry { id: string; name: string; art: () => HTMLElement; guild?: GuildId | null; story: () => (Node | null)[] }
+interface Chapter { name: string; entries: readonly Entry[] }
 
 const LEVELS: readonly Level[] = [1, 2, 3]
 const advice = (best?: string) => (best ? h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), best[0]!.toLowerCase() + best.slice(1)) : null)
@@ -23,9 +23,9 @@ const story = (face: Face, rows: (Node | null)[], extra?: Node) => [big(face), h
 const row = (face: Face) => h('span', { class: 'card-row' }, face.row())
 
 const CHAPTERS: readonly Chapter[] = [
-  { name: 'Дома', entries: [null, ...GUILDS.map((g) => g.id)].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => {
+  { name: 'Дома', entries: [...GUILDS.map((g) => g.id), null].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => {
     const face = houseFace(b.id)
-    return { id: b.id, name: b.name, art: face.figure, group: b.guild ? guild(b.guild).name : 'Общие', story: () => story(face, LEVELS.map((l) => h('div', { class: 'codex-level' }, h('span', { role: 'img', 'aria-label': `Уровень ${l}` }, LEVELS.slice(0, l).map(() => glyph('level'))), formula(b, l)))) }
+    return { id: b.id, name: b.name, art: face.figure, guild: b.guild, story: () => story(face, LEVELS.map((l) => h('div', { class: 'codex-level' }, h('span', { role: 'img', 'aria-label': `Уровень ${l}` }, LEVELS.slice(0, l).map(() => glyph('level'))), formula(b, l)))) }
   })) },
   { name: 'Кубики', entries: DICE.map((d): Entry => { const face = dieFace(d.id); return { id: d.id, name: d.name, art: face.figure, story: () => story(face, [row(face)], h('p', { class: 'codex-faces' }, (dieKind(d.id).faces ?? [1, 2, 3, 4, 5, 6]).map((p) => pip(p as 1)))) } }) },
   { name: 'Амулеты', entries: AMULETS.map((a): Entry => { const face = amuletFace(a.id); return { id: a.id, name: a.name, art: face.figure, story: () => story(face, [row(face)]) } }) },
@@ -41,19 +41,42 @@ function wordsOf(met: ReadonlySet<string>): Set<string> {
   return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons].map((id) => `term:${id}`))
 }
 
-/** Справочник это раскрытая книга: слева страница с рисунками, справа рассказ о выбранном. В ней только то, что игрок уже встречал. */
+/** Гильдии, о которых игрок уже знает: открыты с начала, зажжены в старом городе, строят нынешний город или встретились домом. */
+const guildsOf = (app: App, met: ReadonlySet<string>) => new Set<GuildId>([
+  ...OPEN_FROM_START.guilds, ...app.profile.lit.flatMap((id) => node(id).opens.guild ?? []), ...(app.run?.lesson ? [] : app.run?.guilds ?? []), ...BUILDINGS.flatMap((b) => (b.guild && met.has(b.id) ? [b.guild] : [])),
+])
+
+/** Чего игрок ещё не встречал: размытый рисунок. Имени нет и в разметке, иначе его прочёл бы поиск по странице. */
+function shut(art: HTMLElement, ...more: Node[]): HTMLElement {
+  for (const el of [art, ...art.querySelectorAll('*')]) for (const name of ['aria-label', 'role', 'title']) el.removeAttribute(name)
+  return h('span', { class: 'codex-item shut', 'aria-hidden': 'true' }, art, more)
+}
+
+/**
+ * Справочник это раскрытая книга: слева страница с рисунками, справа рассказ о выбранном.
+ * Как в альбоме, у каждого предмета своё место: встретил, и размытый рисунок проявился. Только здесь игра говорит о том, что ещё впереди.
+ */
 export function openCodex(app: App, screens: Screens) {
   const run = app.run, met = new Set<string>([...app.profile.seen, ...(run ? [...run.board.buildings.map((b) => b.def), ...run.dice.map((d) => d.kind), ...run.amulets.map((a) => a.id), ...run.pieceBox, ...run.board.pieces.map((p) => p.def), ...run.trials, ...(run.offers ?? []).map((o) => o.def)] : [])])
   for (const w of wordsOf(met)) met.add(w)
-  const book = CHAPTERS.map((c) => ({ ...c, entries: c.entries.filter((e) => met.has(e.id)) })).filter((c) => c.entries.length)
-  let chapter = book[0], chosen = chapter?.entries[0]
+  const guilds = guildsOf(app, met), first = (c: Chapter) => c.entries.find((e) => met.has(e.id)), count = (c: Chapter) => c.entries.filter((e) => met.has(e.id)).length
+  let chapter = CHAPTERS[0]!, chosen = first(chapter)
   const tabs = h('div', { class: 'codex-tabs', role: 'tablist' }), left = h('div', { class: 'sheet page page-left' }), right = h('div', { class: 'sheet page page-right' })
-  const tell = () => right.replaceChildren(...(chosen ? chosen.story().filter((x): x is Node => !!x) : [h('p', { class: 'codex-empty' }, 'Здесь появится всё, что ты встретишь.')]))
+  const tell = () => right.replaceChildren(...(chosen ? chosen.story().filter((x): x is Node => !!x) : [h('p', { class: 'codex-empty' }, 'Встретишь в игре, и рассказ появится здесь.')]))
+  const item = (e: Entry, words: boolean) => {
+    if (!met.has(e.id)) return words ? shut(e.art(), h('i', { class: 'codex-smudge' })) : shut(e.art())
+    const el = h('button', { class: `codex-item${e === chosen ? ' on' : ''}`, type: 'button', 'aria-label': e.name, onclick: () => { chosen = e; left.querySelector('.codex-item.on')?.classList.remove('on'); el.classList.add('on'); tell() } }, e.art(), words && h('span', null, e.name))
+    return el
+  }
   const paint = () => {
-    tabs.replaceChildren(...book.map((c) => h('button', { class: `codex-tab${c === chapter ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': c === chapter, onclick: () => { chapter = c; chosen = c.entries[0]; paint() } }, c.name)))
-    const groups = [...new Set((chapter?.entries ?? []).map((e) => e.group ?? ''))], words = chapter?.name === 'Слова'
-    left.replaceChildren(h('div', { class: 'codex-scroll' }, groups.map((g) => [g && h('h3', null, g),
-      h('div', { class: `codex-grid${words ? ' words' : ''}` }, chapter!.entries.filter((e) => (e.group ?? '') === g).map((e) => h('button', { class: `codex-item${e === chosen ? ' on' : ''}`, type: 'button', 'aria-label': e.name, onclick: (ev: Event) => { chosen = e; left.querySelector('.codex-item.on')?.classList.remove('on'); (ev.currentTarget as HTMLElement).classList.add('on'); tell() } }, e.art(), words && h('span', null, e.name))))])))
+    tabs.replaceChildren(...CHAPTERS.map((c) => h('button', { class: `codex-tab${c === chapter ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': c === chapter, onclick: () => { chapter = c; chosen = first(c); paint() } }, c.name, h('small', null, `${count(c)} из ${c.entries.length}`))))
+    const words = chapter.name === 'Слова', grid = (list: readonly Entry[]) => h('div', { class: `codex-grid${words ? ' words' : ''}` }, list.map((e) => item(e, words)))
+    const of = (id: GuildId | null) => chapter.entries.filter((e) => e.guild === id), known = GUILDS.filter((g) => guilds.has(g.id)), rest = GUILDS.filter((g) => !guilds.has(g.id))
+    left.replaceChildren(h('div', { class: 'codex-scroll' }, chapter.entries[0]!.guild === undefined ? grid(chapter.entries) : [
+      ...known.flatMap((g) => [h('h3', null, crest(g.id), g.name), grid(of(g.id))]), h('h3', null, 'Общие'), grid(of(null)),
+      // Чужие дома лежат вместе: имени у их гильдий для игрока ещё нет.
+      ...(rest.length ? [h('h3', null, 'Другие гильдии', h('span', { class: 'codex-crests', 'aria-hidden': 'true' }, rest.map((g) => crest(g.id)))), grid(rest.flatMap((g) => of(g.id)))] : []),
+    ]))
     tell()
   }
   paint()

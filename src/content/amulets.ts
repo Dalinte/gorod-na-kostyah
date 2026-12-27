@@ -87,10 +87,10 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает множитель за длину дороги.',
   },
   {
-    // В Гавани две дороги вместе не короче 18 клеток.
-    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 2 }, useless: ['harbor'],
-    effects: [{ on: 'score', if: { maxStreet: 12 }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Удваивает множитель на короткой дороге.',
+    // Начальную дорогу Реки и Холма он награждал даром, поэтому прибавка небольшая, а один изгиб разрешён. В Гавани две дороги вместе не короче 18 клеток.
+    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 1.5 }, useless: ['harbor'],
+    effects: [{ on: 'score', if: { maxStreet: 14 }, do: { op: 'mult', mul: 'a' } }],
+    text: 'Увеличивает множитель на короткой дороге.',
   },
   {
     id: 'wolfTooth', name: 'Волчий клык', rarity: 'uncommon', num: { a: 2 },

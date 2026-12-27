@@ -31,6 +31,9 @@ export interface RoundNote {
   road: string | null
   /** Чем город живёт в лучшем запуске раунда: по этому видно, какой это город. */
   life: Life
+  /** Сумма очков и множитель в лучшем ходе раунда: по ним видно, чем силён город. */
+  sum: number
+  mult: number
 }
 export interface Life { twins: number; painted: number; glass: number; ones: number; laps: number; left: number; graves: number }
 
@@ -113,6 +116,7 @@ export class Game {
   private stalled = 0
   private life: Life = { twins: 0, painted: 0, glass: 0, ones: 0, laps: 0, left: 0, graves: 0 }
   private best = -1
+  private parts = { sum: 0, mult: 1 }
   private combos: string[] = []
 
   private afterLaunch(was: RunState) {
@@ -123,6 +127,7 @@ export class Game {
     if (l.total > this.best) {
       this.best = l.total
       this.life = lifeOf(l)
+      this.parts = { sum: l.sum, mult: l.mult }
     }
     const won = s.gathered >= s.tribute
     if (!won && s.phase !== 'lost') return
@@ -133,7 +138,7 @@ export class Game {
       round: was.round, tribute: this.short ?? s.tribute, base: LANDS.find((l) => l.id === was.land)!.tributes[was.round - 1]!, gathered: s.gathered, launches: was.launch,
       power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
       coins: s.coins, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
-      amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life,
+      amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life, ...this.parts,
     })
     this.short = null
     this.best = -1

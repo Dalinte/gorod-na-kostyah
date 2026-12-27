@@ -4,8 +4,8 @@ import type { StepDef } from '../core/types.ts'
 export const STEPS: readonly StepDef[] = [
   {
     step: 1, name: 'Высокая цель',
-    text: 'Цель растёт на 30%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 30 } }],
+    text: 'Цель растёт на 15%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 15 } }],
   },
   {
     step: 2, name: 'Скупая лавка',
@@ -14,8 +14,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 3, name: 'Худые сапоги',
-    text: 'Кубики проедут на 2 клетки меньше. Цель растёт ещё на 25%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
+    text: 'Кубики проедут на 2 клетки меньше. Цель растёт ещё на 5%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 5 } }],
     start: { range: -2 },
   },
   {
@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде ждут два испытания. Цель растёт ещё на 35%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 35 } }],
+    text: 'В последнем раунде ждут два испытания. Цель растёт ещё на 15%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 15 } }],
     doubleLastTrial: true,
   },
   {
@@ -37,8 +37,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 7, name: 'Усталые кубики',
-    text: 'Кубики проедут ещё на 2 клетки меньше.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -2 } }],
+    text: 'Кубики проедут ещё на 1 клетку меньше.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: -1 } }],
   },
   {
     step: 8, name: 'Пустая казна',
@@ -52,7 +52,7 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 10, name: 'Королевская цель',
-    text: 'Цель растёт ещё на 20%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 20 } }],
+    text: 'Цель растёт ещё на 25%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
   },
 ]

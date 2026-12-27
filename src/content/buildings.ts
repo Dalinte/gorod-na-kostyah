@@ -150,7 +150,7 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'engraver', name: 'Гравёрная', guild: 'smith', rarity: 'uncommon',
-    num: { a: [35, 55, 90] },
+    num: { a: [45, 70, 115] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: { op: 'engrave', add: 'a' } }],
     text: 'Усиливает грань [[first|первого кубика]] [[forever|навсегда]].',
     tip: 'Перебрасывай первый кубик до той же грани.',
@@ -323,7 +323,7 @@ const cheat: BuildingDef[] = [
   },
   {
     id: 'filer', name: 'Краплёный цех', guild: 'cheat', rarity: 'uncommon',
-    num: { a: [25, 40, 65] },
+    num: { a: [32, 50, 80] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: { op: 'engrave', pips: 1, add: 'a' } }],
     text: 'Делает грань [[first|первого кубика]] единицей [[forever|навсегда]].',
     tip: 'Собирай единицы: они нужны Притону.',

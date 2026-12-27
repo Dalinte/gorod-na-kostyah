@@ -224,21 +224,21 @@ const glass: BuildingDef[] = [
 const grave: BuildingDef[] = [
   {
     id: 'graveyard', name: 'Погост', guild: 'grave', rarity: 'common',
-    num: { a: [40, 65, 100] },
+    num: { a: [50, 80, 125] },
     effects: [{ on: 'pass', if: { order: 'last' }, do: [{ op: 'engrave', add: 'a' }, { op: 'leave', give: 1 }] }],
     text: '[[last|Последний кубик]] остаётся здесь. Его грань растёт [[forever|навсегда]].',
     tip: 'Последним ставь кубик, чью грань хочешь вырастить.',
   },
   {
     id: 'gravedigger', name: 'Дом могильщика', guild: 'grave', rarity: 'common',
-    num: { a: [1, 2, 3], b: [4, 8, 14] },
+    num: { a: [1, 2, 3], b: [6, 10, 17] },
     effects: [{ on: 'pass', do: { op: 'points', add: { base: 'b', per: 'graves', times: 'a' } } }],
     text: 'Добавляет очки. За каждую [[grave|могилу]] ещё больше.',
     tip: 'Строй пораньше: могилы копятся весь забег.',
   },
   {
     id: 'coffinmaker', name: 'Гробовщик', guild: 'grave', rarity: 'common', tags: ['trade'],
-    num: { a: [1, 2, 3] },
+    num: { a: [2, 3, 4] },
     effects: [{ on: 'grave', perLaunch: 1, do: { op: 'coins', add: 'a' } }],
     text: 'Приносит монеты за новую [[grave|могилу]].',
     tip: 'Построй ещё Погост. Дорога ему не нужна.',
@@ -252,7 +252,7 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'crypt', name: 'Склеп', guild: 'grave', rarity: 'uncommon',
-    num: { a: [1, 2, 3], b: [3, 5, 8] },
+    num: { a: [1, 2, 3], b: [4, 6, 10] },
     effects: [{ on: 'grave', perLaunch: 'a', do: [{ op: 'revive' }, { op: 'mult', add: 'b' }] }],
     text: 'Возвращает погибший кубик и увеличивает [[mult|множитель]].',
     tip: 'Построй ещё Погост: он даёт могилу каждый ход.',
@@ -266,7 +266,7 @@ const grave: BuildingDef[] = [
   },
   {
     id: 'chapelOfRest', name: 'Усыпальница', guild: 'grave', rarity: 'uncommon',
-    num: { a: [15, 24, 38] },
+    num: { a: [22, 35, 55] },
     effects: [{ on: 'pass', if: { buried: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки кубику из [[grave|могилы]].',
     tip: 'Похорони каждый кубик хотя бы раз.',

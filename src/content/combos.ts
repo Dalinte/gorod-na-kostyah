@@ -2,7 +2,7 @@ import type { ComboDef } from '../core/types.ts'
 
 /** Набор одной краски среди доехавших кубиков прибавляет к множителю. Берётся самый большой. */
 export const PAINT_SETS: readonly { count: number; mult: number }[] = [
-  { count: 3, mult: 2 }, { count: 4, mult: 4 }, { count: 5, mult: 7 }, { count: 6, mult: 10 }, { count: 7, mult: 15 }, { count: 8, mult: 21 },
+  { count: 3, mult: 1 }, { count: 4, mult: 3 }, { count: 5, mult: 5 }, { count: 6, mult: 8 }, { count: 7, mult: 12 }, { count: 8, mult: 17 },
 ]
 
 /**

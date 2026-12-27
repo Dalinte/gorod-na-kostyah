@@ -451,6 +451,11 @@ export const DEMOS: readonly DemoDef[] = [
     smart: { say: 'С Пробкой', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 7, amulets: ['cork'] },
   },
   {
+    id: 'shortBoot', shows: 'total',
+    plain: { say: 'Без сапога', houses: [['forge', 3, 1]], dice: [5, 5, 5] },
+    smart: { say: 'Короткая дорога', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['shortBoot'] },
+  },
+  {
     id: 'candleEnd', shows: 'total',
     plain: { say: 'Последний ход', houses: [['forge', 3, 1]], dice: [5, 5, 5], last: true },
     smart: { say: 'С Огарком', houses: [['forge', 3, 1]], dice: [5, 5, 5], last: true, amulets: ['candleEnd'] },

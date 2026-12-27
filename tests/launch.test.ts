@@ -20,8 +20,8 @@ test('пример из правил: 80 × 2 = 160, сапог слева и с
   const f = run(s)
   assert.deepEqual([f.sum, f.mult, f.total, f.combo], [80, 2, 160, 'scatter'])
   assert.deepEqual(f.runners.map((r) => r.points), [18, 18, 16, 15, 13])
-  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['horseshoe', 'shortBoot'] })).mult, 4)
-  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['shortBoot', 'horseshoe'] })).mult, 3)
+  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['horseshoe', 'shortBoot'] })).mult, 3)
+  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['shortBoot', 'horseshoe'] })).mult, 2)
 })
 
 test('прогноз равен запуску, быстрый счёт без журнала даёт то же', () => {
@@ -142,7 +142,8 @@ test('новая грань у Театра отмечается после по
 test('кольцо «По кругу» всегда кончается, и никто на нём не застревает: высоты и слияние учтены', () => {
   for (let range = 0; range < 25; range++) {
     const s = town({
-      land: 'hill', range, dice: bones(6, 5, 4), pieces: [{ def: 'signLoop', cell: [5, 3], street: 's1' }, { def: 'bump', cell: [5, 2] }],
+      land: 'hill', street: [[0, 1], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 3], [6, 3], [7, 3], [7, 4], [8, 4]],
+      range, dice: bones(6, 5, 4), pieces: [{ def: 'signLoop', cell: [5, 3], street: 's1' }, { def: 'bump', cell: [5, 2] }],
       sides: [{ id: 's1', cells: [[5, 2], [5, 1], [4, 1]], from: [5, 3], into: [3, 1] }],
     })
     assert.equal(events(s, 'stall').length, 0, `ход ${range}`)

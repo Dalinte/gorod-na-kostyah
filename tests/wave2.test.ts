@@ -18,7 +18,7 @@ test('красильня красит не больше трёх, вторая �
   const one = run({ dice, buildings: [['redDye', [1, 1]]] })
   assert.deepEqual(one.runners.map((r) => r.paints.join()), ['red', 'red', 'red', '', ''])
   assert.deepEqual(one.runners.map((r) => r.points), [6, 5, 4].map((p) => p + num('redDye', 'b')).concat(2, 1))
-  assert.equal(only({ dice, buildings: [['redDye', [1, 1]]] }, 'paintSet')[0]!.add, 2)
+  assert.equal(only({ dice, buildings: [['redDye', [1, 1]]] }, 'paintSet')[0]!.add, PAINT_SETS[0]!.mult)
   const two = only({ dice, buildings: [['redDye', [1, 1]], ['redDye', [2, 1]]] }, 'paintSet')[0]!
   const five = PAINT_SETS.find((x) => x.count === 5)!.mult
   assert.deepEqual([two.color, two.runners.length, two.add], ['red', 5, five])
@@ -105,7 +105,7 @@ test('кубики второй волны: снежный растёт, мра�
   assert.deepEqual(plain({ dice: [['snowball', 4]] }), [4 + LINE.length * num('snowball')])
   assert.deepEqual(run({ dice: [['marble', 1]], buildings: [['tumbler', [2, 1]]] }).runners.map((r) => [r.pips, r.points]), [[1, 1 + num('marble') + num('tumbler')]])
   assert.deepEqual(plain({ dice: [['bellDie', 6], ['bone', 5]] }), [6, 5 + num('bellDie')])
-  assert.equal(only({ dice: [['painted', 6], ['painted', 5], ['painted', 4]] }, 'paintSet')[0]!.add, 2)
+  assert.equal(only({ dice: [['painted', 6], ['painted', 5], ['painted', 4]] }, 'paintSet')[0]!.add, PAINT_SETS[0]!.mult)
 })
 
 test('испытания второй волны и Щербатый гребень', () => {

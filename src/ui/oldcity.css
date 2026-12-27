@@ -36,12 +36,13 @@
 
 /* Что изменится, когда дом загорится: у каждой вещи картинка, значки и фраза */
 .change{display:grid;gap:.6rem;justify-items:center}.change-say{font-size:var(--f-body);text-align:center}.change-where{color:var(--ink-2);font-size:var(--f-small)}
-.gains{display:grid;gap:.55rem 1.4rem;grid-template-columns:20.5rem}.gains.two{grid-template-columns:repeat(2,20.5rem)}.gains.wide{grid-template-columns:27rem}
-.gain{display:grid;grid-template-columns:4.2rem 1fr;gap:.7rem;align-items:center;padding:.4rem .7rem .45rem .45rem;border-radius:.6rem;background:#8a5a2a1f}
-.gain-pic{display:grid;place-items:center;width:4.2rem;min-height:4.2rem}.gain-pic .fig,.gain-pic>.sp{width:4.1rem;height:4.1rem;object-fit:contain}
-.gain-about{display:grid;justify-items:start;text-align:left;gap:.05rem}.gain-about>b{font:800 max(15px,1.3rem)/1.15 "Alegreya",serif}
-.gain-about .card-row{min-height:1.9rem;justify-content:flex-start;--row:1.35rem;--wide:14.6rem}.gain-about .card-text{font-size:max(14px,1.12rem);line-height:1.14;text-wrap:pretty}
-.gains.wide .gain{grid-template-columns:auto 1fr}.gains.wide .gain-pic{width:auto;min-height:3.4rem}.gain .combo-dice{display:flex;gap:.16rem;margin:0}.gain .combo-dice .pip{width:1.42rem;height:1.42rem}.gain .combo-dice .fig{width:1.75rem;height:1.75rem}
+/* Один узкий столбец: широкий листок закрывал бы соседние дома. Имя и значки в строку, фраза под ними */
+.gains{display:grid;gap:.4rem;grid-template-columns:24rem}.gains.wide{grid-template-columns:27rem}
+.gain{display:grid;grid-template-columns:3.7rem 1fr;gap:.6rem;align-items:center;padding:.25rem .7rem .35rem .4rem;border-radius:.6rem;background:#8a5a2a1f}
+.gain-pic{display:grid;place-items:center;width:3.7rem;min-height:3.7rem}.gain-pic .fig,.gain-pic>.sp{width:3.7rem;height:3.7rem;object-fit:contain}
+.gain-about{display:flex;flex-wrap:wrap;align-items:center;column-gap:.8rem;text-align:left}.gain-about>b{font:800 max(15px,1.3rem)/1.15 "Alegreya",serif}
+.gain-about .card-row{min-height:1.85rem;--row:1.3rem;--wide:16rem}.gain-about .card-text{flex-basis:100%;font-size:max(14px,1.12rem);line-height:1.14;text-wrap:pretty}
+.gains.wide .gain{grid-template-columns:auto 1fr}.gains.wide .gain-pic{width:auto;min-height:3.2rem}.gain .combo-dice{display:flex;gap:.16rem;margin:0}.gain .combo-dice .pip{width:1.42rem;height:1.42rem}.gain .combo-dice .fig{width:1.75rem;height:1.75rem}
 .gain .combo-mult{color:#a3341a;font-size:max(17px,1.5rem)}
 .gain-land{display:grid;justify-items:center;gap:.3rem}.gain-land .fig{width:15rem;height:auto;border-radius:.4rem}.gain-land p{display:flex;align-items:center;gap:.35rem;font-weight:800}.gain-land .sp{width:1.8rem;margin:-.3rem -.1rem -.2rem .4rem}
 .tip:has(.change){max-width:46rem;text-align:center}.slip:has(.change){max-width:min(48rem,96vw)}

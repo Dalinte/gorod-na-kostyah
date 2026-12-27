@@ -64,7 +64,7 @@ function change(def: NodeDef): HTMLElement {
   const lines = [...faces.map(thing), ...combos], where = o.amulets && faces.length === o.amulets.length ? 'Их продаёт лавка.' : o.dice ? 'Они приходят среди карт и лежат в лавке.' : o.buildings || o.pieces ? 'Они приходят среди карт.' : ''
   return h('div', { class: 'change' }, def.text && h('p', { class: 'change-say' }, def.text),
     o.guild && [banners([o.guild]), h('p', { class: 'change-say' }, guild(o.guild).motto)],
-    lines.length > 0 && h('div', { class: `gains${lines.length > 3 ? ' two' : ''}${combos.length ? ' wide' : ''}` }, lines),
+    lines.length > 0 && h('div', { class: `gains${combos.length ? ' wide' : ''}` }, lines),
     o.land && h('div', { class: 'gain-land' }, landCard(o.land, 'fig'), h('p', null, `${land(o.land).tributes.length} ${plural(land(o.land).tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(land(o.land).tributes.at(-1)!))),
     where && !o.guild && h('p', { class: 'change-where' }, where))
 }
@@ -154,7 +154,7 @@ export class OldCity {
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
       h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
-    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), foot: this.why(def), avoid: '.home.open, .home.lit, .city-candles' }), 90)
+    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), foot: this.why(def), avoid: '.home.open, .home.lit, .city-candles, .city-head h1, .city-bar' }), 90)
     return el
   }
 

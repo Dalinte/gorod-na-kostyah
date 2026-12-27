@@ -16,14 +16,16 @@ export function closePop() {
 }
 export const popOwner = () => open?.owner ?? null
 
-export function showPop(place: Place, owner: unknown, ...kids: Node[]) {
+export function showPop(at: Place | DOMRect, owner: unknown, ...kids: Node[]) {
+  const place = at instanceof DOMRect ? { x: at.x, y: at.y, w: at.width, h: at.height } : at
   closePop()
   hideTip()
   const el = h('div', { class: 'slip sheet', role: 'dialog' }, kids)
   document.body.append(el)
-  const w = el.offsetWidth, tall = el.offsetHeight, gap = 14, x = place.x + (place.w ?? 0) / 2 - w / 2
-  let y = place.y - tall - gap
-  if (y < 8) y = place.y + (place.h ?? 0) + gap
+  const w = el.offsetWidth, tall = el.offsetHeight, gap = 14, wide = place.w ?? 0, high = place.h ?? 0, above = place.y - tall - gap, below = place.y + high + gap
+  // Высокая карточка не помещается ни над предметом, ни под ним: тогда она встаёт сбоку, и сам предмет остаётся виден.
+  const beside = above < 8 && below + tall > innerHeight - 8, right = place.x + wide + gap
+  const x = !beside ? place.x + wide / 2 - w / 2 : right + w < innerWidth - 8 ? right : place.x - w - gap, y = beside ? place.y + high / 2 - tall / 2 : above < 8 ? below : above
   el.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, x)))}px`
   el.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - tall - 8, y)))}px`
   requestAnimationFrame(() => el.classList.add('on'))

@@ -13,6 +13,9 @@ import type { Tray } from './tray.ts'
 /** Число со знаком и монета: «+1 ◉». */
 const pays = (n: number) => h('span', { class: 'pays' }, `${n < 0 ? '−' : '+'}${Math.abs(n)}`, glyph('coin'))
 
+/** Дом сначала показывает свои числа на поле, и лишь когда мышь задержалась, встаёт подсказка со сценкой: она большая и закрывает клетки. */
+const LINGER = 850
+
 /** Коробка с сукном: три фигурки на подставках, под каждой бирка. */
 export class Offers {
   readonly el: HTMLElement
@@ -113,7 +116,7 @@ export class Offers {
       cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
     if (offer.kind === 'building') this.draggable(el, i)
     const best = offer.kind === 'building' ? peek(this.app, el, i) : undefined
-    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), 260)
+    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), offer.kind === 'building' ? LINGER : 260)
     return el
   }
 }

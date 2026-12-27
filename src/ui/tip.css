@@ -3,6 +3,7 @@
 .tip-demo.late{animation:tip-late .22s .6s var(--soft) both}
 @keyframes tip-late{0%{opacity:0;transform:translateY(.5rem)}100%{opacity:1;transform:none}}
 .calm .tip-demo.late{animation:none}
+.tip-lead{margin:0;text-align:center;font-size:max(16px,1.45rem);line-height:1.18;text-wrap:balance}.tip-lead .term{color:var(--term)}
 .tip-best{font-size:max(15px,1.3rem);line-height:1.18;text-wrap:balance}.tip-best b{color:#8a3a12}
 .tip-face{position:relative;display:grid;justify-items:center;gap:.35rem;min-width:15rem;max-width:21rem;text-align:center;--wide:19rem}
 .tip-face .ribs{position:static;margin:-.1rem 0 .1rem}

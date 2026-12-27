@@ -30,3 +30,23 @@
 .box-left{padding:.35rem .9rem .3rem;border-radius:.5rem;background:#1a0f08d9;color:var(--cream);white-space:nowrap}
 .box-tools.away{opacity:0;pointer-events:none;transition:opacity .15s}
 .box-tools .patch{gap:.45rem}.pays{display:inline-flex;align-items:center;gap:.18em;font:800 1.02em/1 "Alegreya Sans",sans-serif}.pays .glyph{width:1.3em;height:1.3em;vertical-align:0}
+
+/* ───────── Новая вещь: золотое сияние вокруг карты и один лёгкий прыжок, когда она появилась ───────── */
+.card.new .card-tag{box-shadow:0 0 0 .22rem #ffdb7a,0 0 1.5rem .7rem #ffc04ad9,0 0 4rem 1.6rem #ffa42e80,inset 0 0 1.6rem #ffcf6a80}
+.card.new .card-fig::before{content:"";position:absolute;left:50%;bottom:-2.4rem;width:19rem;height:15rem;margin-left:-9.5rem;border-radius:50%;background:radial-gradient(closest-side,#fff1c2f2,#ffc65aa6 42%,#ffa42e47 70%,#ffa42e00);pointer-events:none}
+.cards.fresh .card.new{animation:rise .45s var(--soft) calc(var(--i)*80ms + .12s) backwards,hail .62s calc(var(--i)*80ms + .62s) ease-in-out}
+@keyframes hail{0%,100%{transform:none}38%{transform:translateY(-1.5rem) scale(1.035)}72%{transform:translateY(.16rem)}}
+
+/* ───────── Улучшение: эмалевая табличка с латунным краем вместо бумаги, за домом стрелки вверх, числа крупные ───────── */
+.card-lift{position:absolute;left:50%;bottom:1.5rem;width:13.4rem;margin-left:-6.7rem;filter:drop-shadow(0 .3rem .3rem #0009)}.card-lift svg{display:block;width:100%}
+.pick-fig .card-lift{bottom:.9rem;width:13rem;margin-left:-6.5rem}
+.card.grow .card-text{font-size:max(15px,1.4rem)}
+.sheet.grow{--row:2.1rem;--term:#ffd98a;color:#fdf3d6;background:radial-gradient(120% 90% at 50% 0,#2f8576,#175349 78%);border-radius:.8rem;box-shadow:0 .25rem .7rem #0009,inset 0 0 0 .16rem #d9b266,inset 0 0 0 .26rem #0d3a33}
+.card:hover .card-tag.grow,.gift:hover .card-tag.grow,.ware:hover:not(:disabled) .ware-tag.grow{box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 0 .16rem #d9b266,inset 0 0 0 .26rem #0d3a33}
+.card.held .card-tag.grow{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009,inset 0 0 0 .16rem #d9b266}
+/* Прежнее число бледнеет, новое горит золотом */
+.sheet.grow .g-n:has(.g-was){color:#ffdf7e}.sheet.grow .g-was,.sheet.grow .g-to{color:#fdf3d6}
+.sheet.grow .formula .fresh{background:#ffdf7e30;box-shadow:0 0 0 .1em #ffdf7e88}.sheet.grow .g-n.bad,.sheet.grow .price.poor,.sheet.grow .pick-gain.bad{color:#ffb39a}
+.sheet.grow .over{color:#d9e8d6}.sheet.grow .pick-gain{color:#b9f5c0}
+.card.grow kbd{color:#fdf3d6;background:#0003;box-shadow:inset 0 0 0 1px #fdf3d655}
+.rib .glyph{width:1.25em;height:1.25em;margin:-.2em .3em -.2em -.1em;vertical-align:-.28em}

@@ -2,7 +2,7 @@ import type { App, Hand } from '../app/contract.ts'
 import type { Offer, RunState } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
 import { peek } from '../scene/peek.ts'
-import { cardFig, cardTag, cardTip, offerFace } from './card.ts'
+import { cardFig, cardKind, cardTag, cardTip, offerFace } from './card.ts'
 import { h } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph } from './glyph.ts'
@@ -13,8 +13,8 @@ import type { Tray } from './tray.ts'
 /** Число со знаком и монета: «+1 ◉». */
 const pays = (n: number) => h('span', { class: 'pays' }, `${n < 0 ? '−' : '+'}${Math.abs(n)}`, glyph('coin'))
 
-/** Дом сначала показывает свои числа на поле, и лишь когда мышь задержалась, встаёт подсказка со сценкой: она большая и закрывает клетки. */
-const LINGER = 850
+/** Знакомый дом сначала показывает свои числа на поле, и лишь когда мышь задержалась, встаёт подсказка со сценкой: она большая и закрывает клетки. О новом доме игрок ещё ничего не знает, и сценка приходит быстро. */
+const LINGER = 850, SOON = 260
 
 /** Коробка с сукном: три фигурки на подставках, под каждой бирка. */
 export class Offers {
@@ -112,11 +112,11 @@ export class Offers {
 
   private card(offer: Offer, i: number, run: RunState) {
     const face = offerFace(offer, run, this.app.rules().trayMax)
-    const el = h('button', { class: `card ${face.rarity}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
+    const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
       cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
     if (offer.kind === 'building') this.draggable(el, i)
     const best = offer.kind === 'building' ? peek(this.app, el, i) : undefined
-    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), offer.kind === 'building' ? LINGER : 260)
+    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
     return el
   }
 }

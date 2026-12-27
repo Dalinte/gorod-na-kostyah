@@ -18,6 +18,8 @@ export interface Tip {
   about?: string
   /** Слова с лент карты: они поясняются первыми. */
   words?: readonly string[]
+  /** Описание над сценкой, когда на самом предмете его нет. */
+  lead?: () => Node[]
   /** Живая сценка: код предмета и уровень, если это дом. */
   demo?: string
   level?: Level
@@ -92,7 +94,8 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo, { level: tip.level }) : null, words = !!(tip.title || tip.body || text)
   const best = tip.best && h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), tip.best[0]!.toLowerCase() + tip.best.slice(1))
   const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const show = (live || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  const lead = tip.lead && h('p', { class: 'tip-lead' }, tip.lead())
+  const show = (live || lead || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, lead, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.glyph && glyph(t.glyph), t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
   if (!main && !show && !side.length) { hideTip(); return }
   layer.replaceChildren(...[main, show, side.length && h('div', { class: 'tip-side' }, side)].filter((x): x is HTMLDivElement => !!x))
@@ -121,8 +124,8 @@ export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
     }, wait)
   }
   el.addEventListener('pointerenter', () => { if (!hushed) open(delay) })
-  // Мышь тронулась после тишины и всё ещё над этой вещью: теперь о ней можно рассказать.
-  el.addEventListener('pointermove', () => { if (wary && !hushed && owner !== el && waiting !== el) { wary = false; open(delay) } })
+  // Мышь тронулась после тишины и всё ещё над этой вещью: теперь о ней можно рассказать. Движение доходит и до внешних вещей, но говорит только самая внутренняя.
+  el.addEventListener('pointermove', () => { if (!wary || hushed) return; wary = false; if (owner !== el && waiting !== el) open(delay) })
   el.addEventListener('pointerleave', () => { clearTimeout(timer); waiting = null; hideTip(el) })
   el.addEventListener('focus', () => { if (el.matches(':focus-visible')) { hushed = null; open(0) } })
   el.addEventListener('blur', () => hideTip(el))

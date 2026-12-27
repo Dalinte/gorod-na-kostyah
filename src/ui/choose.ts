@@ -2,7 +2,7 @@ import './choose.css'
 import type { App } from '../app/contract.ts'
 import type { Building, BuildPreview, Command, Die, EngraveChoice, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
-import { cardTag, houseFace } from './card.ts'
+import { cardTag, cardTip, houseFace, lift } from './card.ts'
 import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
@@ -55,12 +55,16 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
     list: h('div', { class: 'pick-grid' }, list.map((b) => {
       const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
       const twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), face = houseFace(b.def, next, top ? undefined : b.level, false, run)
-      return h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => pick(b.id) },
-        h('span', { class: 'pick-fig' }, stand(def.rarity), face.figure()),
-        cardTag(face, 'pick-tag',
+      const el = h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => pick(b.id) },
+        h('span', { class: 'pick-fig' }, top ? stand(def.rarity) : lift(), face.figure()),
+        // Здесь улучшение каждое, поэтому лента говорит, каким дом станет.
+        cardTag({ ...face, ribbons: [[`Уровень ${next}`, 'level']] }, 'pick-tag',
           // Одинаковые дома различает дорога: сколько раз она касается каждого.
           twin && h('span', { class: 'pick-touch', role: 'img', 'aria-label': `Касаний дороги: ${passes}` }, Array.from({ length: Math.min(6, passes) }, () => h('i'))),
           h('span', { class: 'pick-foot' }, top ? h('b', { class: 'over' }, 'Выше некуда') : !blind && gainOf(tried.get(b.id)), price > 0 && h('b', { class: `price${poor ? ' poor' : ''}` }, glyph('coin'), String(price)))))
+      // На табличке улучшения описания дома нет: кто забыл, что он делает, задержит мышь.
+      if (!top) tip(el, () => cardTip(face), 500)
+      return el
     })),
   }
 }

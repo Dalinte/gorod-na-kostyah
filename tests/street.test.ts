@@ -35,8 +35,8 @@ test('здание на улице: два булыжника и три прое
   assert.equal(p.after, core.forecast(left).total)
   assert.ok(p.after > p.before)
   refuse({ ...s, stones: 1 }, { type: 'take', offer: 0, at: [3, 2] }, 'notEnoughStones')
-  refuse(s, { type: 'take', offer: 0, at: [0, 2] }, 'cellTaken')
-  refuse(s, { type: 'take', offer: 0, at: [6, 2] }, 'cellTaken')
+  refuse(s, { type: 'take', offer: 0, at: [0, 2] }, 'streetEnd')
+  refuse(s, { type: 'take', offer: 0, at: [6, 2] }, 'streetEnd')
 })
 
 test('улица тянется и распрямляется, дальний изгиб остаётся на месте', () => {

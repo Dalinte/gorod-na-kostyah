@@ -71,7 +71,7 @@ test('отказ не меняет состояние и называет при
   no({ type: 'take', offer: 0 }, 'needsCell')
   no({ type: 'take', offer: 7, at: [1, 0] }, 'noSuchThing')
   no({ type: 'take', offer: 0, at: [0, 0] }, 'cellTaken')
-  no({ type: 'take', offer: 0, at: [0, 1] }, 'cellTaken')
+  no({ type: 'take', offer: 0, at: [0, 1] }, 'streetEnd')
   no({ type: 'take', offer: 0, at: [4, 0] }, 'cellTaken')
   no({ type: 'pave', street: 'main', cells: [[0, 1], [1, 1]] }, 'streetBroken')
   no({ type: 'layPiece', piece: 'ramp', at: [1, 1] }, 'noSuchThing')

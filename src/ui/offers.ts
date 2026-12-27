@@ -26,12 +26,14 @@ export const placeOf = (run: RunState, trayMax: number) => run.dice.length < tra
 function offerFace(offer: Offer, run: RunState | null, trayMax: number): Face {
   switch (offer.kind) {
     case 'building': {
-      const def = building(offer.def), same = run?.board.buildings.find((b) => b.def === offer.def)
-      const raised = same ? Math.min(3, same.level + offer.level) as 1 | 2 | 3 : offer.level
+      // Карта обещает то, что встанет на самом деле: надстроит то здание, которому есть куда расти, или построит новое своего уровня.
+      const def = building(offer.def), own = run?.board.buildings.filter((b) => b.def === offer.def) ?? []
+      const grow = own.filter((b) => b.level < 3).sort((a, b) => b.level - a.level)[0], level = Math.min(3, (grow?.level ?? 0) + offer.level) as 1 | 2 | 3
+      const next = own.length === 1 ? WHICH[kinOf(def.name)] : { m: 'ещё одним', f: 'ещё одной', n: 'ещё одним', pl: 'ещё одними' }[kinOf(def.name)]
       return {
-        name: def.name, text: () => describe(def, raised, same && raised !== same.level ? same.level : undefined), about: typeof def.text === 'string' ? def.text : def.text[raised - 1]!, rarity: def.rarity, rank: RARITY[def.rarity],
-        figure: () => figure(def.id), tip: same && raised === same.level ? second(def.name, run!.board.buildings.filter((b) => b.def === offer.def).length + 1) : def.tip, kind: def.guild ? guild(def.guild).name : 'Общее здание',
-        note: same ? (raised === same.level ? `Встанет ${WHICH[kinOf(def.name)]}` : `Надстроит до ${raised}-го уровня`) : offer.level > 1 ? `${offer.level}-й уровень` : undefined,
+        name: def.name, text: () => describe(def, level, grow?.level), about: typeof def.text === 'string' ? def.text : def.text[level - 1]!, rarity: def.rarity, rank: RARITY[def.rarity],
+        figure: () => figure(def.id), tip: own.length && !grow ? second(def.name, own.length + 1) : def.tip, kind: def.guild ? guild(def.guild).name : 'Общее здание',
+        note: grow ? `Надстроит до ${level}-го уровня` : own.length ? `Встанет ${next}` : offer.level > 1 ? `${offer.level}-й уровень` : undefined,
       }
     }
     case 'die': { const def = dieKind(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: RARITY_HE[def.rarity], figure: () => dieFigure(def.id), tip: def.tip, kind: 'Кубик в лоток', note: run ? placeOf(run, trayMax) : undefined } }

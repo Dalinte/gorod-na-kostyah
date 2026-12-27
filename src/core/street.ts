@@ -160,7 +160,8 @@ export function detour(landId: LandId, board: Board, at: Cell, side?: 'left' | '
   const land = landOf(landId), street = board.streets.find((s) => s.cells.some((c) => same(c, at)))!
   const line = lineOf(street), k = line.findIndex((c, i) => same(c, at) && i >= (street.from ? 1 : 0) && i < line.length - (street.into ? 1 : 0))
   const taken = board.pieces.some((p) => same(p.cell, at)) || board.streets.some((s) => (s.from && same(s.from, at)) || (s.into && same(s.into, at)))
-  if (k <= 0 || k >= line.length - 1 || taken) return 'cellTaken'
+  if (k === 0 || k === line.length - 1) return 'streetEnd'
+  if (k < 0 || taken) return 'cellTaken'
   const [x, y] = at, a = line[k - 1]!, b = line[k + 1]!
   // Направление въезда и выезда. Слева от движения (dx, dy) лежит (dy, -dx).
   const left = [(y - a[1]) + (b[1] - y), -(x - a[0]) - (b[0] - x)].map(Math.sign) as [number, number]

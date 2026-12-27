@@ -791,7 +791,7 @@ export interface NewRun {
 /** Почему команда не принята. Состояние при этом не меняется. */
 export type Refusal =
   | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'notEnoughStones' | 'noRerolls'
-  | 'cellTaken' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
+  | 'cellTaken' | 'streetEnd' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
   | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet'
 
 /**

@@ -112,6 +112,12 @@ export class Game implements App {
     return this.guess.value
   }
   tryOrder: App['tryOrder'] = (dice) => { const r = this.core.apply(this.run!, { type: 'order', dice }); return r.ok ? this.core.totalOf(r.state) : 0 }
+  worth() { return this.run?.sample.length ? this.core.totalOf({ ...this.run, phase: 'build' }) : 0 }
+  loss: App['loss'] = (before, without) => {
+    const board = 'building' in without ? { ...before.board, buildings: before.board.buildings.filter((b) => b.id !== without.building) } : before.board
+    const amulets = 'amulet' in without ? before.amulets.filter((a) => a.id !== without.amulet) : before.amulets
+    return this.core.totalOf(before) - this.core.totalOf({ ...before, board, amulets })
+  }
   tribute: App['tribute'] = (round, road) => this.core.tributeOf(this.run!, round, road ?? null)
   preview(command: Command) { return this.core.previewBuild(this.run!, command) }
   bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)

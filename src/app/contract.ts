@@ -6,7 +6,7 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
+  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
@@ -76,6 +76,10 @@ export interface App {
   forecast(): LaunchForecast | null
   /** Сколько принёс бы запуск, если кубики поедут в таком порядке. Только в лотке. */
   tryOrder(dice: readonly number[]): number
+  /** Сколько прошлый бросок принёс бы в нынешнем городе. До первого запуска берётся пробный бросок. */
+  worth(): number
+  /** Насколько меньше принёс бы запуск `before` без этого здания или амулета. Так виден вклад двойников и помощников. */
+  loss(before: RunState, without: { building: number } | { amulet: AmuletId }): number
   /** Дань раунда: следующего на выбранной дороге или любого будущего. */
   tribute(round: number, road?: RoadId): number
   preview(command: Command): BuildPreview

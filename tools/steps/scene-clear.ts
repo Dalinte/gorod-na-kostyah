@@ -222,7 +222,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const boots = () => run<number>('scene.parts.build.boots.length'), rest = await red()
     check('3. дальние клетки красные, на границе сапог', `${rest.join(' ')} | сапогов ${await boots()}`, rest.join() === [...want.beyond].sort().join() && rest.length === 4 && await boots() === 1); await shot(`clear-long-${wide}`)
     await move([3, 1]); await page.mouse.down(); await move([2, 2], 8)
-    check('3. потянули короче: красного нет', `${(await red()).length} клеток, листок ${await leaf()}`, !(await red()).length && !(await boots()) && /7 \/ 11$/.test(await leaf()))
+    check('3. потянули короче: красного нет', `${(await red()).length} клеток, листок ${await leaf()}`, !(await red()).length && !(await boots()) && /7 \/ 11( \S+ потеряет касание\.)?$/.test(await leaf()))
     await page.mouse.up(); await pause(300)
     // Дорога уже длинная: ядро находит, за какую клетку её потянуть, чтобы кубики перестали доезжать.
     const edge: RunState = { ...aside, board: board(winding, [house(1, 'forge', [2, 2])]) }

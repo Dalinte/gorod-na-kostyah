@@ -9,7 +9,7 @@ import { cellsOf, roadCells } from './cells.ts'
 import { countTo } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { Income } from './income.ts'
-import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
+import { amulet, amuletArt, building, figure, icon, piece, token } from './look.ts'
 import { plain } from './text.ts'
 import { tip } from './tip.ts'
 
@@ -38,6 +38,7 @@ export class Purse {
   private flying = false
   /** Забег, чьи числа сейчас показаны. */
   private seed = ''
+  private readonly grew = h('div', { class: 'income', 'aria-label': 'Клетки за раунд' })
 
   constructor(app: App) {
     this.app = app
@@ -54,7 +55,7 @@ export class Purse {
     tip(this.coins, () => ({ title: 'Монеты', text: 'На них покупают в лавке.' }))
     tip(this.range, () => this.app.run && { title: 'Дорога', body: () => this.about(this.app.run!) })
     tip(this.rows.graves.row, () => ({ title: 'Могилы', text: plain(TERMS.find((t) => t.id === 'grave')?.text ?? '') }))
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, h('div', { class: 'purse-coins' }, this.coins, this.income.el), this.range, this.rows.graves.row)
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, h('div', { class: 'purse-coins' }, this.coins, this.income.el), h('div', { class: 'purse-coins' }, this.range, this.grew), this.rows.graves.row)
   }
 
   /** `won`: игрок только что что-то получил, а не вернул шаг назад: прибавка прилетит на глазах. */
@@ -70,6 +71,17 @@ export class Purse {
     this.rows.graves.row.classList.toggle('hide', !graves || !counts)
     this.set('graves', graves)
     this.income.update(run)
+    this.grow(run)
+  }
+
+  /** За пройденный раунд кубики едут дальше. Бирка стоит в лавке рядом с сапогом, как у монет: без неё предел растёт сам собой, и непонятно почему. */
+  private grow(run: RunState) {
+    const more = run.phase === 'shop' ? this.app.rules().roundRange : 0
+    if (more === Number(this.grew.dataset.n ?? 0)) return
+    this.grew.dataset.n = String(more)
+    const chip = h('span', { class: 'income-chip', style: { '--i': 1 } }, h('b', null, `+${more}`), token('flagWon'))
+    tip(chip, () => ({ title: 'За раунд', text: `Кубики проедут на ${more} ${plural(more, 'клетку', 'клетки', 'клеток')} дальше.` }))
+    this.grew.replaceChildren(...(more ? [chip] : []))
   }
 
   /** Во время хода монеты прибывают сразу, как их заработали. */

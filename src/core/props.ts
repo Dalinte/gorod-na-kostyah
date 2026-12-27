@@ -1,11 +1,11 @@
 // Опора: чего вещь ждёт от города и что сама ему даёт. Галерея платит за копии, и пока копировать некому, она стоит без дела.
 // Собирается из эффектов, руками не пишется.
 import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
-import type { Action, Counter, Effect, RunState } from './types.ts'
+import type { Action, BuildingTag, Counter, Effect, RunState } from './types.ts'
 
 /** Чего в городе нет, пока кто-нибудь этого не сделает. */
-export type Prop = 'twin' | 'paint' | 'glass' | 'grave'
-const PROPS: readonly Prop[] = ['twin', 'paint', 'glass', 'grave']
+export type Prop = 'twin' | 'paint' | 'glass' | 'grave' | BuildingTag
+const PROPS: readonly Prop[] = ['twin', 'paint', 'glass', 'grave', 'fire', 'trade']
 const COUNTERS: Partial<Record<Counter, Prop>> = { twins: 'twin', paints: 'paint', broken: 'glass', graves: 'grave' }
 
 const actions = (e: Effect) => [e.do].flat() as Action[]
@@ -14,13 +14,14 @@ const actions = (e: Effect) => [e.do].flat() as Action[]
 function idle(a: Action, p: Prop): boolean {
   if (a.op === 'paint') return p === 'paint' && a.color === 'prev'
   if (a.op === 'tune') return p === 'glass' && a.of === 'glass'
+  if (a.op === 'boost') return a.tag === p
   return 'add' in a && typeof a.add === 'object' && !a.add.base && COUNTERS[a.add.per] === p && !('mul' in a && a.mul)
 }
 /** Эффект, который без этого не сработает ни разу. */
 function waits(e: Effect, p: Prop): boolean {
   const c = e.if ?? {}
   return (p === 'twin' && (e.on === 'twin' || !!c.twin)) || (p === 'paint' && (!!c.painted || c.prev === 'paint'))
-    || (p === 'glass' && (e.on === 'broken' || c.kind === 'glass')) || (p === 'grave' && (e.on === 'grave' || e.on === 'lost' || !!c.buried))
+    || c.tag === p || (p === 'glass' && (e.on === 'broken' || c.kind === 'glass')) || (p === 'grave' && (e.on === 'grave' || e.on === 'lost' || !!c.buried))
     || actions(e).every((a) => idle(a, p))
 }
 const makes = (a: Action): Prop | null =>
@@ -28,9 +29,10 @@ const makes = (a: Action): Prop | null =>
     : a.op === 'burn' || a.op === 'break' || a.op === 'leave' ? 'grave' : null
 
 const NEEDS = new Map<string, readonly Prop[]>(), GIVES = new Map<string, readonly Prop[]>()
-for (const { id, effects } of [...BUILDINGS, ...AMULETS, ...DICE, ...PIECES]) {
+for (const def of [...BUILDINGS, ...AMULETS, ...DICE, ...PIECES]) {
+  const { id, effects } = def, tags = 'tags' in def ? def.tags ?? [] : []
   NEEDS.set(id, effects.length ? PROPS.filter((p) => effects.every((e) => waits(e, p))) : [])
-  GIVES.set(id, PROPS.filter((p) => id === p || effects.some((e) => actions(e).some((a) => makes(a) === p))))
+  GIVES.set(id, PROPS.filter((p) => id === p || (tags as readonly string[]).includes(p) || effects.some((e) => actions(e).some((a) => makes(a) === p))))
 }
 export const needsOf = (id: string): readonly Prop[] => NEEDS.get(id) ?? []
 

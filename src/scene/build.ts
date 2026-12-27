@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import type { App, Hand } from '../app/contract.ts'
 import type { Board, BuildPreview, Cell, Command, Level, Offer, PlacedPiece, RunState, StreetId } from '../core/types.ts'
-import { LESSONS, PIECES, REFUSALS } from '../content/index.ts'
+import { BUILDINGS, LESSONS, PIECES, REFUSALS } from '../content/index.ts'
 import { core } from '../core/index.ts'
+import { kinOf } from '../ui/account.ts'
 import { roadCells } from '../ui/cells.ts'
-import { h } from '../ui/dom.ts'
+import { h, plural } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { glyphSvg } from '../ui/glyphart.ts'
 import { sayNo } from '../ui/pop.ts'
@@ -44,6 +45,8 @@ const LINGER = 90
 const EAVES = 0.55
 /** Во сколько закрытых точек обходится листок посередине: угол лучше, пока он закрывает не больше. То же о листке, который отошёл от мыши на ASIDE rem. */
 const CENTRE = 160, FARTHER = 220, ASIDE = 4
+/** Закрыл больше этого: пора искать другое место. */
+const CROWDED = 700
 /** Почему за эту клетку тянуть незачем. */
 const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают дома.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -52,6 +55,13 @@ const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize
 const noBoot = () => { const el = h('i', { class: 'glyph g-cells' }); el.innerHTML = glyphSvg('cells', true); return el }
 /** «+40 ★» */
 const gift = (tag: 'b' | 'span', w: Worth, g: Gift, cls = '') => h(tag, { class: `${cls} ${w[g] > 0 ? 'up' : 'down'}`.trim() }, signed(w[g]), glyph(SIGN[g]))
+/** Дорога отошла от дома, который уже стоит. Камни у его таблички это показывают, но новичок смотрит на новый дом и не замечает. */
+function parted(run: RunState, next: Board): string {
+  const left = run.board.buildings.filter((b) => { const now = next.buildings.find((x) => x.id === b.id); return now && same(now.cell, b.cell) && needsRoad(b.def) && touchesOf(next, b.cell).length < touchesOf(run.board, b.cell).length })
+  if (left.length !== 1) return left.length ? `${left.length} ${plural(left.length, 'дом потеряет', 'дома потеряют', 'домов потеряют')} касания.` : ''
+  const { name } = BUILDINGS.find((b) => b.id === left[0]!.def)!
+  return `${name} ${kinOf(name) === 'pl' ? 'потеряют' : 'потеряет'} касание.`
+}
 /** Длина дороги в клетках кубика и сколько он проедет. */
 const roadOf = (run: RunState) => ({ way: roadCells(run), range: core.rulesOf(run).range })
 /**
@@ -635,6 +645,8 @@ export class Build {
       if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
     }
     if (now.way !== was.way || now.range !== was.range) lines.push(h('div', { class: `plan-road${now.way > now.range ? ' long' : ''}` }, now.way > now.range ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
+    const lost = p.board && parted(run, p.board)
+    if (lost) lines.push(h('div', { class: 'plan-lost' }, lost))
     if (lines.length) this.note(true, lines)
   }
   /** Дом в руке ждёт кубиков, а дорога его здесь не коснётся. */
@@ -653,7 +665,13 @@ export class Build {
   }
   private follow() {
     if (!this.mouse || !this.plan.classList.contains('on')) return
-    if (this.corner < 0) { this.floor = this.lowest(); this.corner = this.clearest() }
+    const busy = this.precious()
+    if (this.corner < 0) { this.floor = this.lowest(); this.corner = this.clearest(busy) }
+    else {
+      // Мышь прошла по той же клетке дальше, и листок наехал на табличку или число. Уходит он, только если другое место заметно лучше: иначе бы прыгал.
+      const now = this.hides(this.corner, busy), next = now > CROWDED ? this.clearest(busy) : this.corner
+      if (this.hides(next, busy) < now / 2) this.corner = next
+    }
     const [left, top] = this.stand(this.corner)
     this.plan.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
   }
@@ -677,10 +695,8 @@ export class Build {
     const u = rem()
     return this.numbers.filter(({ label }) => label.on).map(({ label: l, best }) => ({ at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
   }
-  /** Место, где листок не ляжет на таблички, у которых что-то меняется, на числа клеток и на надпись о месте. При равных углы лучше: они не закрывают саму клетку. */
-  private clearest(): number {
-    const w = this.plan.offsetWidth, tall = this.plan.offsetHeight
-    /** Прямоугольники, которые жалко закрыть: середина, стороны и цена точки. */
+  /** Прямоугольники, которые жалко закрыть: таблички, у которых что-то меняется, числа клеток, надписи. Середина, стороны и цена точки. */
+  private precious() {
     const busy = this.signs.vivid().map((box) => ({ ...box, cost: 2 }))
     for (const n of this.notes()) { const p = this.stage.project(n.at); busy.push({ x: p.x, y: p.y - n.up, w: n.w, h: n.h, cost: n.best ? 3 : 1 }) }
     // Полоса пути лежит поверх листка: под ней его не прочесть. Подсказку урока и надпись о месте просто жалко.
@@ -688,7 +704,15 @@ export class Build {
       const r = document.querySelector(what)?.getBoundingClientRect()
       if (r?.width) busy.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, cost })
     }
-    const hidden = Array.from({ length: 14 }, (_, i) => { const [x, y] = this.stand(i); return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), (i % 7 > 3 ? CENTRE : 0) + (i > 6 ? FARTHER : 0)) })
+    return busy
+  }
+  /** Сколько закроет листок на этом месте. При равных углы лучше: они не закрывают саму клетку. */
+  private hides(place: number, busy: ReturnType<Build['precious']>): number {
+    const w = this.plan.offsetWidth, tall = this.plan.offsetHeight, [x, y] = this.stand(place)
+    return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), (place % 7 > 3 ? CENTRE : 0) + (place > 6 ? FARTHER : 0))
+  }
+  private clearest(busy: ReturnType<Build['precious']>): number {
+    const hidden = Array.from({ length: 14 }, (_, i) => this.hides(i, busy))
     return hidden.indexOf(Math.min(...hidden))
   }
 

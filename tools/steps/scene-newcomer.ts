@@ -57,7 +57,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
 
   await hold(0); await spot(2, 1, -16, -14)
   const text = await plan(), lost = await lamps()
-  check('3. листок говорит прибавку и дорогу', text, /^[+−]\d+( \d+ \/ \d+)?$/.test(text))
+  check('3. листок говорит прибавку и дорогу', text, /^[+−]\d+( \d+ \/ \d+)?( .+ касани[ея]\.)?$/.test(text))
   check('4. дорога отходит от дома: его камни гаснут', lost, lost.split(' ').some((x) => /\/[1-9]$/.test(x)))
   check('4. таблички, где что-то меняется, не закрыты', `${(await covered()).toFixed(0)} точек`, (await covered()) <= 16)
   await shot('new-4-orphan')

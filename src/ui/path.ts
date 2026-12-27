@@ -99,9 +99,10 @@ export class Path {
     this.fill(run.gathered, run.gathered + (f?.total ?? 0), run.tribute)
     this.el.classList.toggle('enough', !!f?.enough || run.gathered >= run.tribute)
     // Последний ход: до броска видно, сколько он должен принести, после броска сколько ещё не хватает. Кубики едут: считает казна. В тумане прогноза нет, и молчим.
-    const miss = run.tribute - run.gathered - (f?.total ?? 0), open = run.phase === 'build' || (run.phase === 'tray' && (hidden || !this.app.busy))
-    this.el.classList.toggle('short', run.launchesLeft === 1 && open && !fog && miss > 0)
-    if (miss > 0) this.short.textContent = `ещё ${num(miss)}`
+    const miss = run.tribute - run.gathered - (f?.total ?? 0), open = run.phase === 'build' || (run.phase === 'tray' && (hidden || !this.app.busy)), lost = run.phase === 'lost'
+    // Раунд проигран, а игрок ещё смотрит на город: без этих слов не понять, что вообще случилось.
+    this.el.classList.toggle('short', miss > 0 && (lost || (run.launchesLeft === 1 && open && !fog)))
+    if (miss > 0) this.short.textContent = `${lost ? 'не хватило' : 'ещё'} ${num(miss)}`
     if (!now?.classList.contains('now')) return
     now.classList.toggle('guess', !!f)
     now.replaceChildren(f ? h('b', { class: `d${digits(f.total)}` }, num(f.total)) : token('die'))

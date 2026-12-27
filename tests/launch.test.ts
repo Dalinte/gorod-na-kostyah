@@ -234,7 +234,7 @@ test('комбинации: джокер, сросшийся, колпак, ра
 
 test('кубиков на запуске не больше шестидесяти, лишний двойник отдаёт очки', () => {
   const s = town({
-    land: 'river', range: 9, amulets: ['mirrorKey'], dice: bones(6, 6, 6, 6, 6, 6, 6, 6),
+    land: 'river', street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4]], range: 9, amulets: ['mirrorKey'], dice: bones(6, 6, 6, 6, 6, 6, 6, 6),
     buildings: [
       ...([[0, 2], [1, 0], [1, 2], [2, 0], [2, 2], [3, 2], [5, 0]] as Cell[]).map((c) => ['mirrorshop', c, 3] as const),
       ['crooked', [3, 0], 3], ['crooked', [5, 2], 3], ['factory', [5, 4], 3], ['factory', [7, 3], 3],

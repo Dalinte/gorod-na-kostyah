@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COMBOS } from '../src/content/index.ts'
+import { BASE_RULES, COMBOS } from '../src/content/index.ts'
 import { core, diceFor } from '../src/core/index.ts'
 import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
 import type { Command, NewRun, RunState } from '../src/core/types.ts'
@@ -96,7 +96,7 @@ test('после раунда приходят деньги, ход растёт
   const { coins } = s, range = core.rulesOf(s).range
   go({ type: 'openShop' })
   assert.equal(s.coins, coins + 5 + 4)
-  assert.equal(core.rulesOf(s).range, range + 2)
+  assert.equal(core.rulesOf(s).range, range + BASE_RULES.roundRange)
   assert.deepEqual(s.rewards.map((r) => r.kind), ['amulet', 'amulet'])
   assert.equal(core.apply(s, { type: 'leaveShop' }).ok, false)
   go({ type: 'takeReward', option: 0 })

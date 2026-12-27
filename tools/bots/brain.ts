@@ -3,6 +3,7 @@
 // сносит слабое ради сильного, меняет плохие карты и полки за монеты, перебирает очередь по парам.
 import { LANDS } from '../../src/content/index.ts'
 import { amuletDef, buildingDef, compiled, openOf, pieceDef } from '../../src/core/defs.ts'
+import { graphOf } from '../../src/core/board.ts'
 import { core } from '../../src/core/index.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
 import type { Launched } from '../../src/core/launch.ts'
@@ -45,9 +46,11 @@ export interface Skill {
 export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0, rings: 4, relay: false, picky: -1, plan: 0, rebuild: 0, shelves: 3 }
 export const MASTER: Skill = { spots: 14, finals: 2, quick: 2, deep: 7, snakes: 1500, bends: 6, rolls: 5, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16, rebuild: 4, shelves: 6 }
 
-/** Цена запаса в долях очков: монета примерно 2%, клетка около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
+/** Цена запаса в долях очков: монета примерно 2%, клетка тоже, пока дороге есть куда расти. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
 const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'range' | 'grow' | 'picky' | 'seat', number>>
-const COIN = TUNE.coin ?? 0.022, RANGE = TUNE.range ?? 0.009
+const COIN = TUNE.coin ?? 0.022, RANGE = TUNE.range ?? 0.02
+/** Клетки сверх дороги нужны на пару изгибов вперёд. Дальше запас лежит без дела и ничего не стоит. */
+const SPARE = 5
 /** Сколько запусков уходит на раунд. */
 const LAUNCHES = 2.3
 
@@ -129,7 +132,7 @@ export class Brain implements Bot {
     const money = ahead > 0 || (s.phase !== 'shop' && ahead === 0 && s.round < roundsOf(s)) ? COIN * 14 * Math.log(1 + coins / 14) : 0
     // Могилы ничего не стоят сами, но у могильщиков на них держится полгильдии: бот копит их, как монеты.
     const graves = s.guilds.includes('grave') ? this.k.plan * Math.min(1, more / 8) * Math.log(1 + ((s.graves ?? 0) + l.graves * more) / 5) : 0
-    return extra + money + graves + RANGE * rules.range
+    return extra + money + graves + RANGE * Math.min(SPARE, rules.range - wayOf(s))
   }
 
   /** Черновая оценка: пара независимых бросков. */
@@ -632,6 +635,12 @@ function usesOf(b: Building) {
     uses.set(key, (u = { once: pass.length > 0 && pass.every((e) => e.once || e.perLaunch < 4), mult: per('mult'), coins: per('coins') }))
   }
   return u
+}
+
+/** Сколько клеток отнимает дорога от дальних ворот до казны. */
+function wayOf(s: RunState): number {
+  const g = graphOf(s.land, s.board)
+  return 1 + Math.max(...g.gates.map((x) => g.dist[x]!))
 }
 
 const GIFTS: Record<string, number> = { fair: 0.12, quarry: 0.07, carvers: 0.09, builders: 0.12, jewellers: 0.18 }

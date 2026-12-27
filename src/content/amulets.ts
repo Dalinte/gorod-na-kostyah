@@ -24,7 +24,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Даёт ещё один переброс.',
   },
   {
-    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 3 },
+    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 5 },
     effects: [{ on: 'score', if: { combo: ['three'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает множитель Сета.',
   },
@@ -49,7 +49,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Платит за накопленные монеты. Не больше {b} за раунд.',
   },
   {
-    id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 10 },
+    id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 15 },
     effects: [
       { on: 'launchEnd', do: { op: 'charge', add: 'a' } },
       { on: 'score', do: { op: 'sum', add: { per: 'charge' } } },
@@ -181,7 +181,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: '[[glass|Стекло]] увеличивает множитель, целое и разбитое.',
   },
   {
-    id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 2 },
+    id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'coins', add: 1 } }],
     text: 'Приносит монету за [[grave|могилу]]. Не больше {a} за ход.',
   },
@@ -206,7 +206,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Усиливает кубик, если сработало мало домов.',
   },
   {
-    id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 3 },
+    id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 2 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
     text: 'Увеличивает множитель за [[grave|могилы]].',
   },

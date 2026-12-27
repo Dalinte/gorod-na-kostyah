@@ -17,7 +17,7 @@ export const BASE_RULES: Rules = {
   shopPrice: 0,
   freeRefreshes: 0,
   roundCoins: 5,
-  roundRange: 2,
+  roundRange: 1,
   spareCoins: 2,
   tributePct: 0,
   onceLimit: 1,

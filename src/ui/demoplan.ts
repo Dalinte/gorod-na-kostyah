@@ -86,10 +86,22 @@ function showsOf(def: { effects: readonly Effect[] }): DemoDef['shows'] {
 }
 
 const ready = new Map<string, DemoDef | null>()
-/** Сценка по коду предмета или по своему имени. null: показывать нечего. */
-export function demoOf(id: string): DemoDef | null {
-  if (!ready.has(id)) ready.set(id, make(id))
-  return ready.get(id)!
+/**
+ * Сценка по коду предмета или по своему имени. null: показывать нечего. У дома она показывает числа его уровня.
+ * Иногда на высоком уровне умелая попытка уже не лучше обычной: тогда остаётся сценка первого уровня.
+ */
+export function demoOf(id: string, level: Level = 1): DemoDef | null {
+  const key = `${id}:${level}`
+  if (!ready.has(key)) {
+    const def = make(id), house = def && level > 1 && BUILDINGS.some((b) => b.id === id)
+    ready.set(key, house ? raised(def, level) ?? def : def)
+  }
+  return ready.get(key)!
+}
+function raised(def: DemoDef, level: Level): DemoDef | null {
+  const lift = (t: DemoTry): DemoTry => ({ ...t, houses: t.houses?.map((h) => (h[0] === def.id ? [h[0], h[1], h[2], level] : h)) }), out = { ...def, plain: lift(def.plain), smart: lift(def.smart) }
+  const smart = play(out.smart, def.shows), always = BUILDINGS.find((b) => b.id === def.id)!.effects.every((e) => e.on === 'always')
+  return smart.worth > play(out.plain, def.shows).worth && (always || (smart.acts.get(def.id) ?? 0) > 0) ? out : null
 }
 function make(id: string): DemoDef | null {
   const own = DEMOS.find((d) => d.id === id)

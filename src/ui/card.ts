@@ -13,6 +13,8 @@ import type { Tip } from './tip.ts'
 export type RibbonTone = 'fresh' | 'level' | 'unique' | 'quiet'
 export interface Face {
   id: string
+  /** Уровень дома: его числа показывает сценка. */
+  level?: Level
   name: string
   rarity: Rarity
   figure: () => HTMLElement
@@ -33,7 +35,7 @@ const lineOf = (text: string | readonly string[], level: Level) => (typeof text 
 export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh = false): Face {
   const def = building(id)
   return {
-    id, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
+    id, level, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
     ribbons: [...(fresh ? [FRESH] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : def.rarity !== 'common' ? [UNIQUE] : [])],
   }
 }
@@ -76,9 +78,9 @@ export const cardTag = (face: Face, cls = 'card-tag', ...more: (Node | string | 
   h('span', { class: `sheet ${cls}` }, ribbons(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('span', { class: 'card-text' }, face.text()), more)
 
 /** Что раскрывается рядом с картой: сценка, совет и слова из фразы. */
-export const cardTip = (face: Face, foot?: string): Tip => ({ demo: face.id, best: face.best, about: face.about, foot })
+export const cardTip = (face: Face, foot?: string): Tip => ({ demo: face.id, level: face.level, best: face.best, about: face.about, foot })
 /** Подсказка там, где самой карты нет: сначала карта, потом сценка. */
 export const faceTip = (face: Face, more?: Tip): Tip => ({
   body: () => h('div', { class: 'tip-face' }, ribbons(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('p', { class: 'card-text' }, face.text()), more?.body?.()),
-  demo: face.id, best: face.best, about: face.about, late: true, foot: more?.foot,
+  demo: face.id, level: face.level, best: face.best, about: face.about, late: true, foot: more?.foot,
 })

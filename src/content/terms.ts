@@ -5,7 +5,7 @@ export const TERMS: readonly TermDef[] = [
   { id: 'flip', name: 'Перевернуть', glyph: 'flip', text: '1 станет 6, 2 станет 5, 3 станет 4.' },
   { id: 'near', name: 'Сосед', glyph: 'near', text: 'Дом на клетке рядом. По углам не считается.' },
   { id: 'pass', name: 'Проезд', glyph: 'pass', text: 'Кубик въехал на клетку рядом с домом.' },
-  { id: 'once', name: 'Раз за ход', glyph: 'once', text: 'Каждому кубику только один раз за ход.' },
+  { id: 'once', name: 'Раз за ход', glyph: 'once', text: 'Срабатывает на каждом кубике один раз за ход.' },
   { id: 'first', name: 'Первый кубик', glyph: 'first', text: 'Левый в лотке: он выезжает раньше всех.' },
   { id: 'last', name: 'Последний кубик', glyph: 'last', text: 'Правый в лотке: он выезжает позже всех.' },
   { id: 'prev', name: 'Прошлый кубик', glyph: 'prev', text: 'Проехал мимо этого дома прямо перед этим.' },

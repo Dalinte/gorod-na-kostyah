@@ -35,6 +35,16 @@ test('умелая попытка приносит больше обычной, 
   }
 })
 
+test('сценка дома показывает числа его уровня, и умелая попытка остаётся лучше', () => {
+  let own = 0
+  for (const b of BUILDINGS) for (const level of [2, 3] as const) {
+    const def = demoOf(b.id, level)!, plain = play(def.plain, def.shows), smart = play(def.smart, def.shows)
+    assert.ok(smart.worth > plain.worth, `${b.name}, уровень ${level}: ${plain.worth} и ${smart.worth}`)
+    if (smart.run.board.buildings.some((x) => x.def === b.id && x.level === level)) own++
+  }
+  assert.ok(own > BUILDINGS.length * 2 * 0.9, `своих сценок высокого уровня ${own}`)
+})
+
 test('города сценок возможны: дома стоят на свободной траве, дорога цела, подпись коротка', () => {
   for (const { id, def, plain, smart } of shots) for (const [t, { run }] of [[def.plain, plain], [def.smart, smart]] as const) {
     const cells = run.board.streets.flatMap((s) => s.cells), busy = new Set(cells.map(String)), pond = new Set(['5,3', '5,4', '6,4']), bridges = new Set(run.board.pieces.filter((p) => p.def === 'bridge').map((p) => String(p.cell)))

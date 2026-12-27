@@ -1,7 +1,7 @@
 import './demo.css'
 import { onSettings, settings } from '../app/settings.ts'
 import type { DemoDef } from '../content/demos.ts'
-import type { Building } from '../core/types.ts'
+import type { Building, Level } from '../core/types.ts'
 import { filmOf, slabsOf, touchesOf, type Film, type Look, type Pop, type Rider } from './demofilm.ts'
 import { demoOf, play, type Played } from './demoplan.ts'
 import { DEEP, DICE_ROWS, DIE_SIDE, FIELD, HOUSE, ROADS, SLAB, TALLNESS, WIDE, spot } from './demoview.ts'
@@ -349,7 +349,7 @@ class Player {
     const age = (t - p.t) / 2.5
     if (age <= 0 || age >= 1) return
     const { c, u } = this, grow = age < 0.12 ? 0.5 + (age / 0.12) * 0.62 : age < 0.2 ? 1.12 - ((age - 0.12) / 0.08) * 0.12 : 1, alpha = age > 0.72 ? 1 - (age - 0.72) / 0.28 : 1
-    const size = 0.36 * grow, at = spot(p.x, p.y), y = at.y - 0.62 - p.nth * 0.27 - age * 0.42, mark = p.text ? size * 1.02 : size * 1.35
+    const size = 0.36 * grow, at = spot(p.x, p.y), y = at.y - 0.62 - p.nth * 0.31 - age * 0.42, mark = p.text ? size * 1.02 : size * 1.35
     this.font(size)
     const wide = p.text ? c.measureText(p.text).width / u + 0.05 : 0, x = Math.max(0.1, Math.min(WIDE - wide - mark - 0.1, at.x - (wide + mark) / 2)), v = Math.max(0.2, y)
     c.globalAlpha = alpha
@@ -391,8 +391,8 @@ class Player {
 export const hasDemo = (id: string): boolean => demoOf(id) !== null
 
 /** Живая сценка предмета: код дома, кубика, детали, амулета или своё имя из `src/content/demos.ts`. Ширину задаёт место. */
-export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean } = {}): HTMLElement & { freeze?: (share: number) => number } {
-  const def = demoOf(id)
+export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean; /** Уровень дома. */ level?: Level } = {}): HTMLElement & { freeze?: (share: number) => number } {
+  const def = demoOf(id, options.level)
   if (!def) return h('div', { class: 'demo' })
   const mark = def.shows === 'coins' ? 'coin' : 'points'
   const worths = [h('span', { class: 'demo-worth' }), h('span', { class: 'demo-worth' })] as const

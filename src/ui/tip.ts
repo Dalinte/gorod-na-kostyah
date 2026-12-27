@@ -1,5 +1,5 @@
 import './tip.css'
-import type { GlyphId } from '../core/types.ts'
+import type { GlyphId, Level } from '../core/types.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
@@ -16,8 +16,9 @@ export interface Tip {
   foot?: string
   /** Текст, который игрок уже видит на самом предмете: из него берутся только термины. */
   about?: string
-  /** Живая сценка: код предмета. */
+  /** Живая сценка: код предмета и уровень, если это дом. */
   demo?: string
+  level?: Level
   /** Совет под сценкой: одна фраза. */
   best?: string
   /** Сценка ждёт, пока мышь задержится: сначала видна только карта. */
@@ -77,7 +78,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const found = new Set<string>()
   if (tip.about) rich(tip.about, found)
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
-  const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo) : null, words = !!(tip.title || tip.body || text)
+  const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo, { level: tip.level }) : null, words = !!(tip.title || tip.body || text)
   const best = tip.best && h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), tip.best[0]!.toLowerCase() + tip.best.slice(1))
   const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const show = (live || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))

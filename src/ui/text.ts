@@ -33,9 +33,10 @@ export const plain = (text: string): string => text.replace(/\[\[([^\]|]+)\|?([^
 
 /** Описание узлами: числа жирные, термины отмечены. С `was` видно, что изменит новый уровень: «4 → 6». */
 export function describe(def: Described, level: Level = 1, was?: Level): Node[] {
-  return rich(fillMarked(def, level, was)).flatMap((node) => {
-    // Внутри термина число уже жирное вместе с ним, пометки там не нужны.
-    if (!(node instanceof Text0)) { node.textContent = node.textContent!.replaceAll(OPEN, '').replaceAll(SHUT, ''); return [node] }
+  // «5-й» не рвётся на переносе: окончание остаётся при числе.
+  return rich(fillMarked(def, level, was).replaceAll(`${SHUT}-й`, `-й${SHUT}`)).flatMap((node) => {
+    // Внутри термина число уже жирное вместе с ним, пометки там не нужны. Значок перед словом остаётся.
+    if (!(node instanceof Text0)) { for (const kid of node.childNodes) if (kid instanceof Text0) kid.data = kid.data.replaceAll(OPEN, '').replaceAll(SHUT, ''); return [node] }
     return node.data.split(/(\u0001[^\u0002]*\u0002)/).filter(Boolean).map((part) => (part.startsWith(OPEN) ? h('b', { class: 'n' }, part.slice(1, -1)) : document.createTextNode(part)))
   })
 }

@@ -10,7 +10,7 @@ import { combo, house, icon, pip, seal, token } from './look.ts'
 import type { Screens } from './screens.ts'
 
 /** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
-const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('i', { class: 'g-then' }), h('b', null, `×${combo('three').mult}`))
+const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('b', null, `×${combo('three').mult}`))
 
 /** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
 export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
@@ -75,7 +75,7 @@ export function announce(app: App, screens: Screens, news: NewsDef): Promise<voi
   return new Promise((done) => {
     const since = performance.now()
     const close = () => { if (performance.now() - since > DEAF) screens.close(el) }
-    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, button: 'Понятно' }, close))
+    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, button: 'Понятно' }, close))
     el.addEventListener('pointerdown', (e) => { if (e.target === el) close() })
     screens.show(el, { onClose: () => { off(); window.setTimeout(done, 240) } })
     const off = pressBySpace(close)

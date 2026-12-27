@@ -43,7 +43,7 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
   const def = id === 'dieKind' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
   const trial = id === 'trial' ? TRIALS.find((t) => t.id === (run?.trials[0] ?? run?.nextTrials[0])) : undefined
-  return trial ? { title: `Испытание: ${trial.name}`, text: trial.text } : {}
+  return trial ? { ribbon: 'Испытание', title: trial.name, text: trial.text } : {}
 }
 
 /**

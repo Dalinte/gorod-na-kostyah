@@ -84,7 +84,8 @@ const ART: Record<MarkId, string> = {
   heat: shape('M11.8 7a4.2 4.2 0 0 1 8.4 0v10.8a7 7 0 1 1-8.4 0z', BONE) + flat('M14.4 11.6h3.2v8a4.6 4.6 0 1 1-3.2 0z', RED) + `<path d="M24 6.4h3.4M24 11.4h3.4M24 16.4h3.4" fill="none" stroke-width="2.2"/>`,
 
   // ───────── Забег ─────────
-  goal: ball(16, 16, 13, RED) + ball(16, 16, 8.6, BONE, 'stroke="none"') + ball(16, 16, 4.4, RED, 'stroke="none"'),
+  // Цель это тот же красный флажок, что стоит в конце раунда на полосе пути.
+  goal: `<path d="M8.6 2.8v26.4" fill="none" stroke-width="3.4"/>` + shape('M10.2 4.2l17.6 6.6-17.6 7.2z', RED) + flat('M11.8 6.6l9.4 3.6-9.4 1.4z', '#ff8a6b'),
   shop: `<path d="M6.4 13v10M25.6 13v10" fill="none" stroke-width="2.8"/><rect x="3.6" y="20.8" width="24.8" height="7.8" rx="1.4" fill="${WOOD}"/>` + shape('M5.6 3.6h20.8l4 9.4c0 1.8-1.2 3-2.8 3s-2.9-1.2-2.9-3c0 1.8-1.3 3-2.9 3S19 14.8 19 13c0 1.8-1.3 3-3 3s-3-1.2-3-3c0 1.8-1.2 3-2.8 3s-2.9-1.2-2.9-3c0 1.8-1.3 3-2.9 3s-2.8-1.2-2.8-3z', BONE) + flat('M6.4 4.8h4l-1.8 9.4c-.8 1-3.6.8-4-.6zM13.8 4.8h4.4l.4 8.6c-.6 1.8-4.6 1.8-5.2 0zM21.6 4.8h4l1.8 8.8c-.4 1.4-3.2 1.6-4 .6z', RED),
   trial: shape(WAX, '#b8242f') + ball(16, 16, 9.6, '#d43a42', 'stroke="none"') + `<g stroke="none">${ball(16, 14.4, 6.6, BONE)}<rect x="12.4" y="18" width="7.2" height="5.2" rx="1.4" fill="${BONE}"/>${ball(13.4, 15, 1.9, INK)}${ball(18.6, 15, 1.9, INK)}<path d="M15 20.8h.9v2.6H15zM16.5 20.8h.9v2.6h-.9z" fill="${INK}"/></g>`,
   crown: shape('M4 9.6l6.6 6L16 5.6l5.4 10 6.6-6-2.4 17.6H6.4z', GOLD) + ball(4, 9, 2.3, SHINE) + ball(16, 5, 2.3, SHINE) + ball(28, 9, 2.3, SHINE) + ball(16, 20.8, 2.6, RED, 'stroke-width="1.6"'),

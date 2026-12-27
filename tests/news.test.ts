@@ -68,7 +68,7 @@ test('испытание рассказывает своё правило', asyn
   game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()
   game.run = { ...game.run!, round: 3, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 5 } }
   game.lock(Promise.resolve()); await settle()
-  assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.title], ['trial', 'Испытание: Короткий день'])
+  assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.ribbon, shown.at(-1)!.title], ['trial', 'Испытание', 'Короткий день'])
 })
 
 test('экран вне забега просит карточку сам, и она тоже одна на всю жизнь', async () => {

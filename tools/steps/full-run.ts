@@ -16,6 +16,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   let stuck = 0, last = ''
   for (let i = 0; i < 260; i++) {
     await idle()
+    // Карточка «Новое» закрывает стол, пока её не прочтут.
+    const news = page.locator('.news.on .plate'); if (await news.count()) { await say('карточка: ' + (await page.locator('.news.on h2').innerText())); await first('новое'); await page.waitForTimeout(450); await news.click(); await page.waitForTimeout(400) }
     const hint = page.locator('.hint.on .hint-ok'); if (await hint.count()) { await first('подсказка'); await hint.click().catch(() => {}); await page.waitForTimeout(330) }
     const now = await run<string>('JSON.stringify([game.run?.phase, game.run?.round, game.run?.launch, game.run?.coins, game.run?.picksLeft, game.run?.offers?.length, game.run?.rewards.length, game.run?.board.buildings.length, game.run?.dice.length])')
     stuck = now === last ? stuck + 1 : 0; last = now

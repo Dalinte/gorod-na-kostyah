@@ -4,6 +4,7 @@ import type { GlyphId, NewsDef } from '../core/types.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
+import { seal } from './look.ts'
 import type { Screens } from './screens.ts'
 
 /** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
@@ -50,7 +51,9 @@ export function announce(app: App, screens: Screens, news: NewsDef): Promise<voi
   return new Promise((done) => {
     const since = performance.now()
     const close = () => { if (performance.now() - since > DEAF) screens.close(el) }
-    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: 'Новое', title: news.title, sign: news.glyph, show: showpiece(news.demo, news.glyph), text: news.text, button: 'Понятно' }, close))
+    // Испытание узнают по его печати: такая же лежит справа на столе.
+    const trial = news.glyph === 'trial' ? app.run?.trials[0] : undefined, show = trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
+    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: 'Новое', title: news.title, sign: news.glyph, show, text: news.text, button: 'Понятно' }, close))
     el.addEventListener('pointerdown', (e) => { if (e.target === el) close() })
     screens.show(el, { onClose: () => { off(); window.setTimeout(done, 240) } })
     const off = pressBySpace(close)

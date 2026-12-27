@@ -4,6 +4,7 @@ import {
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonCards } from './lesson.ts'
+import { propped } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import { actOf, type Draft, type Events } from './state.ts'
@@ -61,12 +62,12 @@ interface Cards { taken: Set<string>; greet: Greeter }
 
 /** `opener`: только дома, которые приносят очки сразу и сами. */
 function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, greet }: Cards, opener = false): Offer | null {
-  const open = openOf(s.unlocked).buildings, act = actOf(s.round), r = s.rng.offers
+  const open = openOf(s.unlocked).buildings, act = actOf(s.round), r = s.rng.offers, useful = propped(s)
   const best = new Map<string, number>()
   for (const b of s.board.buildings) best.set(b.def, Math.max(best.get(b.def) ?? 0, b.level))
   const raisable = new Set(s.board.buildings.filter((b) => b.level < 3).map((b) => b.def))
   const list = (guilds: readonly (GuildId | null)[]) => BUILDINGS.filter((b) =>
-    guilds.includes(b.guild) && open.has(b.id) && (!opener || b.opener) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
+    guilds.includes(b.guild) && open.has(b.id) && (!opener || b.opener) && !taken.has(b.id) && useful(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
   let own = greet.only(list(from))
   // Знакомое у гильдии кончилось: вместо лишней новинки приходит знакомое здание откуда угодно.
   // Совсем новая гильдия всё же представится, но не двумя картами сразу.
@@ -94,11 +95,11 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter): DieKindId[]
   }
   return out
 }
-/** Амулеты, которых ещё нет на крючках. */
+/** Амулеты, которых ещё нет на крючках и которым в этом городе есть за что платить. */
 function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter): AmuletId[] {
-  const open = openOf(s.unlocked).amulets, out: AmuletId[] = []
+  const open = openOf(s.unlocked).amulets, useful = propped(s), out: AmuletId[] = []
   while (out.length < n) {
-    const list = AMULETS.filter((a) => open.has(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    const list = AMULETS.filter((a) => open.has(a.id) && useful(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
     const amulet = pickByRarity(r, greet.only(list), actOf(s.round))
     if (!amulet) break
     greet.show(amulet.id)

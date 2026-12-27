@@ -1,0 +1,41 @@
+// Опора: чего вещь ждёт от города и что сама ему даёт. Галерея платит за копии, и пока копировать некому, она стоит без дела.
+// Собирается из эффектов, руками не пишется.
+import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
+import type { Action, Counter, Effect, RunState } from './types.ts'
+
+/** Чего в городе нет, пока кто-нибудь этого не сделает. */
+export type Prop = 'twin' | 'paint' | 'glass' | 'grave'
+const PROPS: readonly Prop[] = ['twin', 'paint', 'glass', 'grave']
+const COUNTERS: Partial<Record<Counter, Prop>> = { twins: 'twin', paints: 'paint', broken: 'glass', graves: 'grave' }
+
+const actions = (e: Effect) => [e.do].flat() as Action[]
+
+/** Действие, которое без этого ничего не меняет. */
+function idle(a: Action, p: Prop): boolean {
+  if (a.op === 'paint') return p === 'paint' && a.color === 'prev'
+  if (a.op === 'tune') return p === 'glass' && a.of === 'glass'
+  return 'add' in a && typeof a.add === 'object' && !a.add.base && COUNTERS[a.add.per] === p && !('mul' in a && a.mul)
+}
+/** Эффект, который без этого не сработает ни разу. */
+function waits(e: Effect, p: Prop): boolean {
+  const c = e.if ?? {}
+  return (p === 'twin' && (e.on === 'twin' || !!c.twin)) || (p === 'paint' && (!!c.painted || c.prev === 'paint'))
+    || (p === 'glass' && (e.on === 'broken' || c.kind === 'glass')) || (p === 'grave' && (e.on === 'grave' || e.on === 'lost' || !!c.buried))
+    || actions(e).every((a) => idle(a, p))
+}
+const makes = (a: Action): Prop | null =>
+  a.op === 'twin' ? 'twin' : a.op === 'paint' && a.color !== 'prev' ? 'paint' : a.op === 'kind' && a.to === 'glass' ? 'glass'
+    : a.op === 'burn' || a.op === 'break' || a.op === 'leave' ? 'grave' : null
+
+const NEEDS = new Map<string, readonly Prop[]>(), GIVES = new Map<string, readonly Prop[]>()
+for (const { id, effects } of [...BUILDINGS, ...AMULETS, ...DICE, ...PIECES]) {
+  NEEDS.set(id, effects.length ? PROPS.filter((p) => effects.every((e) => waits(e, p))) : [])
+  GIVES.set(id, PROPS.filter((p) => id === p || effects.some((e) => actions(e).some((a) => makes(a) === p))))
+}
+export const needsOf = (id: string): readonly Prop[] => NEEDS.get(id) ?? []
+
+/** Есть ли в городе всё, без чего эта вещь бесполезна. */
+export function propped(s: Pick<RunState, 'board' | 'dice' | 'amulets'>): (id: string) => boolean {
+  const have = new Set([...s.board.buildings.map((b) => b.def), ...s.board.pieces.map((p) => p.def), ...s.dice.map((d) => d.kind), ...s.amulets.map((a) => a.id)].flatMap((id) => GIVES.get(id) ?? []))
+  return (id) => needsOf(id).every((p) => have.has(p))
+}

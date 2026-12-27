@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START } from '../src/content/index.ts'
 import { core, diceFor } from '../src/core/index.ts'
+import { needsOf, propped } from '../src/core/props.ts'
 import { ALL_NODES, anyRun } from './play.ts'
 import type { Action, Effect, NewRun, RunState } from '../src/core/types.ts'
 
@@ -55,6 +56,19 @@ test('перед каждым ходом ровно одна карта, в на
     }, i % 2 ? 6 : 0)
   }
   assert.ok(turns > 200 && spared > 100, `${turns} ${spared}`)
+})
+
+test('вещь, которой в этом городе не на что опереться, не приходит', () => {
+  // Галерея без копий пустая. Дом могильщика платит и без могил, Печь отжига и без стекла: им опора не нужна.
+  assert.deepEqual(['gallery', 'dryer', 'bellows', 'crypt', 'handMirror', 'brush', 'glassEye', 'raven'].map((id) => needsOf(id).join()), ['twin', 'paint', 'glass', 'grave', 'twin', 'paint', 'glass', 'grave'])
+  assert.deepEqual(['forge', 'gravedigger', 'annealer', 'signpainter', 'mirrorshop', 'mirrorKey', 'ashes', 'glass'].flatMap(needsOf), [])
+  let cards = 0, wares = 0, leaning = 0
+  for (let i = 0; i < 120; i++) anyRun(`props-${i}`, (before, command, after) => {
+    const useful = propped(after)
+    if (after.offers && after.offers !== before.offers) for (const o of after.offers) { cards++; leaning += needsOf(o.def).length; assert.ok(useful(o.def), `карта ${o.def}`) }
+    if (after.shop && after.shop.items !== before.shop?.items && command.type !== 'buy') for (const x of after.shop.items) if (x.kind === 'amulet') { wares++; leaning += needsOf(x.def).length; assert.ok(useful(x.def), `полка ${x.def}`) }
+  }, 6)
+  assert.ok(cards > 1000 && wares > 200 && leaning > 20, `${cards} ${wares} ${leaning}`)
 })
 
 test('зеркальный и сросшийся кубики уникальные: второй такой не приходит ниоткуда', () => {

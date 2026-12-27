@@ -1,0 +1,3 @@
+/* Значок стоит в строке как буква: высота от размера шрифта, рисунок в glyphart.ts */
+.glyph{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex:none;font-style:normal}
+.glyph>svg{display:block;width:100%;height:100%;overflow:visible}

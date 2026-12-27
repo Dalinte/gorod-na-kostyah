@@ -6,7 +6,7 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
+  AmuletId, BuildPreview, Cell, CityEvent, Command, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, TutorialMoment, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
@@ -127,14 +127,8 @@ export interface Scene {
 }
 export type CreateScene = (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement) => Promise<Scene>
 
-/** Обучение глазами стола. */
+/** Подсказки глазами стола. */
 export interface Lesson {
-  /** Предметы, которые приедут позже, вместе со своей подсказкой. */
-  waits(): ReadonlySet<DeskItem>
-  /** Закрыть нынешнюю подсказку, если её закрывают словом «Понятно». */
-  nod(): void
-  /** Игрок развернул свиток с разбором запуска. */
-  explained(): void
   /** О чём подсказка на экране: `orderPays` просит показать, куда переставить кубик. */
   about(): TutorialMoment | null
 }

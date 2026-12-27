@@ -94,12 +94,7 @@ export function mountTutorial(app: App, ui: Ui): void {
   /** Игрок сделал то, о чём говорит шаг: он больше не нужен, даже если его не успели показать. */
   const did = (moment: TutorialMoment) => { for (const s of steps()) if (s.until === moment && (stands(s) || moment === 'bent' || moment === 'ordered')) learn(s.id) }
 
-  const refresh = ui.follow({
-    waits: () => new Set(),
-    nod() { if (guide.now?.closes) { learn(guide.now.id); finish() } },
-    explained() {},
-    about: () => current()?.when ?? null,
-  })
+  const refresh = ui.follow({ about: () => current()?.when ?? null })
 
   app.on('beat', ({ event }) => {
     if (event.e === 'depart' && event.t === 0) did('launched')

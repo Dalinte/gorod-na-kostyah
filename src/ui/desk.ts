@@ -11,11 +11,11 @@ const lessonOf = (run: RunState) => LESSONS.find((l) => l.id === run.lesson)
 const whole = (l: LessonDef): readonly DeskItem[] => (l.shops ? [...l.desk, 'hooks'] : l.desk)
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
-/** Первый свой город после уроков: крючки приезжают с лавкой, скорость во втором раунде, печать перед самим испытанием. */
+/** Первый свой город после уроков. Быстрая скорость есть сразу: показ хода уже знаком. Крючки приезжают с лавкой, «Пропустить» во втором раунде, печать перед самим испытанием. */
 function firstTown(run: RunState): ReadonlySet<DeskItem> {
   const out = new Set(ALL), near = run.phase === 'shop' && run.nextTrials.length > 0 && (run.round + 1) % 3 === 0
   if (!shopSeen(run)) out.delete('hooks')
-  if (run.round < 2) { out.delete('pace'); out.delete('refuse') }
+  if (run.round < 2) out.delete('refuse')
   if (!run.trials.length && !near) out.delete('trial')
   return out
 }
@@ -33,18 +33,20 @@ export function familiar(run: RunState, profile: ProfileState): ReadonlySet<Desk
   return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap(whole))
 }
 
-/** Порядок за прилавком: кто бы сегодня ни пришёл, Зодчий стоит левее Гравёра. */
-const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'joiner', 'buyer']
+/** Мастера, с которыми игрок знакомится по одному, в том порядке, в каком стоят за прилавком: Зодчий всегда левее Гравёра. */
+const MASTERS: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'joiner']
+/** Скупщик больше не приходит и стоит только в старых сохранениях: представлять его незачем. */
+const COUNTER: readonly ServiceId[] = [...MASTERS, 'buyer']
 const mark = (id: ServiceId) => `master:${id}`
 /** Кто играл до того, как мастера стали приходить по двое, видел их всех разом: отметок у него нет, а новостью они ему не будут. */
-const knowsAll = (profile: ProfileState) => profile.runs > 1 && !COUNTER.some((id) => profile.hints.includes(mark(id)))
+const knowsAll = (profile: ProfileState) => profile.runs > 1 && !MASTERS.some((id) => profile.hints.includes(mark(id)))
 
 /** Кто стоит за прилавком и кого из них игрок видит впервые. Кто пришёл, решает ядро. В сохранениях старее этого правила там все. */
 export function mastersOf(run: RunState, profile: ProfileState): { here: readonly ServiceId[]; fresh: readonly ServiceId[] } {
   if (run.lesson || !run.shop) return { here: [], fresh: [] }
   const { services } = run.shop, here = services ? COUNTER.filter((id) => services.includes(id)) : COUNTER
-  return { here, fresh: knowsAll(profile) ? [] : here.filter((id) => !profile.hints.includes(mark(id))) }
+  return { here, fresh: knowsAll(profile) ? [] : here.filter((id) => MASTERS.includes(id) && !profile.hints.includes(mark(id))) }
 }
 /** Отметки в профиль, когда игрок уходит из лавки: с этими мастерами он знаком. */
 export const metMasters = (here: readonly ServiceId[], profile: ProfileState): readonly string[] =>
-  (knowsAll(profile) ? COUNTER : here).map(mark).filter((id) => !profile.hints.includes(id))
+  (knowsAll(profile) ? MASTERS : here.filter((id) => MASTERS.includes(id))).map(mark).filter((id) => !profile.hints.includes(id))

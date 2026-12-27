@@ -427,7 +427,7 @@ export default async (p: Page) => {
       // Раунд закрыт: награды летят по одной не дольше полутора секунд, потом открывается лавка.
       // Лишний ход: две монеты и карта. Взял карту, и она бледнеет. Начало раунда говорит о себе само.
       await patch('{ gathered: r.tribute + 5, launch: 1, launchesLeft: 2, picksLeft: 1, stats: { ...r.stats, launches: r.stats.launches + 1 } }')
-      check('лишний ход обещает монеты и карту', (await many('.path-turn.spare .coins')) === 2 && (await many('.path-turn.spare .path-card:not(.taken)')) === 2); check('у карт написано, за что они', (await text('.box-left')) === 'За лишние ходы можно взять 2 карты' && !(await seen('.go')), await text('.box-left'))
+      check('лишний ход обещает монеты и карту', (await many('.path-turn.spare .coins')) === 2 && (await many('.path-turn.spare .path-card:not(.taken)')) === 2); check('у карт написано, за что они', (await text('.box-left')) === 'За лишние ходы можно взять 2 карты, по одной из трёх' && !(await seen('.go')), await text('.box-left'))
       await p.evaluate(() => document.querySelector('.path')!.classList.add('feast'))
       await p.locator('.box-tools .patch').last().click(); await pause(400); check('взял карту, и праздник не начинается заново', !(await many('.path.feast'))); check('одна карта взята: одна побледнела', (await many('.path-card.taken')) === 1 && (await text('.box-left')) === 'Можно взять ещё 1', [await many('.path-card.taken'), await text('.box-left')])
       await p.locator('.box-tools .patch').last().click(); await pause(400); check('карты разобраны: дальше лавка', (await text('.go')).startsWith('В лавку') && (await many('.path-card.taken')) === 2)
@@ -483,7 +483,8 @@ export default async (p: Page) => {
 
     /** Новый игрок: одна кнопка, урок, праздник, следующий урок, неудача, пропуск. */
     async lesson() {
-      await open(''); await fast(); await p.reload(); await ready(); await pause(500)
+      // Прошлая часть могла оставить начатую игру: здесь садится тот, кто не играл ни разу.
+      await open(''); await p.evaluate("localStorage.clear()"); await fast(); await p.reload(); await ready(); await pause(500)
       check('новичок видит одну большую кнопку', (await many('.title-menu .plate')) === 1 && !(await many('.title-menu .patch')) && (await text('.title-menu .plate')) === 'Играть')
       await p.getByRole('button', { name: 'Играть' }).click(); await pause(700)
       check('она открывает первый урок', (await run('r.lesson')) === 'throw'); check('на полосе написан урок', (await text('.path-lesson')) === 'Урок 1')

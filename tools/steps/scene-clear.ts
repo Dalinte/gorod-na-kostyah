@@ -197,6 +197,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const roof = await run<[number, number]>('(() => { const h = scene.parts.city.houses.get(1), p = scene.stage.project(h.group.position.clone().setY(h.group.position.y + h.top * 0.92)); return [p.x, p.y] })()')
     for (const [x, y] of [[r.x + r.w * 0.52, r.y + r.h * 0.55], roof, [r.x + r.w * 0.2, r.y + r.h * 0.9], [r.x + r.w * 0.8, r.y + r.h * 0.9], [tag!.x + tag!.w * 0.5, tag!.y + tag!.h * 0.5]] as const) { await point(x, y); hits.push(await aim()); await move([5, 1]) }
     check('10. палец, крыша, края и слово: всё это здание', hits.join(' '), hits.every((c) => c === '2,2'))
+    // Мышь дрожит над словом: выбор не прыгает на клетку позади и обратно.
+    const still: string[] = []; for (let k = 0; k < 8; k++) { await page.mouse.move(tag!.x + tag!.w * 0.5 + (k % 3), tag!.y + tag!.h * 0.4 + (k % 2)); await pause(60); still.push(await aim()) }
+    check('10. мышь на слове: выбор не прыгает', still.join(' '), still.every((c) => c === '2,2'))
     await point(r.x + r.w * 0.52, r.y + r.h * 0.55); const over = await leaf(); check('16. над зданием: листок «Улучшение»', over, over === `Улучшение ${signed(gain([2, 2]))}`); await shot(`clear-grow-over-${wide}`)
     const was = await run<number>('game.worth()'); await page.mouse.down(); await page.mouse.up(); await pause(300)
     check('16. поднял: прибавилось ровно обещанное', `уровень ${await run('game.run.board.buildings[0].level')}, ${await run<number>('game.worth()') - was}`, await run('game.run.board.buildings[0].level') === 3 && await run<number>('game.worth()') - was === gain([2, 2]))

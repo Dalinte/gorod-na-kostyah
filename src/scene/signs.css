@@ -7,9 +7,10 @@
 .house-body{position:relative;display:grid;justify-items:center;gap:.16em;transform-origin:50% 100%}
 .house-plate{position:relative;display:flex;align-items:center}
 .house-plate .house-badge{gap:.16em}
-/* Кубики едут: остаётся только то, что дом даёт. Условие игрок видел до броска */
+/* Кубики едут: остаётся только то, что дом даёт. Условие игрок видел до броска. Табличка бледнеет: число вылетает из самого дома, и читать надо его */
 .house-badge .when{display:contents}
 .house-signs.riding .house-badge .when{display:none}
+.house-signs.riding .house-badge{opacity:.4;transition:opacity .2s}
 /* Вспышка: свет по краям поверх таблички, а не фильтр на ней. Число посередине читается и в этот миг. Слой готов заранее: рисовать его заново на каждое срабатывание дорого */
 .house-flash{will-change:opacity;position:absolute;inset:0;border-radius:.62em;background:radial-gradient(closest-side,#ffd15c00 30%,#ffe08acc);box-shadow:0 0 1.1em .45em #ffc04a,inset 0 0 0 .14em #fff3c0;opacity:0;pointer-events:none}
 

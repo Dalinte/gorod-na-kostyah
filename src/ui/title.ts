@@ -21,7 +21,7 @@ export class Title {
   update() {
     const { run, profile } = this.app, item = (label: string, act: () => void, cls = 'patch', extra: Node | null = null) => h('button', { class: cls, type: 'button', onclick: act }, label, extra)
     const learning = this.app.nextLesson() !== null && (!run || !!run.lesson), at = LESSONS.findIndex((l) => l.id === (run?.lesson ?? this.app.nextLesson()))
-    const note = learning ? (at > 0 ? `Урок ${at + 1}. ${LESSONS[at]!.name}` : '') : run ? `${land(run.land).name}, раунд ${run.round}` : ''
+    const note = learning ? (at > 0 ? `Урок ${at + 1}. ${LESSONS[at]!.name}` : '') : run ? `${land(run.land).name}, раунд ${run.round + Number(run.phase === 'shop' || run.phase === 'roads')}` : ''
     this.menu.classList.toggle('learning', learning)
     this.menu.replaceChildren(item(run && !learning ? 'Продолжить' : 'Играть', run ? this.go.resume : this.go.play, 'plate'), ...(note ? [h('p', { class: 'title-note' }, note)] : []),
       ...(learning

@@ -44,19 +44,22 @@ export class End {
   /** Когда экран открылся: пробел, которым игрок торопил кубики, его не закроет. */
   private since = 0
   private found: Found = { order: 0, bend: null }
+  /** Чей раунд разобран или разбирается сейчас. */
+  private studied: RunState | null = null
   private timer = 0
 
   constructor(app: App, turns: Turns, next: () => void) { this.app = app; this.turns = turns; this.next = next }
 
-  /** Раунд проигран, игрок ещё смотрит на город: в это время ищем, что он упустил. */
+  /** Раунд проигран, игрок ещё смотрит на город: в это время ищем, что он упустил. Открыл итоги раньше или после перезагрузки: совет на экране уточнится сам. */
   prepare(run: RunState) {
     clearTimeout(this.timer)
+    this.studied = run
     this.found = { order: 0, bend: null }
     if (run.phase !== 'lost' || !run.start) return
     const work = study(run.start, this.turns.rolls, this.found)
     const step = () => {
       const until = performance.now() + SLICE
-      while (performance.now() < until) if (work.next().done) return
+      while (performance.now() < until) if (work.next().done) { if (this.shown === run) this.el.querySelector('.end-advice')?.replaceWith(this.say(adviceOf(run, this.turns, this.found))); return }
       this.timer = window.setTimeout(step, BREATH)
     }
     step()
@@ -67,7 +70,7 @@ export class End {
     if (this.shown === run) return
     this.shown = run
     this.since = performance.now()
-    clearTimeout(this.timer)
+    if (this.studied !== run) this.prepare(run)
     const won = run.phase === 'won', again = !won && !!run.start && !run.lesson
     this.main = again && !quit ? { label: 'Переиграть раунд', run: () => this.replay() } : { label: again ? 'Закончить' : 'Дальше', run: () => this.leave() }
     this.el.classList.toggle('won', won)
@@ -76,7 +79,7 @@ export class End {
 
   private ready() { return performance.now() - this.since > DEAF }
   private leave() { if (this.ready()) this.next() }
-  private replay() { if (this.ready()) this.app.send({ type: 'replayRound' }) }
+  private replay() { if (this.ready()) { clearTimeout(this.timer); this.app.send({ type: 'replayRound' }) } }
 
   /** Раунд проигран: сколько не хватило, что изменить и две двери. Под каждой написано, что за ней. */
   private lost(run: RunState, quit: boolean) {

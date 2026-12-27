@@ -14,8 +14,11 @@ import { tip } from './tip.ts'
 function need(goal: number, worth: number): HTMLElement {
   const n = Math.max(1, Math.ceil(goal / worth)), hard = n > BASE_RULES.launches
   return h('span', { class: `sign-need${hard ? ' hard' : ''}`, role: 'img', 'aria-label': hard ? 'Трёх таких ходов не хватит' : `Ходов нужно: ${n}` },
-    Array.from({ length: BASE_RULES.launches }, (_, i) => token('die', i < n ? 'on' : 'off')), hard && h('b', null, 'и ещё'))
+    Array.from({ length: BASE_RULES.launches }, (_, i) => token('die', i < n ? 'on' : 'off')), hard && h('b', null, 'не хватит'))
 }
+
+/** Каким по счёту ляжет новый кубик, если в лотке уже столько: новичок думал, что он заменит один из пяти. */
+const NTH = ['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым', 'седьмым', 'восьмым']
 
 /** Развилка: вывески висят на балке, под каждой бирка с целью и наградой. */
 export class Roads {
@@ -78,10 +81,10 @@ export class RewardBox {
       return
     }
     this.homes.replaceChildren()
-    const isAmulet = reward.kind === 'amulet'
-    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, 'Он останется до конца игры.'))
+    const isAmulet = reward.kind === 'amulet', full = run.dice.length >= this.app.rules().trayMax
+    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : full ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет в лоток ${NTH[run.dice.length]} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
-      const face = isAmulet ? amuletFace(id) : dieFace(id, false, run.dice.length >= this.app.rules().trayMax)
+      const face = isAmulet ? amuletFace(id) : dieFace(id, false, full)
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },
         h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face), h('kbd', null, String(i + 1)))
       tip(el, () => cardTip(face), 300)

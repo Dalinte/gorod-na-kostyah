@@ -1,12 +1,17 @@
-import { DICE, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
+import { BUILDINGS, DICE, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
 import type { DieKindDef, NewsDef, NewsId, NumKey, PieceDef, RunState } from '../core/types.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
 import type { App, Ui } from './contract.ts'
 import { settings } from './settings.ts'
 
+/** Столько миллисекунд игрок смотрит на новый экран, прежде чем карточка его накроет. */
+const LOOK_ROUND = 1000
 /** Отметка в профиле: эту карточку игрок уже видел. */
 export const newsMark = (id: NewsId) => `news:${id}`
+
+/** Дом, который меняет грани навсегда. */
+const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => (Array.isArray(e.do) ? e.do : [e.do]).some((a) => a.op === 'engrave'))
 
 /**
  * Новые вещи обычного забега по порядку важности и миг, когда каждая понадобилась.
@@ -14,9 +19,10 @@ export const newsMark = (id: NewsId) => `news:${id}`
  */
 const FIRST: readonly { id: NewsId; now: (run: RunState) => boolean }[] = [
   { id: 'guilds', now: (r) => r.land === 'suburb' && r.stats.launches === 0 },
-  { id: 'fork', now: (r) => r.phase === 'roads' },
   { id: 'trial', now: (r) => r.phase === 'build' && r.trials.length > 0 && r.launch === 1 },
-  { id: 'forever', now: (r) => r.dice.some((d) => d.faces.some((f) => f.engraved > 0)) },
+  // До выбора, а не после: иначе игрок берёт такую карту вслепую.
+  { id: 'forever', now: (r) => !!r.offers?.some((o) => o.kind === 'building' && lasts(o.def)) || r.dice.some((d) => d.faces.some((f) => f.engraved > 0)) },
+  { id: 'shop', now: (r) => r.phase === 'shop' },
   { id: 'dieKind', now: (r) => !!r.offers?.some((o) => o.kind === 'die') || !!r.shop?.items.some((i) => i.kind === 'die') },
   { id: 'piece', now: (r) => !!r.offers?.some((o) => o.kind === 'piece') },
   { id: 'upgrade', now: (r) => !!r.shop?.items.some((i) => i.kind === 'decree') },
@@ -39,11 +45,19 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
  * Карточки «Новое». Одна за раз и не больше одной между двумя ходами: остальные подождут следующего случая.
  * Экраны вне забега просят свою карточку сами: `app.news('oldCity')`.
  */
-export function mountNews(app: App, ui: Ui): void {
+export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   const seen = (id: NewsId) => app.profile.hints.includes(newsMark(id))
   /** Ход и экран, на котором карточку уже показали. */
   let shown = ''
   let open = false
+  /** Какой экран сейчас и с какого мига игрок его видит. */
+  let screen = '', since = 0, timer: ReturnType<typeof setTimeout> | undefined
+  const rested = () => {
+    const left = wait - (performance.now() - since)
+    if (left <= 0) return true
+    clearTimeout(timer); timer = setTimeout(() => look(), left)
+    return false
+  }
   const queue: NewsId[] = []
 
   const tell = async (id: NewsId) => {
@@ -63,16 +77,17 @@ export function mountNews(app: App, ui: Ui): void {
     const run = app.run
     if (!run || run.phase === 'won' || run.phase === 'lost' || run.rewards.length) return
     if (run.lesson) {
-      const news = LESSONS.find((l) => l.id === run.lesson)?.news
-      if (news && run.stats.launches === 0) void tell(news)
+      // Карточка урока открывает его, а лавка представляется, когда открылась.
+      const news = run.phase === 'shop' ? 'shop' : run.stats.launches === 0 ? LESSONS.find((l) => l.id === run.lesson)?.news : undefined
+      if (news && !seen(news) && (run.phase !== 'shop' || rested())) void tell(news)
       return
     }
     const here = `${run.seed} ${run.round} ${run.stats.launches} ${run.phase === 'shop' || run.phase === 'roads' ? run.phase : ''}`
     if (here === shown) return
     const next = FIRST.find((x) => !seen(x.id) && x.now(run))
-    if (next) { shown = here; void tell(next.id) }
+    if (next && rested()) { shown = here; void tell(next.id) }
   }
-  app.on('state', look)
+  app.on('state', ({ run }) => { const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`; if (now !== screen) { screen = now; since = performance.now() } look() })
   app.on('busy', (on) => { if (!on) look() })
   app.on('news', (id) => { if (!seen(id) && !queue.includes(id)) queue.push(id); look() })
 }

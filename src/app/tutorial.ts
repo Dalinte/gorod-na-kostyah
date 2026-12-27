@@ -14,6 +14,17 @@ const LOOK = 180
 
 const isSign = (id: string) => !!PIECES.find((p) => p.id === id)?.sign
 
+/** Амулеты считаются слева направо. Совет нужен, только если перестановка двух соседних заметно поднимет ход. */
+let weighed: { of: RunState; pays: boolean } | null = null
+function swapPays(app: App, run: RunState): boolean {
+  if (run.amulets.length < 2) return false
+  if (weighed?.of !== run) {
+    const order = run.amulets.map((_, i) => i), now = app.tryAmulets(order)
+    weighed = { of: run, pays: order.slice(1).some((_, i) => app.tryAmulets(order.map((x) => (x === i ? i + 1 : x === i + 1 ? i : x))) > now * 1.1) }
+  }
+  return weighed.pays
+}
+
 /**
  * Подсказки. Шаг стоит в очереди, пока верно его условие `when`, а условие считается из забега: поэтому шаг нельзя
  * ни пропустить из-за соседа, ни потерять при перезагрузке. На экране одна подсказка, первая по списку.
@@ -40,7 +51,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'rerolled': return tray && run.rerollsUsed > 0
       case 'orderPays': return tray && !!bestMove(app)
       case 'scored': return build && launches > 0
-      case 'offered': return build && !!run.offers
+      case 'offered': return build && !!run.offers && (!s.card || run.offers.some((o) => 'def' in o && o.def === s.card))
       case 'sameCard': return build && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
       case 'taken': return build && run.board.buildings.length > 0
       case 'takenAgain': return (build || tray) && !run.offers && run.board.buildings.length > 1
@@ -48,8 +59,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'bendPays': return build && !run.offers
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length
       case 'roadsShown': return run.phase === 'roads'
-      // Порядок амулетов важен, когда их хотя бы два.
-      case 'hung': return run.amulets.length > 1
+      case 'hung': return !!run.sample.length && swapPays(app, run)
       case 'pieceTaken': return build && !run.offers && run.pieceBox.length > 0
       case 'signLaid': return build && run.board.pieces.some((p) => isSign(p.def) && !p.street)
       default: return lately.has(s.when) && build

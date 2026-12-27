@@ -7,7 +7,7 @@ import type { TutorialStep } from '../core/types.ts'
 export const HINTS: readonly TutorialStep[] = [
   { id: 'hint.stall', when: 'firstStall', at: 'range', text: 'Кубик не доехал. Сократи дорогу.', until: 'closed' },
   { id: 'hint.order', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, text: 'Переставь: выйдет больше.', until: 'ordered' },
-  { id: 'hint.amulets', when: 'hung', at: 'hooks', text: 'Амулеты считаются слева направо.', until: 'closed' },
+  { id: 'hint.amulets', when: 'hung', at: 'hooks', text: 'Поменяй амулеты местами: выйдет больше.', until: 'closed' },
   { id: 'hint.piece', when: 'pieceTaken', at: 'pieceBox', hand: { drag: 'pieceBox', to: 'street' }, text: 'Положи деталь на дорогу.', until: 'pieceLaid' },
   { id: 'hint.sign', when: 'signLaid', at: 'street', text: 'Протяни от указателя вторую дорогу.', until: 'closed' },
 ]

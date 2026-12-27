@@ -27,7 +27,7 @@ export const LESSONS: readonly LessonDef[] = [
     cards: [['forge'], ['bakery']],
     desk: ['rounds', 'board', 'offers'],
     steps: [
-      { id: 'house.take', when: 'offered', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
+      { id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
       { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rolled' },
     ],
     retry: 'Ставь дома вплотную к дороге.',
@@ -41,7 +41,7 @@ export const LESSONS: readonly LessonDef[] = [
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
       { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
-      { id: 'bend.over', when: 'offered', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом прямо на дорогу.', until: 'taken' },
+      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом прямо на дорогу.', until: 'taken' },
     ],
     retry: 'Огибай дома дорогой: каждое касание приносит очки.',
   },
@@ -80,13 +80,13 @@ export const LESSONS: readonly LessonDef[] = [
     cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
-      { id: 'copy.place', when: 'offered', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Ставь у ворот: копия соберёт больше.', until: 'taken' },
+      { id: 'copy.place', when: 'offered', card: 'mirrorshop', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Ставь в начале дороги.', until: 'taken' },
     ],
     retry: 'Копируй в начале дороги, а не в конце.',
   },
   {
     // Первый раунд лёгкий и приносит монеты, второй рассчитан на амулет. В нём выпадают одинаковые: рядом с Сетом оба амулета сильны.
-    id: 'shop', name: 'Лавка', news: 'shop', seed: 'shop-19',
+    id: 'shop', name: 'Лавка', news: 'coins', seed: 'shop-19',
     goals: [3400, 5000], turns: 3, rerolls: 2, range: 15, bend: true,
     houses: [{ def: 'forge', cell: [2, 2], level: 3 }, { def: 'bakery', cell: [4, 1], level: 2 }],
     street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]],

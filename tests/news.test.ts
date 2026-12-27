@@ -10,7 +10,7 @@ const quiet: Scene = { show() {}, async play() {}, skip() {}, place: () => null 
 /** Игра, в которой карточку закрывают сразу. `shown` это всё, что увидел игрок. */
 function sit() {
   const game = new Game(core, false), shown: NewsDef[] = []
-  mountNews(game, { announce: async (news: NewsDef) => { shown.push(news) } } as unknown as Ui)
+  mountNews(game, { announce: async (news: NewsDef) => { shown.push(news) } } as unknown as Ui, 0)
   game.start(quiet)
   return { game, shown }
 }
@@ -53,4 +53,17 @@ test('экран вне забега просит карточку сам, и о
   const { game, shown } = sit()
   game.news('oldCity'); await settle(); game.news('oldCity'); await settle()
   assert.deepEqual(shown.map((n) => n.id), ['oldCity'])
+})
+
+test('лавка урока представляется, когда открылась, а карта «навсегда» до выбора', async () => {
+  const { game, shown } = sit()
+  game.startLesson('shop'); await settle()
+  assert.deepEqual(shown.map((n) => n.id), ['coins'])
+  game.run = { ...game.run!, phase: 'shop', stats: { ...game.run!.stats, launches: 2 } }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.at(-1)!.id, 'shop')
+  game.startRun({ land: 'river', step: 0, guilds: ['cheat', 'road'], seed: 'навсегда' }); await settle()
+  game.run = { ...game.run!, offers: [{ kind: 'building', def: 'engraver', level: 1 }] }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.at(-1)!.id, 'forever')
 })

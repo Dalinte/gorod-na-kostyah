@@ -495,6 +495,8 @@ export interface TermDef {
 export interface TutorialStep {
   id: string
   when: TutorialMoment
+  /** Говорит об этой карте: показать, только если она лежит на выбор. */
+  card?: string
   /** Прочесть мало: подсказка возвращается, пока игрок не сделает сам. */
   insists?: true
   /** Предмет, рядом с которым стоит подсказка. */

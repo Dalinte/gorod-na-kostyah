@@ -115,6 +115,7 @@ export class Game implements App {
     return this.guess.value
   }
   tryOrder: App['tryOrder'] = (dice) => { const r = this.core.apply(this.run!, { type: 'order', dice }); return r.ok ? this.core.totalOf(r.state) : 0 }
+  tryAmulets: App['tryAmulets'] = (order) => { const run = this.run!; return this.core.totalOf({ ...run, amulets: order.map((i) => run.amulets[i]!) }) }
   worth() { return this.run?.sample.length ? this.core.totalOf({ ...this.run, phase: 'build' }) : 0 }
   loss: App['loss'] = (before, without) => {
     const board = 'building' in without ? { ...before.board, buildings: before.board.buildings.filter((b) => b.id !== without.building) } : before.board

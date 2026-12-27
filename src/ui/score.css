@@ -1,5 +1,7 @@
 /* Доска справа от лотка: 106 ★ × 2 = 212 и большая кнопка */
-.score{left:57.1rem;bottom:.35rem;width:28.8rem;height:16.6rem;display:flex;flex-direction:column;justify-content:space-between;align-items:center;border:1.15rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.75rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000b);transform:translateY(21rem);transition:transform .42s var(--soft);visibility:hidden}
+.score{left:57.1rem;bottom:.35rem;width:28.8rem;height:16.6rem;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:1.15rem;transform:translateY(21rem);transition:transform .42s var(--soft);visibility:hidden;isolation:isolate}
+/* Рама с тенью лежит отдельно: на доске мерцает кнопка, и фильтр на всей доске видеокарта считала бы заново */
+.score::before{content:"";position:absolute;inset:0;z-index:-1;border:1.15rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.75rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000b)}
 .score.in{transform:none;visibility:visible}
 .score-page{width:100%;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:.3rem;padding:.1rem .3rem 0;transition:opacity .18s,filter .18s}
 .score-combo{flex:none;transform:scale(var(--fit,1));display:flex;align-items:center;justify-content:center;gap:.7rem;height:2.5rem;color:#ffe2a0;font:800 max(18px,1.85rem)/1 "Alegreya",serif;white-space:nowrap}

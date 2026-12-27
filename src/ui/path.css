@@ -18,9 +18,9 @@ button.path-turn.done{transition:filter .14s,transform .14s var(--soft)}
 button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:drop-shadow(0 .25rem .2rem #000a) brightness(1.16);transform:translateY(-.08rem)}button.path-turn.done:active{transform:translateY(.06rem) scale(.97)}
 .path-turn.land{animation:plate .46s var(--soft)}
 @keyframes plate{0%{transform:scale(1.5);filter:brightness(2)}45%{transform:scale(.93)}70%{transform:scale(1.05)}}
-/* Нынешний ход светится, в лотке на нём бледный прогноз */
+/* Нынешний ход светится ровно: мерцание заставляло бы браузер пересчитывать тень всей доски. В лотке на нём бледный прогноз */
 .path-turn.now{background:#0b0502;box-shadow:inset 0 .15rem .4rem #000,0 0 0 .13rem #ffd76a}
-.path-turn.now::after{content:"";position:absolute;inset:-.13rem;border-radius:inherit;box-shadow:0 0 1rem .12rem #ffb84a;opacity:calc(.35 + .5*var(--pulse,1));pointer-events:none}
+.path-turn.now::after{content:"";position:absolute;inset:-.13rem;border-radius:inherit;box-shadow:0 0 1rem .12rem #ffb84a;opacity:.7;pointer-events:none}
 .path-turn.now .sp,.path-turn.next .sp,.path-turn.spare .sp{width:2.35rem}
 .path-turn.guess b{color:#f3e2b4;opacity:.78}
 /* Будущий ход: кубик в тени */

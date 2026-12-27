@@ -60,7 +60,7 @@
 .rerolls{display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .2rem .5rem;border-radius:2rem;background:#1a0a0cb3;color:var(--cream);white-space:nowrap;transition:opacity .2s}
 .rerolls .sp{width:2.1rem;transition:filter .3s}.rerolls .off{filter:grayscale(1) brightness(.45)}.rerolls span{margin-left:.35rem}.rerolls.dim{opacity:.55}
 .go{min-width:15rem;min-height:3.9rem;font-size:max(20px,1.95rem)}
-.go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:calc(.95*var(--pulse,1));will-change:opacity}
+.go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:calc(.4 + .6*var(--pulse,1));will-change:opacity}
 .again.patch{min-width:12.5rem;min-height:3rem}.again.plate{min-width:17rem;min-height:3.9rem;font-size:max(19px,1.85rem);animation:made .3s var(--spring)}
 .tray.thud .tray-body{animation:thud .22s var(--soft)}
 @keyframes thud{35%{transform:translateY(.22rem)}}

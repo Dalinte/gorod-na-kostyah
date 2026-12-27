@@ -25,9 +25,9 @@
 .card.held .fig{opacity:.14;transform:translateY(-2.4rem) scale(.9)}.card.held .card-tag{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009}
 
 /* Вывеска на борту коробки: этим словом подсказки её и зовут. Рядом сказано, сколько карт можно взять */
-.box-sign{position:absolute;left:1.1rem;top:-2.55rem;z-index:4;min-width:9.4rem;height:3.7rem;padding:.12rem .5rem 0;border:.85rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.35rem / 0 stretch;color:#ffe2a0;font:800 max(19px,2rem)/1 "Alegreya",serif;text-align:center;filter:drop-shadow(0 .3rem .35rem #000b)}
-/* Кнопки у карт: слово, число и монета */
-.box-tools{position:absolute;left:9.6rem;right:1.7rem;top:-2.6rem;display:flex;align-items:center;gap:.6rem;z-index:3}
+.box-sign{position:absolute;left:1.1rem;top:-2.55rem;z-index:4;min-width:9.4rem;height:3.7rem;padding:.12rem .5rem 0;border:.85rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.35rem / 0 stretch;color:#ffe2a0;font:800 max(19px,2rem)/1 "Alegreya",serif;text-align:center;pointer-events:none;filter:drop-shadow(0 .3rem .35rem #000b)}
+/* Кнопки у карт: слово, число и монета. Мышь ловят только они: под рядом лежат нижние клетки города */
+.box-tools{position:absolute;left:9.6rem;right:1.7rem;top:-2.6rem;display:flex;align-items:center;gap:.6rem;z-index:3;pointer-events:none}.box-tools:not(.away)>.patch{pointer-events:auto}
 .box-left{margin-right:auto;padding:.5rem 1.2rem .42rem 1.5rem;border-radius:0 .6rem .6rem 0;background:#1a0f08e0;box-shadow:0 0 0 .08rem #8a663088;color:var(--cream);font-size:max(17px,1.65rem);line-height:1.1;white-space:nowrap}.box-left b{color:#ffd970}.box-left.long{padding-right:.8rem;font-size:max(15px,1.4rem)}
 .box-tools.away{opacity:0;pointer-events:none;transition:opacity .15s}
 .box-tools .patch{gap:.45rem}.pays{display:inline-flex;align-items:center;gap:.18em;font:800 1.02em/1 "Alegreya Sans",sans-serif}.pays .glyph{width:1.3em;height:1.3em;vertical-align:0}

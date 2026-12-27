@@ -455,7 +455,9 @@ export class Tray {
     o.scale.setScalar(seat.at.s)
     // Чем выше кубик, тем слабее свет под ним: иначе на сукне остаётся жёлтая плашка.
     const shine = seat.look === 'gold' ? seat.glow * 0.9 * Math.max(0.2, 1 - (seat.at.y + seat.hop) * 3.4) : 0
-    seat.halo.position.set(seat.at.x, -0.008, seat.at.z + 0.03)
+    // Сросшийся кубик шире и ниже остальных, и свет под ним такой же.
+    const joined = seat.die.kind === 'double'
+    seat.halo.position.set(seat.at.x, -0.008, seat.at.z + (joined ? -0.05 : 0.03)); seat.halo.scale.set(joined ? 1.3 : 1, 1, joined ? 0.6 : 1)
     seat.halo.material.opacity = shine; seat.halo.visible = shine > 0.01
   }
   /** Рамка кубика и тень на нём. */

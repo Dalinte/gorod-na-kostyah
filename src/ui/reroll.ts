@@ -19,7 +19,7 @@ export class Reroll {
     this.app = app
     this.tray = tray
     this.el = h('button', { class: 'again', type: 'button', onclick: act })
-    tip(this.el, () => ({ title: this.words(), text: 'Выбери кубики и брось их заново.' }))
+    tip(this.el, () => ({ title: this.words(), ...(this.app.run?.rerollsLeft ? { text: 'Выбери кубики и брось их заново.' } : {}) }))
   }
 
   /** `on`: кубики в лотке или падают в него. `pick`: игрок отметил кубики, и перебросить их есть чем. */

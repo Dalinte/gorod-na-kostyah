@@ -19,7 +19,7 @@ const known = (run: RunState): readonly ComboDef[] => openCombos(run.unlocked).f
 /** Хватает ли на комбинацию кубиков в лотке. */
 const enough = (run: RunState, c: ComboDef) => diceFor(c) <= run.dice.reduce((n, d) => n + weightOf(d.kind), 0)
 /** Комбинации, которые можно собрать прямо сейчас. Таблица у лотка говорит только о них. */
-export const possible = (run: RunState): readonly ComboDef[] => known(run).filter((c) => enough(run, c))
+const possible = (run: RunState): readonly ComboDef[] => known(run).filter((c) => enough(run, c))
 
 // ───────── Множители ─────────
 

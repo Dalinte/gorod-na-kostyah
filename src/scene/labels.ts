@@ -127,12 +127,12 @@ export class Labels {
     return () => { this.pinned.delete(el); el.remove() }
   }
 
-  /** Записка об испытании справа сверху. В раунде испытания она раскрыта и выше, поэтому меряем её саму. */
-  private notice: Element | null = null
+  /** Записка об испытании справа сверху. В раунде испытания она раскрыта и выше, поэтому меряем её саму: место на странице, а не на экране, потому что она ещё выезжает из-за края. */
+  private notice: HTMLElement | null = null
   private corner = { left: Infinity, bottom: 0 }
   private seek() {
     this.notice = document.querySelector('.trial')
-    if (this.notice) new ResizeObserver(() => { const r = this.notice!.getBoundingClientRect(); this.corner = r.height ? { left: r.left, bottom: r.bottom } : { left: Infinity, bottom: 0 }; this.stage.invalidate() }).observe(this.notice)
+    if (this.notice) new ResizeObserver(() => { const { offsetLeft: left, offsetTop: top, offsetHeight: tall } = this.notice!; this.corner = tall ? { left, bottom: top + tall } : { left: Infinity, bottom: 0 }; this.stage.invalidate() }).observe(this.notice)
   }
 
   private put(el: HTMLElement, { at, w, h }: Pin) {

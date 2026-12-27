@@ -42,8 +42,8 @@ const GLANCE = 150
 const LINGER = 90
 /** Выше этой доли своей высоты крыша отдаёт мышь дороге, которая идёт за домом. */
 const EAVES = 0.55
-/** Во сколько закрытых точек обходится листок посередине: угол лучше, пока он закрывает не больше. */
-const CENTRE = 160
+/** Во сколько закрытых точек обходится листок посередине: угол лучше, пока он закрывает не больше. То же о листке, который отошёл от мыши на ASIDE rem. */
+const CENTRE = 160, FARTHER = 220, ASIDE = 4
 /** Почему за эту клетку тянуть незачем. */
 const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают дома.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -656,7 +656,7 @@ export class Build {
     const [left, top] = this.stand(this.corner)
     this.plan.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
   }
-  /** Место листка у мыши: 0 справа снизу, 1 слева снизу, 2 справа сверху, 3 слева сверху, дальше справа, слева и ровно под мышью. −1: листок новый, выбрать заново. */
+  /** Место листка у мыши: 0 справа снизу, 1 слева снизу, 2 справа сверху, 3 слева сверху, дальше справа, слева и ровно под мышью. Ещё семь мест те же, но на шаг в сторону от мыши. −1: листок новый, выбрать заново. */
   private corner = -1
   /** Ниже этой черты листок не спускается: там кнопки коробки с картами. Смотрим, где они на самом деле. */
   private floor = Infinity
@@ -665,8 +665,8 @@ export class Build {
     return Math.min(innerHeight - BELOW * rem(), top > innerHeight / 2 ? top - 0.6 * rem() : Infinity)
   }
   /** Где окажется листок на этом месте. У края экрана он переходит на другую сторону мыши, у низа поднимается над надписями. */
-  private stand(corner: number): [left: number, top: number] {
-    const { clientX: x, clientY: y } = this.mouse!, w = this.plan.offsetWidth, tall = this.plan.offsetHeight, right = x + 26, left = x - 26 - w
+  private stand(place: number): [left: number, top: number] {
+    const { clientX: x, clientY: y } = this.mouse!, w = this.plan.offsetWidth, tall = this.plan.offsetHeight, corner = place % 7, gap = place > 6 ? 26 + ASIDE * rem() : 26, right = x + gap, left = x - gap - w
     const top = corner < 2 ? y + 14 : corner < 4 ? y - 14 - tall : corner < 6 ? y - tall / 2 : y + 34
     const side = corner === 6 ? Math.max(8, Math.min(innerWidth - 8 - w, x - w / 2)) : corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right
     return [side, Math.max(8, Math.min(this.floor - tall, top))]
@@ -683,7 +683,7 @@ export class Build {
     const busy = this.signs.vivid().map((box) => ({ ...box, cost: 2 }))
     for (const n of this.notes()) { const p = this.stage.project(n.at); busy.push({ x: p.x, y: p.y - n.up, w: n.w, h: n.h, cost: n.best ? 3 : 1 }) }
     if (call) busy.push({ x: call.x + call.width / 2, y: call.y + call.height / 2, w: call.width, h: call.height, cost: 2 })
-    const hidden = [0, 1, 2, 3, 4, 5, 6].map((i) => { const [x, y] = this.stand(i); return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), i > 3 ? CENTRE : 0) })
+    const hidden = Array.from({ length: 14 }, (_, i) => { const [x, y] = this.stand(i); return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), (i % 7 > 3 ? CENTRE : 0) + (i > 6 ? FARTHER : 0)) })
     return hidden.indexOf(Math.min(...hidden))
   }
 

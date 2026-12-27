@@ -2,7 +2,10 @@
 //   REPLAY=.shots/replay-river.json SAVES=/tmp/saves npm run quick -- --skip-build --steps tools/steps/save-make.ts --wait 0
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { AMULETS, BUILDINGS, DICE, PIECES } from '../../src/content/index.ts'
 
+/** Бот знает все вещи, поэтому и профиль знает: иначе карты пойдут по правилу «не больше одной незнакомой за раунд». */
+const ALL = [...BUILDINGS, ...DICE, ...PIECES, ...AMULETS].map((x) => x.id)
 /** Свечи и дома, которые обязаны пережить обновление игры. */
 export const PROFILE = { candles: 9, wins: { suburb: 0 }, runs: 3 }
 
@@ -19,7 +22,7 @@ export default async (page: Page) => {
   for (const type of ['roll', 'launch']) { await idle(); await run(`game.send({ type: "${type}" })`); await page.waitForTimeout(120); await run('scene.skip()'); await idle() }
   await keep('lesson')
   // Обычный забег с профилем, в котором есть что терять.
-  await run(`localStorage.removeItem('kosti.run'); localStorage.setItem('kosti.profile', JSON.stringify({ v: 1, data: { version: 1, candles: ${PROFILE.candles}, lit: ${JSON.stringify(tape.lit)}, wins: ${JSON.stringify(PROFILE.wins)}, runs: ${PROFILE.runs}, seen: [], hints: [], best: { launch: 0, die: 0, arrived: 0 } } }))`)
+  await run(`localStorage.removeItem('kosti.run'); localStorage.setItem('kosti.profile', JSON.stringify({ v: 1, data: { version: 1, candles: ${PROFILE.candles}, lit: ${JSON.stringify(tape.lit)}, wins: ${JSON.stringify(PROFILE.wins)}, runs: ${PROFILE.runs}, seen: ${JSON.stringify(ALL)}, hints: [], best: { launch: 0, die: 0, arrived: 0 } } }))`)
   await page.reload(); await ready()
   await run(`game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })})`)
   const want: Record<string, string> = {

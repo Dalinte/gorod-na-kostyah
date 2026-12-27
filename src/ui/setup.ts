@@ -1,5 +1,6 @@
 import './setup.css'
 import type { App } from '../app/contract.ts'
+import { settings } from '../app/settings.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
 import { giftPicture, guildFace } from './banner.ts'
@@ -111,7 +112,14 @@ export class Setup {
       fresh && h('span', { class: 'banner-new' }, 'Новое'), guildFace(g.id, true), this.land !== PLAIN_LAND && giftOf(g))
   }
 
-  /** Третья гильдия вытесняет ту, что выбрана раньше. */
-  private toggle(id: GuildId) { this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-2); this.update() }
+  /** Третья гильдия вытесняет ту, что выбрана раньше, и надпись говорит, кого: молча снятое знамя легко не заметить. */
+  private toggle(id: GuildId) {
+    const [first] = this.pair, gone = !this.pair.includes(id) && this.pair.length === 2 ? GUILDS.find((g) => g.id === first) : undefined
+    this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-2)
+    this.update()
+    if (!gone) return
+    this.ask.textContent = `${gone.name} уступили место`
+    if (!settings.calm) this.ask.animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.4,1)' })
+  }
   start() { if (this.pair.length === 2) this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!] })) }
 }

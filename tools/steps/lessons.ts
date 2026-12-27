@@ -53,9 +53,11 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
       const hint = (await p.evaluate("document.querySelector('.hint.on p')?.innerText ?? ''") as string).replace(/\s+/g, ' '), plan = lesson.steps.find((x) => x.text === hint)
       if (hint && !told.has(hint)) { told.add(hint); say('   подсказка:', hint); await shot(`урок-${lesson.id}-${told.size}`) }
       stuck = s.key === last ? stuck + 1 : 0; last = s.key
+      // Карты ещё выезжают, и подсказка о них придёт вместе с ними: человек раньше и не выбрал бы.
+      if (s.offers && !hint && !stuck) { await pause(500); continue }
       if (stuck > 14) { say('   ЗАСТРЯЛ', s.phase, hint); await shot(`урок-${lesson.id}-застрял`); break }
       if (listens && plan?.hand && await gesture(plan.hand)) { await pause(260); continue }
-      if (listens && plan?.until === 'closed') { await p.locator('.hint.on .hint-ok').click({ timeout: 800 }).catch(() => {}); continue }
+      if (listens && plan?.until === 'closed') { await p.locator('.hint.on .hint-ok').click({ timeout: 800 }).catch(() => {}); await pause(450); continue }
       if (s.phase === 'build' && s.offers) {
         const best = await inPage((w) => { const r = w.game.run!; let out: { i: number; at: [number, number]; gain: number } | null = null; r.offers!.forEach((_, i) => { for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) { const v = w.game.preview({ type: 'take', offer: i, at: [x, y] }); if (v.ok && (!out || v.after - v.before > out.gain)) out = { i, at: [x, y], gain: v.after - v.before } } }); return out as { i: number; at: [number, number]; gain: number } | null })
         if (!best) { say('   КАРТУ НЕКУДА ПОСТАВИТЬ'); break }

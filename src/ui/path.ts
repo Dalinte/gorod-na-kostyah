@@ -196,10 +196,10 @@ export class Path {
     return el
   }
 
-  /** Раунд впереди: флаг с целью, печать испытания, корона последнего. */
+  /** Раунд впереди: флаг с целью, печать испытания, корона последнего. У дальнего ни числа, ни печати: пугать «88 000» в первом раунде рано, спросит сам. */
   private node(run: RunState, n: number, all: number, trials: boolean) {
-    const hard = trials && n % 3 === 0, last = n === all, sum = this.app.tribute(n)
-    const el = h('span', { class: `path-node${hard ? ' hard' : ''}${last ? ' last' : ''}` }, h('span', { class: 'path-pic' }, token(hard ? 'skull' : 'flag'), last && !run.lesson && token('crown', 'path-crown')), h('b', { class: `d${digits(sum)}` }, num(sum)))
+    const far = n > run.round + 2, hard = trials && n % 3 === 0, last = n === all, sum = this.app.tribute(n)
+    const el = h('span', { class: `path-node${hard && !far ? ' hard' : ''}${last ? ' last' : ''}` }, h('span', { class: 'path-pic' }, token(hard && !far ? 'skull' : 'flag'), last && !run.lesson && token('crown', 'path-crown')), far ? h('b', null, '\u00a0') : h('b', { class: `d${digits(sum)}` }, num(sum)))
     tip(el, () => ({ title: `Раунд ${n}`, body: () => this.about(run, n, hard) }))
     return el
   }

@@ -70,7 +70,7 @@ export class Score {
     this.name.replaceChildren(h('span', null, def.name), h('span', { class: 'score-faces' }, pips.slice(0, 8).map((p) => pip(p))))
     this.name.classList.toggle('plain', plain)
     // Новая комбинация выскакивает, прежняя просто стоит.
-    if (guess.combo !== this.made && !plain) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.add('made') }
+    if (guess.combo !== this.made) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.toggle('made', !plain) }
     this.made = guess.combo
     if (first) for (const el of [this.sum, this.total]) el.dataset.n = '0'
     this.mult.textContent = amount(guess.mult)

@@ -1,12 +1,13 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, copies, build, cards, path, goal, lesson, shop, again, codex, setup, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, combos, copies, build, cards, path, goal, lesson, shop, again, codex, setup, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
-import { AMULETS, BUILDINGS, DICE, GUILDS, LESSONS, NEWS as CARDS, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
 import { core } from '../../src/core/index.ts'
 import type { RunState } from '../../src/core/types.ts'
 import { accountOf, type Account } from '../../src/ui/account.ts'
+import { demoOf } from '../../src/ui/demoplan.ts'
 import { anyRun } from '../../tests/play.ts'
 
 /** Сумма строк свитка вместе с остатком. */
@@ -17,6 +18,8 @@ const NEWS = CARDS.map((x) => `news:${x.id}`)
 const ALL_LESSONS = LESSONS.map((l) => l.id)
 
 export default async (p: Page) => {
+  /** Размер окна, с которым запустили проверку: часть, которая его меняла, возвращает этот. */
+  const home = p.viewportSize()!
   const base = new URL(p.url()).origin, bad: string[] = [], only = (process.env.PART ?? '').split(',').filter(Boolean)
   let count = 0
   p.setDefaultTimeout(9000)
@@ -58,6 +61,24 @@ export default async (p: Page) => {
     check(`${where}: у казны прогноза нет`, !(await p.locator('.scales:not([data-mode=off])').count()))
   }
 
+  /** Сколько золотых точек рамки видно у каждого кубика в лотке. Рамку рисует холст, и в разметке её нет. */
+  const golden = async () => {
+    const box = (await p.locator('.seats').boundingBox())!, shot = (await p.screenshot({ clip: box })).toString('base64')
+    return p.evaluate(async ({ shot, left, top }) => {
+      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d', { willReadFrequently: true })!
+      g.drawImage(img, 0, 0)
+      return Object.fromEntries([...document.querySelectorAll<HTMLElement>('.seat')].map((el) => {
+        const b = el.getBoundingClientRect(), tag = b.height * 0.24, d = g.getImageData(b.left - left, b.top - top + tag, b.width, b.height - tag).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]! - 255) < 14 && Math.abs(d[i + 1]! - 207) < 20 && Math.abs(d[i + 2]! - 77) < 34) n++
+        return [el.dataset.die!, n]
+      })) as Record<string, number>
+    }, { shot, left: box.x, top: box.y })
+  }
+  /** Показать карточку «Новое» поверх стола. */
+  const announce = (id: string) => p.evaluate((n) => { void (window as unknown as { ui: { announce(n: unknown): Promise<void> } }).ui.announce(n) }, CARDS.find((n) => n.id === id)!)
+
   const PARTS: Record<string, () => Promise<void>> = {
     /** Разбор хода складывается ровно в те числа, которые посчитала казна. Браузер для этого не нужен. */
     async numbers() {
@@ -95,15 +116,17 @@ export default async (p: Page) => {
       await pause(500); await formula('после перестановки')
       await seat(ids[1]!).click(); await seat(ids[2]!).click(); await pause(200)
       check('щелчок после перетаскивания выбирает кубик', (await many('.seat.chosen')) === 2)
-      check('выбрал кубики: доска бледнеет, большим становится переброс', (await seen('.score.pale')) && (await seen('.again.plate')) && (await text('.again')).includes('Пробел'))
+      check('выбрал кубики: доска бледнеет, большим становится переброс', (await seen('.score.pale')) && (await seen('.again.plate')) && (await text('.again')) === 'Перебросить')
       await p.mouse.click(...(Object.values(await mid(ids[0]!)) as [number, number]), { button: 'right' }); await pause(150)
       check('правая кнопка снимает выбор', !(await many('.seat.chosen')) && !(await many('.score.pale')))
-      const left = await run<number>('r.rerollsLeft')
+      const left = await run<number>('r.rerollsLeft'), rolls = async () => [await many('.again-left .on'), await many('.again-left .off'), await p.locator('.again').getAttribute('aria-disabled')].join()
+      check('перебросы лежат на самой кнопке, отдельной надписи нет', (await rolls()) === `${left},${(await run<number>('g.rules().rerolls')) - left},false` && (await text('.tray-bar')) === 'Перебросить', [await rolls(), await text('.tray-bar')])
       await p.keyboard.press('KeyR'); await pause(120); check('R без выбора подсказывает', await seen('.oops.on'))
       await seat(ids[1]!).click(); await p.keyboard.press('Space'); await pause(100)
       check('пробел перебрасывает выбранное, а не запускает', (await run('g.busy')) && (await run('r.phase')) === 'tray')
       check('пока кубики летят, итог не открыт', (await many('.score.blank')) === 1); await free(); await pause(600)
       check('переброс потрачен, выбор пуст', (await run<number>('r.rerollsLeft')) === left - 1 && !(await many('.seat.chosen'))); await formula('после переброса')
+      await patch('{ rerollsLeft: 0 }'); check('перебросы кончились: кнопка на месте и погашена, все кубики на ней тёмные', (await seen('.again')) && (await rolls()) === `0,${await run<number>('g.rules().rerolls')},true`, await rolls()); await p.locator('.again').click({ force: true }); await pause(150); check('щелчок по погашенной кнопке называет причину', (await text('.oops.on')).includes('Перебросы кончились'))
       await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await pause(120); check('без перебросов кубик не выбирается, причина названа', !(await many('.seat.chosen')) && (await seen('.oops.on')))
       await patch('{ rerollsLeft: 1 }'); await p.keyboard.press('Enter'); await pause(120); check('стрелка и Enter выбирают кубик', (await many('.seat.chosen')) === 1); await p.keyboard.press('Escape'); await pause(120); check('Esc снимает выбор', !(await many('.seat.chosen')) && !(await many('.menu')))
       await p.keyboard.press('Tab'); await pause(300); check('Tab открывает комбинации', await seen('.big')); await p.keyboard.press('Tab'); await pause(400); check('Tab закрывает комбинации', !(await many('.big')))
@@ -121,7 +144,7 @@ export default async (p: Page) => {
       await open('?fixture=launch-simple'); await patch("{ amulets: [{ id: 'cherries', charge: 0 }], comboLevels: { shortRun: 1 } }")
       { const row = (name: string) => p.evaluate((q) => { const r = [...document.querySelectorAll('.dock .combo-row')].find((e) => e.querySelector('.combo-name')!.textContent === q)!; return [r.querySelector('.combo-mult b')!.textContent, r.querySelector('.combo-mult i')?.textContent ?? ''] }, name), set = await row('Сет'), run4 = await row('Малый стрит'), real = await run<Record<string, number>>('g.mults()')
         check('Вишни: Сет показывает настоящий множитель и бледный прежний', set[0] === `×${real.three}` && set[1] === '×2' && real.three! > 2, [set, real.three]); check('улучшение без амулета: одно число', run4[0] === `×${real.shortRun}` && !run4[1], [run4, real.shortRun]) }
-      await p.locator('.dock .combo-row').first().hover(); await pause(450); check('наведение называет амулет, который поднял множитель', (await many('.tips.on .combo-help .sp')) === 1 && (await text('.tips.on .combo-help')).includes(`+${(await run<Record<string, number>>('g.mults()')).three! - 2}`), await text('.tips.on'))
+      await p.locator('.dock .combo-row', { hasText: 'Сет' }).hover(); await pause(450); check('наведение называет амулет, который поднял множитель', (await many('.tips.on .combo-help .sp')) === 1 && (await text('.tips.on .combo-help')).includes(`+${(await run<Record<string, number>>('g.mults()')).three! - 2}`), await text('.tips.on'))
 
       // Забег открыт с середины раунда: разбора первого хода нет, но сыгранный сейчас раскрывается, и пластины дают всю сумму.
       await open('?fixture=launch-rich'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free(); await pause(400)
@@ -131,7 +154,7 @@ export default async (p: Page) => {
       // Одна или две пары множителя не дают, и доска говорит это прямо. Нет и пары: как обычно.
       { const lay = async (...faces: number[]) => { await patch(`{ tray: r.tray.map((x, i) => ({ ...x, face: ${JSON.stringify(faces)}[i] })) }`); return text('.score-combo') }
         await open('?fixture=launch-simple'); const one = await lay(5, 5, 3, 2, 0), two = await lay(5, 5, 3, 3, 0), none = await lay(5, 4, 2, 1, 0), three = await lay(5, 5, 5, 1, 0)
-        check('пара и две пары: «Пара не считается», иначе имя комбинации', one === 'Пара не считается' && two === one && none === 'Нет комбинации' && three === 'Сет', [one, two, none, three]) }
+        check('доска называет комбинацию по имени, Пара и Две пары тоже', one === 'Пара' && two === 'Две пары' && none === 'Нет комбинации' && three === 'Сет', [one, two, none, three]) }
       /** Наведение на бирку: рисунки домов и прибавки складываются в число на ней. */
       { const parts = async (tag: string) => { await p.locator(tag).first().hover(); await pause(450); return p.evaluate((q) => ({ row: [...document.querySelectorAll('.tips.on .part b')].map((e) => Number(e.textContent!.replace('−', '-').replace(/[^\d-]/g, ''))), says: document.querySelector('.tips.on .tip-title')?.textContent ?? '', tag: Number(document.querySelector(q)!.querySelector('b')!.textContent!.replace(/\D/g, '')), pics: document.querySelectorAll('.tips.on .part .fig, .tips.on .part .pip').length }), tag) }
         const a = await parts('.seat .tag'); check('число над кубиком раскладывается: точки и каждый дом', a.row.length === 4 && a.row.reduce((x, y) => x + y, 0) === a.tag && a.pics === 4 && a.says.startsWith('Кубик привезёт'), a) }
@@ -148,6 +171,31 @@ export default async (p: Page) => {
       await patch('{ extraRules: { range: -8 } }'); await pause(300)
       check('дорога длиннее: число красное, сапог перечёркнут', await seen('.res-boot.long')); check('кубик не доедет: на бирке перечёркнутый сапог без слов', (await many('.tag.lost .cross')) > 0 && !(await text('.tag.lost')).trim())
       await patch("{ trials: ['fog'] }"); await pause(300); check('в тумане доска молчит', (await seen('.score.fog')) && !(await many('.path-turn.guess')) && !/\d/.test(await text('.score-row')))
+    },
+
+    /** Комбинация: рамка у каждого её кубика, строка в таблице и большое окно, где видно и то, что ещё закрыто. */
+    async combos() {
+      await open('?fixture=launch-simple'); const lay = (...faces: number[]) => patch(`{ tray: r.tray.map((x, i) => ({ ...x, face: ${JSON.stringify(faces)}[i] })) }`)
+      // Каждый кубик комбинации обведён своей рамкой, она едет за ним. Пара и Две пары обведены тонко и без золота.
+      const framed = async () => { await p.mouse.move(700, 200); await pause(1300); const gold = await golden(), lit = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.seat.gold')].map((e) => e.dataset.die!)); return { gold, lit, fair: Object.entries(gold).every(([die, n]) => (lit.includes(die) ? n > 500 : n < 90)) } }
+      await lay(5, 0, 5, 1, 5); const set = await framed(); check('у Сета три золотые рамки, у остальных кубиков их нет', set.lit.length === 3 && set.fair, set)
+      const order = await run<number[]>('r.tray.map((t) => t.die)'); await drag(await mid(order[4]!), await mid(order[1]!)); await still('.seat')
+      const moved = await framed(); check('переставил кубик, и рамка уехала с ним', moved.fair && [...moved.lit].sort().join() === [...set.lit].sort().join() && (await run<number[]>('r.tray.map((t) => t.die)')).indexOf(order[4]!) === 1, moved)
+      await lay(5, 5, 3, 1, 0); const pair = await framed(); check('Пара без золота и праздника', !pair.lit.length && pair.fair && (await many('.seat.pale')) === 2 && !(await many('.score-combo.made')) && (await many('.score-combo.plain')) === 1 && (await many('.dock .combo-row.weak.now')) === 1, pair)
+
+      // Восемь строк в столбец: ни одна не наползает на соседку, и числа не сужены. Прочтёт и тот, у кого маленький экран.
+      { await open('?fixture=launch-simple'); await patch('{ unlocked: [], amulets: [], comboLevels: {} }')
+        const t = await p.evaluate(() => { const box = document.querySelector('.dock')!.getBoundingClientRect(), rows = [...document.querySelectorAll<HTMLElement>('.dock .combo-row')], size = (q: string) => Math.min(...rows.map((r) => parseFloat(getComputedStyle(r.querySelector(q)!).fontSize))), at = rows.map((r) => r.getBoundingClientRect()); return { rows: rows.length, cols: document.querySelectorAll('.dock .combo-col').length, name: size('.combo-name'), mult: size('.combo-mult'), low: Math.min(...at.map((r) => r.height)), inside: at.every((r, i) => r.bottom <= box.bottom && (!i || r.top >= at[i - 1]!.bottom - 1)), words: rows.map((r) => r.textContent), wide: rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length } })
+        check('в таблице у лотка восемь строк, они читаются и не сужены', t.rows === 8 && t.cols === 1 && t.name >= 15 && t.mult >= 15.9 && t.low >= t.mult + 2 && t.inside && !t.wide, t); check('Пара ×1,2 и Две пары ×1,5 первые', t.words[0] === 'Пара×1,2' && t.words[1] === 'Две пары×1,5', t.words)
+        // Больше восьми: столбцов два, и всё ещё ничего не вылезает.
+        await open('?fixture=launch-crowd'); await patch(`{ unlocked: ${JSON.stringify(OLD_CITY.map((n) => n.id))} }`); const two = await p.evaluate(() => { const box = document.querySelector('.dock')!.getBoundingClientRect(), rows = [...document.querySelectorAll<HTMLElement>('.dock .combo-row')]; return { rows: rows.length, cols: document.querySelectorAll('.dock .combo-col').length, out: rows.filter((r) => r.getBoundingClientRect().bottom > box.bottom || r.scrollWidth > r.clientWidth + 1 || [...r.children].some((c) => c.getBoundingClientRect().bottom > r.getBoundingClientRect().bottom + 2)).map((r) => r.textContent) } }); check('тринадцать комбинаций встают в два столбца', two.rows === 13 && two.cols === 2 && !two.out.length, two) }
+
+      // Большое окно: чего не хватает, сказано словами, закрытое размыто, под замком и без имени даже в разметке.
+      { await open('?fixture=launch-simple'); await patch('{ unlocked: [] }'); await p.keyboard.press('Tab'); await pause(400)
+        const html = await p.evaluate(() => document.querySelector('.big')!.innerHTML), secret = COMBOS.filter((c) => c.hidden)
+        check('в окне комбинаций закрытые стоят размытыми строками под замком', (await many('.combo-shut .combo-row')) === secret.length && (await many('.combo-lock .sp')) === 1 && (await text('.combo-lock')) === 'Откроются в старом городе', await text('.combo-lock')); check('имён закрытых комбинаций нет и в разметке', !secret.some((c) => html.includes(c.name)))
+        check('на Большой покер не хватает кубика, и это сказано', (await text('.big .combo-row.lacks')).startsWith('Большой покерНужно 6 кубиков') && (await many('.big .combo-row.lacks')) === 1 && !(await text('.dock')).includes('Нужно'), await text('.big .combo-row.lacks'))
+        check('окно комбинаций помещается на экране', await p.evaluate(() => { const r = document.querySelector('.big')!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })); await p.keyboard.press('Tab'); await pause(350) }
     },
 
     /** Копия видна в лотке до запуска: она стоит за тем кубиком, который скопирует дом, и её очки входят в сумму. */
@@ -170,7 +218,7 @@ export default async (p: Page) => {
             out: tags.filter((e) => box(e).left < tray.left || box(e).right > tray.right).length, hidden: numbers.filter((a, i) => tags.some((e, k) => k !== i && hit(a, box(e)))).length }
         })
         check('восемь кубиков и пять хозяев копий помещаются на 1366×768', s.twins === 5 && s.count === '×34' && s.seat >= 50 && !s.wide && !s.out && !s.hidden, s) }
-      await p.setViewportSize({ width: 1920, height: 1080 })
+      await p.setViewportSize(home)
     },
 
     async build() {
@@ -192,6 +240,15 @@ export default async (p: Page) => {
       const had = await run<number>('r.coins'); await p.locator('.box-tools .patch').last().click(); await pause(500); check('отказ от карт приносит монету', (await run<number>('r.coins')) > had)
       await patch('{ offers: null, picksLeft: 0, gathered: 0, launchesLeft: 2 }'); await pause(300); check('карты разобраны: «Бросить» стоит на лотке', (await seen('.tray .go')) && (await text('.go')).startsWith('Бросить'))
       await open('?state=start'); check('могил, которые никто не считает, не видно', !(await seen('.res-grave')))
+      // Вывеска, на которую ссылаются подсказки, и слова о том, сколько карт можно взять. В начале забега их две.
+      const says = () => text('.box-left'); check('на коробке вывеска «Карты», и сказано, что карт две', (await seen('.box-sign')) && (await text('.box-sign')) === 'Карты' && (await says()) === 'Можно взять 2 карты', await says())
+      await p.evaluate(() => (window as unknown as { game: { send(c: object): boolean } }).game.send({ type: 'skipOffer' })); await pause(350); check('взял одну: можно взять ещё 1', (await says()) === 'Можно взять ещё 1', await says())
+      await patch('{ round: 2, launch: 2, gathered: 0, picksLeft: 0, stats: { ...r.stats, launches: 4 } }'); check('обычный ход: выбери одну карту', (await says()) === 'Выбери одну карту', await says())
+      await patch('{ gathered: r.tribute + 5, launchesLeft: 3, picksLeft: 2, coins: 9 }'); const row = await p.evaluate(() => [...document.querySelectorAll('.box-sign, .box-left, .box-tools .patch')].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)] as const)); check('самая длинная фраза не упирается ни в вывеску, ни в кнопки', (await says()) === 'За лишние ходы можно взять 3 карты' && row.length === 4 && row.every((r, i) => !i || r[0] >= row[i - 1]![1] - (i === 1 ? home.width / 120 : 0)) && row.at(-1)![1] <= home.width, [await says(), row])
+      // Карта улучшения зовёт к зданию, обычная на клетку.
+      const call = async (n: number) => { await p.keyboard.press(`Digit${n}`); await pause(250); const t = await text('.aim-note.on'); await p.keyboard.press('Escape'); await pause(150); return t }
+      await patch("{ gathered: 0, board: { ...r.board, buildings: [{ id: 77, def: 'forge', cell: [1, 3], level: 1, counters: [] }] }, offers: [{ kind: 'building', def: 'forge', level: 1 }, { kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'mill', level: 1 }] }")
+      { const [up, plain] = [await call(1), await call(2)]; check('карта улучшения просит улучшить здание, обычная выбрать клетку', up.startsWith('Улучши здание.') && plain.startsWith('Выбери клетку.'), [up, plain]) }
     },
 
     /** Новый дом и улучшение не спутать с обычной картой, и узнать об этом можно без слов. */
@@ -209,7 +266,22 @@ export default async (p: Page) => {
       // Дом, который поднимет карта, стоит прямо над ней: подсказка отступает в сторону. На маленьком экране места меньше всего.
       await p.setViewportSize({ width: 1366, height: 768 }); await pause(500); await patch("{ offers: [{ kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'twinhouse', level: 1 }, { kind: 'building', def: 'mill', level: 1 }] }"); await after(1, 1300)
       { const hidden = await p.evaluate(() => { const tip = document.querySelector('.tips.on .tip-demo')!.getBoundingClientRect(), up = [...document.querySelectorAll('.house-sign[data-up] .house-body')].map((e) => e.getBoundingClientRect()); return { up: up.length, under: up.filter((b) => Math.min(tip.right, b.right) - Math.max(tip.left, b.left) > 6 && Math.min(tip.bottom, b.bottom) - Math.max(tip.top, b.top) > 6).length } }); check('подсказка улучшения не закрывает дома, которые оно поднимет', hidden.up === 2 && !hidden.under, hidden) }
-      await p.setViewportSize({ width: 1920, height: 1080 })
+      await p.setViewportSize(home)
+
+      // Сценка сравнивает плохое с хорошим. Кто сейчас играет, видно трижды: рамка на его половине, вторая притушена, подпись на самом поле.
+      { await patch("{ offers: [{ kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'mill', level: 1 }, { kind: 'building', def: 'forge', level: 1 }] }"); await after(0, 1500); await p.locator('.tips.on .demo').waitFor()
+        const film = () => p.evaluate(() => { const d = document.querySelector<HTMLElement>('.tips.on .demo')!, el = (q: string) => d.querySelector<HTMLElement>(q)!, shows = (q: string) => Number(getComputedStyle(el(q)).opacity) > 0.9, x = (q: string) => el(q).getBoundingClientRect().left; return { frame: Math.abs(x('.demo-frame') - x('.demo-try.bad')) < 3 ? 'bad' : Math.abs(x('.demo-frame') - x('.demo-try.good')) < 3 ? 'good' : 'летит', bright: ['bad', 'good'].filter((k) => shows(`.demo-try.${k}`)).join(), said: ['bad', 'good'].filter((k) => shows(`.demo-now.${k}`)).join(), words: [el('.demo-now.bad').textContent, el('.demo-try.bad .demo-say').textContent, el('.demo-now.good').textContent, el('.demo-try.good .demo-say').textContent], tint: ['bad', 'good'].map((k) => getComputedStyle(el(`.demo-try.${k} .demo-worth`)).color.match(/\d+/g)!.map(Number)) } })
+        const a = await film(); check('играет плохой вариант: он обведён, ярче, и на поле его подпись', [a.frame, a.bright, a.said].join() === 'bad,bad,bad' && a.words.join() === 'Нечётные грани,Нечётные грани,Чётные грани,Чётные грани', a); check('число плохого красное, хорошего зелёное', a.tint[0]![0]! > a.tint[0]![1]! * 1.8 && a.tint[1]![1]! > a.tint[1]![0]! * 1.8, a.tint)
+        await p.waitForFunction(() => document.querySelector<HTMLElement>('.tips.on .demo')?.dataset.turn === '1', undefined, { timeout: 9000 }); await pause(900); const b = await film(); check('сменился вариант: рамка перелетела на хороший', [b.frame, b.bright, b.said].join() === 'good,good,good', b)
+        // Подпись любой сценки помещается в половину подсказки: она самое узкое место, где сценку показывают.
+        const list = [...new Set([...BUILDINGS, ...DICE, ...PIECES, ...AMULETS].flatMap((x) => { const d = demoOf(x.id); return d ? [d.plain.say, d.smart.say] : [] }))]
+        const wide = await p.evaluate((all) => { const box = document.querySelector<HTMLElement>('.tips.on .demo-try')!, say = box.querySelector<HTMLElement>('.demo-say')!, node = say.lastChild as Text, was = node.data, out = all.filter((w) => { node.data = w; return say.scrollWidth > say.clientWidth || say.getBoundingClientRect().width > box.clientWidth - 6 }); node.data = was; return out }, list); check(`подписи сценок помещаются, их ${list.length}`, list.length > 60 && !wide.length, wide) }
+
+      // Карточки «Новое»: у здания рядом с именем его рисунок, а не значок, лента в одну строку.
+      { const card = async (id: string) => { await open('?state=tray'); await announce(id); await pause(2300); return p.evaluate(() => { const q = (x: string) => document.querySelectorAll(`.news.on ${x}`).length, b = document.querySelector<HTMLElement>('.news.on .news-ribbon b')!; return { ribbon: b.textContent, lines: Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).fontSize)), figure: q('h2 .fig'), glyph: q('h2 .glyph'), title: document.querySelector<HTMLElement>('.news.on h2 span')!.getClientRects().length, demo: q('.demo'), cards: q('.fan-card'), up: q('.fan-card.up'), hand: q('.fan-hand'), dice: q('.copying-die'), twin: q('.twin-die'), shop: q('.copying-shop .fig') } }) }
+        const cards = await card('cards'); check('карточка «Карты»: три карты, рука поднимает одну, сценки нет', cards.cards === 3 && cards.up === 1 && cards.hand === 1 && !cards.demo, cards)
+        const copy = await card('copy'); check('Зеркальная мастерская: первый кубик, здание, тот же кубик и копия', copy.dice === 3 && copy.twin === 1 && copy.shop === 1 && !copy.demo && copy.figure === 1 && !copy.glyph, copy); check('лента «Новое здание» в одну строку', copy.ribbon === 'Новое здание' && copy.lines === 1, copy)
+        const order = await card('order'); check('Дом близнецов: рисунок у имени и сценка', order.figure === 1 && !order.glyph && order.demo === 1, order) }
     },
 
     /** Цель говорит, чем грозит провал, а на последнем ходу видно, хватает ли. */
@@ -272,7 +344,7 @@ export default async (p: Page) => {
       await p.keyboard.press('Space'); await free(); await hint('Выбери'); check('подсказка о перебросе не закрывает кубики', await clear()); check('рука щёлкает по лишнему кубику', await hand())
       // Цель занижена: проверяем конец урока, а не удачу.
       await patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await pause(300); await p.keyboard.press('Space'); await free()
-      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(800); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Дом') && (await text('.lesson-end .plate')).startsWith('Дальше'))
+      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(800); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Кузница') && (await text('.lesson-end .news-ribbon')) === 'Новое здание' && (await many('.lesson-end h2 .fig')) === 1 && (await text('.lesson-end .plate')).startsWith('Дальше'))
       await p.keyboard.press('Space'); await pause(700); check('пробел начинает следующий урок', (await run('r.lesson')) === 'house' && !(await many('.lesson-end.on'))); check('карточка не повторилась', !(await many('.news.on')))
       check('урок записан в профиль', (await run<string[]>('g.profile.lessons')).join() === 'throw')
       await patch('{ offers: null, launch: 3, launchesLeft: 1 }'); await p.keyboard.press('Space'); await free(); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free()

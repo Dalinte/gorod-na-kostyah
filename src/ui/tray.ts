@@ -673,7 +673,7 @@ export class Tray {
     // Запустил: копия стоит, пока не уедет её кубик. Перебросил: прячется, пока не станет ясно, чья она теперь.
     this.stand(idle ? NONE : guess ? copiesOf(guess) : this.copies, !idle && !this.rolling)
     const made = guess && combo(guess.combo).id !== 'scatter' ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? made.runners : [])
-    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo)
+    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo), frame = weak ? 'pale' : 'gold'
     // Пару собирает почти любой бросок, поэтому её только обводим, без золота и праздника.
     const party = weak || !lit.size ? '' : `${guess!.combo} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
     this.made = party
@@ -691,7 +691,8 @@ export class Tray {
       const free = t && t.freeRerollsLeft > 0 && tray, plus = home && adds
       adds ||= home
       seat.lit = lit.has(id)
-      if (seat.lit) seat.look = weak ? 'pale' : 'gold'
+      // Сет стал Парой: рамка уже горит, и сменить надо только её цвет.
+      if (seat.lit && seat.look !== frame) { seat.look = frame; this.shine(seat) }
       seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ` combo ${seat.look}` : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))

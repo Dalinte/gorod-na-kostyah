@@ -30,14 +30,14 @@ test('в забеге не больше одной карточки между �
   const { game, shown } = sit()
   game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'карточки' }); await settle()
   assert.deepEqual(shown.map((n) => n.id), ['guilds'])
-  // Золотой кубик среди карт и амулеты ждут следующего хода.
-  game.run = { ...game.run!, offers: [{ kind: 'die', def: 'gold' }, { kind: 'building', def: 'forge', level: 1 }] }
+  // Горка среди карт ждёт следующего хода.
+  game.run = { ...game.run!, offers: [{ kind: 'piece', def: 'ramp' }, { kind: 'building', def: 'forge', level: 1 }] }
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.length, 1)
   game.run = { ...game.run, stats: { ...game.run.stats, launches: 1 } }
   game.lock(Promise.resolve()); await settle()
-  assert.equal(shown.at(-1)!.id, 'dieKind')
-  assert.equal(shown.at(-1)!.demo, 'gold', 'карточка показывает именно пришедший кубик')
+  assert.equal(shown.at(-1)!.id, 'piece')
+  assert.equal(shown.at(-1)!.demo, 'ramp', 'карточка показывает именно пришедшую деталь')
   assert.doesNotMatch(shown.at(-1)!.text, /\[\[|\{/, 'разметки в словах не осталось')
 })
 

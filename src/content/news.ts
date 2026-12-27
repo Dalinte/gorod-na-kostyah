@@ -17,7 +17,6 @@ export const NEWS: readonly NewsDef[] = [
   // ───────── Первый свободный город и дальше ─────────
   { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Твой первый город строят две гильдии.' },
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
-  { id: 'dieKind', title: 'Особый кубик', glyph: 'die', text: 'У него своё правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
   { id: 'gifts', title: 'Подарки гильдий', glyph: 'fresh', text: 'Они помогают с первого хода.' },
   { id: 'difficulty', title: 'Сложность', glyph: 'crown', text: 'Победа открыла игру посложнее.' },

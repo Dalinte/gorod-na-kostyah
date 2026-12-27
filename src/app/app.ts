@@ -67,6 +67,8 @@ export class Game implements App {
       this.lock(played.then(settle))
     } else {
       for (const event of result.events) if (!('t' in event)) this.emit('city', event)
+      // Переигранный раунд возвращает прежний город целиком: показываем его сразу, играть тут нечего.
+      if (command.type === 'replayRound') { this.scene!.show(result.state); settle(); return true }
       const played = this.scene!.play(before, result.events, result.state, () => {})
       settle()
       void played

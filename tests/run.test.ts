@@ -133,3 +133,26 @@ test('испытание кончается вместе с раундом: в �
   assert.deepEqual([core.rulesOf(foggy).hideForecast, core.rulesOf(foggy).range], [1, range - 4])
   for (const phase of ['shop', 'roads'] as const) { const after = { ...foggy, phase }; assert.deepEqual([core.rulesOf(after).hideForecast, core.rulesOf(after).range], [0, range], phase) }
 })
+
+test('проигранный раунд можно переиграть: город прежний, кубики другие, и так сколько угодно раз', () => {
+  let { state: s } = core.newRun(setup)
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  const lose = () => { const rolls: string[] = []; while (s.phase !== 'lost') { while (s.offers) go({ type: 'skipOffer' }); s = { ...s, tribute: 1e9 }; go({ type: 'roll' }); rolls.push(JSON.stringify(s.tray)); go({ type: 'launch' }) } return rolls.join() }
+  const city = () => JSON.stringify([s.round, s.launch, s.launchesLeft, s.gathered, s.coins, s.board, s.dice, s.amulets, s.offers, s.picksLeft, s.phase])
+  const fresh = city(), first = s.start
+  assert.equal(core.apply(s, { type: 'replayRound' }).ok, false, 'раунд ещё не проигран')
+  const once = lose()
+  go({ type: 'replayRound' }); assert.equal(city(), fresh); assert.equal(s.again, 1)
+  const twice = lose()
+  go({ type: 'replayRound' }); assert.equal(city(), fresh); assert.equal(s.again, 2)
+  assert.equal(new Set([once, twice, lose()]).size, 3, 'каждый раз другие броски')
+  // Следующий раунд запоминает уже свой город.
+  go({ type: 'replayRound' })
+  while (s.offers) go({ type: 'skipOffer' })
+  s = { ...s, tribute: 1 }; go({ type: 'roll' }); go({ type: 'launch' }); while (s.offers) go({ type: 'skipOffer' })
+  go({ type: 'openShop' }); go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 })
+  assert.deepEqual([s.round, s.start?.round, s.again], [2, 2, undefined])
+  assert.notEqual(s.start, first)
+  const lesson = core.newRun({ ...setup, lesson: 'throw' }).state
+  assert.equal(lesson.start, undefined, 'у урока своё «Ещё раз»')
+})

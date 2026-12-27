@@ -25,6 +25,8 @@ export interface Order {
   still?: boolean
   /** Первый забег: игрок знает только то, что было в уроках, и новое приходит по одному. */
   fresh?: boolean
+  /** Сколько раз игрок согласен переиграть один и тот же раунд. */
+  again?: number
 }
 export interface Outcome {
   order: Order
@@ -43,6 +45,8 @@ export interface Outcome {
   ms: number
   launches: number
   refused: Tally
+  /** Сколько раундов за забег переиграно. */
+  replays: number
 }
 
 /** Дома, которые обычно горят к первым забегам на Холме: около 50 свечей. */
@@ -65,7 +69,13 @@ export function play(o: Order): Outcome {
   }, o.measure)
   const r = makeRng(o.seed, 'bot')
   const bot: Bot = o.bot === 'random' ? new Random(g, r) : o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)
-  for (let i = 0; !g.over; i++) {
+  let replays = 0
+  const again = () => {
+    if (g.s.phase !== 'lost' || (g.s.again ?? 0) >= (o.again ?? 0) || !g.do({ type: 'replayRound' })) return false
+    g.failed = null
+    return ++replays > 0
+  }
+  for (let i = 0; !g.over || again(); i++) {
     if (i > 5000) throw new Error(`Забег не кончается: ${JSON.stringify(o)}, ${g.s.phase}, ${JSON.stringify(g.refused)}`)
     bot.step()
   }
@@ -75,6 +85,6 @@ export function play(o: Order): Outcome {
     buildings: s.board.buildings.map((b, i) => ({ gain: gain.buildings[i]!, def: b.def, level: b.level, acts: s.stats.byBuilding[b.id]?.acts ?? 0, points: s.stats.byBuilding[b.id]?.points ?? 0 })),
     amulets: s.amulets.map((a, i) => ({ def: a.id, gain: gain.amulets[i]! })), dice: s.dice.map((d, i) => ({ def: d.kind, gain: gain.dice[i]! })), pieces: s.board.pieces.filter((p) => !p.fixed).map((p) => p.def),
     decrees: Object.values(s.comboLevels).reduce<number>((n, x) => n + (x ?? 0), 0), graves: s.graves ?? 0,
-    ms: performance.now() - t, launches: work.launches - before, refused: g.refused,
+    ms: performance.now() - t, launches: work.launches - before, refused: g.refused, replays,
   }
 }

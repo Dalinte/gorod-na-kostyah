@@ -33,7 +33,7 @@ test('подарки гильдий ждут за Предместьем: там
 test('в Предместье бывают только простые испытания: клеток, прогноза и перебросов они не отнимают', () => {
   const seen = new Set<string>()
   for (let i = 0; i < 60; i++) for (const id of core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state.nextTrials) seen.add(id)
-  assert.deepEqual([...seen].sort(), ['collector', 'narrowGate'])
+  assert.deepEqual([...seen].sort(), ['collector', 'shortDay'])
 })
 
 test('перед каждым ходом ровно одна карта, в начале забега две, за каждый лишний ход ещё одна', () => {

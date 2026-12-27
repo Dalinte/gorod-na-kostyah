@@ -1,6 +1,7 @@
 import type { App, Scene } from '../app/contract.ts'
 import type { RunState } from '../core/types.ts'
 import { LESSONS, REFUSALS } from '../content/index.ts'
+import { onDesk } from './desk.ts'
 
 /** Главное действие: что сделает большая кнопка и пробел прямо сейчас. `wait`: сначала надо сделать другое. */
 export interface Action { label: string; run: () => void; wait?: string; glow?: boolean }
@@ -19,7 +20,7 @@ export function mainAction(app: App, scene: Scene): Action | null {
     case 'tray': return { label: 'Запустить', run: () => void app.send({ type: 'launch' }), glow: !app.rules().hideForecast && !!app.forecast()?.enough }
     case 'build': {
       const shop = roundDone(run), lesson = LESSONS.find((l) => l.id === run.lesson)
-      return { label: !shop ? 'Бросить' : lesson && !lesson.shops ? 'Дальше' : 'В лавку', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? (run.lesson ? 'Сначала возьми карту.' : REFUSALS.offerWaiting) : undefined }
+      return { label: !shop ? 'Бросить' : lesson && !lesson.shops ? 'Дальше' : 'В лавку', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? (onDesk(run, app.profile).has('refuse') ? REFUSALS.offerWaiting : 'Сначала возьми карту.') : undefined }
     }
     case 'shop': return mustBuy(run) ? null : { label: 'Дальше', run: () => void app.send({ type: 'leaveShop' }) }
     default: return null

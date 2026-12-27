@@ -59,11 +59,25 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   startRound(s, events, 1, null)
   s.rerollsLeft = rulesNow(s).rerolls
   startRewards(s, events)
-  if (!lesson) nextOffers(s, events, RUN.startPicks)
+  if (!lesson) { nextOffers(s, events, RUN.startPicks); keepStart(s) }
   return { state: s, events }
 }
 
-type Handlers = { [T in Exclude<Command['type'], 'launch'>]: (s: Draft, c: never, ev: Events) => Refusal | void }
+/** Начался раунд: запоминаем город, чтобы проигранный раунд можно было переиграть с этого места. */
+function keepStart(s: Draft) {
+  const { start: _, again: __, ...now } = s
+  s.start = now
+  delete s.again
+}
+/** Переиграть проигранный раунд. Город прежний, а кубики и карты берутся из новых потоков: заученный бросок неинтересен. */
+function replay(state: RunState): ApplyResult {
+  if (state.phase !== 'lost' || !state.start) return { ok: false, refusal: 'wrongPhase' }
+  const { start } = state, again = (state.again ?? 0) + 1, fresh = (stream: string) => makeRng(state.seed, `${stream}-${start.round}-${again}`)
+  const back: RunState = { ...start, start, again, rng: { ...start.rng, roll: fresh('roll'), offers: fresh('offers') } }
+  return { ok: true, state: back, events: [{ e: 'roundStarted', round: back.round, tribute: back.tribute, trials: back.trials }], undo: 'clear' }
+}
+
+type Handlers = { [T in Exclude<Command['type'], 'launch' | 'replayRound'>]: (s: Draft, c: never, ev: Events) => Refusal | void }
 const giveUp = (s: Draft, _c: Command, ev: Events): Refusal | void => {
   if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
   s.phase = 'lost'
@@ -78,6 +92,7 @@ const HANDLERS: Handlers = {
 const REVEALS: ReadonlySet<Command['type']> = new Set(['roll', 'reroll', 'launch', 'refreshOffers', 'refreshShop', 'openShop', 'leaveShop', 'chooseRoad', 'giveUp'])
 
 export function apply(state: RunState, command: Command): ApplyResult {
+  if (command.type === 'replayRound') return replay(state)
   const s = draftOf(state), events: Events = []
   if (command.type === 'launch') {
     if (state.phase !== 'tray') return { ok: false, refusal: 'wrongPhase' }
@@ -88,6 +103,7 @@ export function apply(state: RunState, command: Command): ApplyResult {
     const refusal = run(s, command, events)
     if (refusal) return { ok: false, refusal }
   }
+  if (s.round !== state.round && !s.lesson) keepStart(s)
   // Здание или амулет, который даёт переброс, сразу меняет остаток.
   if (command.type !== 'roll') {
     const more = rulesNow(s).rerolls - rulesOf(state).rerolls

@@ -728,6 +728,10 @@ export interface RunState {
   unlocked: readonly NodeId[]
   /** Урок, если это урок. */
   lesson?: LessonId
+  /** Город, каким он был в начале этого раунда: сюда возвращает `replayRound`. У урока его нет, там своё «Ещё раз». */
+  start?: Omit<RunState, 'start'>
+  /** Сколько раз этот раунд уже переиграли: у каждого раза свой поток бросков. */
+  again?: number
   /** Всё, что игрок уже видел: среди всех карт раунда и на полке не больше одной вещи не из этого списка. Нет поля: известно всё. */
   known?: readonly string[]
   /** Раунд, в котором среди карт уже была незнакомая вещь: второй до следующего раунда не будет. */
@@ -849,6 +853,8 @@ export type Command =
   /** Забрать первую награду из очереди. Без `option` и `building` это отказ. */
   | { type: 'takeReward'; option?: number; building?: number; swap?: number }
   | { type: 'giveUp' }
+  /** Раунд проигран: город возвращается к его началу, кубики и следующие карты будут другими. */
+  | { type: 'replayRound' }
 
 export type EngraveChoice = { pips: Pips } | { points: true } | { gold: true }
 

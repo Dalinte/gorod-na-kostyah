@@ -93,7 +93,8 @@ export function accountOf(before: RunState, events: readonly GameEvent[]): Accou
       // Всё, что привезла копия, идёт одной строкой: раздели её по домам, и мастерская, которая её сделала, выглядела бы бесполезной.
       case 'twin': riders.set(e.runner, { die: null, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts: new Map() }); break
       case 'twinMerged': give(e.runner, key(whose(e.source)), riders.get(e.runner)!.points + e.points); break
-      case 'points': give(e.runner, key(whose(e.source)), e.to); break
+      // У детали и у звезды срабатывание это каждый кубик, которому она дала очки.
+      case 'points': { const who = key(whose(e.source)); give(e.runner, who, e.to); if (e.source.by === 'piece') plus(acts, who, 1); break }
       case 'face': give(e.runner, PIPS, e.points); riders.get(e.runner)!.pips = e.to; break
       case 'kind': riders.get(e.runner)!.kind = e.to; break
       case 'arrive': Object.assign(riders.get(e.runner)!, { pips: e.pips, fate: 'arrived', pays: e.points > 0 && e.pays === 0 ? 0 : 1 }); break

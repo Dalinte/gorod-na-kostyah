@@ -22,6 +22,16 @@
 .demo-try.good .demo-worth{font-size:1.75em;animation:demo-best .5s .42s cubic-bezier(.3,1.5,.5,1) backwards}
 .demo-worth small{font-size:.76em;font-weight:800;opacity:.85}
 .demo-try .glyph{vertical-align:0}
+/* В подсказке и в половине карточки попытки стоят строками: слово слева, число справа, а полоски под ними сравнивают от общего края */
+:is(.tip,.news-stage) .demo-tries{grid-template-columns:1fr;grid-auto-rows:1fr;gap:.5em}
+:is(.tip,.news-stage) .demo-try{grid-template-columns:auto 1fr;align-content:center;align-items:center;justify-items:start;gap:.5em;padding:.3em .65em .85em .5em}
+:is(.tip,.news-stage) .demo-worth{justify-self:end;font-size:1.6em}
+/* Подсказка невысокая: она лежит поверх города */
+.tip .demo-tries{gap:.42em}.tip .demo-try{padding-block:.12em .78em}.tip .demo-try .glyph{width:1.12em;height:1.12em}.tip .demo-frame{height:calc(50% - .21em)}.tip .demo[data-turn="1"] .demo-frame{transform:translateY(calc(100% + .42em))}
+/* Поле здесь меньше, поэтому и подпись на нём меньше: здания внизу посередине она не закрывает */
+:is(.tip,.news-stage) .demo-now{right:.4em;bottom:.4em;gap:.28em;padding:.18em .6em .18em .22em;font-size:max(13px,.95em)}
+:is(.tip,.news-stage) .demo-frame{width:auto;right:0;bottom:auto;height:calc(50% - .25em)}
+:is(.tip,.news-stage) .demo[data-turn="1"] .demo-frame{transform:translateY(calc(100% + .5em))}
 @keyframes demo-best{0%{transform:scale(.6)}}
 /* Полоска под числом: вторая длиннее, и это видно раньше, чем прочтёшь */
 .demo-bar{position:absolute;left:.6em;right:.6em;bottom:.4em;height:.42em;border-radius:1em;background:color-mix(in srgb,var(--own) 22%,transparent);overflow:hidden}

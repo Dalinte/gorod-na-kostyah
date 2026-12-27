@@ -27,5 +27,7 @@ export const DICE_ROWS = {
   kinds: ['wood', 'gold', 'loaded', 'jade', 'nimble', 'iron', 'mirror', 'lead', 'glass', 'ice', 'double', 'snowball', 'marble', 'bellDie', 'painted'],
 } as const
 
+/** Плита звезды: поперечник в клетках, как в городе. */
+export const PLATE = 0.92
 /** Ребро кубика на картинке в клетках. Крупнее, чем на столе: сценка маленькая, а грань должна читаться. */
 export const DIE_SIDE = 0.55

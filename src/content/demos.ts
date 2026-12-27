@@ -20,6 +20,8 @@ export interface DemoTry {
   /** Боковая дорога от указателя: он стоит на клетке `from`. */
   side?: { sign: PieceId; from: Cell; cells: readonly Cell[]; into: Cell }
   pieces?: readonly (readonly [def: PieceId, x: number, y: number])[]
+  /** Звёзды на поле и сколько очков даёт каждая. Они лежат на траве, пока дорога до них не дотянулась. */
+  stars?: readonly (readonly [x: number, y: number, worth: number])[]
   /** Кубики в порядке очереди. */
   dice: readonly DemoDie[]
   /** Следующие ходы: что выпало на тех же кубиках. Дома, дорога и порядок прежние. */
@@ -55,13 +57,19 @@ export const DEMOS: readonly DemoDef[] = [
   // ───────── Карточки «Новое» ─────────
   {
     id: 'house', shows: 'points',
-    plain: { say: 'Далеко от дороги', houses: [['forge', 3, 3]], street: OVER, dice: [5, 3, 2] },
+    plain: { say: 'Далеко от дороги', houses: [['forge', 2, 3]], street: OVER, dice: [5, 3, 2] },
     smart: { say: 'У дороги', houses: [['forge', 3, 1]], dice: [5, 3, 2] },
   },
   {
     id: 'bend', shows: 'points',
     plain: { say: 'Одно касание', houses: [['forge', 3, 1]], dice: [5, 3, 2] },
     smart: { say: 'Три касания', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2] },
+  },
+  {
+    // Звезда лежит на том же месте, дорога во второй попытке изогнута к ней. Очков столько, сколько у первой звезды в жизни игрока: он встретит её во втором раунде.
+    id: 'star', shows: 'points',
+    plain: { say: 'Мимо звезды', stars: [[3, 1, 15]], dice: [5, 3, 2] },
+    smart: { say: 'Через звезду', stars: [[3, 1, 15]], street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]], dice: [5, 3, 2] },
   },
   {
     id: 'guilds', shows: 'points',

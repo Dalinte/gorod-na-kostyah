@@ -5,7 +5,7 @@ import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { boxAt, boxesOf, findSpot, type Box } from './room.ts'
 
-// Подсказка по наведению. Термины в тексте пишутся как [[звон]] и сразу раскрываются карточками рядом:
+// Подсказка по наведению. Термины в тексте пишутся как [[звон]] и сразу раскрываются строками под ним:
 // игроку не надо ловить мышью вложенные подсказки.
 export interface Tip {
   title?: string
@@ -79,7 +79,9 @@ function put(place: Place, avoid?: string) {
   const w = layer.offsetWidth, hgt = layer.offsetHeight, at = { x: place.x, y: place.y, w: place.w ?? 0, h: place.h ?? 0 }
   const inside = (b: Box) => b.x + b.w / 2 > at.x && b.x + b.w / 2 < at.x + at.w && b.y + b.h / 2 > at.y && b.y + b.h / 2 < at.y + at.h
   const blocks = [...boxesOf('.hint.on').map((box) => ({ box, weight: 6 })), ...(avoid ? boxesOf(avoid).filter((b) => !inside(b)).map((box) => ({ box, weight: 0.5 })) : [])]
-  const box = boxAt(findSpot(w, hgt, at, 14, ['top', 'bottom', 'right', 'left'], blocks).spot, w, hgt, at, 14) ?? { x: Math.max(8, Math.min(innerWidth - w - 8, at.x)), y: Math.max(8, Math.min(innerHeight - hgt - 8, at.y - hgt - 14)) }
+  const { spot } = findSpot(w, hgt, at, 14, ['top', 'bottom', 'right', 'left'], blocks)
+  layer.dataset.side = spot.side
+  const box = boxAt(spot, w, hgt, at, 14) ?? { x: Math.max(8, Math.min(innerWidth - w - 8, at.x)), y: Math.max(8, Math.min(innerHeight - hgt - 8, at.y - hgt - 14)) }
   layer.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`
 }
 
@@ -96,9 +98,10 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const lead = tip.lead && h('p', { class: 'tip-lead' }, tip.lead())
   const show = (live || lead || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, lead, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.glyph && glyph(t.glyph), t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
+  const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('p', { class: 'tip-term' }, t.glyph ? glyph(t.glyph) : h('i'), h('span', null, h('b', null, `${t.title}.`), ` ${glue(t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))}`)) })
   if (!main && !show && !side.length) { hideTip(); return }
-  layer.replaceChildren(...[main, show, side.length && h('div', { class: 'tip-side' }, side)].filter((x): x is HTMLDivElement => !!x))
+  // Листки стоят столбиком: слова сразу под фразой, где они встретились, сценка дальше всех от предмета. Она приходит позже, и дыры между листками нет.
+  layer.replaceChildren(...[main, side.length && h('div', { class: 'tip tip-side' }, side), show].filter((x): x is HTMLDivElement => !!x))
   layer.classList.add('on')
   put(place, tip.avoid)
 }

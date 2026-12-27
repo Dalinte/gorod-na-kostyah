@@ -1,14 +1,16 @@
 import './demo.css'
 import { onSettings, settings } from '../app/settings.ts'
 import type { DemoDef } from '../content/demos.ts'
+import { isStar } from '../core/stars.ts'
 import type { Building, Level } from '../core/types.ts'
 import { filmOf, slabsOf, touchesOf, type Film, type Look, type Pop, type Rider } from './demofilm.ts'
 import { demoOf, play, type Played } from './demoplan.ts'
-import { DEEP, DICE_ROWS, DIE_SIDE, FIELD, HOUSE, ROADS, SLAB, TALLNESS, WIDE, spot } from './demoview.ts'
+import { DEEP, DICE_ROWS, DIE_SIDE, FIELD, HOUSE, PLATE, ROADS, SLAB, TALLNESS, WIDE, spot } from './demoview.ts'
 import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { glyphSvg, type MarkId } from './glyphart.ts'
 import { amuletArt } from './look.ts'
+import { starSvg } from './starart.ts'
 import { amount } from './text.ts'
 
 // Живая сценка: маленький город, где предмет ставят сначала плохо, а потом хорошо. Чей это показ, видно по цвету: красный крест или зелёная галочка.
@@ -34,6 +36,7 @@ function image(src: string): HTMLImageElement {
 }
 const art = (name: string) => image(`${import.meta.env.BASE_URL}ui/demo/${name}.webp`)
 const sign = (id: MarkId) => image('data:image/svg+xml,' + encodeURIComponent(glyphSvg(id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ')))
+const plate = (lit: boolean) => image('data:image/svg+xml,' + encodeURIComponent(starSvg(lit)))
 const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 
 // ───────── Попытка и её время ─────────
@@ -102,7 +105,7 @@ class Player {
     for (const t of this.reel.tries) {
       const { run } = t.played
       for (const b of run.board.buildings) art(b.def)
-      for (const p of run.board.pieces) if (p.def !== 'bridge') art(p.def)
+      for (const p of run.board.pieces) if (isStar(p)) { plate(false); plate(true) } else if (p.def !== 'bridge') art(p.def)
       if (run.dice.some((d) => d.kind !== 'bone') || t.films.some((f) => f.riders.some((r) => r.looks.some((l) => l.kind !== 'bone')))) art('kinds')
       for (const f of t.films) for (const p of f.pops) sign(p.mark)
     }
@@ -163,7 +166,7 @@ class Player {
     c.imageSmoothingQuality = 'high'
     if (ready(art('field'))) c.drawImage(art('field'), 0, 0, this.canvas.width, this.canvas.height)
     const mix = part.kind === 'change' ? k : 1
-    this.road(tries[0], now, part.turn ? mix : 1, part.turn)
+    this.road(tries[0], now, part.turn ? mix : 1, part.turn, film, t)
     this.tray(part, t, k)
     this.town(tries[0], now, part.turn ? mix : 1, part.turn, film, t)
     if (part.kind !== 'change') for (const r of this.order(film, t)) this.rider(r, t)
@@ -176,7 +179,7 @@ class Player {
   // ───────── Дорога и дома ─────────
 
   /** `m`: насколько прошла перестройка. Старые камни тают, новые падают друг за другом. */
-  private road(old: Try, now: Try, m: number, turn: 0 | 1) {
+  private road(old: Try, now: Try, m: number, turn: 0 | 1, film: Film, t: number) {
     const { c, u } = this, name = (s: Try['slabs'][number]) => `${s.name}|${s.x}|${s.y}`, was = new Set(turn ? old.slabs.map(name) : now.slabs.map(name)), has = new Set(now.slabs.map(name)), sheet = art('road')
     if (!ready(sheet)) return
     const w = sheet.naturalWidth / ROADS.length, put = (s: Try['slabs'][number], alpha: number, drop: number) => {
@@ -200,10 +203,32 @@ class Player {
       c.fillStyle = g
       c.save(); c.translate(0, p.y * u * (1 - DEEP)); c.scale(1, DEEP); c.fillRect((p.x - 0.6) * u, (p.y - 0.6) * u, 1.2 * u, 1.2 * u); c.restore()
     }
-    for (const q of now.played.run.board.pieces) if (q.def !== 'bridge') {
+    for (const q of now.played.run.board.pieces) if (isStar(q)) {
+      // Дорога дотянулась до звезды: кольцо золотится. Кубик проехал: звезда вспыхивает.
+      const laid = (s: Try) => Number(s.slabs.some((x) => x.x === q.cell[0] && x.y === q.cell[1])), to = laid(now), from = turn ? laid(old) : to, hit = film.hits.findLast((h) => h.t <= t && h.x === q.cell[0] && h.y === q.cell[1])
+      this.star(q.cell[0], q.cell[1], from + (to - from) * clamp((m - 0.72) / 0.2), hit ? Math.max(0, 1 - (t - hit.t) / 1.3) : 0)
+    } else if (q.def !== 'bridge') {
       const held = !turn || old.played.run.board.pieces.some((x) => x.def === q.def && String(x.cell) === String(q.cell)), k = held ? 1 : clamp((m - 0.55) / 0.35)
       if (k > 0) this.model(q.def, q.cell[0], q.cell[1], (1 - land(k)) * 1.1, 1, clamp(k * 3))
     }
+  }
+
+  /** Звезда лежит плитой, как в городе. `lit`: насколько она уже в дороге, `flash`: только что дала кубику очки. */
+  private star(x: number, y: number, lit: number, flash: number) {
+    const { c, u } = this, p = spot(x, y), size = PLATE * (1 + Math.sin(flash * Math.PI) * 0.12), box = [(p.x - size / 2) * u, (p.y - (size * DEEP) / 2) * u, size * u, size * DEEP * u] as const
+    if (!ready(plate(false)) || !ready(plate(true))) return
+    if (lit > 0) {
+      const r = 0.95 * u, g = c.createRadialGradient(p.x * u, p.y * u, 0.3 * u, p.x * u, p.y * u, r)
+      g.addColorStop(0, `rgba(255,196,72,${(0.5 + flash * 0.4) * lit})`); g.addColorStop(1, 'rgba(255,176,50,0)')
+      c.fillStyle = g; c.fillRect(p.x * u - r, p.y * u - r, r * 2, r * 2)
+    }
+    c.fillStyle = 'rgba(20,12,4,.42)'
+    c.beginPath(); c.ellipse((p.x + 0.03) * u, (p.y + 0.045) * u, (size / 2) * u, ((size * DEEP) / 2) * u, 0, 0, 7); c.fill()
+    c.drawImage(plate(false), ...box)
+    c.globalAlpha = lit; c.drawImage(plate(true), ...box)
+    if (flash > 0.02) { c.globalAlpha = flash * 0.7; c.globalCompositeOperation = 'lighter'; c.drawImage(plate(true), ...box); c.globalCompositeOperation = 'source-over' }
+    c.globalAlpha = 1
+    if (flash > 0) this.sparks(x, y, 1 - flash, 3)
   }
 
   private model(def: string, x: number, y: number, up = 0, size = 1, alpha = 1, flash = 0) {

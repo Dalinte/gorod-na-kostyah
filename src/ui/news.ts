@@ -9,6 +9,7 @@ import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { building, combo, figure, house, icon, pip, seal, stand, token } from './look.ts'
 import type { Screens } from './screens.ts'
+import { starFigure } from './starart.ts'
 
 /** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
 const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('b', null, `×${combo('three').mult}`))
@@ -31,10 +32,10 @@ export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
   return h('div', { class: `news-stage ${live ? 'live' : 'plain'}` }, live ? demo(id) : glyph(sign))
 }
 
-/** Цель собрана одним ходом, а два лишних принесли монеты: те же места, что на полосе пути. */
+/** Цель собрана одним ходом, а два лишних под ним принесли монеты: те же места, что на полосе пути. */
 const spared = () => h('div', { class: 'news-stage plain spared' },
-  h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon'),
-  [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin'))))
+  h('span', { class: 'spared-row' }, h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon')),
+  h('span', { class: 'spared-row' }, [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin')))))
 
 /** Первый город целиком: цель каждого раунда, у последнего корона. */
 const journey = (goals: readonly number[]) => h('div', { class: 'news-stage plain spared journey' }, goals.flatMap((goal, i) => [
@@ -68,13 +69,15 @@ export interface CardFace {
 /** Лицо карточки «Новое»: одно и то же поверх стола и в конце урока. */
 export const faceOf = (app: App, news: NewsDef): Omit<CardFace, 'button'> => ({
   ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text,
-  ...(news.building ? { figure: figure(news.building) } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
+  ...(news.building ? { figure: figure(news.building) } : news.id === 'star' ? { figure: starFigure() } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
 })
-/** Карточка на бумаге: лента, рисунок или значок с именем, сценка, одна фраза и большая кнопка. */
+/** Карточка лежит на боку: слева картинка или сценка, справа лента, рисунок или значок с именем, одна фраза и большая кнопка. Она не выше половины экрана. */
 export function paperCard(o: CardFace, act: () => void): HTMLElement {
-  return h('div', { class: 'news-card framed' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
-    h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? glyph(o.sign), h('span', null, o.title)), o.show, h('p', null, o.text),
-    h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button))
+  // Тот же знак уже крупно стоит на картинке: рядом с именем он был бы вторым.
+  const drawn = !o.figure && !!o.show.querySelector(`:scope>.g-${o.sign}`)
+  return h('div', { class: `news-card framed${o.ribbon ? ' ribboned' : ''}` }, o.show, h('div', { class: 'news-side' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
+    h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? (!drawn && glyph(o.sign)), h('span', null, o.title)), h('p', null, o.text),
+    h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button)))
 }
 
 /** Сколько миллисекунд новая карточка не слушает щелчки: игрок мог ещё щёлкать по столу. */

@@ -1,9 +1,9 @@
 import { AROUND, DEMOS, STRAIGHT, type DemoDef, type DemoDie, type DemoTry } from '../content/demos.ts'
-import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
+import { AMULETS, BUILDINGS, DICE, PIECES, STAR } from '../content/index.ts'
 import { core } from '../core/index.ts'
 import { launch, type Launched } from '../core/launch.ts'
 import type {
-  Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, PieceDef, Pips, RunState, Street, TrayDie,
+  Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, PieceDef, Pips, PlacedPiece, RunState, Street, TrayDie,
 } from '../core/types.ts'
 
 // Из чего складывается сценка: плохая и хорошая попытка. Отличаются они одним условием, его и называют подписи.
@@ -139,7 +139,7 @@ function cityOf(t: DemoTry): RunState {
   })
   const buildings: Building[] = (t.houses ?? []).map(([def, x, y, level = 1], i) => ({ id: i + 1, def, cell: [x, y] as Cell, level, counters: [] }))
   const streets: Street[] = [{ id: 'main', cells: t.street ?? STRAIGHT }, ...(t.side ? [{ id: 's1', cells: t.side.cells, from: t.side.from, into: t.side.into }] : [])]
-  const pieces = [...(t.pieces ?? []).map(([def, x, y]) => ({ def, cell: [x, y] as Cell })), ...(t.side ? [{ def: t.side.sign, cell: t.side.from, street: 's1' }] : [])]
+  const pieces: PlacedPiece[] = [...(t.pieces ?? []).map(([def, x, y]) => ({ def, cell: [x, y] as Cell })), ...(t.stars ?? []).map(([x, y, worth]): PlacedPiece => ({ def: STAR.id, cell: [x, y], fixed: true, worth })), ...(t.side ? [{ def: t.side.sign, cell: t.side.from, street: 's1' }] : [])]
   const run: RunState = {
     ...state, dice, extraRules: {}, coins: t.coins ?? 0, graves: t.graves ?? 0, board: { streets, buildings, pieces }, trials: [],
     amulets: (t.amulets ?? []).map((id) => ({ id, charge: 0 })), phase: 'tray', launchesLeft: t.last ? 1 : 3, tribute: 1e9, gathered: 0, offers: null, rewards: [], pieceBox: [],

@@ -30,6 +30,8 @@ export interface Film {
   pops: Pop[]
   /** Дом сработал: он вздрагивает. */
   acts: { t: number; house: number }[]
+  /** Звезда или деталь под кубиком дала ему очки: она вспыхивает. */
+  hits: { t: number; x: number; y: number }[]
   /** Что дом накопил или досчитал: «15» или «5/8». */
   stores: { t: number; house: number; text: string }[]
   /** Что показывает табличка казны. */
@@ -41,7 +43,7 @@ const turnedTo = (from: Pips, to: Pips): MarkId => (from + to === 7 && Math.abs(
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${spell(Math.abs(n))}`
 
 export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): Film {
-  const riders = new Map<number, Rider>(), pops: Pop[] = [], acts: Film['acts'] = [], stores: Film['stores'] = []
+  const riders = new Map<number, Rider>(), pops: Pop[] = [], acts: Film['acts'] = [], hits: Film['hits'] = [], stores: Film['stores'] = []
   /** Что и когда легло в казну. */
   const gifts: { t: number; sum: number; coins: number }[] = []
   const houses = new Map(played.run.board.buildings.map((b, i) => [b.id, i]))
@@ -73,7 +75,7 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
       case 'move': r!.track.push({ t: e.t, x: e.to[0], y: e.to[1] }); who = r; break
       case 'jump': r!.track.push({ t: e.t + 0.7, x: e.to[0], y: e.to[1], leap: true }); pop(e.t, r, '', 'back'); break
       case 'act': { const i = houses.get(e.building); if (i !== undefined) acts.push({ t: e.t, house: i }); who = r; if (e.again === 'encore' || e.again === 'repeat') pop(e.t, r, '', 'repeat'); break }
-      case 'points': { const n = e.to - e.from; pop(e.t, r, signed(n), 'points', n < 0); break }
+      case 'points': { const n = e.to - e.from; if (e.source.by === 'piece') hits.push({ t: e.t, x: e.source.cell[0], y: e.source.cell[1] }); pop(e.t, r, signed(n), 'points', n < 0); break }
       case 'face': look(e.t, r!, { pips: e.to, turn: true }); pop(e.t, r, '', turnedTo(e.from, e.to)); break
       case 'range': pop(e.t, r, signed(e.to - e.from), 'cells', e.to < e.from); break
       case 'twin': {
@@ -109,7 +111,7 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
   const tally: Film['tally'] = [{ t: 0, sum: 0, mult: 0, coins: 0 }], { result } = round, end = last + 1.4
   for (const g of gifts.sort((a, b) => a.t - b.t)) { const p = tally.at(-1)!; tally.push({ t: g.t, sum: p.sum + g.sum, coins: p.coins + g.coins, mult: 0 }) }
   tally.push({ t: end - 0.5, sum: result.sum, mult: result.mult, coins: tally.at(-1)!.coins, ...(shows === 'total' ? { total: result.total } : {}) })
-  return { length: end + 0.6, riders: [...riders.values()], pops, acts, stores, tally }
+  return { length: end + 0.6, riders: [...riders.values()], pops, acts, hits, stores, tally }
 }
 
 // ───────── Мостовая ─────────

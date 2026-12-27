@@ -31,6 +31,8 @@ for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(typ
 const CLICK = { over: 260, press: 620, move: Infinity, lift: 860, gone: 1240, round: 2500 }, DRAG = { over: 260, press: 560, move: 760, lift: 1720, gone: 2060, round: 3300 }
 /** Столько рука ждёт после того, как игрок уже при этой подсказке что-то нажал сам. */
 const POLITE = 2600
+/** Куда рука ставит палец. */
+const fingertip = (p: Place) => ({ x: p.x + (p.w ?? 0) * (p.grip ? 0.6 : 0.52), y: p.y + (p.h ?? 0) * (p.grip ? 0.36 : 0.55) })
 
 /**
  * Рука показывает движение: щёлкает по месту или ведёт от места к месту. Идёт шагами от часов pulse.ts,
@@ -57,6 +59,12 @@ class Hand {
   }
   hide() { this.stop(); this.stop = () => {}; this.move = null; this.set('gone'); }
 
+  /** Где ладонь лежит в начале и в конце движения: слов под ней не прочесть. */
+  palms(): Box[] {
+    const { offsetWidth: w, offsetHeight: h } = this.el.lastElementChild as HTMLElement
+    return [this.move?.from(), this.move?.to?.()].flatMap((p) => p && !p.grip ? [{ ...fingertip(p), w, h }] : [])
+  }
+
   private set(step: string) { if (step === this.step) return; this.step = step; this.el.dataset.step = step; this.trail.classList.toggle('on', step === 'move') }
 
   private tick(now: number) {
@@ -65,7 +73,7 @@ class Hand {
     const from = a ?? b, to = a && b ? b : null
     if (!from || polite) { this.set('gone'); this.start = Math.max(this.start, now + (polite ? 0 : 300)); return }
     if (now < this.start) return
-    const plan = to ? DRAG : CLICK, t = (now - this.start) % plan.round, mid = (p: Place) => ({ x: p.x + (p.w ?? 0) * (p.grip ? 0.6 : 0.52), y: p.y + (p.h ?? 0) * (p.grip ? 0.36 : 0.55) }), p = mid(from), q = to ? mid(to) : p
+    const plan = to ? DRAG : CLICK, t = (now - this.start) % plan.round, p = fingertip(from), q = to ? fingertip(to) : p
     const step = t >= plan.gone ? 'gone' : t >= plan.lift ? 'lift' : t >= plan.move ? 'move' : t >= plan.press ? 'press' : t >= plan.over ? 'over' : 'near'
     const at = step === 'move' || (to && (step === 'lift' || step === 'gone')) ? q : p
     this.el.style.setProperty('--hx', `${Math.round(at.x)}px`)
@@ -159,7 +167,7 @@ export class Guide {
       const rode = Math.hypot(p.x - this.judgedAt.x, p.y - this.judgedAt.y) > 12
       this.judged = now
       this.judgedAt = { x: p.x, y: p.y }
-      const sides: Side[] = [...new Set<Side>([p.side ?? 'top', 'top', 'bottom', 'right', 'left'])], blocks = blocksOf(at), best = findSpot(bw, bh, at, GAP, sides, blocks)
+      const sides: Side[] = [...new Set<Side>([p.side ?? 'top', 'top', 'bottom', 'right', 'left'])], blocks = [...blocksOf(at), ...this.hand.palms().map((box) => ({ box, weight: 1.5 }))], best = findSpot(bw, bh, at, GAP, sides, blocks)
       if (!this.spot || rode || costOf(this.spot, bw, bh, at, GAP, sides, blocks) > best.cost + 3) this.spot = best.spot
       this.over = !!p.on && best.cost > 3
     }

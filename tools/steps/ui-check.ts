@@ -352,6 +352,18 @@ export default async (p: Page) => {
         const met = await p.evaluate(() => [...document.querySelectorAll('button.codex-item')].map((e) => e.getAttribute('aria-label')!)), told = await text('.page-right'); if (name !== 'Слова') { const leak = names.filter((n) => !met.includes(n) && page.html.includes(`>${n}<`) && !told.includes(n)); check(`${name}: закрытых имён нет и в разметке`, !leak.length, leak) }
       }
       await p.locator('.codex-tab', { hasText: 'Дома' }).click(); await pause(200); { const was = await text('.page-right h2'), b = (await p.locator('.codex-item.shut').first().boundingBox())!; await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await pause(200); check('щелчок по закрытому ничего не меняет', (await text('.page-right h2')) === was && (await many('.codex-item.on')) === 1) }
+      // Знаток видел всё: ни одна страница не упирается в край книги, а у каждой главы счёт полный.
+      await p.keyboard.press('Escape'); await pause(200); await p.evaluate((seen) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen }) }, [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES, ...TRIALS].map((x) => x.id))
+      if (!(await p.getByRole('button', { name: 'Справочник' }).count())) await p.keyboard.press('Escape')
+      await pause(250); await p.getByRole('button', { name: 'Справочник' }).click(); await pause(600)
+      for (const [name, all] of Object.entries(total)) {
+        await p.locator('.codex-tab', { hasText: name }).click(); await pause(120)
+        const tight = await p.evaluate(async () => { const out: string[] = []; for (const b of document.querySelectorAll<HTMLElement>('button.codex-item')) { b.click(); await new Promise((r) => requestAnimationFrame(r)); const page = document.querySelector('.page-right')!, room = page.getBoundingClientRect().bottom - page.lastElementChild!.getBoundingClientRect().bottom; if (room < 12) out.push(`${b.getAttribute('aria-label')} ${Math.round(room)}`) } return out })
+        check(`${name}: рассказ помещается на странице`, !tight.length, tight); check(`${name}: знаток видит всё`, (await text('.codex-tab.on')).includes(`${all} из ${all}`), await text('.codex-tab.on'))
+      }
+      await p.evaluate(() => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen: ['forge', 'bakery', 'horseshoe'] }) }); await p.keyboard.press('Escape'); await pause(200)
+      if (!(await p.getByRole('button', { name: 'Справочник' }).count())) await p.keyboard.press('Escape')
+      await pause(250); await p.getByRole('button', { name: 'Справочник' }).click(); await pause(500)
       check('чужие гильдии лежат вместе и без имени', (await text('.codex-scroll')).includes('Другие гильдии') && !/Монахи|Стеклодувы|Могильщики/.test(await text('.codex-scroll')), await text('.codex-scroll'))
     },
 

@@ -38,7 +38,9 @@ const CHAPTERS: readonly Chapter[] = [
 function wordsOf(met: ReadonlySet<string>): Set<string> {
   const said = [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES].filter((x) => met.has(x.id)).flatMap((x) => x.text).join(' ')
   const ribbons = [...BUILDINGS.filter((b) => met.has(b.id)).map((b) => houseFace(b.id)), ...DICE.filter((d) => met.has(d.id)).map((d) => dieFace(d.id))].flatMap((face) => face.words ?? [])
-  return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons].map((id) => `term:${id}`))
+  // «Ещё один» пишут на карте любого дома, который уже вырос до предела.
+  const another = BUILDINGS.some((b) => met.has(b.id)) ? ['another'] : []
+  return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons, ...another].map((id) => `term:${id}`))
 }
 
 /** Гильдии, о которых игрок уже знает: открыты с начала, зажжены в старом городе, строят нынешний город или встретились домом. */

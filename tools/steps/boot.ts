@@ -5,7 +5,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   // Страницу перезагружаем посреди загрузки, а в конце рвём сеть нарочно: такие жалобы здесь не ошибка.
   page.removeAllListeners('requestfailed')
   // Медленная сеть: код игры едет две секунды, игрок в это время видит кубик. Моделей заставка не ждёт: их проверяет scene-early.ts.
-  await page.route('**/assets/core-*.js', async (route) => { await new Promise((ok) => setTimeout(ok, 2000)); await route.continue() })
+  await page.route('**/assets/scene-*.js', async (route) => { await new Promise((ok) => setTimeout(ok, 2000)); await route.continue() })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(350); await shot('boot-rest')
   await page.waitForTimeout(260); await shot('boot-turn')
@@ -14,8 +14,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   console.log('экран загрузки убран:', await page.evaluate('!document.querySelector("#boot")'))
   // Код игры не приехал: на экране причина и кнопка.
   page.removeAllListeners('console')
-  await page.unroute('**/assets/core-*.js')
-  await page.route('**/assets/core-*.js', (route) => route.abort())
+  await page.unroute('**/assets/scene-*.js')
+  await page.route('**/assets/scene-*.js', (route) => route.abort())
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(1200); await shot('boot-failed')
   console.log('сбой:', await page.locator('#boot p').textContent())

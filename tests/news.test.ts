@@ -9,10 +9,10 @@ import type { NewsDef } from '../src/core/types.ts'
 const quiet: Scene = { show() {}, async play() {}, skip() {}, place: () => null }
 /** Игра, в которой карточку закрывают сразу. `shown` это всё, что увидел игрок. */
 function sit() {
-  const game = new Game(core, false), shown: NewsDef[] = []
-  mountNews(game, { announce: async (news: NewsDef) => { shown.push(news) } } as unknown as Ui, 0)
+  const game = new Game(core, false), shown: NewsDef[] = [], table = { free: true }
+  mountNews(game, { free: () => table.free, announce: async (news: NewsDef) => { shown.push(news) } } as unknown as Ui, 0)
   game.start(quiet)
-  return { game, shown }
+  return { game, shown, table }
 }
 const settle = () => new Promise((ok) => setTimeout(ok, 0))
 
@@ -51,6 +51,16 @@ test('карточка не обрывает жест: пока карта в р
   assert.equal(shown.length, before, 'карта в руке')
   game.hold({ kind: 'empty' }); await settle()
   assert.equal(shown.at(-1)!.id, 'trial')
+})
+
+test('на заставке и в меню карточка не появляется, она ждёт игрока за столом', async () => {
+  const { game, shown, table } = sit()
+  table.free = false
+  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'заставка' }); await settle()
+  assert.equal(shown.length, 0)
+  table.free = true
+  await new Promise((ok) => setTimeout(ok, 400))
+  assert.deepEqual(shown.map((n) => n.id), ['guilds'])
 })
 
 test('испытание рассказывает своё правило', async () => {

@@ -7,6 +7,8 @@ import { settings } from './settings.ts'
 
 /** Столько миллисекунд игрок смотрит на новый экран, прежде чем карточка его накроет. */
 const LOOK_ROUND = 1000
+/** Как часто смотреть, не вернулся ли игрок за стол. */
+const AWAY = 300
 /** Отметка в профиле: эту карточку игрок уже видел. */
 export const newsMark = (id: NewsId) => `news:${id}`
 
@@ -52,11 +54,13 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   let open = false
   /** Какой экран сейчас и с какого мига игрок его видит. */
   let screen = '', since = 0, timer: ReturnType<typeof setTimeout> | undefined
+  const later = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => look(), ms) }
+  /** Игрок за столом. Пока он на заставке или в меню, карточка ждёт, и время на осмотр ещё не пошло. */
+  const seated = () => { if (ui.free()) return true; since = performance.now(); later(AWAY); return false }
   const rested = () => {
     const left = wait - (performance.now() - since)
-    if (left <= 0) return true
-    clearTimeout(timer); timer = setTimeout(() => look(), left)
-    return false
+    if (left > 0) later(left)
+    return left <= 0
   }
   const queue: NewsId[] = []
   /** Игрок держит карту, тянет дорогу или кубик: карточка не обрывает жест, а ждёт его конца. */
@@ -82,13 +86,13 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     if (run.lesson) {
       // Карточка урока открывает его, а лавка представляется, когда открылась.
       const news = run.phase === 'shop' ? 'shop' : run.stats.launches === 0 ? LESSONS.find((l) => l.id === run.lesson)?.news : undefined
-      if (news && !seen(news) && (run.phase !== 'shop' || rested())) void tell(news)
+      if (news && !seen(news) && seated() && (run.phase !== 'shop' || rested())) void tell(news)
       return
     }
     const here = `${run.seed} ${run.round} ${run.stats.launches} ${run.phase === 'shop' || run.phase === 'roads' ? run.phase : ''}`
     if (here === shown) return
     const next = FIRST.find((x) => !seen(x.id) && x.now(run))
-    if (next && rested()) { shown = here; void tell(next.id) }
+    if (next && seated() && rested()) { shown = here; void tell(next.id) }
   }
   app.on('state', ({ run }) => { const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`; if (now !== screen) { screen = now; since = performance.now() } look() })
   app.on('busy', (on) => { if (!on) look() })

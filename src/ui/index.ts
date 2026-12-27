@@ -324,6 +324,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   return {
     // Пока открыта карточка поверх стола, развёрнут свиток или летят награды, подсказки ждут.
     place: (anchor) => (screens.open || ledger.unrolled || moment || place === finish.el ? null : places[anchor]()),
+    free: () => playing() && !moment,
     announce: (news) => announce(app, screens, news),
     follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },
   }

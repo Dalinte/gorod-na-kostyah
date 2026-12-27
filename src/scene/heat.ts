@@ -159,13 +159,16 @@ export class Heat {
     })
   }
 
-  /** Порция примерок: сколько успеется за отведённую долю кадра. */
+  /** Порция примерок: сколько успеется за отведённую долю кадра. Следующую не начинаем, если по прошлым видно, что она уже не поместится. */
   private weigh(n: Count) {
-    const until = performance.now() + this.slice
-    while (n.gains.length < n.spots.length && performance.now() < until) {
+    const from = performance.now()
+    for (let now = from, cost = 0; n.gains.length < n.spots.length && (now === from || now + cost < from + this.slice);) {
       const { tries } = n.spots[n.gains.length]!, gain = tries[n.next++]?.() ?? null
       if (gain && (!n.best || compare(gain, n.best) > 0)) n.best = gain
       if (n.next >= tries.length) { n.gains.push(n.best); n.next = 0; n.best = null }
+      const past = now
+      now = performance.now()
+      cost = Math.max(now - past, cost * 0.8)
     }
     const memo = this.known.get(n.city) ?? new Map<string, Tried>()
     this.known.set(n.city, memo.set(n.key, { gains: n.gains, next: n.next, best: n.best }))

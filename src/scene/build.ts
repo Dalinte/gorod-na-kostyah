@@ -172,6 +172,8 @@ export class Build {
       const of = this.app.run?.offers, now = offer !== null && of?.[offer]?.kind === 'building' ? { offer, of } : null
       if (now?.offer === this.peek?.offer && now?.of === this.peek?.of) return
       this.peek = now
+      // Сам город меряем до первого кадра и только раз: иначе первая примерка считала бы сразу два города, нынешний и новый.
+      if (now && !this.fog) core.totalOf(this.app.run!)
       this.refresh()
     }, offer === null ? wait : GLANCE)
   }

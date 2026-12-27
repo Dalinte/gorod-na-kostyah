@@ -21,23 +21,29 @@ function chrome(): string {
   return path
 }
 
+/** Раздать папку dist из памяти процесса. */
+export async function serve(): Promise<{ url: string; close(): Promise<void> }> {
+  const server = createServer(async (req, res) => {
+    const path = normalize(decodeURIComponent(new URL(req.url!, 'http://x').pathname)).replace(/^\/+/, '') || 'index.html'
+    try {
+      const body = await readFile(join('dist', path))
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body)
+    } catch { res.writeHead(404).end() }
+  })
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  const address = server.address()
+  return { url: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/`, close: () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()) }) }
+}
+
 export interface Session { page: Page; url: string; errors: string[]; finish(): Promise<void> }
 
 export async function open(o: { page?: string; size?: [number, number]; skipBuild?: boolean; url?: string; mode?: string; keepProfile?: string } = {}): Promise<Session> {
   let base = o.url, close = async () => {}
   if (!base) {
     if (!o.skipBuild || !existsSync('dist')) await build({ logLevel: 'warn', mode: o.mode ?? 'work' })
-    const server = createServer(async (req, res) => {
-      const path = normalize(decodeURIComponent(new URL(req.url!, 'http://x').pathname)).replace(/^\/+/, '') || 'index.html'
-      try {
-        const body = await readFile(join('dist', path))
-        res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body)
-      } catch { res.writeHead(404).end() }
-    })
-    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
-    const address = server.address()
-    base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/`
-    close = () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()) })
+    const own = await serve()
+    base = own.url
+    close = own.close
   }
   const browser = await chromium.launch({
     executablePath: chrome(),

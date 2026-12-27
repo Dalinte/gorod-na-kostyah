@@ -514,16 +514,21 @@ export class Build {
   }
   private get fog() { return !!this.app.run && this.app.rules().hideForecast > 0 }
 
-  /** Такой же дом уже стоит: он светится весь, а над его табличкой видно, на сколько он вырастет. */
+  /**
+   * Такой же дом уже стоит, и карта его поднимет. Карта в руке или под мышью: дом светится весь, а над его табличкой видно, на сколько он вырастет.
+   * Карта просто лежит среди остальных: шеврон и ровный свет у основания.
+   */
   private beckon() {
     const { run } = this.app, hand = this.held, offer = this.open && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined
     const twins = offer?.kind === 'building' ? run!.board.buildings.filter((b) => b.def === offer.def && b.level < 3) : [], ready = this.fog ? null : this.heat.ready
     const ups = new Map(twins.map((b) => [b.id, { level: Math.min(3, b.level + (offer as { level: number }).level), worth: ready?.gains[ready.spots.findIndex((s) => s.house && same(s.cell, b.cell))] ?? null }]))
-    const mark = JSON.stringify([...ups])
+    const cards = this.open && hand.kind === 'empty' ? run!.offers ?? [] : [], may = new Set(run?.board.buildings.filter((b) => b.level < 3 && cards.some((o) => o.kind === 'building' && o.def === b.def)).map((b) => b.id))
+    const mark = JSON.stringify([[...ups], [...may]])
     if (mark === this.callsFor) return
     this.callsFor = mark
     this.city.beckon(new Set(ups.keys()))
-    this.signs.call(ups)
+    this.city.hint(may)
+    this.signs.call(ups, may)
   }
 
   /** Все места для предмета в руке или карты под мышью и чем проверить каждое. Считает их ядро, порядок и порции держит Heat. */

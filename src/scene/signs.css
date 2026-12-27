@@ -37,6 +37,11 @@
 .house-sign.wall .house-badge{box-shadow:0 0 0 .14em #ff6a50,0 0 .8em .15em #ff4a2ecc}
 .house-rise{font-size:1.3em;margin-left:-.35em;margin-top:-.9em}
 
+/* Среди карт лежит улучшение этого дома: шеврон над табличкой и золотая кайма. Всё стоит ровно и не мигает */
+.house-sign[data-may] .house-badge{box-shadow:0 0 0 .11em #ffcf5c,0 0 .7em .1em #ffb84a80}
+.house-may{position:absolute;left:50%;bottom:100%;display:flex;transform:translateX(-50%);font-size:1.7em;filter:drop-shadow(0 .06em .06em #1a0d05)}
+.house-may .glyph{width:1.15em;height:1.15em;vertical-align:0}
+
 /* Такая же карта в руке поднимет этот дом: значок уровня и прибавка */
 .house-sign[data-up] .house-badge{box-shadow:0 0 0 .12em #ffd75e,0 0 .9em .2em #ffb84a99}
 .house-sign.grown .house-up{display:none}

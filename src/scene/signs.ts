@@ -22,6 +22,9 @@ const STONE = 1.02
 /** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. `best`: место из лучших. */
 export interface Note { at: THREE.Vector3; up: number; w: number; h: number; best: boolean }
 
+/** Дома, которые поднимет карта из руки: до какого уровня и что это прибавит. */
+type Calls = ReadonlyMap<number, { level: number; worth: Worth | null }>
+
 interface Sign {
   id: number
   def: string
@@ -107,6 +110,7 @@ export class Signs {
     }
     if (this.earned && (run.phase === 'tray' || this.earned.of !== markOf(run))) this.earned = null
     for (const s of this.signs.values()) this.pay(s, this.earned?.gains.get(s.id) ?? null, false)
+    this.call(this.calls.ups, this.calls.may)
     this.stale = true
     this.stage.invalidate()
   }
@@ -165,9 +169,15 @@ export class Signs {
     this.stage.invalidate()
   }
 
-  /** Карта в руке поднимет эти дома: их таблички зовут к себе. `worth`: что это прибавит, когда посчитано. */
-  call(ups: ReadonlyMap<number, { level: number; worth: Worth | null }>) {
+  /** Кого зовём сейчас: дом, который только что построили, получает табличку позже, чем его позвали. */
+  private calls: { ups: Calls; may: ReadonlySet<number> } = { ups: new Map(), may: new Set() }
+  /** Карта в руке поднимет эти дома: их таблички зовут к себе. `worth`: что это прибавит, когда посчитано. `may`: улучшение пока лежит среди карт, над табличкой стоит только шеврон. */
+  call(ups: Calls, may: ReadonlySet<number>) {
+    this.calls = { ups, may }
     for (const s of this.signs.values()) {
+      if (may.has(s.id) !== (s.el.dataset.may !== undefined)) {
+        if (may.has(s.id)) { s.el.dataset.may = ''; s.body.append(h('div', { class: 'house-may' }, glyph('level'))) } else { delete s.el.dataset.may; s.body.querySelector('.house-may')?.remove() }
+      }
       const up = ups.get(s.id), main = up && gainOf(up.worth) > 0 ? giftsOf(up.worth)[0]! : null, says = main && signed(up!.worth![main]), text = up ? `${up.level} ${says ?? ''}`.trim() : ''
       if ((s.el.dataset.up ?? '') === text) continue
       if (up) s.el.dataset.up = text; else delete s.el.dataset.up
@@ -318,7 +328,11 @@ export class Signs {
     const list = [...this.signs.values()].filter((s) => s.placed), { ground } = this
     if (!ground) return
     // Меряем при нынешнем размере и приводим к полному: ширина растёт вместе со шрифтом.
-    for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) s.size = { w: s.body.offsetWidth / this.size, h: s.body.offsetHeight / this.size }
+    for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) {
+      // Шеврон и прибавка стоят над табличкой: им тоже нужно место, иначе у верхнего ряда они уйдут под полосу пути.
+      const crown = s.body.querySelector<HTMLElement>('.house-may, .house-up')
+      s.size = { w: Math.max(s.body.offsetWidth, crown?.offsetWidth ?? 0) / this.size, h: (s.body.offsetHeight + (crown?.offsetHeight ?? 0)) / this.size }
+    }
     const notes = this.numbers.map((n): Box => { const p = this.stage.project(n.at); return { x: p.x, y: p.y - n.up, w: n.w, h: n.h } })
     const cell = Math.abs(this.stage.project(ground.at([1, 1])).x - this.stage.project(ground.at([0, 1])).x), points = list.map((s) => this.stage.project(s.at))
     const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p, s, notes, ground), ...s.size } })

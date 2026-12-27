@@ -189,6 +189,15 @@ export class City {
     if (changed) { this.since = this.age; this.wake() }
   }
 
+  /** Дома, улучшение которых лежит среди карт. */
+  private ready: ReadonlySet<number> = new Set()
+  /** Эти дома можно улучшить: у основания горит ровный тёплый свет. Зовёт он вполголоса, громко зовёт карта в руке. */
+  hint(ids: ReadonlySet<number>) {
+    if (ids.size === this.ready.size && [...ids].every((id) => this.ready.has(id))) return
+    this.ready = ids
+    this.lights()
+  }
+
   /** Подсветить дом под мышью. null гасит. */
   glow(id: number | null) {
     let changed = false
@@ -438,12 +447,9 @@ export class City {
     this.halos.start()
     for (const h of this.houses.values()) {
       if (!h.home || h.closed) continue
-      const g = h.group.position, lamps = this.models.lamps(h.def)
-      let sum = 0
-      color.setRGB(0, 0, 0)
-      for (const l of lamps) { this.halos.add(g.x + l.at.x, g.y + l.at.y, g.z + l.at.z, l.size, l.color); const w = l.size * l.size; sum += w; color.r += l.color.r * w; color.g += l.color.g * w; color.b += l.color.b * w }
-      // Свет из окон и печи ложится на землю перед домом.
-      if (sum > 0.05) this.halos.pool(g.x, g.y + 0.1, g.z + 0.5, 1.7, color.multiplyScalar(1 / sum), Math.min(0.42, 0.14 + sum * 0.2))
+      const g = h.group.position
+      for (const l of this.models.lamps(h.def)) this.halos.add(g.x + l.at.x, g.y + l.at.y, g.z + l.at.z, l.size, l.color)
+      if (this.ready.has(h.id)) this.halos.pool(g.x, g.y + 0.09, g.z + 0.08, 2.5, READY, 0.5, true)
     }
     this.extra?.()
     this.halos.finish()
@@ -452,6 +458,8 @@ export class City {
 }
 
 const OUT = new THREE.Vector3(0, 0.9, 0.55), DRIFT = new THREE.Vector3(0.35, 1, 0.1)
+/** Свет у основания дома, который можно улучшить: золото шеврона. */
+const READY = new THREE.Color('#ffc24a')
 const LAZY_SMOKE = { ...SMOKE, colors: ['#8d857c', '#a39b90'], alpha: 0.3, size: 0.13, grow: 3.4, life: 3.4, speed: 0.34, spread: 0.12, gravity: -0.05, drag: 0.25, around: 0.01, rise: 0.15, spin: 0.5 }
 const LAZY_STEAM = { ...STEAM, alpha: 0.4, size: 0.16, grow: 3, life: 2.6, speed: 0.36, spread: 0.15, gravity: -0.05, drag: 0.3, around: 0.02, rise: 0.15 }
 const LAZY_EMBER = { ...MOTES, colors: ['#ff9a3c', '#ffc766'], size: 0.05, life: 1.6, speed: 0.5, spread: 0.25, gravity: -0.1, drag: 0.6, around: 0.03 }

@@ -60,6 +60,30 @@ test('города сценок возможны: дома стоят на св�
   }
 })
 
+test('подписи это два разных условия, понятных без правил', () => {
+  /** Так подписывали раньше: игрок не понимал, что хорошо, а что плохо. */
+  const VAGUE = /^(Мимо|Вокруг|Что выпало|Поодаль|Вплотную|Одинаковые|Разные|В тесноте|На просторе|Один|Не доехали)$|^(Только|Одни|И) /
+  for (const { id, def } of shots) {
+    const [bad, good] = [def.plain.say, def.smart.say]
+    assert.notEqual(bad, good, id)
+    for (const say of [bad, good]) assert.ok(!VAGUE.test(say), `${id}: «${say}»`)
+  }
+})
+
+test('плохая попытка здания, которому нужны свои грани, состоит из одних неподходящих', () => {
+  let count = 0
+  for (const b of BUILDINGS) {
+    const likes = b.effects.find((e) => e.on === 'pass' && e.if?.pips)?.if?.pips
+    if (!likes || likes.length > 3) continue
+    const shot = shots.find((s) => s.id === b.id)!, pips = (t: typeof shot.def.plain) => t.dice.map((d) => (typeof d === 'number' ? d : d.pips))
+    count++
+    // Шутовской двор ждёт одну единицу среди других граней: ему важно, есть ли она.
+    assert.ok(pips(shot.def.plain).every((p) => !likes.includes(p)), `${b.name}: в плохой попытке есть нужная грань`)
+    assert.ok(b.id === 'jester' ? pips(shot.def.smart).some((p) => likes.includes(p)) : pips(shot.def.smart).every((p) => likes.includes(p)), `${b.name}: в хорошей попытке есть чужая грань`)
+  }
+  assert.ok(count >= 7, `зданий со своими гранями ${count}`)
+})
+
 test('в кадре видно всё, что посчитало ядро: каждый кубик чем-то кончил, сумма сошлась', () => {
   for (const { id, def, plain, smart } of shots) for (const shot of [plain, smart]) shot.rounds.forEach((round) => {
     const film = filmOf(shot, round, def.shows), end = film.tally.at(-1)!

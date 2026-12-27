@@ -11,6 +11,8 @@
 /* Сукно под сценкой или крупным значком */
 .news-stage{width:42rem;max-width:100%;border-radius:.7rem;overflow:hidden;box-shadow:0 0 0 .18rem #6d4629,0 .3rem .8rem #0006}
 .news-stage>*{display:block;width:100%}
+/* Живая сценка обведена сама: рамка и подпись играющего варианта не прижаты к краю сукна */
+.news-stage.live{overflow:visible;box-shadow:none}.news-stage.live>.demo{display:grid;font-size:max(15px,1.35rem)}
 .news-stage.guilds{border-radius:0;overflow:visible;box-shadow:none}.news-stage.guilds>.flags{display:flex}
 .news-stage.plain{height:17rem;display:grid;place-items:center;background:radial-gradient(#2c7a55,#174631);box-shadow:inset 0 .3rem 1.4rem #0009,0 0 0 .18rem #6d4629}.news-stage.plain .glyph,.news-stage.plain .sp{width:11rem;height:11rem;filter:drop-shadow(0 .5rem .5rem #0007)}
 /* Монеты: ход дошёл до флага, лишние ходы платят */

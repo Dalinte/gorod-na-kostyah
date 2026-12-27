@@ -9,8 +9,9 @@ import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { glyphSvg, type MarkId } from './glyphart.ts'
 import { amuletArt } from './look.ts'
+import { amount } from './text.ts'
 
-// Живая сценка: маленький город, где предмет ставят сначала как придётся, а потом с умом.
+// Живая сценка: маленький город, где предмет ставят сначала плохо, а потом хорошо. Чей это показ, видно по цвету: красный крест или зелёная галочка.
 // Поле, дома и кубики сняты с тех же моделей, что стоят на столе (`tools/demoart.ts`), очки считает ядро.
 
 /** Секунд на клетку. */
@@ -40,8 +41,8 @@ interface Try { played: Played; films: Film[]; slabs: ReturnType<typeof slabsOf>
 interface Part { from: number; to: number; kind: 'show' | 'roll' | 'ride' | 'rest' | 'change' | 'end'; turn: 0 | 1; round: number }
 /** Чем кончилась попытка: это число стоит под сценкой с первого мига. */
 interface Result { sum: number; mult: number; total?: number; worth: number }
-/** Обычная попытка нужна только для сравнения, поэтому едет быстрее. */
-const HASTE = 0.55
+/** Плохая попытка нужна только для сравнения, поэтому едет быстрее. */
+const HASTE = 0.72
 
 function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number } {
   const one = (t: DemoDef['plain']): Try => {
@@ -60,7 +61,7 @@ function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number
       // Долгую поездку показываем быстрее: кольцо и так видно.
       add('ride', turn, round, (f.length + LEAD) * TICK * (f.length > 22 ? 0.72 : 1) * (turn ? 1 : HASTE))
     })
-    add(turn ? 'end' : 'rest', turn, tries[turn].films.length - 1, turn ? 2.4 : 0.35)
+    add(turn ? 'end' : 'rest', turn, tries[turn].films.length - 1, turn ? 2.4 : 0.6)
   }
   return { tries, parts, length: t }
 }
@@ -90,7 +91,8 @@ class Player {
   private loops = 0
   /** Кадр, на котором сценка стоит в покое. */
   private finish = 0
-  private readonly onTime: (turn: 0 | 1, over: boolean) => void
+  /** Чья попытка сейчас на поле. */
+  private readonly onTime: (turn: 0 | 1) => void
 
   constructor(def: DemoDef, onTime: Player['onTime']) {
     this.reel = shoot(def)
@@ -168,7 +170,7 @@ class Player {
     if (ready(art('gates'))) c.drawImage(art('gates'), 0, 0, this.canvas.width, this.canvas.height)
     this.shade(u)
     if (part.kind !== 'change') { this.stores(now, film, t); for (const p of film.pops) this.pop(p, t) }
-    this.onTime(part.turn, part.kind === 'end' || part.kind === 'show')
+    this.onTime(part.turn)
   }
 
   // ───────── Дорога и дома ─────────
@@ -397,25 +399,35 @@ class Player {
 
 export const hasDemo = (id: string): boolean => demoOf(id) !== null
 
-/** Живая сценка предмета: код дома, кубика, детали, амулета или своё имя из `src/content/demos.ts`. Ширину задаёт место. */
-export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean; /** Уровень дома. */ level?: Level } = {}): HTMLElement & { freeze?: (share: number) => number } {
+/** Плохо и хорошо: один знак и под сценкой, и на ней самой, и он одинаков во всей игре. */
+function verdict(good: boolean): HTMLElement {
+  const el = h('i', { class: 'demo-mark', 'aria-hidden': 'true' })
+  el.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path d="${good ? 'm6.6 12.7 3.7 3.8 7.2-8.4' : 'm7.8 7.8 8.4 8.4m0-8.4-8.4 8.4'}"/></svg>`
+  return el
+}
+
+/** Живая сценка предмета: код здания, кубика, детали, амулета или своё имя из `src/content/demos.ts`. Ширину задаёт место. */
+export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean; /** Уровень здания. */ level?: Level } = {}): HTMLElement & { freeze?: (share: number) => number } {
   const def = demoOf(id, options.level)
   if (!def) return h('div', { class: 'demo' })
-  const mark = def.shows === 'coins' ? 'coin' : 'points'
-  const charms = h('div', { class: 'demo-charms' }, [...new Set([...(def.plain.amulets ?? []), ...(def.smart.amulets ?? [])])].map((a) => amuletArt(a)))
-  const player = new Player(def, (turn, over) => {
-    boxes.forEach((b, i) => b.classList.toggle('on', i === turn && !over))
-    charms.classList.toggle('on', !!(turn ? def.smart : def.plain).amulets?.length)
+  const mark = def.shows === 'coins' ? 'coin' : 'points', tries = [def.plain, def.smart] as const
+  const charms = h('div', { class: `demo-charms${def.plain.amulets?.length ? ' on' : ''}` }, [...new Set(tries.flatMap((t) => t.amulets ?? []))].map((a) => amuletArt(a)))
+  const player = new Player(def, (turn) => {
+    if (el.dataset.turn === String(turn)) return
+    el.dataset.turn = String(turn)
+    charms.classList.toggle('on', !!tries[turn].amulets?.length)
   })
   // Оба итога и полоски под ними стоят с первого мига: что вторая попытка лучше, видно раньше, чем тронется первый кубик.
-  const results = player.results, most = Math.max(1, ...results.map((r) => r.worth))
+  const results = player.results, most = Math.max(1, ...results.map((r) => r.worth)), tone = (i: number) => (i ? 'good' : 'bad')
   const box = (i: 0 | 1) => {
     const r = results[i], whole = r.total !== undefined
-    return h('div', { class: `demo-try${i ? ' best' : ''}` }, h('span', null, (i ? def.smart : def.plain).say),
-      h('span', { class: 'demo-worth' }, whole ? [h('small', null, `${num(r.sum)} × ${r.mult} =`), num(r.total!)] : [num(r.worth), glyph(mark)]),
+    return h('div', { class: `demo-try ${tone(i)}` }, h('span', { class: 'demo-say' }, verdict(!!i), tries[i].say),
+      h('span', { class: 'demo-worth' }, whole ? [h('small', null, `${num(r.sum)} × ${amount(r.mult)} =`), num(r.total!)] : [num(r.worth), glyph(mark)]),
       h('i', { class: 'demo-bar', style: { '--part': (Math.max(0, r.worth) / most).toFixed(3) } }))
   }
-  const boxes = [box(0), box(1)], strip = h('div', { class: 'demo-tries' }, boxes[0], h('i', { class: 'g-then' }), boxes[1])
-  const el = h('div', { class: 'demo', role: 'img', 'aria-label': `${def.plain.say}, потом ${def.smart.say.toLowerCase()}: так получается больше` }, h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null), !options.bare && strip)
+  // Кто сейчас играет, говорят трое: рамка вокруг его половины, край поля того же цвета и подпись в углу поля.
+  const now = tries.map((t, i) => h('span', { class: `demo-now ${tone(i)}`, 'aria-hidden': 'true' }, verdict(!!i), t.say))
+  const el = h('div', { class: 'demo', role: 'img', 'data-turn': 0, 'aria-label': `Хуже: ${def.plain.say.toLowerCase()}, ${num(results[0].worth)}. Лучше: ${def.smart.say.toLowerCase()}, ${num(results[1].worth)}` },
+    h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null, now), !options.bare && h('div', { class: 'demo-tries' }, box(0), box(1), h('i', { class: 'demo-frame' })))
   return Object.assign(el, { freeze: (share: number) => player.freeze(share) })
 }

@@ -6,7 +6,7 @@ import type {
   Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, PieceDef, Pips, RunState, Street, TrayDie,
 } from '../core/types.ts'
 
-// Из чего складывается сценка: обычная и умелая попытка с одними и теми же кубиками.
+// Из чего складывается сценка: плохая и хорошая попытка. Отличаются они одним условием, его и называют подписи.
 // Страницы здесь нет: считает настоящее ядро, а рисует `demo.ts`. Поэтому сценка не врёт, и её проверяет тест.
 
 type Pair = Pick<DemoDef, 'plain' | 'smart'>
@@ -17,11 +17,11 @@ const ops = (def: { effects: readonly Effect[] }) => new Set(def.effects.flatMap
 const others = (likes: readonly Pips[]) => ([6, 5, 4, 3, 2, 1] as Pips[]).filter((p) => !likes.includes(p))
 const three = (list: readonly Pips[]): Pips[] => (list.length > 2 ? [list[0]!, list[1]!, list[2]!] : list.length === 2 ? [list[0]!, list[1]!, list[0]!] : [list[0]!, list[0]!, list[0]!])
 
-/** Дом сам по себе: прямая дорога и дорога вокруг него. */
-const bend = (id: string, dice: readonly DemoDie[] = [5, 3, 2]): Pair => ({
-  plain: { say: 'Мимо', houses: [[id, ...MID]], dice }, smart: { say: 'Вокруг', houses: [[id, ...MID]], street: AROUND, dice },
+/** Здание само по себе: прямая дорога и дорога вокруг него. */
+const bend = (id: string, say: readonly [string, string] = ['Одно касание', 'Три касания'], dice: readonly DemoDie[] = [5, 3, 2]): Pair => ({
+  plain: { say: say[0], houses: [[id, ...MID]], dice }, smart: { say: say[1], houses: [[id, ...MID]], street: AROUND, dice },
 })
-/** Тот же дом в конце и в начале дороги. Посередине Кузница. */
+/** То же здание в конце и в начале дороги. Посередине Кузница. */
 const gate = (id: string, dice: readonly DemoDie[] = [6, 4, 3], helper = 'forge', level: Level = 2): Pair => ({
   plain: { say: 'У казны', houses: [[id, 5, 1], [helper, ...MID, level]], dice }, smart: { say: 'У ворот', houses: [[id, 1, 1], [helper, ...MID, level]], dice },
 })
@@ -32,33 +32,35 @@ const end = (id: string, dice: readonly DemoDie[] = [6, 5, 4], helper = 'forge',
 const faces = (id: string, plain: readonly Pips[], smart: readonly Pips[], say: readonly [string, string]): Pair => ({
   plain: { say: say[0], houses: [[id, ...MID]], dice: plain }, smart: { say: say[1], houses: [[id, ...MID]], dice: smart },
 })
-const order = (id: string, plain: readonly DemoDie[], smart: readonly DemoDie[], say = 'По порядку'): Pair => ({
-  plain: { say: 'Вразброс', houses: [[id, ...MID]], street: AROUND, dice: plain }, smart: { say, houses: [[id, ...MID]], street: AROUND, dice: smart },
+const order = (id: string, plain: readonly DemoDie[], smart: readonly DemoDie[], say: readonly [string, string]): Pair => ({
+  plain: { say: say[0], houses: [[id, ...MID]], street: AROUND, dice: plain }, smart: { say: say[1], houses: [[id, ...MID]], street: AROUND, dice: smart },
 })
-/** Помощник поодаль и вплотную к Кузнице. */
+/** Помощник далеко от Кузницы и рядом с ней. */
 const near = (id: string): Pair => ({
-  plain: { say: 'Поодаль', houses: [['forge', 2, 1], [id, 5, 1]], dice: [5, 3, 2] }, smart: { say: 'Вплотную', houses: [['forge', 2, 1], [id, 3, 1]], dice: [5, 3, 2] },
+  plain: { say: 'Далеко от соседа', houses: [['forge', 2, 1], [id, 5, 1]], dice: [5, 3, 2] }, smart: { say: 'Рядом с соседом', houses: [['forge', 2, 1], [id, 3, 1]], dice: [5, 3, 2] },
 })
 
-const NAMES: Record<string, string> = { '2,4,6': 'Только чётные', '1,2,3': 'Только мелкие', '4,5,6': 'Только крупные', '1': 'Одни единицы', '6': 'Одни шестёрки' }
+/** Грани, которые здание не замечает, и те, что ему нужны. */
+const FACES: Record<string, readonly [string, string]> = { '2,4,6': ['Нечётные грани', 'Чётные грани'], '1,2,3': ['Крупные грани', 'Мелкие грани'], '4,5,6': ['Мелкие грани', 'Крупные грани'], '1': ['Другие грани', 'Единицы'], '6': ['Другие грани', 'Шестёрки'] }
 
-/** Какая сценка объясняет дом: решают его эффекты. */
+/** Какая сценка объясняет здание: решают его эффекты. */
 function houseDemo(def: BuildingDef): Pair {
   const { id, effects } = def, c: Condition = Object.assign({}, ...effects.map((e) => e.if ?? {})), all = effects.flatMap(steps)
   const per = all.map((a) => ('add' in a && typeof a.add === 'object' ? a.add : null)).find(Boolean)
-  if (c.prev === 'same') return order(id, [6, 2, 6], [6, 6, 2], 'Одинаковые рядом')
-  if (c.prev === 'lower') return order(id, [1, 3, 5], [5, 3, 1], 'По убыванию')
-  if (c.prev === 'next') return order(id, [4, 3, 5], [3, 4, 5], 'По возрастанию')
-  if (c.prev === 'seven') return order(id, [6, 5, 1], [5, 6, 1], '6 и 1 рядом')
-  if (c.newFace) return faces(id, [5, 5, 5], [6, 5, 4], ['Одинаковые', 'Разные'])
+  if (c.prev === 'same') return order(id, [6, 2, 6], [6, 6, 2], ['Вразброс', 'Одинаковые рядом'])
+  if (c.prev === 'lower') return order(id, [1, 3, 5], [5, 3, 1], ['По возрастанию', 'По убыванию'])
+  if (c.prev === 'next') return order(id, [5, 4, 3], [3, 4, 5], ['По убыванию', 'По возрастанию'])
+  if (c.prev === 'seven') return order(id, [6, 5, 1], [5, 6, 1], ['6 и 1 порознь', '6 и 1 рядом'])
+  if (c.newFace) return faces(id, [5, 5, 5], [6, 5, 4], ['Одинаковые грани', 'Разные грани'])
   if (effects.some((e) => e.on === 'act' || (e.on === 'always' && e.to === 'neighbours'))) return near(id)
-  if (c.pips && c.pips.length < 4) return faces(id, [...others(c.pips).slice(0, 2), c.pips.at(-1)!], three([...c.pips].reverse()), ['Что выпало', NAMES[c.pips.join()] ?? 'Нужные грани'])
-  if (c.alone || per?.per === 'emptySides') return { plain: { say: 'В тесноте', houses: [['forge', 2, 1], [id, 3, 1], ['bakery', 4, 1]], dice: [5, 3, 1] }, smart: { say: 'На просторе', houses: [['forge', 1, 1], [id, 3, 1], ['bakery', 5, 1]], dice: [5, 3, 1] } }
+  if (c.pips && c.pips.length < 4) return faces(id, three(others(c.pips)), three([...c.pips].reverse()), FACES[c.pips.join()] ?? ['Другие грани', 'Нужные грани'])
+  if (c.alone || per?.per === 'emptySides') return { plain: { say: 'Рядом с соседями', houses: [['forge', 2, 1], [id, 3, 1], ['bakery', 4, 1]], dice: [5, 3, 1] }, smart: { say: 'Вдали от соседей', houses: [['forge', 1, 1], [id, 3, 1], ['bakery', 5, 1]], dice: [5, 3, 1] } }
   if (c.terrain === 'water') return { plain: { say: 'Вдали от воды', houses: [[id, 3, 1]], dice: [5, 3, 2] }, smart: { say: 'У воды', houses: [[id, 4, 3]], dice: [5, 3, 2] } }
   if (c.maxPoints !== undefined || c.maxActs !== undefined || (per?.per === 'range' && per.times !== -1)) return gate(id, [6, 4, 3], 'forge', 3)
   if (c.minPoints !== undefined || c.minActs !== undefined || per?.per === 'steps' || per?.per === 'range' || per?.per === 'points' || all.some((a) => a.op === 'points' && a.mul !== undefined && a.mul !== 0.5 && !c.visit)) return end(id)
   if (effects.some((e) => e.once || e.perLaunch) && all.some((a) => ['twin', 'face', 'kind'].includes(a.op))) return gate(id)
-  return bend(id)
+  if (c.turning) return bend(id, ['На прямой дороге', 'На повороте'])
+  return per?.per === 'streetCells' ? bend(id, ['Короткая дорога', 'Длинная дорога']) : bend(id)
 }
 
 /** «Нефритовый кубик» → «Нефритовые». */
@@ -69,7 +71,7 @@ function dieDemo(def: DieKindDef): Pair {
   const turns = def.effects.some((e) => e.on === 'turn' || e.on === 'step'), pips: Pips[] = def.faces ? [6, 1, 6] : [5, 3, 2]
   const town: Pick<DemoTry, 'houses' | 'street'> = { houses: [['forge', ...MID]], ...(turns ? { street: AROUND } : {}) }
   const plain: DemoTry = { say: 'Костяные', ...town, dice: pips }, smart: DemoTry = { say: many(def.name), ...town, dice: own(pips) }
-  return all.size ? { plain, smart } : { plain: { say: 'Мимо', houses: [['forge', ...MID]], dice: pips }, smart: { say: 'Вокруг', houses: [['forge', ...MID]], street: AROUND, dice: pips } }
+  return all.size ? { plain, smart } : bend('forge', undefined, pips)
 }
 const pieceDemo = (def: PieceDef): Pair => ({
   plain: { say: 'Без детали', houses: [['forge', ...MID]], dice: [5, 3, 2] }, smart: { say: 'С деталью', houses: [['forge', ...MID]], pieces: [[def.id, 3, 2]], dice: [5, 3, 2] },

@@ -28,7 +28,7 @@ export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
   if (id === 'cards') return fan()
   if (id === 'copy') return copying()
   const live = !!id && hasDemo(id)
-  return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
+  return h('div', { class: `news-stage ${live ? 'live' : 'plain'}` }, live ? demo(id) : glyph(sign))
 }
 
 /** Цель собрана одним ходом, а два лишних принесли монеты: те же места, что на полосе пути. */

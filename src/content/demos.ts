@@ -1,8 +1,10 @@
 import type { AmuletId, BuildingId, Cell, DieKindId, Level, PieceId, Pips } from '../core/types.ts'
 
 /**
- * Живые сценки: маленькое Предместье, где один и тот же предмет ставят сначала как придётся, а потом с умом.
+ * Живые сценки: маленькое Предместье, где один и тот же предмет ставят сначала плохо, а потом хорошо.
  * Для большинства предметов обстановку выводит из эффектов `src/ui/demoplan.ts`. Здесь те, где нужна рука.
+ * Подписи это два противоположных условия, понятных без правил: «Вдали от воды» и «У воды», «Одно касание» и «Три касания».
+ * Обе отвечают на один вопрос: где стоит, сколько касаний, какие грани, есть ли вещь.
  * Очки считает ядро. `tests/demo.test.ts` проверяет, что предмет сработал и что умелая попытка принесла больше.
  *
  * Дорога идёт слева направо по второй строке, видны строки с первой по третью. Дома удобнее ставить над дорогой, в первой строке.
@@ -10,7 +12,7 @@ import type { AmuletId, BuildingId, Cell, DieKindId, Level, PieceId, Pips } from
 export type DemoDie = Pips | { pips: Pips; kind?: DieKindId; engraved?: number; buried?: true }
 
 export interface DemoTry {
-  /** Чем эта попытка отличается: одно, два или три слова. */
+  /** Условие этой попытки: одно, два или три слова. */
   say: string
   houses?: readonly (readonly [def: BuildingId, x: number, y: number, level?: Level])[]
   /** Дорога, если она не прямая. */
@@ -58,18 +60,13 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'bend', shows: 'points',
-    plain: { say: 'Мимо', houses: [['forge', 3, 1]], dice: [5, 3, 2] },
-    smart: { say: 'Вокруг', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2] },
-  },
-  {
-    id: 'raise', shows: 'points',
-    plain: { say: 'Первая карта', houses: [['forge', 3, 1]], dice: [5, 3, 2] },
-    smart: { say: 'Такая же карта', houses: [['forge', 3, 1, 2]], dice: [5, 3, 2] },
+    plain: { say: 'Одно касание', houses: [['forge', 3, 1]], dice: [5, 3, 2] },
+    smart: { say: 'Три касания', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2] },
   },
   {
     id: 'guilds', shows: 'points',
-    plain: { say: 'Одна Кузница', houses: [['forge', 4, 1, 2]], dice: [6, 4] },
-    smart: { say: 'Кузница и зеркало', houses: [['mirrorshop', 1, 1, 2], ['forge', 4, 1, 2]], dice: [6, 4] },
+    plain: { say: 'Одна гильдия', houses: [['forge', 4, 1, 2]], dice: [6, 4] },
+    smart: { say: 'Две гильдии', houses: [['mirrorshop', 1, 1, 2], ['forge', 4, 1, 2]], dice: [6, 4] },
   },
 
   // ───────── Общие здания ─────────
@@ -80,37 +77,42 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'townhall', shows: 'points',
-    plain: { say: 'Два здания', houses: [['townhall', 3, 2], ['market', 6, 3]], street: OVER, dice: [5, 3, 2] },
-    smart: { say: 'Шесть зданий', houses: [['townhall', 3, 2], ['market', 6, 3], ['coalyard', 5, 2], ['bakery', 2, 3], ['garden', 3, 3], ['mirrorshop', 4, 3]], street: OVER, dice: [5, 3, 2] },
+    plain: { say: 'Маленький город', houses: [['townhall', 3, 2], ['market', 1, 2]], street: OVER, dice: [5, 3, 2] },
+    smart: { say: 'Большой город', houses: [['townhall', 3, 2], ['market', 1, 2], ['coalyard', 5, 2], ['bakery', 2, 3], ['garden', 3, 3], ['mirrorshop', 4, 3]], street: OVER, dice: [5, 3, 2] },
   },
 
   // ───────── Кузнецы ─────────
   {
     id: 'engraver', shows: 'points',
-    plain: { say: 'Другая грань', houses: [['engraver', 3, 1]], dice: [6, 3, 2], then: [[3, 4, 1]] },
-    smart: { say: 'Та же грань', houses: [['engraver', 3, 1]], dice: [6, 3, 2], then: [[6, 4, 1]] },
+    plain: { say: 'Потом другая грань', houses: [['engraver', 3, 1]], dice: [6, 3, 2], then: [[3, 4, 1]] },
+    smart: { say: 'Потом та же грань', houses: [['engraver', 3, 1]], dice: [6, 3, 2], then: [[6, 4, 1]] },
   },
   {
     id: 'brander', shows: 'points',
-    plain: { say: 'Другие грани', houses: [['brander', 3, 1]], dice: [6, 5, 4], then: [[3, 2, 1]] },
-    smart: { say: 'Те же грани', houses: [['brander', 3, 1]], dice: [6, 5, 4], then: [[6, 5, 4]] },
+    plain: { say: 'Потом другие грани', houses: [['brander', 3, 1]], dice: [6, 5, 4], then: [[3, 2, 1]] },
+    smart: { say: 'Потом те же грани', houses: [['brander', 3, 1]], dice: [6, 5, 4], then: [[6, 5, 4]] },
   },
 
   // ───────── Зеркальщики ─────────
   {
     id: 'mirrorshop', shows: 'points',
-    plain: { say: 'Копия у казны', houses: [['forge', 3, 1], ['mirrorshop', 6, 1]], street: AROUND, dice: [6] },
-    smart: { say: 'Копия у ворот', houses: [['mirrorshop', 0, 1], ['forge', 3, 1]], street: AROUND, dice: [6] },
+    plain: { say: 'У казны', houses: [['forge', 3, 1], ['mirrorshop', 6, 1]], street: AROUND, dice: [6] },
+    smart: { say: 'У ворот', houses: [['mirrorshop', 0, 1], ['forge', 3, 1]], street: AROUND, dice: [6] },
   },
   {
     id: 'gallery', shows: 'points',
-    plain: { say: 'До зеркала', houses: [['gallery', 1, 1], ['mirrorshop', 3, 1, 3]], dice: [5, 4, 3] },
-    smart: { say: 'После зеркала', houses: [['mirrorshop', 1, 1, 3], ['gallery', 4, 1]], dice: [5, 4, 3] },
+    plain: { say: 'Копий ещё нет', houses: [['gallery', 1, 1], ['mirrorshop', 3, 1, 3]], dice: [5, 4, 3] },
+    smart: { say: 'Копии уже едут', houses: [['mirrorshop', 1, 1, 3], ['gallery', 4, 1]], dice: [5, 4, 3] },
   },
   {
     id: 'crooked', shows: 'points',
-    plain: { say: 'Мимо', houses: [['crooked', 3, 1]], dice: [2, 1, 1] },
-    smart: { say: 'Вокруг', houses: [['crooked', 3, 1]], street: AROUND, dice: [2, 1, 1] },
+    plain: { say: 'Одно касание', houses: [['crooked', 3, 1]], dice: [2, 1, 1] },
+    smart: { say: 'Три касания', houses: [['crooked', 3, 1]], street: AROUND, dice: [2, 1, 1] },
+  },
+  {
+    id: 'portraitist', shows: 'points',
+    plain: { say: 'Шестёрка последняя', houses: [['portraitist', 3, 1]], dice: [5, 1, 6] },
+    smart: { say: 'Единица последняя', houses: [['portraitist', 3, 1]], dice: [5, 6, 1] },
   },
   {
     id: 'echo', shows: 'points',
@@ -119,25 +121,25 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'optician', shows: 'points',
-    plain: { say: 'До Кузницы', houses: [['mirrorshop', 1, 1, 3], ['optician', 2, 1], ['forge', 4, 1, 2]], dice: [6, 5, 4] },
+    plain: { say: 'У ворот', houses: [['mirrorshop', 1, 1, 3], ['optician', 2, 1], ['forge', 4, 1, 2]], dice: [6, 5, 4] },
     smart: { say: 'У казны', houses: [['mirrorshop', 1, 1, 3], ['forge', 3, 1, 2], ['optician', 5, 1]], dice: [6, 5, 4] },
   },
   {
     id: 'hall', shows: 'points',
-    plain: { say: 'Поодаль', houses: [['forge', 2, 1, 2], ['hall', 5, 1]], dice: [5, 4, 3, 2] },
-    smart: { say: 'Вплотную', houses: [['forge', 2, 1, 2], ['hall', 3, 1]], dice: [5, 4, 3, 2] },
+    plain: { say: 'Далеко от соседа', houses: [['forge', 2, 1, 2], ['hall', 5, 1]], dice: [5, 4, 3, 2] },
+    smart: { say: 'Рядом с соседом', houses: [['forge', 2, 1, 2], ['hall', 3, 1]], dice: [5, 4, 3, 2] },
   },
   {
     id: 'factory', shows: 'points',
     plain: { say: 'У ворот', houses: [['factory', 0, 1], ['mirrorshop', 2, 1, 3], ['forge', 4, 1, 2]], dice: [6, 5, 4] },
-    smart: { say: 'За толпой', houses: [['mirrorshop', 1, 1, 3], ['forge', 3, 1, 2], ['factory', 5, 1]], dice: [6, 5, 4] },
+    smart: { say: 'У казны', houses: [['mirrorshop', 1, 1, 3], ['forge', 3, 1, 2], ['factory', 5, 1]], dice: [6, 5, 4] },
   },
 
   // ───────── Шулеры ─────────
   {
     id: 'gambling', shows: 'points',
-    plain: { say: 'Перебросы ушли', houses: [['gambling', 3, 1]], street: AROUND, dice: [5, 3, 2], rerollsLeft: 0 },
-    smart: { say: 'Перебросы целы', houses: [['gambling', 3, 1]], street: AROUND, dice: [5, 3, 2], rerollsLeft: 3 },
+    plain: { say: 'Без перебросов', houses: [['gambling', 3, 1]], street: AROUND, dice: [5, 3, 2], rerollsLeft: 0 },
+    smart: { say: 'Три переброса', houses: [['gambling', 3, 1]], street: AROUND, dice: [5, 3, 2], rerollsLeft: 3 },
   },
   {
     id: 'pawnshop', shows: 'points',
@@ -146,18 +148,18 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'filer', shows: 'points',
-    plain: { say: 'Другая грань', houses: [['filer', 3, 1]], dice: [6, 3, 2], then: [[3, 4, 2]] },
-    smart: { say: 'Та же грань', houses: [['filer', 3, 1]], dice: [6, 3, 2], then: [[1, 4, 2]] },
+    plain: { say: 'Потом другая грань', houses: [['filer', 3, 1]], dice: [6, 3, 2], then: [[3, 4, 2]] },
+    smart: { say: 'Потом та же грань', houses: [['filer', 3, 1]], dice: [6, 3, 2], then: [[1, 4, 2]] },
   },
   {
     id: 'snakeeyes', shows: 'total',
-    plain: { say: 'Что выпало', houses: [['forge', 1, 1, 2], ['snakeeyes', 4, 1]], dice: [6, 5, 1] },
-    smart: { say: 'Одни единицы', houses: [['forge', 1, 1, 2], ['snakeeyes', 4, 1]], dice: [1, 1, 1] },
+    plain: { say: 'Другие грани', houses: [['forge', 1, 1, 2], ['snakeeyes', 4, 1]], dice: [6, 5, 4] },
+    smart: { say: 'Единицы', houses: [['forge', 1, 1, 2], ['snakeeyes', 4, 1]], dice: [1, 1, 1] },
   },
   {
     id: 'jester', shows: 'total',
-    plain: { say: 'Две шестёрки', houses: [['jester', 3, 1]], dice: [6, 6, 3] },
-    smart: { say: 'И единица', houses: [['jester', 3, 1]], dice: [6, 6, 1] },
+    plain: { say: 'Без единицы', houses: [['jester', 3, 1]], dice: [6, 6, 3] },
+    smart: { say: 'С единицей', houses: [['jester', 3, 1]], dice: [6, 6, 1] },
   },
 
   // ───────── Дорожники ─────────
@@ -183,8 +185,8 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'turntable', shows: 'points',
-    plain: { say: 'У ворот', houses: [['turntable', 0, 1], ['forge', 3, 1, 2]], street: AROUND, dice: [5, 3, 2] },
-    smart: { say: 'За Кузницей', houses: [['forge', 3, 1, 2], ['turntable', 6, 1]], street: AROUND, dice: [5, 3, 2] },
+    plain: { say: 'До Кузницы', houses: [['turntable', 0, 1], ['forge', 3, 1, 2]], street: AROUND, dice: [5, 3, 2] },
+    smart: { say: 'После Кузницы', houses: [['forge', 3, 1, 2], ['turntable', 6, 1]], street: AROUND, dice: [5, 3, 2] },
   },
 
   // ───────── Красильщики ─────────
@@ -220,7 +222,7 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'signpainter', shows: 'total',
-    plain: { say: 'Крашеный сзади', houses: [['signpainter', 3, 1]], dice: [5, 4, { kind: 'painted', pips: 6 }] },
+    plain: { say: 'Крашеный последний', houses: [['signpainter', 3, 1]], dice: [5, 4, { kind: 'painted', pips: 6 }] },
     smart: { say: 'Крашеный первый', houses: [['signpainter', 3, 1]], dice: [{ kind: 'painted', pips: 6 }, 5, 4] },
   },
   {
@@ -230,8 +232,8 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'tapestry', shows: 'total',
-    plain: { say: 'Мимо', houses: [['redDye', 1, 1], ['tapestry', 3, 1]], dice: [5, 3, 2] },
-    smart: { say: 'Вокруг', houses: [['redDye', 0, 1], ['tapestry', 3, 1]], street: AROUND, dice: [5, 3, 2] },
+    plain: { say: 'Одно касание', houses: [['redDye', 1, 1], ['tapestry', 3, 1]], dice: [5, 3, 2] },
+    smart: { say: 'Три касания', houses: [['redDye', 0, 1], ['tapestry', 3, 1]], street: AROUND, dice: [5, 3, 2] },
   },
 
   // ───────── Монахи ─────────
@@ -247,12 +249,12 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'vespers', shows: 'points',
-    plain: { say: 'Шестёрка сзади', houses: [['vespers', 3, 1]], dice: [3, 2, 6] },
+    plain: { say: 'Шестёрка последняя', houses: [['vespers', 3, 1]], dice: [3, 2, 6] },
     smart: { say: 'Шестёрка первая', houses: [['vespers', 3, 1]], dice: [6, 3, 2] },
   },
   {
     id: 'vow', shows: 'points',
-    plain: { say: 'С перебросом', houses: [['vow', 3, 1]], dice: [6, 5, 4], rerolled: true },
+    plain: { say: 'После переброса', houses: [['vow', 3, 1]], dice: [5, 3, 2], rerolled: true },
     smart: { say: 'Без переброса', houses: [['vow', 3, 1]], dice: [5, 3, 2] },
   },
   {
@@ -270,7 +272,7 @@ export const DEMOS: readonly DemoDef[] = [
   {
     id: 'annealer', shows: 'points',
     plain: { say: 'До Стеклодувни', houses: [['annealer', 3, 1], ['glassworks', 6, 1, 2]], street: AROUND, dice: [5, 3, 2] },
-    smart: { say: 'После неё', houses: [['glassworks', 0, 1, 2], ['annealer', 3, 1]], street: AROUND, dice: [5, 3, 2] },
+    smart: { say: 'После Стеклодувни', houses: [['glassworks', 0, 1, 2], ['annealer', 3, 1]], street: AROUND, dice: [5, 3, 2] },
   },
   {
     id: 'shardshop', shows: 'coins',
@@ -284,35 +286,35 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'chandelier', shows: 'points',
-    plain: { say: 'Стекло сзади', houses: [['chandelier', 3, 1]], dice: [4, 3, { kind: 'glass', pips: 6 }] },
-    smart: { say: 'Стекло первым', houses: [['chandelier', 3, 1]], dice: [{ kind: 'glass', pips: 6 }, 4, 3] },
+    plain: { say: 'Стекло последнее', houses: [['chandelier', 3, 1]], dice: [4, 3, { kind: 'glass', pips: 6 }] },
+    smart: { say: 'Стекло первое', houses: [['chandelier', 3, 1]], dice: [{ kind: 'glass', pips: 6 }, 4, 3] },
   },
   {
     id: 'stainedglass', shows: 'points',
-    plain: { say: 'Стекло сзади', houses: [['stainedglass', 5, 1]], dice: [4, 3, { kind: 'glass', pips: 6 }] },
-    smart: { say: 'Стекло первым', houses: [['stainedglass', 5, 1]], dice: [{ kind: 'glass', pips: 6 }, 4, 3] },
+    plain: { say: 'Стекло последнее', houses: [['stainedglass', 5, 1]], dice: [4, 3, { kind: 'glass', pips: 6 }] },
+    smart: { say: 'Стекло первое', houses: [['stainedglass', 5, 1]], dice: [{ kind: 'glass', pips: 6 }, 4, 3] },
   },
   {
     id: 'bellows', shows: 'points',
-    plain: { say: 'Стекло бьётся', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
-    smart: { say: 'Стекло цело', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1], ['bellows', 3, 3]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
+    plain: { say: 'Без Мехов', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
+    smart: { say: 'С Мехами', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1], ['bellows', 3, 3]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
   },
   {
     id: 'crystalPalace', shows: 'points',
-    plain: { say: 'Стекло', houses: [['forge', 1, 1, 2]], dice: [{ kind: 'glass', pips: 6 }, { kind: 'glass', pips: 4 }] },
-    smart: { say: 'И Дворец', houses: [['forge', 1, 1, 2], ['crystalPalace', 4, 1]], dice: [{ kind: 'glass', pips: 6 }, { kind: 'glass', pips: 4 }] },
+    plain: { say: 'Без Дворца', houses: [['forge', 1, 1, 2]], dice: [{ kind: 'glass', pips: 6 }, { kind: 'glass', pips: 4 }] },
+    smart: { say: 'С Дворцом', houses: [['forge', 1, 1, 2], ['crystalPalace', 4, 1]], dice: [{ kind: 'glass', pips: 6 }, { kind: 'glass', pips: 4 }] },
   },
   {
     id: 'kaleidoscope', shows: 'points',
-    plain: { say: 'Стекло бьётся', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
-    smart: { say: 'Осколки едут', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1], ['kaleidoscope', 3, 3]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
+    plain: { say: 'Без Калейдоскопа', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
+    smart: { say: 'С Калейдоскопом', houses: [['forge', 0, 1], ['forge', 3, 1], ['forge', 6, 1], ['kaleidoscope', 3, 3]], street: AROUND, dice: [{ kind: 'glass', pips: 6 }, 3] },
   },
 
   // ───────── Могильщики ─────────
   {
     id: 'graveyard', shows: 'points',
-    plain: { say: 'Другая грань', houses: [['graveyard', 4, 1]], dice: [5, 3, 6], then: [[4, 2, 3]] },
-    smart: { say: 'Та же грань', houses: [['graveyard', 4, 1]], dice: [5, 3, 6], then: [[4, 2, 6]] },
+    plain: { say: 'Потом другая грань', houses: [['graveyard', 4, 1]], dice: [5, 3, 6], then: [[4, 2, 3]] },
+    smart: { say: 'Потом та же грань', houses: [['graveyard', 4, 1]], dice: [5, 3, 6], then: [[4, 2, 6]] },
   },
   {
     id: 'gravedigger', shows: 'points',
@@ -321,33 +323,33 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'coffinmaker', shows: 'coins',
-    plain: { say: 'Один', houses: [['coffinmaker', 2, 1]], dice: [5, 3, 2] },
+    plain: { say: 'Без Погоста', houses: [['coffinmaker', 2, 1]], dice: [5, 3, 2] },
     smart: { say: 'С Погостом', houses: [['coffinmaker', 2, 1], ['graveyard', 4, 1]], dice: [5, 3, 2] },
   },
   {
     id: 'crypt', shows: 'total',
-    plain: { say: 'Один', houses: [['crypt', 2, 1]], dice: [5, 3, 2] },
+    plain: { say: 'Без Погоста', houses: [['crypt', 2, 1]], dice: [5, 3, 2] },
     smart: { say: 'С Погостом', houses: [['crypt', 2, 1], ['graveyard', 4, 1]], dice: [5, 3, 2] },
   },
   {
     id: 'bonecarver', shows: 'points',
-    plain: { say: 'Другая грань', houses: [['bonecarver', 3, 1]], dice: [3, 6, 1], then: [[2, 5, 4]] },
-    smart: { say: 'Та же грань', houses: [['bonecarver', 3, 1]], dice: [3, 6, 1], then: [[2, 5, 6]] },
+    plain: { say: 'Шестёрка последняя', houses: [['bonecarver', 3, 1]], dice: [3, 1, 6] },
+    smart: { say: 'Единица последняя', houses: [['bonecarver', 3, 1]], dice: [3, 6, 1] },
   },
   {
     id: 'chapelOfRest', shows: 'points',
-    plain: { say: 'Новые кубики', houses: [['chapelOfRest', 3, 1]], dice: [5, 3, 2] },
-    smart: { say: 'Из могилы', houses: [['chapelOfRest', 3, 1]], dice: [{ pips: 5, buried: true }, { pips: 3, buried: true }, { pips: 2, buried: true }] },
+    plain: { say: 'Обычные кубики', houses: [['chapelOfRest', 3, 1]], dice: [5, 3, 2] },
+    smart: { say: 'Кубики из могилы', houses: [['chapelOfRest', 3, 1]], dice: [{ pips: 5, buried: true }, { pips: 3, buried: true }, { pips: 2, buried: true }] },
   },
   {
     id: 'mausoleum', shows: 'total',
-    plain: { say: 'Четыре могилы', houses: [['mausoleum', 3, 1]], dice: [5, 3, 2], graves: 4 },
-    smart: { say: 'Двадцать могил', houses: [['mausoleum', 3, 1]], dice: [5, 3, 2], graves: 20 },
+    plain: { say: 'Мало могил', houses: [['mausoleum', 3, 1]], dice: [5, 3, 2], graves: 4 },
+    smart: { say: 'Много могил', houses: [['mausoleum', 3, 1]], dice: [5, 3, 2], graves: 20 },
   },
   {
     id: 'hearse', shows: 'points',
-    plain: { say: 'Один Погост', houses: [['forge', 1, 1, 2], ['graveyard', 5, 1]], dice: [5, 3, 6] },
-    smart: { say: 'И Катафалк', houses: [['forge', 1, 1, 2], ['hearse', 3, 1], ['graveyard', 5, 1]], dice: [5, 3, 6] },
+    plain: { say: 'Без Погоста', houses: [['forge', 1, 1, 2], ['hearse', 3, 1]], dice: [5, 3, 6] },
+    smart: { say: 'С Погостом', houses: [['forge', 1, 1, 2], ['hearse', 3, 1], ['graveyard', 5, 1]], dice: [5, 3, 6] },
   },
 
   // ───────── Кубики ─────────
@@ -358,24 +360,24 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'nimble', shows: 'total',
-    plain: { say: 'Что выпало', houses: [['forge', 3, 1]], dice: [5, 5, { kind: 'nimble', pips: 2 }] },
-    smart: { say: 'Перебросил даром', houses: [['forge', 3, 1]], dice: [5, 5, { kind: 'nimble', pips: 5 }] },
+    plain: { say: 'Без переброса', houses: [['forge', 3, 1]], dice: [5, 5, { kind: 'nimble', pips: 2 }] },
+    smart: { say: 'С перебросом', houses: [['forge', 3, 1]], dice: [5, 5, { kind: 'nimble', pips: 5 }] },
   },
   {
     id: 'mirror', shows: 'total',
-    plain: { say: 'Зеркала первыми', houses: [['forge', 3, 1]], dice: [{ kind: 'mirror', pips: 3 }, { kind: 'mirror', pips: 2 }, 6] },
+    plain: { say: 'До шестёрки', houses: [['forge', 3, 1]], dice: [{ kind: 'mirror', pips: 3 }, { kind: 'mirror', pips: 2 }, 6] },
     smart: { say: 'После шестёрки', houses: [['forge', 3, 1]], dice: [6, { kind: 'mirror', pips: 3 }, { kind: 'mirror', pips: 2 }] },
   },
   {
     id: 'double', shows: 'total',
-    plain: { say: 'Костяные', houses: [['forge', 3, 1]], dice: [5, 5, 2] },
-    smart: { say: 'И Сросшийся', houses: [['forge', 3, 1]], dice: [{ kind: 'double', pips: 5 }, 5, 2] },
+    plain: { say: 'Без Сросшегося', houses: [['forge', 3, 1]], dice: [5, 5, 2] },
+    smart: { say: 'Со Сросшимся', houses: [['forge', 3, 1]], dice: [{ kind: 'double', pips: 5 }, 5, 2] },
   },
 
   // ───────── Детали дороги ─────────
   {
     id: 'ramp', shows: 'points',
-    plain: { say: 'Не доехали', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 9 },
+    plain: { say: 'Без Горки', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 9 },
     smart: { say: 'С Горкой', houses: [['forge', 3, 1]], street: AROUND, pieces: [['ramp', 1, 2]], dice: [5, 3, 2], range: 9 },
   },
   {
@@ -385,54 +387,54 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'signEven', shows: 'points',
-    plain: { say: 'Все в обход', houses: [['bakery', 3, 3]], street: LOOP, dice: [6, 3, 2] },
-    smart: { say: 'Чётные к Пекарне', houses: [['bakery', 3, 3]], street: LOOP, side: { sign: 'signEven', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 3, 2] },
+    plain: { say: 'Без указателя', houses: [['bakery', 3, 3]], street: LOOP, dice: [6, 3, 2] },
+    smart: { say: 'С указателем', houses: [['bakery', 3, 3]], street: LOOP, side: { sign: 'signEven', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 3, 2] },
   },
   {
     id: 'signSmall', shows: 'points',
-    plain: { say: 'Все в обход', houses: [['junkshop', 3, 3]], street: LOOP, dice: [6, 3, 2] },
-    smart: { say: 'Мелкие к Лавке', houses: [['junkshop', 3, 3]], street: LOOP, side: { sign: 'signSmall', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 3, 2] },
+    plain: { say: 'Без указателя', houses: [['junkshop', 3, 3]], street: LOOP, dice: [6, 3, 2] },
+    smart: { say: 'С указателем', houses: [['junkshop', 3, 3]], street: LOOP, side: { sign: 'signSmall', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 3, 2] },
   },
   {
     id: 'signTurns', shows: 'points',
-    plain: { say: 'Все в обход', houses: [['forge', 3, 3, 2]], street: LOOP, dice: [6, 5, 3, 2] },
-    smart: { say: 'Каждый второй', houses: [['forge', 3, 3, 2]], street: LOOP, side: { sign: 'signTurns', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 5, 3, 2] },
+    plain: { say: 'Без указателя', houses: [['forge', 3, 3, 2]], street: LOOP, dice: [6, 5, 3, 2] },
+    smart: { say: 'С указателем', houses: [['forge', 3, 3, 2]], street: LOOP, side: { sign: 'signTurns', from: [1, 2], cells: [[2, 2], [3, 2], [4, 2]], into: [5, 2] }, dice: [6, 5, 3, 2] },
   },
   {
     id: 'bridge', shows: 'points',
-    plain: { say: 'Мимо', houses: [['forge', 5, 1]], dice: [5, 3, 2] },
-    smart: { say: 'Через мост', houses: [['forge', 5, 2]], street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [4, 3], [5, 3], [6, 3], [6, 2]], pieces: [['bridge', 5, 3]], dice: [5, 3, 2] },
+    plain: { say: 'Без моста', houses: [['forge', 5, 1]], dice: [5, 3, 2] },
+    smart: { say: 'По мосту', houses: [['forge', 5, 2]], street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [4, 3], [5, 3], [6, 3], [6, 2]], pieces: [['bridge', 5, 3]], dice: [5, 3, 2] },
   },
 
   // ───────── Амулеты ─────────
   {
     id: 'feather', shows: 'points',
-    plain: { say: 'Не доехали', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 9 },
+    plain: { say: 'Без Пера', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 9 },
     smart: { say: 'С Пером', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 9, amulets: ['feather'] },
   },
   {
     id: 'rabbitFoot', shows: 'total',
     plain: { say: 'Два переброса', houses: [['forge', 3, 1]], dice: [5, 5, 2] },
-    smart: { say: 'Ещё переброс', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['rabbitFoot'] },
+    smart: { say: 'Три переброса', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['rabbitFoot'] },
   },
   {
     id: 'cherries', shows: 'total',
-    plain: { say: 'Сет', houses: [['forge', 3, 1]], dice: [5, 5, 5] },
-    smart: { say: 'И вишни', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['cherries'] },
+    plain: { say: 'Без Вишен', houses: [['forge', 3, 1]], dice: [5, 5, 5] },
+    smart: { say: 'С Вишнями', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['cherries'] },
   },
   {
     id: 'ropeLadder', shows: 'total',
-    plain: { say: 'Малый стрит', houses: [['forge', 3, 1]], dice: [2, 3, 4, 5] },
-    smart: { say: 'И лестница', houses: [['forge', 3, 1]], dice: [2, 3, 4, 5], amulets: ['ropeLadder'] },
+    plain: { say: 'Без Лестницы', houses: [['forge', 3, 1]], dice: [2, 3, 4, 5] },
+    smart: { say: 'С Лестницей', houses: [['forge', 3, 1]], dice: [2, 3, 4, 5], amulets: ['ropeLadder'] },
   },
   {
     id: 'merchantSeal', shows: 'points',
-    plain: { say: 'Рынок', houses: [['market', 3, 1, 2]], street: AROUND, dice: [5, 3, 2] },
-    smart: { say: 'И печать', houses: [['market', 3, 1, 2]], street: AROUND, dice: [5, 3, 2], amulets: ['merchantSeal'] },
+    plain: { say: 'Без Печати', houses: [['market', 3, 1, 2]], street: AROUND, dice: [5, 3, 2] },
+    smart: { say: 'С Печатью', houses: [['market', 3, 1, 2]], street: AROUND, dice: [5, 3, 2], amulets: ['merchantSeal'] },
   },
   {
     id: 'compass', shows: 'points',
-    plain: { say: 'Прямая дорога', houses: [['forge', 3, 1]], dice: [5, 3, 2], amulets: ['compass'] },
+    plain: { say: 'Без поворотов', houses: [['forge', 3, 1]], dice: [5, 3, 2], amulets: ['compass'] },
     smart: { say: 'С поворотами', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], amulets: ['compass'] },
   },
   {
@@ -442,22 +444,22 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'handMirror', shows: 'points',
-    plain: { say: 'Копия', houses: [['mirrorshop', 1, 1], ['forge', 4, 1]], dice: [6, 4] },
-    smart: { say: 'И зеркальце', houses: [['mirrorshop', 1, 1], ['forge', 4, 1]], dice: [6, 4], amulets: ['handMirror'] },
+    plain: { say: 'Без Зеркальца', houses: [['mirrorshop', 1, 1], ['forge', 4, 1]], dice: [6, 4] },
+    smart: { say: 'С Зеркальцем', houses: [['mirrorshop', 1, 1], ['forge', 4, 1]], dice: [6, 4], amulets: ['handMirror'] },
   },
   {
     id: 'cork', shows: 'points',
-    plain: { say: 'Не доехали', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 7 },
+    plain: { say: 'Без Пробки', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 7 },
     smart: { say: 'С Пробкой', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 7, amulets: ['cork'] },
   },
   {
     id: 'shortBoot', shows: 'total',
-    plain: { say: 'Без сапога', houses: [['forge', 3, 1]], dice: [5, 5, 5] },
-    smart: { say: 'Короткая дорога', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['shortBoot'] },
+    plain: { say: 'Без Сапога', houses: [['forge', 3, 1]], dice: [5, 5, 5] },
+    smart: { say: 'С Сапогом', houses: [['forge', 3, 1]], dice: [5, 5, 5], amulets: ['shortBoot'] },
   },
   {
     id: 'candleEnd', shows: 'total',
-    plain: { say: 'Последний ход', houses: [['forge', 3, 1]], dice: [5, 5, 5], last: true },
+    plain: { say: 'Без Огарка', houses: [['forge', 3, 1]], dice: [5, 5, 5], last: true },
     smart: { say: 'С Огарком', houses: [['forge', 3, 1]], dice: [5, 5, 5], last: true, amulets: ['candleEnd'] },
   },
   {
@@ -467,7 +469,7 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'peacock', shows: 'total',
-    plain: { say: 'Два вида', houses: [['forge', 3, 1]], dice: [5, { kind: 'gold', pips: 3 }, 2, { kind: 'gold', pips: 6 }], amulets: ['peacock'] },
+    plain: { say: 'Один вид', houses: [['forge', 3, 1]], dice: [5, 3, 2, 6], amulets: ['peacock'] },
     smart: { say: 'Четыре вида', houses: [['forge', 3, 1]], dice: [5, { kind: 'gold', pips: 3 }, { kind: 'jade', pips: 2 }, { kind: 'marble', pips: 6 }], amulets: ['peacock'] },
   },
   {
@@ -477,8 +479,8 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'skeletonKey', shows: 'points',
-    plain: { say: 'Часовня', houses: [['chapel', 3, 1], ['hammer', 6, 1]], street: AROUND, dice: [4, 3, 2] },
-    smart: { say: 'И Отмычка', houses: [['chapel', 3, 1], ['hammer', 6, 1]], street: AROUND, dice: [4, 3, 2], amulets: ['skeletonKey'] },
+    plain: { say: 'Без Отмычки', houses: [['chapel', 3, 1], ['hammer', 6, 1]], street: AROUND, dice: [4, 3, 2] },
+    smart: { say: 'С Отмычкой', houses: [['chapel', 3, 1], ['hammer', 6, 1]], street: AROUND, dice: [4, 3, 2], amulets: ['skeletonKey'] },
   },
   {
     id: 'jesterCap', shows: 'total',
@@ -492,38 +494,38 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'brush', shows: 'points',
-    plain: { say: 'Красильня', houses: [['redDye', 3, 1]], dice: [5, 3, 2] },
-    smart: { say: 'И Кисточка', houses: [['redDye', 3, 1]], dice: [5, 3, 2], amulets: ['brush'] },
+    plain: { say: 'Без Кисточки', houses: [['redDye', 3, 1]], dice: [5, 3, 2] },
+    smart: { say: 'С Кисточкой', houses: [['redDye', 3, 1]], dice: [5, 3, 2], amulets: ['brush'] },
   },
   {
     id: 'censer', shows: 'points',
-    plain: { say: 'Одна шестёрка', houses: [['forge', 3, 1]], dice: [6, 3, 2], amulets: ['censer'] },
+    plain: { say: 'Без шестёрок', houses: [['forge', 3, 1]], dice: [5, 3, 2], amulets: ['censer'] },
     smart: { say: 'Три шестёрки', houses: [['forge', 3, 1]], dice: [6, 6, 6], amulets: ['censer'] },
   },
   {
     id: 'glassEye', shows: 'total',
-    plain: { say: 'Стекло', houses: [['forge', 3, 1]], dice: [{ kind: 'glass', pips: 5 }, { kind: 'glass', pips: 3 }] },
-    smart: { say: 'И Глаз', houses: [['forge', 3, 1]], dice: [{ kind: 'glass', pips: 5 }, { kind: 'glass', pips: 3 }], amulets: ['glassEye'] },
+    plain: { say: 'Без Глаза', houses: [['forge', 3, 1]], dice: [{ kind: 'glass', pips: 5 }, { kind: 'glass', pips: 3 }] },
+    smart: { say: 'С Глазом', houses: [['forge', 3, 1]], dice: [{ kind: 'glass', pips: 5 }, { kind: 'glass', pips: 3 }], amulets: ['glassEye'] },
   },
   {
     id: 'shovel', shows: 'coins',
-    plain: { say: 'Погост', houses: [['graveyard', 4, 1]], dice: [5, 3, 2] },
-    smart: { say: 'И Лопатка', houses: [['graveyard', 4, 1]], dice: [5, 3, 2], amulets: ['shovel'] },
+    plain: { say: 'Без Лопатки', houses: [['graveyard', 4, 1]], dice: [5, 3, 2] },
+    smart: { say: 'С Лопаткой', houses: [['graveyard', 4, 1]], dice: [5, 3, 2], amulets: ['shovel'] },
   },
   {
     id: 'ribbon', shows: 'total',
-    plain: { say: 'Три красных', houses: [['redDye', 3, 1]], dice: [6, 5, 4] },
-    smart: { say: 'И Лента', houses: [['redDye', 3, 1]], dice: [6, 5, 4], amulets: ['ribbon'] },
+    plain: { say: 'Без Ленты', houses: [['redDye', 3, 1]], dice: [6, 5, 4] },
+    smart: { say: 'С Лентой', houses: [['redDye', 3, 1]], dice: [6, 5, 4], amulets: ['ribbon'] },
   },
   {
     id: 'skull', shows: 'total',
-    plain: { say: 'Две могилы', houses: [['forge', 3, 1]], dice: [5, 3, 2], graves: 2, amulets: ['skull'] },
-    smart: { say: 'Девять могил', houses: [['forge', 3, 1]], dice: [5, 3, 2], graves: 9, amulets: ['skull'] },
+    plain: { say: 'Мало могил', houses: [['forge', 3, 1]], dice: [5, 3, 2], graves: 2, amulets: ['skull'] },
+    smart: { say: 'Много могил', houses: [['forge', 3, 1]], dice: [5, 3, 2], graves: 9, amulets: ['skull'] },
   },
   {
     id: 'raven', shows: 'points',
-    plain: { say: 'Новые кубики', houses: [['forge', 3, 1]], dice: [5, 3, 2], amulets: ['raven'] },
-    smart: { say: 'Из могилы', houses: [['forge', 3, 1]], dice: [{ pips: 5, buried: true }, { pips: 3, buried: true }, { pips: 2, buried: true }], amulets: ['raven'] },
+    plain: { say: 'Обычные кубики', houses: [['forge', 3, 1]], dice: [5, 3, 2], amulets: ['raven'] },
+    smart: { say: 'Кубики из могилы', houses: [['forge', 3, 1]], dice: [{ pips: 5, buried: true }, { pips: 3, buried: true }, { pips: 2, buried: true }], amulets: ['raven'] },
   },
   {
     id: 'tambourine', shows: 'total',
@@ -532,7 +534,7 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'comb', shows: 'total',
-    plain: { say: 'Стрита нет', houses: [['forge', 3, 1]], dice: [2, 3, 5, 6] },
+    plain: { say: 'Без Гребня', houses: [['forge', 3, 1]], dice: [2, 3, 5, 6] },
     smart: { say: 'С Гребнем', houses: [['forge', 3, 1]], dice: [2, 3, 5, 6], amulets: ['comb'] },
   },
 ]

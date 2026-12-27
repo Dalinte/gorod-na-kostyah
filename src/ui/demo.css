@@ -1,24 +1,33 @@
 /* Живая сценка: поле и под ним две попытки с числами. Ширину задаёт место, где она стоит */
-.demo{display:grid;gap:.45em;width:100%;font-size:max(14px,1.15rem);line-height:1.1}
+.demo{--bad:#b8402a;--good:#2f7f45;--tone:var(--bad);display:grid;gap:.5em;width:100%;font-size:max(14px,1.15rem);line-height:1.1}
+.demo[data-turn="1"]{--tone:var(--good)}
+.demo .bad{--own:var(--bad)}.demo .good{--own:var(--good)}
 .demo-view{position:relative}
-.demo-view>canvas{display:block;width:100%;aspect-ratio:8.6/3.12;border-radius:.45em;background:#5d6f22;box-shadow:inset 0 0 0 .1em #2a1a1040,0 .1em .35em #2a1a1066}
-.demo-tries{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:.6em}
-.demo-try{position:relative;display:grid;align-content:space-between;justify-items:center;text-align:center;gap:.1em;padding:.3em .5em .85em;border-radius:.45em;overflow:hidden;color:var(--ink-2,#5b3a22);background:#8a5a2a1f;box-shadow:0 0 0 .08em #8a5a2a00;transition:box-shadow .25s}
-/* Чья попытка сейчас на поле */
-.demo-try.on{box-shadow:0 0 0 .13em #8a5a2a}
-.demo-try:not(.best) .demo-worth{color:var(--ink-2,#5b3a22);opacity:.8}
-.demo-try.best{color:var(--ink,#2a1a10);background:#f0c04c66}.demo-try.best .demo-worth{font-size:1.75em}.demo-try.best.on{box-shadow:0 0 0 .13em #b9791a}
-/* Полоска под числом: вторая длиннее, и это видно раньше, чем прочтёшь */
-.demo-bar{position:absolute;left:.5em;right:.5em;bottom:.32em;height:.42em;border-radius:1em;background:#8a5a2a2e;overflow:hidden}
-.demo-bar::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#a07a4c;transform-origin:0 50%;transform:scaleX(var(--part));animation:demo-bar .5s .12s cubic-bezier(.2,.8,.2,1) backwards}
-.demo-try.best .demo-bar::before{background:linear-gradient(90deg,#d99a26,#b9791a);animation-delay:.3s}
-@keyframes demo-bar{0%{transform:scaleX(0)}}
-.demo-try.best .demo-worth{animation:demo-best .5s .42s cubic-bezier(.3,1.5,.5,1) backwards}
-@keyframes demo-best{0%{transform:scale(.6)}}
-.demo-worth{display:flex;align-items:center;gap:.2em;min-height:1.35em;font:800 1.45em/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:var(--ink,#2a1a10);white-space:nowrap}
-.demo-worth small{font-size:.8em;font-weight:800;opacity:.85}
+.demo-view>canvas{display:block;width:100%;aspect-ratio:8.6/3.12;border-radius:.45em;background:#5d6f22;box-shadow:0 .1em .35em #2a1a1066}
+/* Край поля того же цвета, что рамка и подпись того, кто играет */
+.demo-view::after{content:"";position:absolute;inset:0;border-radius:.45em;box-shadow:inset 0 0 0 .2em var(--tone);transition:box-shadow .4s;pointer-events:none}
+.demo-now{position:absolute;right:.5em;bottom:.5em;display:flex;align-items:center;gap:.35em;padding:.24em .7em .24em .3em;border-radius:1em;background:#1d0f0aeb;box-shadow:0 0 0 .13em var(--own),0 .15em .4em #0009;color:#fff3da;font-size:1.12em;font-weight:800;white-space:nowrap;opacity:0;transform:translateY(.7em) scale(.9);transition:opacity .2s,transform .35s cubic-bezier(.3,1.5,.5,1)}
+.demo[data-turn="0"] .demo-now.bad,.demo[data-turn="1"] .demo-now.good{opacity:1;transform:none}
+.demo-mark{flex:none;display:block;width:1.3em;height:1.3em}.demo-mark svg{display:block;width:100%;height:100%;fill:var(--own);stroke:none}.demo-mark path{fill:none;stroke:#fff8e6;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+
+.demo-tries{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.demo-try{position:relative;display:grid;align-content:space-between;justify-items:center;text-align:center;gap:.15em;min-width:0;padding:.4em .4em .95em;border-radius:.45em;background:color-mix(in srgb,var(--own) 13%,transparent);color:var(--ink,#2a1a10);transition:opacity .3s,filter .3s}
+/* Второй ждёт своей очереди */
+.demo[data-turn="0"] .demo-try.good,.demo[data-turn="1"] .demo-try.bad{opacity:.5;filter:saturate(.75)}
+.demo-say{display:flex;align-items:center;justify-content:center;gap:.32em;max-width:100%;font-weight:800;white-space:nowrap}
+/* Рамка вокруг того, кто играет: сменился, и она перелетает на вторую половину */
+.demo-frame{position:absolute;left:0;top:0;bottom:0;width:calc(50% - .3em);border-radius:.5em;box-shadow:0 0 0 .18em var(--tone),0 0 .8em color-mix(in srgb,var(--tone) 45%,transparent);transition:transform .6s cubic-bezier(.45,1.35,.5,1),box-shadow .5s;pointer-events:none}
+.demo[data-turn="1"] .demo-frame{transform:translateX(calc(100% + .6em))}
+.demo-worth{display:flex;align-items:center;gap:.2em;min-height:1.35em;font:800 1.5em/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:var(--own);white-space:nowrap}
+.demo-try.good .demo-worth{font-size:1.75em;animation:demo-best .5s .42s cubic-bezier(.3,1.5,.5,1) backwards}
+.demo-worth small{font-size:.76em;font-weight:800;opacity:.85}
 .demo-try .glyph{vertical-align:0}
-.demo-tries>.g-then{align-self:center;width:.7em;height:1em;color:var(--ink-2,#5b3a22)}
+@keyframes demo-best{0%{transform:scale(.6)}}
+/* Полоска под числом: вторая длиннее, и это видно раньше, чем прочтёшь */
+.demo-bar{position:absolute;left:.6em;right:.6em;bottom:.4em;height:.42em;border-radius:1em;background:color-mix(in srgb,var(--own) 22%,transparent);overflow:hidden}
+.demo-bar::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--own);transform-origin:0 50%;transform:scaleX(var(--part));animation:demo-bar .5s .12s cubic-bezier(.2,.8,.2,1) backwards}
+.demo-try.good .demo-bar::before{animation-delay:.3s}
+@keyframes demo-bar{0%{transform:scaleX(0)}}
 /* Амулет висит над полем: в попытке, где он есть */
 .demo-charms{position:absolute;right:13%;top:2%;display:flex;width:12%;opacity:0;transform:translateY(-60%) rotate(18deg);transition:opacity .25s,transform .45s cubic-bezier(.3,1.5,.5,1);filter:drop-shadow(0 .2em .2em #000a)}
 .demo-charms.on{opacity:1;transform:none}

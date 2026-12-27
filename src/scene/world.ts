@@ -4,6 +4,7 @@ import { byCandles, Candle, CandlePools, Dust, waterPaint } from './ambient.ts'
 import { Ground, STEP } from './path.ts'
 import type { Halos } from './halo.ts'
 import type { Models } from './models.ts'
+import { Soil, SUN } from './soil.ts'
 import type { Stage } from './stage.ts'
 import { Table } from './table.ts'
 
@@ -13,24 +14,6 @@ const FREE = { top: 116 / 1080, bottom: 284 / 1080, left: 188 / 1920, right: 84 
 const VIEW = new THREE.Vector3(0, Math.sin(0.89), Math.cos(0.89))
 
 const FLAME = new THREE.Color('#ff9a44')
-
-/** Земля настольного макета: трава из мелкой крошки с пятнами светлее и темнее. Фактуру рисует сама видеокарта. */
-function soilPaint() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(0.7, 0.8, 0.74), roughness: 0.92 })
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = 'varying vec3 vPlace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlace = (modelMatrix * vec4(position, 1.)).xyz;')
-    s.fragmentShader = `varying vec3 vPlace;
-      float grain(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(grain(i), grain(i + vec2(1., 0.)), f.x), mix(grain(i + vec2(0., 1.)), grain(i + vec2(1., 1.)), f.x), f.y); }
-      ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        // Крошка видна только на зелёном: камень стены и дерево бортика остаются гладкими.
-        float grass = smoothstep(.02, .1, diffuseColor.g - max(diffuseColor.r * .92, diffuseColor.b));
-        float patches = cloud(vPlace.xz * .9) * .6 + cloud(vPlace.xz * 2.7 + 7.) * .4, tuft = cloud(vPlace.xz * 26.) * .6 + cloud(vPlace.xz * 55.) * .4;
-        diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.66, .74, .72), vec3(1.2, 1.1, .86), smoothstep(.25, .8, patches)) * (.8 + tuft * .4), grass);`)
-  }
-  m.customProgramCacheKey = () => 'soil'
-  return m
-}
 
 /** Стол, земля, свет и камера. */
 export class World {
@@ -45,7 +28,7 @@ export class World {
   private readonly table: THREE.Mesh
   private readonly pools: CandlePools
   /** Земля темнее и холоднее построек: на ней видны кубики. */
-  private readonly soil = soilPaint()
+  private readonly soil: Soil
   private readonly water: THREE.MeshStandardMaterial
   private readonly dust: Dust
   private readonly candles: { candle: Candle; x: number; y: number; scale: number }[] = []
@@ -75,6 +58,7 @@ export class World {
     // Холодный отсвет окна справа сзади: он отделяет крыши от темноты.
     const fill = new THREE.DirectionalLight('#7f9ad0', 0.75)
     fill.position.set(9, 6, -7)
+    this.soil = new Soil(stage, candleRoom(), fill)
     stage.scene.add(this.table, this.group, fill, this.pools.mesh)
     stage.scene.fog = new THREE.Fog('#1e1410', 17, 36)
     stage.onResize(() => this.frame())
@@ -128,7 +112,7 @@ export class World {
         if (!(o instanceof THREE.Mesh)) return
         const { name } = o.material as THREE.Material
         o.renderOrder = 2
-        if (name === 'matte') o.material = this.soil
+        if (name === 'matte') o.material = this.soil.material
         // Медный бортик отражает свечи сам, поэтому их пятно ложится до него.
         else if (name === 'metal') { o.material = byCandles(o.material as THREE.MeshStandardMaterial); o.renderOrder = 3.5 }
       })
@@ -208,7 +192,7 @@ export class World {
     camera.setViewOffset(w, h, (x * w) / 2, (-y * h) / 2, w, h)
     const c = this.home.look
     this.stage.sun.target.position.copy(c)
-    this.stage.sun.position.set(c.x - 8, 10.5, c.z - 1.6)
+    this.stage.sun.position.copy(c).addScaledVector(SUN, 13.3)
     this.camera(0)
     // Свечи привязаны к местам экрана, а стоят по-настоящему на столе.
     const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.table.position.y)

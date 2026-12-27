@@ -10,8 +10,9 @@ import { comboSample } from './combos.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
 import { amuletArt, combo, crest, figure, guild, house, icon, land, landCard, node, pip, token } from './look.ts'
+import { openedSay } from './opened.ts'
 import { closePop, popOwner, showPop } from './pop.ts'
-import { tip } from './tip.ts'
+import { hushTips, tip } from './tip.ts'
 
 /** Горит, можно зажечь или стоит в темноте: о тёмном доме игрок ещё ничего не знает. */
 type State = 'lit' | 'open' | 'dark'
@@ -69,7 +70,15 @@ function change(def: NodeDef): HTMLElement {
     where && !o.guild && h('p', { class: 'change-where' }, where))
 }
 
+/** Рисунки того, что дом открыл: герб гильдии и каждая вещь. У дома, который меняет правило, его знак. */
+function openedPics(def: NodeDef): Node[] {
+  const o = def.opens, pics = [...(o.guild ? [crest(o.guild)] : []), ...(o.buildings ?? []).map((id) => figure(id)), ...(o.dice ?? []).map((id) => dieFigure(id)), ...(o.pieces ?? []).map((id) => figure(id)), ...(o.amulets ?? []).map((id) => amuletArt(id)), ...(o.combos ?? []).map(comboSample)], sign = pics.length ? null : emblem(def)
+  return sign ? [sign] : pics
+}
+
 const W = 1000, H = 620
+/** Сколько миллисекунд дом рассказывает, что открыл. Рассказ начинается, когда свет до него добежал. */
+const TELL = 4600
 /** Мостовая между двумя домами: слегка изогнута, у каждой пары свой изгиб. */
 function lane(a: NodeDef, b: NodeDef): string {
   const [x1, y1] = a.at, [x2, y2] = b.at, dx = x2 - x1, dy = y2 - y1, bend = (((x1 * 7 + y2 * 13) % 9) - 4) * 0.035
@@ -88,6 +97,9 @@ export class OldCity {
   /** Имена и цены лежат выше всех крыш: нижний сосед их не закроет. */
   private readonly labels = new Map<NodeId, HTMLElement>()
   private lit = new Set<NodeId>()
+  /** Листок у дома, который только что зажгли. */
+  private readonly told = h('div', { class: 'city-told sheet', role: 'status' })
+  private telling = 0
 
   private readonly bar = h('div', { class: 'city-bar' })
   private readonly go: { play: () => void; resume: () => void; codex: () => void; settings: () => void; title: () => void }
@@ -116,6 +128,7 @@ export class OldCity {
 
   /** `quiet`: первый показ, без анимаций покупки. */
   update(profile: ProfileState, quiet = false) {
+    if (quiet) this.hush()
     const fresh = quiet || !this.houses.size ? [] : profile.lit.filter((id) => !this.lit.has(id))
     this.drawStreets(profile, fresh)
     for (const def of OLD_CITY) {
@@ -166,10 +179,31 @@ export class OldCity {
     return lack > 0 ? `Не хватает ${lack} ${plural(lack, 'свечи', 'свечей', 'свечей')}` : undefined
   }
 
+  /** Дом загорелся и коротко говорит, что открыл: иначе о новой гильдии игрок узнаёт только на сборах. */
+  private tell(def: NodeDef) {
+    this.hush()
+    // Листок с кнопкой ушёл, и мышь стоит над чужим домом: пусть он помолчит.
+    hushTips()
+    if (!this.app.profile.lit.includes(def.id)) return
+    this.told.replaceChildren(h('span', { class: `told-pics${def.opens.combos ? ' rows' : ''}` }, openedPics(def)), h('b', null, openedSay(def)))
+    // Листок стоит над домом, у верхнего ряда под его именем. С экрана он не выходит.
+    const [x, y] = def.at, low = y < 150
+    this.map.append(this.told)
+    this.told.classList.toggle('low', low)
+    Object.assign(this.told.style, { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` })
+    this.told.style.setProperty('--dx', '0px')
+    const half = this.told.offsetWidth / 2, at = this.map.getBoundingClientRect().left + this.map.offsetWidth * (x / W)
+    this.told.style.setProperty('--dx', `${Math.round(Math.max(0, half + 12 - at) - Math.max(0, at + half + 12 - innerWidth))}px`)
+    this.told.classList.add('on')
+    this.telling = window.setTimeout(() => this.hush(), TELL)
+  }
+  private hush() { clearTimeout(this.telling); this.told.classList.remove('on') }
+
   private open(def: NodeDef, el: HTMLElement) {
+    this.hush()
     if (popOwner() === def.id) { closePop(); return }
     const { profile } = this.app, can = this.state(def, profile) === 'open' && def.cost <= profile.candles, why = this.why(def)
     showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), change(def),
-      can ? h('button', { class: 'plate', type: 'button', onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }) } }, 'Зажечь', h('span', { class: 'cost' }, icon('candle'), String(def.cost))) : h('p', { class: 'kind' }, why ?? ''))
+      can ? h('button', { class: 'plate', type: 'button', onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }); this.tell(def) } }, 'Зажечь', h('span', { class: 'cost' }, icon('candle'), String(def.cost))) : h('p', { class: 'kind' }, why ?? ''))
   }
 }

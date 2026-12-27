@@ -34,6 +34,15 @@
 .city-candles{position:absolute;right:2.4rem;top:1rem;display:flex;align-items:center;gap:.2rem;color:#ffe2a0}.city-candles .sp{width:5rem;filter:drop-shadow(0 0 1rem #ffb84a88)}.city-candles b{font-size:max(28px,3rem);line-height:1}
 .city-bar{position:absolute;right:1.6rem;bottom:1.1rem;display:flex;align-items:center;gap:.8rem}.city-bar .plate{min-height:3.8rem;font-size:max(19px,1.8rem)}
 
+/* Дом загорелся и говорит, что открыл: рисунки и одна фраза. Листок выходит, когда свет добежал до окон, мышь его не замечает */
+.city-told{position:absolute;z-index:960;width:max-content;max-width:30rem;padding:.7rem 1.3rem .8rem;display:grid;justify-items:center;gap:.35rem;text-align:center;pointer-events:none;box-shadow:0 .5rem 1.6rem #000c,0 0 0 .14rem #c9a24b,0 0 2.4rem #ffb84a66;opacity:0;visibility:hidden;transform:translate(calc(-50% + var(--dx,0px)),calc(-100% - 5.3rem));transition:opacity .25s,visibility .25s}
+.city-told.low{transform:translate(calc(-50% + var(--dx,0px)),1.7rem)}
+.city-told.on{opacity:1;visibility:visible;transition:none;animation:told .5s .75s var(--spring) backwards}
+@keyframes told{0%{opacity:0;scale:.6}45%{opacity:1}}
+.city-told b{font:800 max(18px,1.75rem)/1.15 "Alegreya",serif;text-wrap:balance}
+.told-pics{display:flex;align-items:center;justify-content:center;gap:.5rem}.told-pics>.fig,.told-pics>.sp{width:4.6rem;height:4.6rem;object-fit:contain;filter:drop-shadow(0 .25rem .2rem #5a341a88)}.told-pics>.mark-land{width:9rem;height:auto}
+.told-pics.rows{display:grid;gap:.35rem}.told-pics .combo-dice{display:flex;gap:.16rem;margin:0}.told-pics .combo-dice .pip{width:2rem;height:2rem}.told-pics .combo-dice .fig{width:2.3rem;height:2.3rem}
+
 /* Что изменится, когда дом загорится: у каждой вещи картинка, значки и фраза */
 .change{display:grid;gap:.6rem;justify-items:center}.change-say{font-size:var(--f-body);text-align:center}.change-where{color:var(--ink-2);font-size:var(--f-small)}
 /* Один узкий столбец: широкий листок закрывал бы соседние дома. Имя и значки в строку, фраза под ними */

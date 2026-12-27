@@ -87,7 +87,8 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает [[mult|множитель]] на 1 за каждые {a} клеток улицы.',
   },
   {
-    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 2 },
+    // В Гавани две улицы вместе не короче 18 клеток.
+    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 2 }, useless: ['harbor'],
     effects: [{ on: 'score', if: { maxStreet: 12 }, do: { op: 'mult', mul: 'a' } }],
     text: 'Удваивает [[mult|множитель]], если во всей улице не больше 12 клеток.',
   },

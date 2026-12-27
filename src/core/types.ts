@@ -351,6 +351,8 @@ export interface AmuletDef {
   num: NumTable
   effects: readonly Effect[]
   text: string
+  /** Земли, где условие амулета невыполнимо: там его не предлагают. */
+  useless?: readonly LandId[]
 }
 
 export interface ComboDef {

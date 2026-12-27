@@ -175,3 +175,12 @@ test('подсказки о заданном броске и первой кар
   assert.doesNotMatch(free, /Две шестёрки|Кузниц/)
   assert.ok(TUTORIAL.find((s) => s.when === 'runStart')?.scripted, 'обычный забег начинается со стройки, а не с броска')
 })
+
+test('амулет не предлагают в земле, где его условие невыполнимо', () => {
+  for (const a of AMULETS) for (const e of a.effects) {
+    const most = e.if?.maxStreet
+    if (most === undefined) continue
+    // Короче начальной улицу не сделать: её концы закреплены.
+    for (const l of LANDS) assert.equal(!!a.useless?.includes(l.id), l.street.length + (l.second?.cells.length ?? 0) > most, `${a.name}, ${l.name}`)
+  }
+})

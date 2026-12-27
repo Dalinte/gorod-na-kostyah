@@ -44,7 +44,7 @@ export function pickDice(s: Draft, r: RngState, n: number): DieKindId[] {
 export function pickAmulets(s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []): AmuletId[] {
   const open = openOf(s.unlocked).amulets, out: AmuletId[] = []
   while (out.length < n) {
-    const list = AMULETS.filter((a) => open.has(a.id) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    const list = AMULETS.filter((a) => open.has(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
     const amulet = pickByRarity(r, list, actOf(s.round))
     if (!amulet) break
     out.push(amulet.id)

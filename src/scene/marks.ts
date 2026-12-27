@@ -74,10 +74,10 @@ const ARROWS = /* glsl */`
 const DASHES = /* glsl */`
   varying vec3 vAt; uniform float uTime; uniform vec3 uInk;
   void main() {
-    vec2 p = vec2((fract(vAt.x * 3.4 - uTime * .55) - .5) / 3.4, vAt.y * ${WIDE.toFixed(2)}), q = abs(p) - vec2(.078, .034) + .026;
-    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .026, soft = fwidth(d);
+    vec2 p = vec2((fract(vAt.x * 2.8 - uTime * .5) - .5) / 2.8, vAt.y * ${WIDE.toFixed(2)}), q = abs(p) - vec2(.108, .052) + .034;
+    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .034, soft = fwidth(d);
     float dash = 1. - smoothstep(-soft, soft, d), rim = 1. - smoothstep(.018 - soft, .018 + soft, d);
-    float wave = .82 + .18 * sin(vAt.x * 3. - uTime * 5.);
+    float wave = .94 + .06 * sin(vAt.x * 3. - uTime * 5.);
     gl_FragColor = vec4(mix(vec3(.13, .075, .04), uInk * wave, dash), rim * mix(.72, 1., dash) * smoothstep(0., .5, vAt.z));
   }`
 

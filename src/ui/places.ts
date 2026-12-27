@@ -35,16 +35,15 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
   }
   /**
    * За какую клетку тянуть. Пока сцена это считает, подсказка ждёт, а пока дорога в руке, стоит где стояла. Выгодного изгиба нет: показываем дорогу.
-   * Тянут дорогу к домам, поэтому подсказка встаёт с другой стороны от ближайшего: клетки, куда вести мышь, остаются видны.
+   * Подсказка встаёт с другой стороны от цели: и она, и пунктир к ней остаются видны.
    */
   let pull: Place | null = null, pullOf: RunState | null = null, asked = 0
   const bend = (): Place | null => {
     const p = scene.place('bend'), run = app.run, now = performance.now()
     if (p && run) {
       if (!pull || pullOf !== run || Math.hypot(p.x - pull.x, p.y - pull.y) > 2) {
-        const mid = (r: Place) => [r.x + (r.w ?? 0) / 2, r.y + (r.h ?? 0) / 2] as const, [x, y] = mid(p)
-        const near = run.board.buildings.map((b) => scene.place({ building: b.id })).filter((r) => r !== null).map(mid).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]
-        pull = near && near[1] < y ? { ...p, side: 'bottom' } : p
+        const goal = scene.place('bendTo')
+        pull = goal && goal.y < p.y ? { ...p, side: 'bottom' } : p
         pullOf = run
       }
       return pull

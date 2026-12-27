@@ -29,6 +29,8 @@ import { stoneRow } from './stones.ts'
 import { another, bestOf, compare, early, gainOf, giftsOf, SIGN, signed, touchWord, worthOf, type Gift, type Worth } from './worth.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', STONE = '#fff0d2'
+/** Кольцо вокруг звезды, к которой зовём: теплее света клеток, на зелёном оно остаётся золотым. */
+const AMBER = '#ffa83a'
 const SIDES: readonly Dir[] = [NORTH, EAST, SOUTH, WEST]
 
 interface Aim { cell: Cell; building: number | null }
@@ -481,7 +483,7 @@ export class Build {
     for (const s of this.city.stars.all) {
       const i = n ? n.spots.findIndex((x) => same(x.cell, s.cell)) : -1, w = i < 0 ? null : n!.gains[i]!
       const goal = !!this.bent && same(this.bent.to, s.cell), able = this.pulls && !this.streetAt(s.cell) && !(over && same(over, s.cell)) && (!n || (this.fog ? !!w : gainOf(w) > 0))
-      if (goal || able) this.rings.add(g.at(s.cell, 0.075), GOLD, goal ? 1.5 : 0.95)
+      if (goal || able) this.rings.add(g.at(s.cell, 0.075), AMBER, goal ? 1.5 : 0.95)
     }
   }
   private reach(run: RunState, street: StreetId, grab: Cell): Spot[] {
@@ -590,7 +592,7 @@ export class Build {
     this.bent = cells ? bend : null
     if (cells && bend && g) {
       const was = new Set(old.cells.map(key)), fresh = new Set(cells.map(key).filter((c) => !was.has(c)))
-      this.dashes.draw([{ ...old, cells }], g, '#fff1c8', this.bridges(run!.board), fresh)
+      this.dashes.draw([{ ...old, cells }], g, '#fff6dc', this.bridges(run!.board), fresh)
       if (!this.drag) this.frames.add(g.at(bend.grab, 0.1), GOLD, 1.1)
       if (!this.city.stars.has(bend.to)) this.frames.add(g.at(bend.to, 0.1), GOLD, 1.7)
     }
@@ -717,7 +719,7 @@ export class Build {
     this.greeting = window.setTimeout(() => {
       const g = this.ground!, bend = this.starry(), free = this.open && !this.streetAt(cell)
       if (bend === undefined && !this.fog) { this.introduce(cell); return }
-      const spots = [g.at(cell).add(new THREE.Vector3(-0.45, 0, 0.45)), g.at(cell).add(new THREE.Vector3(0.45, 0.1, -0.85)), ...(bend ? this.dashes.path : [])].map((p) => this.stage.project(p))
+      const spots = [g.at(cell).add(new THREE.Vector3(-0.45, 0, 0.45)), g.at(cell).add(new THREE.Vector3(0.45, 0.1, -0.85)), ...(bend ? [...this.dashes.path, ...[-0.5, 0.5].map((k) => g.at(bend.grab).add(new THREE.Vector3(k, 0, k)))] : [])].map((p) => this.stage.project(p))
       const xs = spots.map((p) => p.x), ys = spots.map((p) => p.y), x = Math.min(...xs), y = Math.min(...ys)
       showTip({ title: STAR.name, text: STAR.text, ...(free && (bend ? { best: STAR.tip } : { foot: this.fixed ? undefined : 'Сюда дорога не дотянется: рядом занято.' })) }, { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, this)
     }, HOLD)
@@ -996,7 +998,7 @@ export class Build {
 
 const UP = new THREE.Vector3(0, 1, 0)
 /** Кольцо, которое расходится от цели: сюда вести дорогу. */
-const CALL = { ...WAVE, colors: ['#ffd45c'], size: 1.05, grow: 1.75, life: 0.95, alpha: 0.75, rise: 0.05 }
+const CALL = { ...WAVE, colors: ['#ffb040'], size: 1.05, grow: 1.75, life: 0.95, alpha: 0.75, rise: 0.05 }
 const RUNNER = { ...MOTES, colors: ['#ffe08a', '#fff4cc'], size: 0.17, grow: 0.7, life: 0.5, around: 0, rise: 0.1 }
 
 /** Свежая мостовая: тот же камень, но подсвечен изнутри. Бирюзовым, а где кубик уже не доедет, красным. */

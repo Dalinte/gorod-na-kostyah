@@ -1,6 +1,7 @@
 import type { App } from '../app/contract.ts'
 import { paceOf, settings } from '../app/settings.ts'
 import { BUILDINGS } from '../content/index.ts'
+import { isStar } from '../core/stars.ts'
 import type { Cell, DieKindId, LaunchEvent, Source } from '../core/types.ts'
 import type { Hit } from './bank.ts'
 import type { Sound } from './engine.ts'
@@ -44,6 +45,7 @@ export class LaunchSound {
   private chains = new Map<number, number>()
   private kinds = new Map<number, DieKindId>()
   private bridges = new Set<string>()
+  private stars = new Set<string>()
   private taps!: Record<'act' | 'arrive' | 'coin' | 'small' | 'paint' | 'big', Tap>
   private tick = 0
   private tickAt = 0
@@ -73,6 +75,7 @@ export class LaunchSound {
     this.taps = { act: new Tap(10, 3), arrive: new Tap(13, 2), coin: new Tap(7, 2), small: new Tap(6, 2), paint: new Tap(5, 2), big: new Tap(4, 2) }
     this.tick = 0; this.tickAt = this.s.now; this.rollTime = ROLL / paceOf(); this.arrived = 0; this.steps = 0
     this.bridges = new Set(board?.pieces.filter((p) => p.def === 'bridge').map((p) => p.cell.join()) ?? [])
+    this.stars = new Set(board?.pieces.filter(isStar).map((p) => p.cell.join()) ?? [])
     this.width = Math.max(6, ...(board?.streets.flatMap((s) => s.cells.map((c) => c[0])) ?? []))
     // Ядро уже знает, сколько кубиков доедет: по этому числу делим лесенку казны.
     this.coming = Math.max(1, this.app.forecast()?.runners.filter((r) => r.fate === 'arrived').length ?? run?.tray.length ?? 5)
@@ -92,6 +95,8 @@ export class LaunchSound {
     for (const e of events) {
       if (e.e === 'move') moves.push(e)
       else if (e.e === 'act') acts.push(e)
+      // Звезда отвечает кубику, как здание: дома с таким номером нет, и звучит голос города.
+      else if (e.e === 'points' && e.source.by === 'piece' && this.stars.has(e.source.cell.join())) acts.push({ t: e.t, e: 'act', building: -1, runner: e.runner, cell: e.source.cell })
       else this.one(e, now)
     }
     if (moves.length) this.roll(moves, now)
@@ -205,7 +210,7 @@ export class LaunchSound {
         break
       }
       case 'total': this.total(e); break
-      // Осознанная тишина: `points`, `counter` и `charge` уже слышны в голосе здания, `dieLost` в огне и хрусте, `twinMerged` в толпе не нужен.
+      // Осознанная тишина: `points` от зданий, `counter` и `charge` уже слышны в голосе здания, `dieLost` в огне и хрусте, `twinMerged` в толпе не нужен.
       default: break
     }
   }

@@ -1,8 +1,9 @@
 // Звёзды на поле: плита в траве и в дороге, число над ней, рука ведёт дорогу к звезде, звезда платит кубику, а в конце раунда залп. Судит сам, кончается ошибкой, если что-то не сошлось.
 //   npm run quick -- --query "?fixture=launch-simple" --steps tools/steps/scene-stars.ts --wait 0        и ещё раз с --size 1366x768
-//   PART=field,round,ride,win выбирает части. Снимки ложатся в .shots/stars-*.png
+//   PART=field,guide,round,ride,win выбирает части. Снимки ложатся в .shots/stars-*.png
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { STAR } from '../../src/content/index.ts'
 import { core } from '../../src/core/index.ts'
 import type { Board, Cell, LaunchEvent, RunState } from '../../src/core/types.ts'
 
@@ -24,7 +25,7 @@ interface Tag { cell: string; text: string; lit: boolean; seen: boolean; dim: nu
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), wide = page.viewportSize()!.width
-  const parts = (process.env.PART ?? 'field,round,ride,win').split(',')
+  const parts = (process.env.PART ?? 'field,guide,round,ride,win').split(',')
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log(`${good ? 'да ' : 'НЕТ'} ${what.padEnd(58)}`, value) }
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -75,6 +76,37 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await move([2, 3]); await run("game.hold({ kind: 'empty' })")
   }
 
+  if (parts.includes('guide')) {
+    const bare: RunState = { ...field, offers: null, picksLeft: 0 }, clean = (t: string) => t.replace(/[\ue000-\uf8ff]/g, '')
+    const gain = (grab: Cell, to: Cell) => { const cells = core.bendStreet(bare, 'main', grab, to), p = cells && core.previewBuild(bare, { type: 'pave', street: 'main', cells }); return p?.ok ? Math.round(p.after - p.before) : -Infinity }
+    const best = (to: Cell) => Math.max(...straight.slice(1, -1).map((grab) => gain(grab, to))), sign = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toLocaleString('ru-RU').replace(/\s/g, ' ')
+    const marks = () => run<{ cell: string; text: string }[]>('scene.parts.build.numbers.filter((n) => n.label.on).map((n) => ({ cell: n.cell.join(), text: n.label.text }))')
+    /** Что лежит пунктиром: цель, число на ней и виден ли сам пунктир. */
+    const lure = () => run<{ to: string; text: string; on: boolean; rings: number } | null>('(() => { const B = scene.parts.build; return B.bent && { to: B.bent.to.join(), text: B.goal?.label.text ?? "", on: B.dashes.mesh.visible, rings: B.rings.mesh.count } })()')
+    await put(bare); await move([3, 2]); await counted(); await pause(200)
+    const near = (await marks()).find((m) => m.cell === '4,1'), rings = await run<number>('scene.parts.build.rings.mesh.count')
+    check('2. над дорогой звезда обведена, число как у всех', `${near && clean(near.text)}, колец ${rings}`, !!near && clean(near.text) === sign(gain([3, 2], [4, 1])) && rings >= 1); await shot(`stars-hover-road-${wide}`)
+    // Мышь на самой звезде: слова, пунктир лучшего изгиба и его прибавка. Щелчок дорогу не ведёт.
+    await away(); await pause(200); await move([2, 4]); await page.waitForFunction('document.querySelector(".tips.on .tip-title")', undefined, { timeout: 6000 }); await pause(250)
+    const words = await run<string>('document.querySelector(".tips.on").innerText.replace(/\\s+/g, " ")'), line = await lure()
+    check('2. звезда рассказывает о себе', words, words.includes(STAR.text) && words.toLowerCase().includes(STAR.tip.toLowerCase()))
+    check('2. к ней лёг пунктир лучшего изгиба', `${line?.to} ${clean(line?.text ?? '')}, лучшее ${best([2, 4])}`, !!line && line.on && line.to === '2,4' && clean(line.text) === sign(best([2, 4])))
+    const [tx, ty] = await run<[number, number]>('(() => { const r = document.querySelector(".tips.on").getBoundingClientRect(), hid = scene.parts.build.dashes.path.filter((p) => { const q = scene.stage.project(p); return q.x > r.left && q.x < r.right && q.y > r.top && q.y < r.bottom }).length; return [hid, scene.parts.build.dashes.path.length] })()')
+    check('2. подсказка не легла на пунктир', `${tx} точек из ${ty}`, tx === 0 && ty > 4); await shot(`stars-hover-star-${wide}`)
+    await page.mouse.down(); await page.mouse.up(); await pause(300); check('2. щелчок по звезде дорогу не ведёт', await run('game.run.board.streets[0].cells.length'), await run('JSON.stringify(game.run.board.streets[0].cells)') === JSON.stringify(straight))
+    await away(); await pause(250); check('2. мышь ушла: пунктира нет', await lure(), await lure() === null)
+    // Подсказка об изгибе спрашивает место каждый кадр: пунктир и цель на месте, где бы ни была мышь.
+    await run('(() => { window.asking = true; const ask = () => { window.ends = [scene.place("bend"), scene.place("bendTo")]; if (asking) requestAnimationFrame(ask) }; ask() })()')
+    await page.waitForFunction('!!window.ends?.[1] && scene.parts.build.bent', undefined, { timeout: 12000 }); await pause(300); const hint = await lure(), stars = bare.board.pieces.map((p) => p.cell.join())
+    check('3. подсказка: пунктир ведёт к звезде, цель подписана', `${hint?.to} ${clean(hint?.text ?? '')}`, !!hint && hint.on && hint.rings === 1 && stars.includes(hint.to) && /^\+\d/.test(hint.text)); await shot(`stars-hint-${wide}`)
+    const kept: string[] = []
+    for (const spot of [[2, 1], [1, 2], [5, 3], [2, 4]] as Cell[]) { await move(spot); await pause(200); const l = await lure(); kept.push(l?.on ? l.to : 'нет') }
+    check('3. мышь на здании, дороге, траве и звезде: лежит', kept.join(' '), kept.every((k) => k === hint!.to)); await away(); await pause(200)
+    const [from, to] = await run<[Rect, Rect]>('window.ends'), mid = (r: Rect) => [r.x + r.w / 2, r.y + r.h / 2] as const
+    await page.mouse.move(...mid(from), { steps: 3 }); await page.mouse.down(); await page.mouse.move(...mid(to), { steps: 8 }); await pause(250); const done = await lure(), text = await leaf(); await page.mouse.up(); await run('window.asking = false'); await pause(500)
+    check('3. довёл дорогу до цели: прибавка та же', `${text} | пунктир ${done === null ? 'ушёл' : 'лежит'}`, done === null && text.startsWith(clean(hint!.text)) && (await tags()).some((t) => t.lit && t.cell === hint!.to)); await away()
+  }
+
   if (parts.includes('round')) {
     // Новый раунд: прежние звёзды гаснут, новые падают по одной. Раунд начинается с карты пути.
     const taken = new Set([...fork.board.streets.flatMap((s) => s.cells), ...fork.board.buildings.map((b) => b.cell)].map(String)), grass = ([[0, 0], [1, 3], [6, 0], [5, 4], [0, 4], [2, 4]] as Cell[]).filter((c) => !taken.has(String(c)))
@@ -102,7 +134,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await go('scene.parts.ride.now >= window.given.find((x) => x.star).land', 1); const late = await run<number>('scene.parts.ride.riders.get(window.given.find((x) => x.star).to).points')
     check('1. очки прибавились, когда число долетело', `${early[0]} → ${late}`, early[1] < 0 && late === early[0] + 15); await shot(`stars-ride-land-${wide}`)
     // Самая глубокая накладка подарков одного дома за весь ход, в точках.
-    const clash = await run<{ worst: number; seen: number }>('(() => { let worst = 0, seen = 0; const { ride, labels } = scene.parts; for (let i = 0; i < 1500 && game.busy && !beats.some((e) => e.e === "combo"); i++) { scene.stage.step(1 / 60, false); const g = ride.gifts.filter((x) => x.label.ink > 0.3).map((x) => labels.box(x.label)); seen = Math.max(seen, g.length); g.forEach((a, n) => g.slice(n + 1).forEach((b) => { worst = Math.max(worst, Math.min((a.w + b.w) / 2 - Math.abs(a.x - b.x), (a.h + b.h) / 2 - Math.abs(a.y - b.y))) })) } return { worst, seen } })()')
+    const clash = await run<{ worst: number; seen: number }>('(() => { let worst = 0, seen = 0; const { ride, labels } = scene.parts; for (let i = 0; i < 1500 && game.busy && !beats.some((e) => e.e === "combo"); i++) { scene.stage.step(1 / 60, false); const g = ride.gifts.filter((x) => x.label.on && x.label.ink > 0.3).map((x) => labels.box(x.label)); seen = Math.max(seen, g.length); g.forEach((a, n) => g.slice(n + 1).forEach((b) => { worst = Math.max(worst, Math.min((a.w + b.w) / 2 - Math.abs(a.x - b.x), (a.h + b.h) / 2 - Math.abs(a.y - b.y))) })) } return { worst, seen } })()')
     check('5. прибавки не ложатся друг на друга', `накладка ${clash.worst.toFixed(1)}, разом до ${clash.seen}`, clash.worst <= 4 && clash.seen > 1)
     const got = await run<number>('window.given.filter((g) => g.star).length'); check('1. заплатила каждому кубику', `${got} из ${paid.length}`, got === paid.length && got >= 5)
     await go('!game.busy', 2); await run('scene.stage.manual = false')

@@ -33,6 +33,14 @@ test('итог виден по шагам: комбинация, амулеты 
   assert.ok(at('combo') - p.starts.at(-1)! >= 0.4 && at('total') - at('combo') >= 1 && p.end - at('total') >= 1.2)
 })
 
+test('звезда отвечает каждому кубику отдельно, и число успевает долететь', () => {
+  const lit = town({ buildings: [['forge', [2, 1]]], pieces: [{ def: 'star', cell: [3, 2], fixed: true, worth: 8 }] }), { events } = core.forecast(lit), p = score(events, [[3, 2]])
+  const paid = p.cues.filter((c) => c.event.e === 'points' && c.event.source.by === 'piece')
+  assert.equal(p.cues.length, events.length)
+  assert.ok(paid.length >= 5 && paid.every((c) => c.gives?.[0] === c.event && c.land! - c.time >= 0.18), JSON.stringify(paid.map((c) => c.land! - c.time)))
+  assert.ok(p.end < 10.5, `${p.end.toFixed(1)} с`)
+})
+
 test('большой город не дольше четырнадцати секунд, дорога в нём сжимается меньше, чем ответы домов', () => {
   for (const name of ['launch-rich', 'launch-wave2', 'launch-crowd', 'launch-rare']) {
     const p = play(fixture(name)), roll = p.starts[1]! - p.leaves[0]!

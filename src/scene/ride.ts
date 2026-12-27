@@ -39,8 +39,8 @@ interface Gift { label: Label; from: THREE.Vector3; to: Rider; start: number; la
 const SHOWN = 0.45
 /** Меньше стольких настоящих секунд число не прочесть, как бы быстро ни шла игра. Над кубиком оно тает не короче, чем за MELT секунд игры. */
 const LEGIBLE = 0.32, MELT = 0.12
-/** Просвет между двумя подарками, в rem. */
-const APART = 0.12
+/** Просвет между двумя подарками, в rem, и доля пути, которую новый готов прождать своего места у крыши. */
+const APART = 0.12, WAITS = 0.6
 
 /** Кубик, с приездом которого цель раунда собрана: множитель хода к его очкам уже приложен. null: этот ход раунда не выиграл. */
 export function winnerOf(events: readonly LaunchEvent[]): number | null {
@@ -392,22 +392,23 @@ export class Ride {
       this.carry(gift)
     }
   }
-  /** Подарки не ложатся друг на друга: каждый следующий идёт строкой выше, пока прошлый не растаял. */
+  /** Подарки не ложатся друг на друга. Место у крыши занято прошлым числом: новое ждёт, пока оно отлетит. Встретились в пути или над кубиком: идут строками. */
   private part(dt: number) {
     const { unit } = this.labels, taken: Box[] = []
     for (const g of this.gifts) {
-      const own = this.labels.box(g.label)
-      let up = 0
-      for (let round = 0; round < 4; round++) {
-        const hit = taken.find((b) => Math.abs(b.x - own.x) < (b.w + own.w) / 2 && Math.abs(b.y - own.y + up) < (b.h + own.h) / 2 + APART * unit - 0.5)
-        if (!hit) break
-        up = own.y - hit.y + (hit.h + own.h) / 2 + APART * unit
+      const own = this.labels.box(g.label), hit = (up: number) => taken.find((b) => Math.abs(b.x - own.x) < (b.w + own.w) / 2 + 2 && Math.abs(b.y - own.y + up) < (b.h + own.h) / 2 + APART * unit - 0.5)
+      if (Number.isNaN(g.push)) {
+        if (hit(0) && this.now < g.start + (g.land - g.start) * WAITS) { g.label.on = false; continue }
+        g.label.on = true
+        g.push = 0
       }
-      // Вышел сразу на свою строку. Вниз возвращается не спеша: число, которое читают, не дёргается.
-      const want = up / unit
-      g.push = Number.isNaN(g.push) ? want : g.push + (want - g.push) * Math.min(1, dt * (want > g.push ? 26 : 5))
+      // Вниз, на своё место, число возвращается не спеша и только по свободному.
+      const back = g.push * (1 - Math.min(1, dt * 6))
+      let up = hit(back * unit) ? g.push * unit : back * unit
+      if (hit(up)) { up = 0; for (let round = 0; round < 5; round++) { const b = hit(up); if (!b) break; up = own.y - b.y + (b.h + own.h) / 2 + APART * unit } }
+      g.push = up / unit
       g.label.lift += g.push
-      taken.push({ ...own, y: own.y - g.push * unit })
+      taken.push({ ...own, y: own.y - up })
     }
   }
   /** Ложь: подарок отдан, и число больше не нужно. */

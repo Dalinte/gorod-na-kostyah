@@ -44,10 +44,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   // 2. Подсказка спрашивает место каждый кадр: сцена отвечает клеткой и светит, куда тянуть.
   await put(aside); await m.move(20, 20)
   await run('(() => { window.asking = true; window.bend = null; const ask = () => { window.bend = scene.place("bend"); if (asking) requestAnimationFrame(ask) }; ask() })()')
-  await page.waitForFunction('!!window.bend', undefined, { timeout: 12000 }); await counted(); await pause(300)
-  const lead = await run<string>('JSON.stringify(scene.parts.build.shown)'), lit = await light()
-  check('2. место лучшего изгиба и свет без мыши', lead, lit.some((x) => x.heat > 0.69 && x.gain === JSON.parse(lead).gain.stars)); await shot('bend-4-lesson')
-  await run('window.asking = false'); await pause(700); check('2. подсказка ушла, свет погас', (await light()).length, !(await light()).length)
+  await page.waitForFunction('!!window.bend && !!scene.parts.build.bent', undefined, { timeout: 12000 }); await pause(300)
+  const lead = await run<string>('JSON.stringify(scene.parts.build.bent)'), dashed = () => run<string>('(() => { const B = scene.parts.build; return B.dashes.mesh.visible ? (B.goal?.label.text ?? "").replace(/[\\ue000-\\uf8ff]/g, "") : "пусто" })()')
+  check('2. место лучшего изгиба, пунктир и число без мыши', `${lead} ${await dashed()}`, await dashed() === '+' + JSON.parse(lead).gain.stars); await shot('bend-4-lesson')
+  await run('window.asking = false'); await pause(700); check('2. подсказка ушла, пунктира нет', await dashed(), await dashed() === 'пусто')
 
   // Новичок: дорога уже лежит лучшим образом. Свет ровный, места для подсказки нет, а потеря видна.
   await put(wrapped); await m.move(...await at([3, 0]), { steps: 4 }); await counted()

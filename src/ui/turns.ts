@@ -16,7 +16,7 @@ export class Turns {
   helped: Record<string, number> = {}
   private readonly app: App
   private past: RunState | null = null
-  private readonly box = slot<Kept>('ledger', 4)
+  private readonly box = slot<Kept>('kosti.ledger', 4)
 
   constructor(app: App) { this.app = app }
 

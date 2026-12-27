@@ -55,7 +55,9 @@ export function mountNews(app: App, ui: Ui): void {
     look()
   }
   const look = () => {
-    if (open || app.busy || !settings.hints) return
+    // В уроке карточка обязательна, выключатель подсказок действует только в обычном забеге.
+    if (!settings.hints && !app.run?.lesson) { queue.length = 0; return }
+    if (open || app.busy) return
     const asked = queue.shift()
     if (asked) { void tell(asked); return }
     const run = app.run

@@ -17,7 +17,7 @@ const keyOf = (die: number, face: number) => `${die}:${face}`
 export class Origins {
   private past: RunState | null = null
   private faces: Record<string, readonly Origin[]> = {}
-  private readonly box = slot<Kept>('forever', 1)
+  private readonly box = slot<Kept>('kosti.forever', 1)
 
   follow(run: RunState | null, events: readonly GameEvent[]) {
     const past = this.past

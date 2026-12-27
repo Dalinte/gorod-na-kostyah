@@ -15,7 +15,7 @@ export const skipLessons = (screens: Screens, act: () => void) => confirm(screen
 
 /** Чистый лист: профиль и забег стираются, игра открывается заново. Громкость и скорость остаются. */
 function wipe() {
-  for (const key of ['kosti.profile', 'kosti.run', 'ledger', 'forever']) try { localStorage.removeItem(key) } catch { /* хранилище закрыто: стирать нечего */ }
+  for (const key of ['kosti.profile', 'kosti.run', 'kosti.ledger', 'kosti.forever']) try { localStorage.removeItem(key) } catch { /* хранилище закрыто: стирать нечего */ }
   location.reload()
 }
 
@@ -39,7 +39,7 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   const patch = (label: string, act: () => void) => h('button', { class: 'patch', type: 'button', onclick: act }, label)
   const taught = app.nextLesson() === null, fresh = !app.profile.runs && !app.profile.lessons.length
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu settings' }, h('h2', null, 'Настройки'), slider('music', 'Музыка'), slider('sfx', 'Звуки'),
-    h('div', { class: 'opt' }, h('span', null, 'Скорость кубиков'), speeds), toggle('calm', 'Меньше движения'), toggle('hints', 'Подсказки'),
+    h('div', { class: 'opt' }, h('span', null, 'Скорость кубиков'), speeds), toggle('calm', 'Меньше движения'), toggle('hints', 'Подсказки в забеге'),
     h('div', { class: 'slip-row' },
       taught && patch('Пройти уроки заново', () => confirm(screens, 'Пройти уроки заново?', app.run ? 'Нынешний забег закончится.' : 'Свечи и дома останутся.', 'Начать уроки', () => { screens.close(el); go.lessons() })),
       !fresh && patch('Начать с чистого листа', () => confirm(screens, 'Начать с чистого листа?', 'Свечи, дома, победы и забег пропадут навсегда.', 'Стереть всё', wipe))),

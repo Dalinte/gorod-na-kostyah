@@ -62,21 +62,23 @@ export function mountTutorial(app: App, ui: Ui): void {
 
   const guide = new Guide(() => { const id = guide.now?.id; if (id) learn(id); finish() })
   const current = () => (guide.now ? steps().find((s) => s.id === guide.now!.id) : undefined)
+  /** Урок без единой подсказки непонятен, поэтому выключатель действует только в обычном забеге. */
+  const speaks = () => settings.hints || !!app.run?.lesson
   let timer = 0
   const finish = () => { guide.hide(); refresh(); clearTimeout(timer); timer = window.setTimeout(turn, BREATH) }
 
   /** Выбрать, что сказать сейчас. */
   const turn = () => {
     clearTimeout(timer)
-    const wake = () => { if (app.run?.lesson && settings.hints) timer = window.setTimeout(turn, LOOK) }
+    const wake = () => { if (app.run?.lesson) timer = window.setTimeout(turn, LOOK) }
     const now = current()
-    if (guide.now && now && settings.hints && stands(now)) return wake()
+    if (guide.now && now && speaks() && stands(now)) return wake()
     if (guide.now) {
       // Условие кончилось. Прочитанный шаг больше не нужен, непрочитанный вернётся в следующий раз.
-      if (now && settings.hints && guide.seenFor > READ && !now.insists) learn(now.id)
+      if (now && speaks() && guide.seenFor > READ && !now.insists) learn(now.id)
       return finish()
     }
-    if (!settings.hints) return
+    if (!speaks()) return
     const waiting = steps().filter(stands), next = app.busy ? undefined : waiting.find((s) => ui.place(s.at) !== null)
     if (next) {
       const { hand } = next

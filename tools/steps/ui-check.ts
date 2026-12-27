@@ -38,7 +38,7 @@ export default async (p: Page) => {
   /** Ждём, пока вещи встанут на места: под нагрузкой переход длится дольше. */
   const still = async (sel: string) => { let was = ''; for (let i = 0; i < 40; i++) { const now = await p.evaluate((q) => [...document.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().x)).join(), sel); if (now === was && now && new Set(now.split(',')).size === now.split(',').length) return; was = now; await pause(90) } }
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move((from.x + to.x) / 2, from.y - 8, { steps: 4 }); await p.mouse.move(to.x, to.y, { steps: 4 }); await pause(80); await p.mouse.up(); await pause(260) }
-  const fast = () => p.evaluate("localStorage.setItem('settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))")
+  const fast = () => p.evaluate("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))")
 
   /** Формула у лотка складывается глазами: бирки, копии и подарки дают сумму, сумма на множитель даёт итог. */
   const formula = async (where: string) => {

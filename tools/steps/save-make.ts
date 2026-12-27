@@ -14,7 +14,7 @@ export default async (page: Page) => {
   const keep = async (name: string) => { writeFileSync(`${dir}/${name}.json`, JSON.stringify(await run('({ ...localStorage })'))); console.log('снято', name, await run('[game.run.phase, game.run.round, game.run.launch, game.run.coins].join(" ")')) }
   await ready()
   // Обучение: посреди первой стройки.
-  await run('localStorage.setItem("settings", JSON.stringify({ speed: 4, hints: true, music: 0, sfx: 0 }))'); await page.reload(); await ready()
+  await run('localStorage.setItem("kosti.settings", JSON.stringify({ speed: 4, hints: true, music: 0, sfx: 0 }))'); await page.reload(); await ready()
   await run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "first-dice" })'); await idle()
   for (const type of ['roll', 'launch']) { await idle(); await run(`game.send({ type: "${type}" })`); await page.waitForTimeout(120); await run('scene.skip()'); await idle() }
   await keep('lesson')

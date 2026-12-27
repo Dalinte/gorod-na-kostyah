@@ -1,7 +1,11 @@
 // Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
 export interface Settings { music: number; sfx: number; speed: 1 | 2 | 4; calm: boolean; hints: boolean }
 
-const KEY = 'settings'
+/**
+ * Все игры открываются с одного адреса, и хранилище браузера у них общее: каждое имя начинается с `kosti.`
+ * Прежняя запись называлась просто `settings`, её могла оставить соседняя игра, поэтому её не читаем.
+ */
+const KEY = 'kosti.settings'
 const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, hints: true }
 const listeners = new Set<(s: Settings) => void>()
 

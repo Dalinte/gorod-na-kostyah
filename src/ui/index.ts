@@ -349,6 +349,8 @@ export const mountUi: MountUi = (app, root, scene) => {
   // Пока открыта доска поверх стола или развёрнут свиток, подсказки обучения ждут.
   return {
     place: (anchor) => (screens.open || ledger.unrolled || feast ? null : places[anchor]()),
+    // Заглушка: карточку рисует вкладка «Стол».
+    announce: () => Promise.resolve(),
     follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },
   }
 }

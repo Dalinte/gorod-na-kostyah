@@ -6,7 +6,7 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, NewRun, PieceId, ProfileCommand,
+  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
@@ -89,7 +89,11 @@ export interface App {
   price(what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number
 
   /** Забег и профиль. */
-  startRun(setup: Omit<NewRun, 'unlocked' | 'seed'> & { seed?: string }): void
+  startRun(setup: Omit<NewRun, 'unlocked' | 'known' | 'seed'> & { seed?: string }): void
+  /** Начать урок с начала. Прошлый забег или урок при этом заканчивается. */
+  startLesson(id: LessonId): void
+  /** Первый непройденный урок. null: все пройдены или пропущены. */
+  nextLesson(): LessonId | null
   /** Сколько свечей даст забег, если закончить его сейчас. */
   candles(): number
   /** Закончить забег: отдать свечи и вернуться к карте города. */
@@ -137,6 +141,8 @@ export interface Ui {
   place(anchor: TutorialAnchor): Place | null
   /** Обучение подключается к столу. Возвращает просьбу перерисовать стол: сменилась подсказка, и за ней приезжает предмет. */
   follow(lesson: Lesson): () => void
+  /** Показать карточку «Новое» поверх стола. Обещание исполняется, когда игрок её закрыл. */
+  announce(news: NewsDef): Promise<void>
 }
 export type MountUi = (app: App, root: HTMLElement, scene: Scene) => Ui
 

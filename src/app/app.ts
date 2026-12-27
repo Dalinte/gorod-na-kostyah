@@ -1,4 +1,5 @@
-import type { Command, CoreApi, LaunchForecast, NewRun, ProfileState, RunState } from '../core/types.ts'
+import type { Command, CoreApi, LaunchForecast, LessonId, NewRun, ProfileState, RunState } from '../core/types.ts'
+import { LESSONS } from '../content/index.ts'
 import type { App, AppEvents, Cue, Hand, Scene } from './contract.ts'
 import { fromFirst, intact, itemsOf } from './restore.ts'
 import { slot } from './save.ts'
@@ -126,9 +127,9 @@ export class Game implements App {
   rules() { return this.core.rulesOf(this.run!) }
   price: App['price'] = (what) => this.core.priceOf(this.run!, what)
 
-  startRun(setup: Omit<NewRun, 'unlocked' | 'seed'> & { seed?: string }) {
+  startRun(setup: Omit<NewRun, 'unlocked' | 'known' | 'seed'> & { seed?: string }) {
     const seed = setup.seed ?? Math.random().toString(36).slice(2, 8)
-    const { state, events } = this.core.newRun({ ...setup, seed, unlocked: this.profile.lit })
+    const { state, events } = this.core.newRun({ ...setup, seed, unlocked: this.profile.lit, known: this.profile.seen })
     this.past = []
     this.run = state
     this.store(state)
@@ -136,6 +137,9 @@ export class Game implements App {
     this.scene!.show(state)
     this.emit('state', { run: state, events })
   }
+
+  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], tutorial: false, lesson: id }) }
+  nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
   candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run }).candles : 0 }
 

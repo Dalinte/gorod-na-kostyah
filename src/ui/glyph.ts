@@ -1,16 +1,16 @@
 import './glyph.css'
-import type { ComboDef, GlyphId, GuildId, Level, RoadDef, ServiceId } from '../core/types.ts'
+import type { ComboDef, GuildId, Level, RoadDef, ServiceId } from '../core/types.ts'
 import { h } from './dom.ts'
-import { GLYPH_NAMES, glyphSvg, rowHtml, rowWords } from './glyphart.ts'
+import { EXTRA_NAMES, GLYPH_NAMES, glyphSvg, rowHtml, rowWords, type MarkId } from './glyphart.ts'
 import { GUILD_ROWS, badgeOf, comboRow, roadRow, rowOf, serviceRow, widthOf, type Rowed, type Token } from './glyphrow.ts'
 
-const drawn = new Map<GlyphId, SVGElement>()
+const drawn = new Map<MarkId, SVGElement>(), NAMES: Record<MarkId, string> = { ...GLYPH_NAMES, ...EXTRA_NAMES }
 
 /**
  * Значок понятия: один и тот же на карте, над домом, у кубика и в подсказке.
  * Высота идёт от размера шрифта вокруг, размер меняют классом: `glyph('coin', 'big')`.
  */
-export function glyph(id: GlyphId, cls = ''): HTMLElement {
+export function glyph(id: MarkId, cls = ''): HTMLElement {
   let art = drawn.get(id)
   if (!art) {
     const box = document.createElement('div')
@@ -18,7 +18,7 @@ export function glyph(id: GlyphId, cls = ''): HTMLElement {
     art = box.firstElementChild as SVGElement
     drawn.set(id, art)
   }
-  const el = h('i', { class: `glyph g-${id} ${cls}`.trim(), role: 'img', 'aria-label': GLYPH_NAMES[id] })
+  const el = h('i', { class: `glyph g-${id} ${cls}`.trim(), role: 'img', 'aria-label': NAMES[id] })
   el.append(art.cloneNode(true))
   return el
 }

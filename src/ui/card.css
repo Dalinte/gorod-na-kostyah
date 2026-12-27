@@ -10,6 +10,8 @@
 .rib{padding:.2rem 1.05rem .16rem .6rem;font:800 max(13px,1.05rem)/1.12 "Alegreya",serif;color:#fff3da;white-space:nowrap;background:linear-gradient(#d2452f,#a82c1e);clip-path:polygon(0 0,100% 0,calc(100% - .42rem) 50%,100% 100%,0 100%)}
 .rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
 
+.card-marks{position:absolute;right:.35rem;top:.3rem;display:flex;gap:.2rem}.card-marks .glyph{width:1.7rem;height:1.7rem;vertical-align:0}
+
 /* Коробка с картами */
 .card{position:relative;flex:0 1 17.8rem;min-width:0;display:grid;grid-template-rows:6.1rem 1fr;justify-items:center;text-align:center;transition:transform .2s var(--spring)}
 .cards.fresh .card{animation:rise .45s var(--soft) calc(var(--i)*80ms + .12s) backwards}

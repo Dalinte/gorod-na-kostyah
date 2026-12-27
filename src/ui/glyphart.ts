@@ -152,7 +152,7 @@ export const GLYPH_NAMES: Record<GlyphId, string> = {
   fire: 'огонь', glass: 'стекло', paint: 'краска', grave: 'могила', heat: 'жар',
   goal: 'цель', shop: 'лавка', trial: 'испытание', crown: 'победа', amulet: 'амулет', candle: 'свеча', fresh: 'новое',
 }
-const EXTRA_NAMES: Record<ExtraId, string> = {
+export const EXTRA_NAMES: Record<ExtraId, string> = {
   crowd: 'все кубики на дороге', dyed: 'крашеный кубик', dyes: 'все краски', red: 'красная краска', blue: 'синяя краска', yellow: 'жёлтая краска', lastTurn: 'последний ход',
   wood: 'деревянный кубик', trade: 'торговый дом', kinds: 'разные кубики', blank: 'пропуск', back: 'назад',
 }

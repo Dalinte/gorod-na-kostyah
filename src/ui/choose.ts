@@ -45,7 +45,7 @@ export function chooseBuilding(app: App, screens: Screens, o: { title: string; p
       return h('div', { class: 'pick-grid' }, list.map((b) => {
         const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
         const p = tried.get(b.id), twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), more = p?.ok && !blind ? p.after - p.before : 0
-        const face = houseFace(b.def, next, top ? undefined : b.level)
+        const face = houseFace(b.def, next, top ? undefined : b.level, false, run)
         return h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => done(b.id) },
           h('span', { class: 'pick-fig' }, stand(def.rarity), face.figure()),
           cardTag(face, 'pick-tag',

@@ -6,7 +6,8 @@
 .tip-best{font-size:max(15px,1.3rem);line-height:1.18;text-wrap:balance}.tip-best b{color:#8a3a12}
 .tip-face{position:relative;display:grid;justify-items:center;gap:.35rem;min-width:15rem;max-width:21rem;text-align:center;--wide:19rem}
 .tip-face .ribs{position:static;margin:-.1rem 0 .1rem}
-/* Термин: значок перед словом */
+/* Термин: значок перед словом, на переносе они не расстаются */
+.term{white-space:nowrap}
 .term .glyph{width:1.2em;height:1.2em;vertical-align:-.26em;margin-right:.18em}
 .tip.tip-term{max-width:15rem}.tip-term .tip-title{display:flex;align-items:center;gap:.4rem}.tip-term .tip-title .glyph{width:1.5em;height:1.5em}
 /* Счёт проездов бусинами: сколько уже было и скоро ли сработает */

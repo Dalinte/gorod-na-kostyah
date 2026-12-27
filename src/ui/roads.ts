@@ -7,15 +7,15 @@ import { chooseBuilding } from './choose.ts'
 import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
-import { land, road, roadSign, stand } from './look.ts'
+import { land, road, roadSign, stand, token } from './look.ts'
 import type { Screens } from './screens.ts'
 import { tip } from './tip.ts'
 
-/** Сколько таких ходов уйдёт на эту цель. Больше, чем их в раунде: город надо успеть усилить. */
+/** Сколько таких ходов уйдёт на эту цель: три места раунда, как на полосе пути, занятые горят. Больше, чем их в раунде: город надо успеть усилить. */
 function need(goal: number, worth: number): HTMLElement {
   const n = Math.max(1, Math.ceil(goal / worth)), hard = n > BASE_RULES.launches
   return h('span', { class: `sign-need${hard ? ' hard' : ''}`, role: 'img', 'aria-label': hard ? 'Трёх таких ходов не хватит' : `Ходов нужно: ${n}` },
-    Array.from({ length: Math.min(n, BASE_RULES.launches) }, () => glyph('turn')), hard && h('b', null, 'и ещё'))
+    Array.from({ length: BASE_RULES.launches }, (_, i) => token('die', i < n ? 'on' : 'off')), hard && h('b', null, 'и ещё'))
 }
 
 /** Развилка: вывески висят на балке, под каждой бирка с целью и наградой. */

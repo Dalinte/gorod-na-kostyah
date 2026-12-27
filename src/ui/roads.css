@@ -9,7 +9,7 @@
 .sign-tag{width:28rem;min-height:15rem;align-content:start;justify-items:center;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.45rem;z-index:1;--wide:25rem;--row:2rem}
 .sign-tag .card-name{font-size:max(21px,2.1rem)}.sign-tag .card-text{font-size:max(16px,1.45rem);line-height:1.22}
 .sign-goal{display:flex;align-items:center;justify-content:center;gap:1rem;min-height:3.6rem}.sign-goal>b{font-size:max(30px,3.3rem);line-height:1;color:#a3341a}
-.sign-need{display:inline-flex;align-items:center;gap:.25rem;padding:.3rem .6rem;border-radius:.5rem;background:#4fa65a2b;font-weight:800}.sign-need .glyph{width:2rem;height:2rem;vertical-align:0}.sign-need.hard{background:#a3341a24;color:#a3341a}
+.sign-need{display:inline-flex;align-items:center;gap:.25rem;padding:.3rem .6rem;border-radius:.5rem;background:#4fa65a2b;font-weight:800}.sign-need .sp{width:2rem}.sign-need .off{filter:grayscale(1) brightness(.55);opacity:.45}.sign-need.hard{background:#a3341a24;color:#a3341a}
 .sign kbd,.gift kbd{position:absolute;z-index:2;width:2.3rem;height:2.3rem;display:grid;place-items:center;border-radius:50%;font:800 max(14px,1.2rem)/1 "Alegreya Sans",sans-serif;color:var(--ink);background:radial-gradient(circle at 35% 30%,#ffe9a8,#b98c37 75%);box-shadow:0 .15rem .3rem #000a}
 .sign kbd{right:2.6rem;bottom:-.6rem}
 @keyframes swing-in{0%{transform:rotate(9deg) translateY(-3rem);opacity:0}}

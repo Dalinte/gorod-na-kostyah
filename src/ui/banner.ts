@@ -1,12 +1,15 @@
 import './banner.css'
 import type { GuildDef, GuildId } from '../core/types.ts'
 import { BUILDINGS } from '../content/index.ts'
-import { dieFace, faceTip, houseFace } from './card.ts'
+import { dieFace, faceTip, houseFace, type Face } from './card.ts'
 import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { glyph, guildFormula } from './glyph.ts'
 import { crest, figure, guild, icon, pip } from './look.ts'
-import { tip } from './tip.ts'
+import { tip, type Tip } from './tip.ts'
+
+/** На сборах о вещи хватает бирки и сценки: совет и слова из фразы понадобятся, когда она окажется среди карт. */
+export const brief = (face: Face): Tip => ({ ...faceTip(face), about: undefined, words: undefined, best: undefined })
 
 /**
  * Лицо гильдии: герб, чем она занята, три её дома. Одно и то же на сборах, в карточке «Гильдии» и в старом городе.
@@ -15,7 +18,7 @@ import { tip } from './tip.ts'
 export function guildFace(id: GuildId, live: boolean): HTMLElement[] {
   const own = BUILDINGS.filter((b) => b.guild === id && b.rarity === 'common').slice(0, 3)
   return [crest(id), h('b', { class: 'banner-name' }, guild(id).name), guildFormula(id),
-    h('span', { class: 'banner-houses' }, own.map((b) => { const el = h('span', null, figure(b.id)); if (live) tip(el, () => faceTip(houseFace(b.id))); return el }))]
+    h('span', { class: 'banner-houses' }, own.map((b) => { const el = h('span', null, figure(b.id)); if (live) tip(el, () => brief(houseFace(b.id))); return el }))]
 }
 
 /** Знамёна, на которые только смотрят. */

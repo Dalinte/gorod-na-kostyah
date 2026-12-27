@@ -1,4 +1,4 @@
-import { hideTip } from './tip.ts'
+import { hideTip, hushTips } from './tip.ts'
 
 // Экраны лежат стопкой: сверху открытый, под ним игра. Esc закрывает верхний, фокус возвращается туда, откуда пришли.
 interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onClose?: () => void; muted: Element[] }
@@ -46,6 +46,8 @@ export class Screens {
     window.setTimeout(() => entry!.el.remove(), 260)
     for (const c of entry!.muted) c.removeAttribute('inert')
     if (entry!.back instanceof HTMLElement) entry!.back.focus({ preventScroll: true })
+    // Карточка ушла, и под неподвижной мышью оказалась чужая вещь: о ней молчим, пока игрок не тронет мышь.
+    hushTips()
     entry!.onClose?.()
   }
 }

@@ -66,7 +66,7 @@ const mouse = { x: -1, y: -1 }
 let hushed: { x: number; y: number } | null = null, wary = false
 addEventListener('pointermove', (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY
-  if (hushed && Math.hypot(mouse.x - hushed.x, mouse.y - hushed.y) > 3) { hushed = null; for (const wake of wakers) wake() }
+  if (hushed && Math.hypot(mouse.x - hushed.x, mouse.y - hushed.y) > 6) { hushed = null; for (const wake of wakers) wake() }
 }, { passive: true, capture: true })
 /** Кого позвать, когда мышь тронулась после тишины: пояснения вещей сцены открывает не браузер, а сама сцена. */
 const wakers = new Set<() => void>()

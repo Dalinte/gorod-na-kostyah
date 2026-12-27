@@ -3,8 +3,8 @@ import type { App } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
-import { giftPicture, guildFace, shutBanners } from './banner.ts'
-import { dieFace, faceTip, pieceFace } from './card.ts'
+import { brief, giftPicture, guildFace, shutBanners } from './banner.ts'
+import { dieFace, pieceFace } from './card.ts'
 import { h, num, plural } from './dom.ts'
 import { formula } from './glyph.ts'
 import { icon, land, landCard, node, token } from './look.ts'
@@ -20,7 +20,7 @@ const PLAIN_LAND = LANDS[0]!.id
 /** Подарок под знаменем: что это, скажет подпись, а подробности наведение. */
 function giftOf(g: GuildDef): HTMLElement {
   const { dice, pieces } = g.gift, el = h('span', { class: 'guild-gift' }, h('small', null, 'Подарок'), giftPicture(g))
-  tip(el, () => (dice?.[0] ? faceTip(dieFace(dice[0])) : pieces?.[0] ? faceTip(pieceFace(pieces[0])) : { title: 'Подарок', text: g.gift.text }))
+  tip(el, () => (dice?.[0] ? brief(dieFace(dice[0])) : pieces?.[0] ? brief(pieceFace(pieces[0])) : { title: 'Подарок', text: g.gift.text }))
   return el
 }
 

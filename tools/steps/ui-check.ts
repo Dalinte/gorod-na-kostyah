@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, combos, copies, build, cards, path, goal, lesson, shop, again, codex, setup, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, combos, copies, build, cards, path, goal, feast, lesson, shop, roads, again, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
@@ -76,6 +76,7 @@ export default async (p: Page) => {
       })) as Record<string, number>
     }, { shot, left: box.x, top: box.y })
   }
+  const innerWidthOf = (page: Page) => page.viewportSize()!.width
   /** Показать карточку «Новое» поверх стола. */
   const announce = (id: string) => p.evaluate((n) => { void (window as unknown as { ui: { announce(n: unknown): Promise<void> } }).ui.announce(n) }, CARDS.find((n) => n.id === id)!)
 
@@ -331,6 +332,45 @@ export default async (p: Page) => {
       await patch("{ phase: 'won', offers: null, picksLeft: 0, gathered: r.tribute + 5, launch: 1, launchesLeft: 2 }"); check('последняя цель собрана: лишние ходы ничего не обещают', !(await many('.path-turn.spare .coins')) && !(await many('.path-card')))
     },
 
+    /** Раунд пройден: лента под полосой, золотой флаг, монеты лишних ходов вылетают из своих мест. Держится до полутора секунд. */
+    async feast() {
+      /** Запустить кубики, доиграть ход сразу и дождаться праздника. С этого мига страница сама записывает, когда лента ушла и откуда вылетали монеты. */
+      const win = async () => {
+        await p.evaluate(`(() => { const w = window; w.fest = null; const off = w.game.on('state', ({ events }) => { if (!events.some((e) => e.e === 'roundWon')) return; off(); const t = performance.now(), loot = [], places = [], known = new Set(); w.fest = { t, gone: 0, loot, places }
+          const look = () => { const on = document.querySelector('.path').classList.contains('cheer'); if (on) w.fest.shown ??= performance.now() - t; for (const e of document.querySelectorAll('.loot')) if (!known.has(e)) { known.add(e); loot.push(Math.round(parseFloat(e.style.left))); const s = [...document.querySelectorAll('.path-turn.spare')].map((x) => { const r = x.getBoundingClientRect(); return Math.round(r.x + r.width / 2) }); places.push(s) } if (!on && w.fest.shown !== undefined && !w.fest.gone) w.fest.gone = performance.now() - t; if (performance.now() - t < 2600) requestAnimationFrame(look) }; requestAnimationFrame(look) }) })()`)
+        await p.keyboard.press('Space'); await p.waitForFunction('window.game.busy', undefined, { timeout: 4000 }); await pause(250); await p.keyboard.press('Space'); await p.waitForFunction('window.fest', undefined, { timeout: 9000 })
+      }
+      const since = () => p.evaluate<number>('performance.now() - window.fest.t'), until = async (ms: number) => { const left = ms - (await since()); if (left > 0) await pause(left) }, cheer = () => p.evaluate(() => document.querySelector('.path')!.classList.contains('cheer'))
+      const ribbon = () => p.evaluate(() => { const a = document.querySelector('.path-win')!.getBoundingClientRect(), b = document.querySelector('.path')!.getBoundingClientRect(), flag = (q: string) => getComputedStyle(document.querySelector(`.path-goal>${q}`)!).opacity, cell = (window as unknown as { scene: { place(x: object): { y: number; h: number } | null } }).scene.place({ cell: [3, 0] }); return { text: document.querySelector('.path-win b')!.textContent, inside: a.left >= b.left - 1 && a.right <= b.right + 1, tall: a.height, below: a.top > b.top + b.height / 2, free: !cell || a.bottom < cell.y + cell.h * 0.6, go: !!document.querySelector('.go:not(.hide)'), box: !!document.querySelector('.box.in'), gold: flag('.gold'), red: flag('.red') } })
+      const tray = async () => { await open('?state=tray'); await patch('{ tribute: 300, coins: 5 }') }, coins = async () => digits(await text('.res-coin b')), fest = () => p.evaluate<{ shown: number; gone: number; loot: number[]; places: number[][] }>('window.fest')
+
+      await tray(); await win(); await until(1050); const round = await ribbon()
+      check('раунд пройден: лента говорит об этом, не шире полосы и не закрывает клеток', round.text === 'Раунд пройден!' && round.inside && round.below && round.free, round)
+      check('флаг стал золотым', round.gold === '1' && round.red === '0', round); check('пока идёт праздник, нет ни большой кнопки, ни карт', !round.go && !round.box, round)
+      await until(2300); { const f = await fest(); check('лента держится не дольше полутора секунд', f.gone > 1200 && f.gone < 1700, f); check('монеты вылетают из мест лишних ходов', f.loot.length === 2 && f.loot.every((x, i) => Math.abs(x - f.places[i]![i]!) < 12), f) }
+      check('после праздника монеты в кошельке, на своих местах побледнели, вышли карты', (await coins()) === (await run<number>('r.coins')) && (await run<number>('r.coins')) > 8 && (await many('.path-turn.spare.paid')) === 2 && (await many('.box.in')) === 1 && !(await many('.loot')), [await coins(), await run<number>('r.coins')])
+      // Второй раз за те же ходы лавка не платит, а бирки помнят обе выплаты.
+      { const had = await run<number>('r.coins'); await patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await p.waitForFunction(() => !!document.querySelector('.shop.on, .reward.on'), undefined, { timeout: 5000 }); await pause(500); const chips = await p.evaluate(() => [...document.querySelectorAll('.income[aria-label="Монеты за раунд"] .income-chip b')].map((e) => Number(e.textContent!.replace('+', '')))); check('в лавке у монет бирки за раунд и за каждый лишний ход', chips.slice(0, 3).join() === '5,2,2' && (await run<number>('r.coins')) - had === chips.reduce((a, b) => a + b, 0) - 4, [chips, had, await run<number>('r.coins')]) }
+
+      // Торопливый пробел ленту не съедает, следующий пропускает. Щелчок по столу тоже.
+      await tray(); await win(); await p.keyboard.press('Space'); await pause(60); check('пробел, которым торопили кубики, ленту не гасит', (await since()) > 340 || (await cheer())); await until(520); await p.keyboard.press('Space'); await pause(260)
+      check('пробел пропускает праздник: монеты на месте, карты вышли', !(await cheer()) && (await coins()) === (await run<number>('r.coins')) && (await many('.box.in')) === 1 && !(await many('.loot')) && (await run('r.phase')) === 'build', [await coins(), await run<number>('r.coins')])
+      await tray(); await win(); await until(520); await p.mouse.click(innerWidthOf(p) * 0.3, 60); await pause(260); check('щелчок пропускает праздник', !(await cheer()) && (await coins()) === (await run<number>('r.coins')) && (await many('.box.in')) === 1)
+      await tray(); await win(); await until(500); await run("g.send({ type: 'skipOffer' })"); await pause(300); check('игрок уже делает своё: лента не остаётся висеть', !(await cheer()) && !(await many('.loot')))
+
+      await open('?fixture=launch-crowd'); await win(); await until(1050); const last = await ribbon(); check('последний раунд: «Город построен!», лента крупнее и тоже не шире полосы', last.text === 'Город построен!' && last.tall > round.tall * 1.12 && last.inside, [last, round.tall])
+      check('за последний раунд монет не сулят', !(await fest()).loot.length); await until(2000); check('дальше, как раньше, кнопка к итогам', !(await cheer()) && (await text('.go')) === 'К итогам' && !(await many('.end.on')))
+
+      const learn = async (id: string) => { await open(''); await p.evaluate(([lesson, hints]) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void; startLesson(x: string): void } }).game; g.setProfile({ ...g.profile, hints }); g.startLesson(lesson as string) }, [id, NEWS] as const); await pause(700); await patch('{ offers: null, picksLeft: 0, tribute: 15 }'); await p.keyboard.press('Space'); await free(); await pause(300) }
+      await learn('cards'); await win(); await until(900); { const r = await ribbon(); check('урок «Карты»: между раундами та же лента', r.text === 'Раунд пройден!' && r.inside && (await cheer()), r) } await until(1900); check('дальше второй раунд', (await text('.go')) === 'Дальше' && !(await cheer()))
+      await learn('shop'); await win(); await until(1900); { const f = await fest(); check('урок «Лавка»: лента и монеты за лишние ходы', f.shown < 400 && f.loot.length === 2 && (await coins()) === 4, [f, await coins()]) } check('дальше лавка', (await text('.go')) === 'В лавку')
+      await learn('throw'); await win(); await pause(700); check('последний раунд урока без ленты: за ним «Готово!»', !(await cheer())); await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 })
+
+      // Раунд выигран до обновления игры: за лишние ходы платит лавка, и монеты летят оттуда же.
+      await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); await p.evaluate(() => { const w = window as unknown as { old: number[][] }; w.old = []; const known = new Set(), look = () => { for (const e of document.querySelectorAll<HTMLElement>('.loot')) if (!known.has(e)) { known.add(e); const s = document.querySelector('.path')!.getBoundingClientRect(); w.old.push([parseFloat(e.style.left), s.left, s.right]) } requestAnimationFrame(look) }; look() })
+      await p.keyboard.press('Space'); await p.waitForFunction(() => !!document.querySelector('.shop.on, .reward.on'), undefined, { timeout: 5000 }); { const old = await p.evaluate<number[][]>('window.old'); check('старое сохранение: награды вылетают с полосы пути, а не из угла', old.length >= 4 && old.slice(0, 3).every(([x, a, b]) => x! > a! && x! < b!), old) }
+    },
+
     /** Новый игрок: одна кнопка, урок, праздник, следующий урок, неудача, пропуск. */
     async lesson() {
       await open(''); await fast(); await p.reload(); await ready(); await pause(500)
@@ -389,13 +429,27 @@ export default async (p: Page) => {
       check('экран подписан: «Лавка»', (await seen('.shop-title')) && (await text('.shop-title')) === 'Лавка'); await p.getByRole('button', { name: 'Обновить' }).click(); await pause(200); check('сменил товары: мастера стоят, как стояли, и лента на месте', !(await many('.smith.comes')) && (await smiths()) === 'architect,mason+', await smiths())
       await p.keyboard.press('Space'); await pause(400); check('ушёл из лавки: с обоими знаком', (await run<string[]>("g.profile.hints.filter((x) => x.startsWith('master:'))")).sort().join() === 'master:architect,master:mason')
       await serve("['mason', 'joiner']"); check('знакомый во второй раз без ленты', (await smiths()) === 'mason,joiner+', await smiths())
-      await serve("['engraver', 'buyer']", '{ runs: 5, hints: [] }'); check('кто играл по прежним правилам, видел всех: лент нет', (await smiths()) === 'engraver,buyer', await smiths()); await p.keyboard.press('Space'); await pause(400); check('и отмечены все пятеро', (await run<number>("g.profile.hints.filter((x) => x.startsWith('master:')).length")) === 5)
+      await serve("['engraver', 'buyer']", '{ runs: 5, hints: [] }'); check('кто играл по прежним правилам, видел всех: лент нет', (await smiths()) === 'engraver,buyer', await smiths()); await p.keyboard.press('Space'); await pause(400); check('и отмечены все четверо, кто ещё приходит', (await run<string[]>("g.profile.hints.filter((x) => x.startsWith('master:'))")).sort().join() === 'master:architect,master:engraver,master:joiner,master:mason')
+      await serve("['mason', 'buyer']", "{ runs: 1, hints: ['master:architect'] }"); check('Скупщик из старого сохранения стоит как раньше, но новостью его не называют', (await smiths()) === 'mason+,buyer' && (await text('.smith[data-id=buyer] .card-name')) === 'Скупщик', await smiths()); await p.keyboard.press('Space'); await pause(400); check('и отметки о нём не остаётся', !(await run<boolean>("g.profile.hints.includes('master:buyer')")))
       await serve('undefined'); check('сохранение старше правила о двоих: за прилавком все', (await many('.smith')) === 5 && (await many('.counter.crowd')) === 1)
       await open('?state=reward'); await p.keyboard.press('Space'); await pause(200); check('пробел не уводит мимо награды', (await run<number>('r.rewards.length')) === 1 && (await seen('.reward.on'))); await p.locator('.gift').first().click(); await pause(500); check('награда взята, открылась лавка', (await run<number>('r.rewards.length')) === 0 && (await seen('.shop.on')))
       check('лавка говорит, что приносит ход с Сетом', /^Ход с Сетом приносит \d/.test(await text('.shop-worth')), await text('.shop-worth'))
       await open('?state=shop'); await patch("{ rewards: [{ kind: 'upgrade' }] }"); await pause(500); check('награда «уровень дому» сразу показывает дома', (await many('.reward.on .pick-house')) === (await run<number>('r.board.buildings.length')) && !(await many('.reward.on .plate')) && (await many('.pick-gain')) > 0)
       { const id = await run<number[]>('r.board.buildings.map((b) => b.level)'); await p.locator('.pick-house:not(:disabled)').first().click(); await pause(500); const now = await run<number[]>('r.board.buildings.map((b) => b.level)'); check('щелчок поднял один дом, лавка открыта', now.reduce((a, b) => a + b, 0) === id.reduce((a, b) => a + b, 0) + 1 && (await seen('.shop.on')) && !(await many('.reward.on')), [id, now]) }
       await open('?state=roads'); await p.keyboard.press('Digit2'); await pause(500); check('2 выбирает путь', (await run('r.phase')) === 'build' && (await run('r.road')) !== null)
+    },
+
+    /** Развилка: под каждым путём сказано, с какой комбинацией трёх ходов хватит на его цель. */
+    async roads() {
+      const tags = () => p.evaluate(() => [...document.querySelectorAll('.sign')].map((s) => { const tag = s.querySelector('.sign-need')!, box = s.querySelector('.sign-tag')!.getBoundingClientRect(), own = tag.getBoundingClientRect(); return { goal: Number(s.querySelector('.sign-goal')!.textContent!.replace(/\D/g, '')), says: tag.querySelector('b')!.textContent!, lit: tag.querySelectorAll('.on').length, all: tag.querySelectorAll('.sp').length, fits: own.left > box.left + 4 && own.right < box.right - 4 && [...s.querySelectorAll('.sign-tag > *')].every((e) => e.getBoundingClientRect().bottom < box.bottom - 4) } }))
+      await open('?state=roads'); const worth = await run<number>('g.worth()'), city = await tags()
+      check('развилка: у каждого пути места ходов и слова, с чем их хватит', city.length === 3 && city.every((t) => t.all === 3 && t.fits && (t.goal <= worth * 3 ? t.says === 'с Сетом' && t.lit === Math.ceil(t.goal / worth) : t.lit === 3 && t.says !== 'с Сетом')), [worth, city]); check('слов «не хватит» на развилке нет', !(await text('.roads.on')).includes('не хватит'))
+      // Простой город: Сет приезжает Сетом, и комбинации посильнее дают ровно свой множитель. Цели ставим сами.
+      await p.evaluate(`(() => { const g = window.game, r = g.run; window.goals = [1, 1]; g.tribute = (n, road) => window.goals[road === 'quiet' ? 0 : 1]; g.run = { ...r, round: 1, trials: [], amulets: [], comboLevels: {}, unlocked: ['lampSquare', 'treasurer', 'snakePit'], roads: ['quiet', 'fair'], dice: r.dice.slice(0, 5).map((d) => ({ ...d, kind: 'bone', faces: [1, 2, 3, 4, 5, 6].map((pips) => ({ pips, engraved: 0 })) })), sample: r.sample.slice(0, 5), board: { ...r.board, buildings: r.board.buildings.slice(0, 1).map((b) => ({ ...b, def: 'forge', level: 1 })) } } })()`)
+      const ask = async (a: number, b: number) => { await p.evaluate(`(() => { const g = window.game, w = g.worth() * 3; window.goals = [Math.floor(w * ${a}), Math.floor(w * ${b})]; g.emit('state', { run: g.run, events: [] }) })()`); await pause(200); return tags() }, said: string[] = [], lit: number[] = []
+      for (const [a, b] of [[0.3, 0.6], [1, 1.4], [1.9, 2.9], [3.9, 5.9], [6.2, 40]] as const) { const now = await ask(a, b); said.push(...now.map((t) => t.says)); lit.push(...now.map((t) => t.lit)); check(`развилка ${a} и ${b}: бирка помещается`, now.every((t) => t.fits), now) }
+      check('чем больше цель, тем сильнее комбинация, а тайных среди них нет', said.join() === 'с Сетом,с Сетом,с Сетом,с Малым стритом,с Фулл-хаусом,с Каре,с Большим стритом,с Покером,усиль город,усиль город' && lit.join() === '1,2,3,3,3,3,3,3,3,3', [said, lit])
+      await ask(2.9, 40); await p.locator('.sign-need').first().hover(); await pause(400); check('наведение на бирку говорит то же словами', (await text('.tips.on')).startsWith('3 хода с Каре'), await text('.tips.on')); await p.locator('.sign-need').last().hover(); await pause(400); check('и о слабом городе тоже', (await text('.tips.on')).startsWith('Усиль город'), await text('.tips.on'))
     },
 
     /** Проигранный раунд: город возвращается к его началу, и так сколько угодно раз. Свечи дают, когда игрок закончил. */
@@ -482,6 +536,23 @@ export default async (p: Page) => {
       await p.locator('.setup .banner').nth(3).click(); await pause(200); check('третья гильдия вытесняет первую, и это сказано', (await text('.setup h2')) === 'Кузнецы уступили место' && (await many('.setup .banner.on')) === 2)
     },
 
+    /** Карточка ушла, экран сменился, меню закрылось: под неподвижной мышью подсказка не выскакивает, пока игрок её не тронет. */
+    async hush() {
+      const says = () => p.evaluate(() => (document.querySelector('.tips.on') as HTMLElement | null)?.innerText.replace(/\s+/g, ' ') ?? ''), nudge = async (dx: number) => { const was = await p.evaluate<{ x: number; y: number }>('window.mouseAt'); await p.mouse.move(was.x + dx, was.y) }
+      const over = async (sel: string, n = 0) => { const a = await at(sel, n); await p.mouse.move(a.x, a.y); await p.evaluate((q) => { (window as unknown as { mouseAt: object }).mouseAt = q }, a) }
+      /** Мышь лежит на вещи, её накрывает карточка, карточка уходит. */
+      const silent = async (what: string, name: string) => { await pause(900); const quiet = await says(); await nudge(3); await pause(400); const still = await says(); await nudge(14); await pause(500); check(`${what}: подсказки нет, пока мышь не тронута`, !quiet && !still, [quiet, still]); check(`${what}: тронул мышь, и подсказка есть`, (await says()).includes(name), await says()) }
+      // Сборы: карточка «Гильдии» закрыла знамёна, под мышью остался дом гильдии.
+      await open(''); await profile({ wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'], hints: NEWS.filter((x) => x !== 'news:guilds') }); await pause(200); const camp = async () => { await p.getByRole('button', { name: 'Играть' }).press('Enter'); await p.locator('.news.on').waitFor({ timeout: 5000 }) }
+      await camp(); await over('.setup .banner-houses > span', 1); await pause(800); await p.keyboard.press('Space'); await silent('карточка «Гильдии» закрыта', 'Горн')
+      { const t = await p.evaluate(() => { const e = document.querySelector('.tips.on')!; return { face: e.querySelectorAll('.tip-face').length, demo: e.querySelectorAll('.demo').length, best: e.querySelectorAll('.tip-best').length, words: e.querySelectorAll('.tip-term').length } }); check('у здания на сборах бирка и сценка, без совета и слов', t.face === 1 && t.demo === 1 && !t.best && !t.words, t) }
+      // Меню над столом: закрыли клавишей, мышь лежит на раунде впереди.
+      await open('?state=build'); await over('.path-node', 0); await pause(400); check('на раунд впереди наводится подсказка', (await says()).includes('Раунд')); await p.keyboard.press('Escape'); await pause(450); check('меню прячет её', !(await says())); await p.keyboard.press('Escape'); await silent('меню закрыто', 'Раунд')
+      // Старый город: экран сменился, а мышь не двигалась. Потом то же после «Зажечь».
+      await open(''); await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await pause(200); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await pause(500); const spot = await at('.home[aria-label^="Ювелир"]'); await p.keyboard.press('Escape'); await pause(500)
+      await p.mouse.move(spot.x, spot.y); await p.evaluate((q) => { (window as unknown as { mouseAt: object }).mouseAt = q }, spot); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await silent('открылся старый город', 'Ювелир')
+    },
+
     /** Медленная сеть: на месте рисунков силуэты, слова читаются, а едет первым то, что понадобится следующим. */
     async art() {
       let late = 2500; const asked: string[] = [], name = (url: string) => url.split('/ui/')[1]!.replace('.webp', '')
@@ -509,6 +580,9 @@ export default async (p: Page) => {
       await p.locator('.home[aria-label^="Дом шулеров"]').hover(); await pause(350); check('гильдия: герб, дело, три дома и девиз', (await many('.tips.on .banner .formula')) === 1 && (await many('.tips.on .banner-houses .fig')) === 3 && (await text('.tips.on')).includes('единицы'), await text('.tips.on'))
       await p.locator('.home[aria-label^="Ювелир"]').hover(); await pause(350); check('амулеты: у каждого значки и фраза', (await many('.tips.on .gain .formula')) === 5 && (await many('.tips.on .gain .card-text')) === 5 && (await text('.tips.on')).includes('лавка'), await text('.tips.on'))
       await p.locator('.home[aria-label^="Ювелир"]').click(); await pause(250); check('щелчок оставляет рассказ и даёт кнопку', (await many('.slip .gain')) === 5 && (await many('.slip .plate')) === 1); await p.locator('.slip .plate').click(); await pause(700); check('дом зажжён', (await run<number>('g.profile.lit.length')) === was + 1)
+      const told = () => p.evaluate(() => { const e = document.querySelector<HTMLElement>('.city-told.on'), r = e?.getBoundingClientRect(); return e && r ? { says: e.querySelector('b')!.textContent, pics: e.querySelectorAll('.told-pics > *').length, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, mouse: getComputedStyle(e).pointerEvents } : null })
+      await pause(700); { const t = await told(); check('дом коротко говорит, что открыл, и показывает это', t?.says === 'Открыто 5 амулетов' && t.pics === 5 && t.inside && t.mouse === 'none', t) }
+      await p.locator('.home[aria-label^="Дом шулеров"]').click(); await pause(250); check('щелчок по другому дому убирает листок', !(await told())); await p.locator('.slip .plate').click(); await pause(1400); { const t = await told(); check('новая гильдия названа сразу, её герб рядом', t?.says === 'Открыта гильдия Шулеры' && t.pics === 1 && t.inside, t) } await pause(3700); check('листок уходит сам', !(await told()))
       await p.locator('.city-bar .plate').click(); await pause(600); check('две земли: есть из чего выбирать, сборы открыты', await seen('.setup.on')); check('закрытая земля одна и без имени', (await many('.land.shut')) === 1 && /^Победи/.test(await text('.land.shut .land-tag')))
       check('показаны только открытые гильдии', (await many('.banner')) === (await run<number>("2 + g.profile.lit.filter((x) => /House$/.test(x) && !['iceHouse'].includes(x)).length"))); await p.getByRole('button', { name: 'Начать' }).click(); await pause(700); check('забег начался', (await run('r && r.round')) === 1 && !(await many('.setup.on')))
       await p.keyboard.press('Escape'); await pause(300); await p.getByRole('button', { name: 'Клавиши' }).click(); await pause(400); { const rows = await p.evaluate(() => [...document.querySelectorAll('.keys dt')].map((e) => e.textContent)), says = await p.evaluate(() => [...document.querySelectorAll('.keys dd')].map((e) => e.textContent!)); check('строка «Клавиши» в паузе открывает всю таблицу', rows.join() === 'Пробел,R,123,Z,Tab,E,F,P,Esc' && says.every((x) => /^[А-ЯЁ][а-яё]+(ет|ит|ют|ают) /.test(x)), [rows, says]) } await p.keyboard.press('Escape'); await pause(300); await p.keyboard.press('Escape'); await pause(300)
@@ -517,7 +591,11 @@ export default async (p: Page) => {
       await p.keyboard.press('Escape'); await pause(300); await p.getByRole('button', { name: 'Настройки' }).click(); await pause(300); check('клавиши: в уроке только те, что уже что-то делают', await (async () => { await p.getByRole('button', { name: 'Показать' }).click(); await pause(350); const caps = await p.evaluate(() => [...document.querySelectorAll('.keys dt')].map((e) => e.textContent).join()); await p.keyboard.press('Escape'); await pause(350); return caps === 'Пробел,R,Tab,E,Esc' })()); check('строки «Меньше движения» нет', !(await text('.settings')).includes('движения')); check('в настройках две скорости', (await p.evaluate(() => [...document.querySelectorAll('.speeds button')].map((e) => e.textContent).join())) === 'Обычная,Быстрая'); await p.getByRole('button', { name: 'Начать с чистого листа' }).click(); await pause(300); check('чистый лист спрашивает', await p.getByRole('button', { name: 'Стереть всё' }).isVisible())
       // Скорость чистый лист не стирает, а часть с уроками могла включить быструю.
       await p.evaluate("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 1, music: 0, sfx: 0 }))"); await p.getByRole('button', { name: 'Стереть всё' }).click(); await p.waitForLoadState('load'); await ready(); await pause(300); check('профиль и забег стёрты', (await run('!r && !g.profile.runs && !g.profile.lessons.length')) && (await many('.title-menu .plate')) === 1)
-      await p.getByRole('button', { name: 'Настройки' }).click(); await pause(300); check('новичку настройки о скорости не говорят', (await seen('.settings')) && !(await many('.speeds')))
+      await p.getByRole('button', { name: 'Настройки' }).click(); await pause(300); check('новичку настройки о скорости не говорят', (await seen('.settings')) && !(await many('.speeds'))); await p.keyboard.press('Escape'); await pause(300)
+      // Первый свой город после уроков: быстрая скорость приезжает с первого хода и одна, «Пропустить» ждёт второго раунда.
+      await profile({ wins: {}, lit: ['lampSquare'], runs: 0 }); await run("g.startLesson('shop')"); await pause(500); check('в уроке кнопки скорости нет', !(await seen('.knob[aria-label=Скорость]'))); await run("g.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'] })"); await pause(900)
+      { const tickets = await p.evaluate(() => [...document.querySelectorAll('.desk .ticket')].map((e) => e.textContent).join()); check('первый город: сразу приезжает кнопка скорости, и только она', (await seen('.knob[aria-label=Скорость]')) && tickets === 'Ускорит кубики', tickets) }
+      { const speed = () => p.evaluate(() => JSON.parse(localStorage.getItem('kosti.settings') ?? '{}').speed); await p.keyboard.press('KeyF'); const fast = await speed(); await p.keyboard.press('KeyF'); check('клавиша F уже работает', fast === 2 && (await speed()) === 1, fast) } check('«Пропустить» в первом раунде ещё нет', (await many('.box.in')) === 1 && !(await text('.box')).includes('Пропустить'))
     },
   }
   for (const [name, part] of Object.entries(PARTS)) {

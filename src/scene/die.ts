@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { DieKindId, Face, Paint, Pips } from '../core/types.ts'
 
 /**
- * Трёхмерный кубик для лотка и для улицы. Один вызов отрисовки на кубик: все грани лежат в одной картинке,
+ * Трёхмерный кубик для лотка и для дороги. Один вызов отрисовки на кубик: все грани лежат в одной картинке,
  * а какая сторона какую грань показывает, решает развёртка. Поэтому любой стороне можно дать любое число точек.
  */
 
@@ -132,7 +132,7 @@ interface Sheet { key: string; users: number; map: THREE.CanvasTexture }
 interface Skin { key: string; users: number; sheet: Sheet; materials: THREE.Material[] }
 const skins = new Map<string, Skin>(), sheets = new Map<string, Sheet>()
 
-/** Картинка граней общая у кубика и его двойника: рисовать её долго, а отличаются они только материалом. */
+/** Картинка граней общая у кубика и его копии: рисовать её долго, а отличаются они только материалом. */
 function sheetOf(kind: DieKindId, faces: readonly Face[]): Sheet {
   const key = `${kind}|${faces.map((f) => `${f.pips}+${f.engraved}${f.gold ? 'g' : ''}`).join()}`
   const old = sheets.get(key)
@@ -158,9 +158,9 @@ function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
   const look = LOOKS[kind] ?? LOOKS.bone!, { map } = sheet
   const make = (side: THREE.Side) => {
     const m = new THREE.MeshStandardMaterial({
-      map, roughness: twin ? 0.3 : look.rough, metalness: look.metal, side,
-      transparent: twin || look.alpha !== undefined, opacity: twin ? 0.74 : 1, depthWrite: true,
-      emissive: twin ? '#7fc4e8' : look.glow ?? '#000000', emissiveIntensity: twin ? 0.2 : look.glow ? 0.35 : 0,
+      map, roughness: twin ? 0.3 : look.rough, metalness: twin ? look.metal * 0.4 : look.metal, side,
+      transparent: twin || look.alpha !== undefined, opacity: twin ? 0.68 : 1, depthWrite: true,
+      emissive: twin ? '#3fa9e6' : look.glow ?? '#000000', emissiveIntensity: twin ? 0.34 : look.glow ? 0.35 : 0,
       envMapIntensity: look.alpha ? 1.8 : look.metal > 0.5 ? 1.5 : 1,
     })
     if (twin) rim(m, TWIN_RIM)
@@ -173,10 +173,11 @@ function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
   skins.set(key, skin)
   return skin
 }
-/** Светлая кайма по силуэту: ею отмечены двойник и крашеный кубик. */
+/** Светлая кайма по силуэту: ею отмечены копия и крашеный кубик. */
 interface Rim { color: { value: THREE.Color }; body: { value: THREE.Color }; power: { value: number } }
 const rimOf = (color: string, power: number, body = '#ffffff'): Rim => ({ color: { value: new THREE.Color(color) }, body: { value: new THREE.Color(body) }, power: { value: power } })
-const TWIN_RIM = rimOf('#c4ecff', 2.4)
+/** Копия голубая и прозрачная, как на своём значке, и остаётся такой до самой казны. */
+const TWIN_EDGE = '#a6e2ff', TWIN_BODY = '#8fd3f5', TWIN_RIM = rimOf(TWIN_EDGE, 2.4, TWIN_BODY)
 function rim(m: THREE.Material, r: Rim) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = r.color; s.uniforms.uBody = r.body; s.uniforms.uRimPower = r.power
@@ -220,6 +221,8 @@ function shapeOf(kind: DieKindId): THREE.BufferGeometry {
   return g
 }
 
+const shade = new THREE.Color()
+
 export class DieView {
   /** Начало координат в центре кубика. */
   readonly object = new THREE.Group()
@@ -262,20 +265,22 @@ export class DieView {
   tint(body: string, edge = '#000000', power = 0, heat = 0, inner = edge) {
     const own = (this.own ??= this.personal())
     own.rim.body.value.set(body); own.rim.color.value.set(edge); own.rim.power.value = power
+    // Огонь и краска ложатся поверх голубого: копию видно и крашеной.
+    if (this.twin) own.rim.body.value.multiply(shade.set(TWIN_BODY))
     for (const m of own.list) if (heat > 0) { m.emissive.set(inner); m.emissiveIntensity = heat }
   }
 
   /** Краски на кубике: одна красит его целиком, две и три смешиваются, а край берёт последнюю. Пусто: свой цвет. */
   paint(paints: readonly Paint[]) {
-    if (!paints.length) { const edge = LOOKS[this.kind]?.edge; if (this.own) this.tint('#ffffff', this.twin ? '#c4ecff' : edge ?? '#000000', this.twin ? 2.4 : edge ? 1.7 : 0); return }
+    if (!paints.length) { const edge = LOOKS[this.kind]?.edge; if (this.own) this.tint('#ffffff', this.twin ? TWIN_EDGE : edge ?? '#000000', this.twin ? 2.4 : edge ? 1.7 : 0); return }
     const mix = new THREE.Color(0, 0, 0), one = new THREE.Color()
     for (const p of paints) mix.add(one.set(PAINTS[p]))
     mix.multiplyScalar(1 / paints.length).lerp(one.set('#ffffff'), 0.22)
-    this.tint('#' + mix.getHexString(), PAINTS[paints.at(-1)!], 2.4)
+    this.tint('#' + mix.getHexString(), this.twin ? TWIN_EDGE : PAINTS[paints.at(-1)!], 2.4)
   }
 
   private personal() {
-    const edge = LOOKS[this.kind]?.edge, r = this.twin ? rimOf('#c4ecff', 2.4) : rimOf(edge ?? '#000000', edge ? 1.7 : 0), made = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+    const edge = LOOKS[this.kind]?.edge, r = this.twin ? rimOf(TWIN_EDGE, 2.4, TWIN_BODY) : rimOf(edge ?? '#000000', edge ? 1.7 : 0), made = new Map<THREE.Material, THREE.MeshStandardMaterial>()
     for (const mesh of this.meshes) {
       const base = mesh.material as THREE.MeshStandardMaterial
       let m = made.get(base)
@@ -303,7 +308,7 @@ export class DieView {
   }
 
   /**
-   * Показать на стороне `side` число точек `pips`. Если это грань `face` самого кубика, видна её гравировка.
+   * Показать на стороне `side` число точек `pips`. Если это грань `face` самого кубика, видна её прибавка «навсегда».
    * Так катится кубик: перед каждым переворотом следующая верхняя сторона получает нынешнюю грань.
    */
   show(side: number, pips: Pips, face?: number) {

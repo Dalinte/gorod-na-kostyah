@@ -1,9 +1,11 @@
 import * as THREE from 'three'
+import { glyphSvg, type MarkId } from '../ui/glyphart.ts'
 import { ease } from './motion.ts'
+import type { Box } from './spread.ts'
 import type { Stage } from './stage.ts'
 
 /**
- * Числа над кубиками и зданиями. Рисует их видеокарта одним вызовом, поэтому шестьдесят кубиков
+ * Числа и значки над кубиками, домами и клетками. Рисует их видеокарта одним вызовом, поэтому шестьдесят кубиков
  * не заставляют браузер перевёрстывать страницу, а надписи замирают на паузе вместе со сценой.
  * Важные надписи встают первыми, остальные подвигаются или гаснут, но не ложатся друг на друга.
  */
@@ -21,18 +23,30 @@ export interface Label {
   /** Мгновенный толчок размера, сам возвращается к нулю. */
   bump: number
   on: boolean
+  /** Стоит точно на своей точке и никому не уступает: число на клетке, сапог на границе. */
+  still: boolean
 }
 interface Held extends Label { width: number; measured: string; shift: number; show: number; life: number; age: number; key: string }
 
 interface Pin { at: () => THREE.Vector3 | null; body: HTMLElement; w: number; h: number }
 
-const CHARS = '0123456789+−-×.,→ абвгдеёжзийклмнопрстуфхцчшщъыьэюя', FONT = 92, CELL_W = 112, CELL_H = 136, SHEET = 1024, COLS = Math.floor(SHEET / CELL_W)
+/** Буквы нужны только большим числам: «1,25 млн». Остальное говорят значки. */
+const CHARS = '0123456789+−-×.,→ млнрдт', FONT = 92, CELL_W = 112, CELL_H = 136, SHEET = 1024, COLS = Math.floor(SHEET / CELL_W)
+/** Значки внутри надписей: тот же рисунок, что на картах и табличках. `true`: перечёркнут. */
+const PICS = [
+  ['points'], ['mult'], ['coin'], ['cells'], ['cells', true], ['copy'], ['forever'], ['wild'], ['glass'], ['wood'], ['grave'], ['die'], ['level'], ['flip'], ['faceUp'], ['faceDown'], ['repeat'], ['house'],
+] as const satisfies readonly (readonly [MarkId, true?])[]
+type PicId = (typeof PICS)[number][0]
+/** Значок одним знаком: `'+4 ' + pic('points')`. */
+export const pic = (id: PicId, off = false): string => String.fromCharCode(0xe000 + PICS.findIndex(([x, o]) => x === id && !!o === off))
+/** Сторона значка на листе и его верх: середина значка стоит на середине цифр. */
+const PIC = 100, PIC_TOP = 18
 /** Докуда сверху достаёт интерфейс, в rem. */
 const ROOF = 7.6
 /** Высота таблички казны вместе с крупным итогом, в rem. */
 const TALLEST = 12.5
 const BASE = 100, PAD = 9, MAX = 720, STRIDE = 12
-interface Glyph { u: number; v: number; w: number; left: number; advance: number }
+interface Glyph { u: number; v: number; w: number; left: number; advance: number; art?: true }
 
 export class Labels {
   private readonly stage: Stage
@@ -49,6 +63,8 @@ export class Labels {
   private readonly size = { value: new THREE.Vector2(1, 1) }
   private count = 0
   private rem = 16
+  /** Места, занятые табличками страницы: они лежат поверх сцены, и слово под ними пропало бы. */
+  avoid: () => readonly Box[] = () => []
 
   constructor(stage: Stage, root: HTMLElement) {
     this.stage = stage
@@ -77,7 +93,7 @@ export class Labels {
 
   /** Постоянная надпись: очки кубика, число пачки. Живёт, пока её не снимут через drop. */
   hang(size: number, color: string, rank = 0): Label {
-    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
+    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, still: false, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
     this.live.push(l)
     this.keep()
     return l
@@ -85,10 +101,10 @@ export class Labels {
   drop(label: Label) { const i = this.live.indexOf(label as Held); if (i >= 0) this.live.splice(i, 1) }
 
   /** Короткая надпись вылетает вверх и гаснет. Прибавки одного места (`key`) складываются в одно число. */
-  pop(text: string, at: THREE.Vector3, o: { color?: string; size?: number; life?: number; rank?: number; key?: string } = {}): Label {
+  pop(text: string, at: THREE.Vector3, o: { color?: string; size?: number; life?: number; rank?: number; key?: string; lift?: number } = {}): Label {
     const same = o.key ? this.live.find((l) => l.key === o.key && l.age < l.life * 0.72) : undefined
     const l = same ?? (this.hang(o.size ?? 1.9, '#ffe9b0') as Held)
-    if (!same) { l.at.copy(at); l.show = 1 }
+    if (!same) { l.at.copy(at); l.show = 1; l.lift = o.lift ?? 0 }
     l.text = text; l.color = o.color ?? '#ffe9b0'; l.size = o.size ?? 1.9; l.rank = o.rank ?? 5; l.life = o.life ?? 0.8; l.key = o.key ?? ''
     // Число, которое ещё растёт, не улетает: держим его на месте и подталкиваем.
     l.age = same ? Math.min(l.age, 0.12) : 0
@@ -153,6 +169,7 @@ export class Labels {
     live.sort((a, b) => b.rank - a.rank)
     this.count = 0
     let used = 0
+    for (const b of this.avoid()) this.take(used++, b.x, b.y, b.w, b.h)
     for (const l of live) {
       if (l.text !== l.measured) { l.measured = l.text; l.width = this.measure(l.text) }
       const p = this.stage.project(l.at), k = l.life > 0 ? l.age / l.life : 0
@@ -160,7 +177,7 @@ export class Labels {
       // Верхняя полоса занята интерфейсом: надпись заднего ряда не уходит под него.
       const x = p.x, y = Math.max(ROOF * this.rem + h * 0.8, p.y - l.lift * this.rem - rise)
       let want = 0, room = l.on && l.text !== '' && p.visible
-      if (room) for (let round = 0; round < 3; round++) {
+      if (room && !l.still) for (let round = 0; round < 3; round++) {
         const hit = this.clash(x, y - want, w, h, used)
         if (!hit) break
         want = y - (hit.y - hit.h * 0.5 - h * 0.46)
@@ -170,7 +187,7 @@ export class Labels {
       const target = room ? (l.life > 0 ? 1 - Math.max(0, (k - 0.72) / 0.28) : 1) : 0
       l.show += (target - l.show) * Math.min(1, dt * 18)
       if (l.life > 0 || l.bump > 0.01 || Math.abs(target - l.show) > 0.02 || Math.abs(want - l.shift) > 0.5) this.restless = true
-      if (room) { const box = (this.placed[used] ??= { x: 0, y: 0, w: 0, h: 0 }); box.x = x; box.y = y - want; box.w = w; box.h = h * 0.86; used++ }
+      if (room) this.take(used++, x, y - want, w, h * 0.86)
       if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show)
     }
     this.mesh.visible = this.count > 0
@@ -181,6 +198,7 @@ export class Labels {
     this.buffer.needsUpdate = true
   }
 
+  private take(i: number, x: number, y: number, w: number, h: number) { const box = (this.placed[i] ??= { x: 0, y: 0, w: 0, h: 0 }); box.x = x; box.y = y; box.w = w; box.h = h }
   private clash(x: number, y: number, w: number, h: number, used: number) {
     for (let i = 0; i < used; i++) { const b = this.placed[i]!; if (Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h * 0.86) / 2) return b }
     return null
@@ -198,13 +216,15 @@ export class Labels {
         const o = this.count++ * STRIDE
         d[o] = pen + (g.advance / 2 - g.w / 2) * k; d[o + 1] = y + (CELL_H - BASE) * k; d[o + 2] = g.w * k; d[o + 3] = CELL_H * k
         d[o + 4] = (g.u + g.left) / SHEET; d[o + 5] = g.v / SHEET; d[o + 6] = g.w / SHEET; d[o + 7] = CELL_H / SHEET
-        d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = alpha
+        d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]
+        // Значок несёт свои краски: об этом говорит двойка поверх прозрачности.
+        d[o + 11] = g.art ? 2 + alpha : alpha
       }
       pen += g.advance * k
     }
   }
 
-  /** Лист букв: белая буква с тёмной обводкой. Рисуем через SVG, только он умеет ровные цифры этого шрифта. */
+  /** Лист знаков: белая буква с тёмной обводкой, за буквами цветные значки. Рисуем через SVG, только он умеет ровные цифры этого шрифта. */
   private async carve(map: THREE.Texture) {
     const c = this.sheet.getContext('2d', { willReadFrequently: true })!
     const spot = (i: number) => ({ x: (i % COLS) * CELL_W, y: Math.floor(i / COLS) * CELL_H })
@@ -245,6 +265,20 @@ export class Labels {
       this.glyphs.set(ch, ch === ' ' ? { u: 0, v: 0, w: 0, left: 0, advance: 24 } : { u: p.x, v: p.y, left, w: Math.min(CELL_W - left, ink + PAD * 2), advance: ink + 7 })
     })
     for (let n = 0; n < 10; n++) this.glyphs.get(String(n))!.advance = digit + 6
+    // Тёмная кайма отделяет значок от пёстрого города, под прозрачной половиной копии её нет.
+    const rim = '<filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="fat"/><feFlood flood-color="#21130a"/><feComposite in2="fat" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    const put = (id: MarkId, x: number, y: number, side: number) => glyphSvg(id).replace('<svg ', `<svg x="${x}" y="${y}" width="${side}" height="${side}" `)
+    const art = PICS.map(([id, off], i) => {
+      const p = spot(CHARS.length + i), x = p.x + (CELL_W - PIC) / 2, y = p.y + PIC_TOP
+      if (!off) return `<g filter="url(#rim)">${put(id, x, y, PIC)}</g>`
+      // «Нельзя» рисуем дорожным знаком: на камнях и в толпе он виден издалека.
+      const c = PIC / 2, d = 29
+      return `<g transform="translate(${x} ${y})" filter="url(#rim)"><circle cx="${c}" cy="${c}" r="42" fill="#fbf1dc" stroke="#cf2f1c" stroke-width="11"/>${put(id, 22, 20, 58)}<path d="M${c - d} ${c + d}L${c + d} ${c - d}" stroke="#cf2f1c" stroke-width="10"/></g>`
+    }).join('')
+    const page = new Image()
+    page.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${SHEET}">${rim}${art}</svg>`)
+    await page.decode().then(() => c.drawImage(page, 0, 0), () => {})
+    PICS.forEach(([id, off], i) => { const p = spot(CHARS.length + i); this.glyphs.set(pic(id, off), { u: p.x, v: p.y, left: 0, w: CELL_W, advance: PIC + 6, art: true }) })
     for (const l of this.live) l.measured = ''
     map.needsUpdate = true
     this.stage.invalidate()
@@ -273,6 +307,7 @@ uniform sampler2D uMap;
 varying vec2 vUv; varying vec4 vInk;
 void main() {
   vec4 m = texture2D(uMap, vUv);
+  if (vInk.a > 1.5) { m.a *= vInk.a - 2.; if (m.a < .01) discard; gl_FragColor = m; return; }
   float a = clamp((m.a - .5) * 1.35 + .5, 0., 1.) * vInk.a;
   if (a < .01) discard;
   gl_FragColor = vec4(mix(vec3(.13, .075, .04), vInk.rgb, clamp(m.r * 1.15, 0., 1.)), a);

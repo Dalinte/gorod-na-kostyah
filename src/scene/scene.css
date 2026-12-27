@@ -1,43 +1,37 @@
 /* Надписи сцены. Точка стоит на предмете, табличка вырастает вверх от неё. */
 #fx>*{position:absolute;left:0;top:0;white-space:nowrap;font-family:"Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums}
 
-/* Табличка казны: пока кубики едут, крупно видна сумма; когда казна посчитала, крупным становится итог. */
-.scales{width:0;height:0;transition:opacity .25s}
+/* Табличка казны: говорит тем же языком, что доска у лотка. Пока кубики едут, копятся звёзды, потом по ним бьёт множитель */
+.scales{width:0;height:0;z-index:2;transition:opacity .18s}
 .scales[data-mode=off]{opacity:0}
-.scales-board{position:absolute;left:0;bottom:0;transform:translateX(-50%);min-width:13rem;padding:.1rem .8rem .2rem;text-align:center;color:#fff2cf;border:1.1rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.5rem / 0 stretch;filter:drop-shadow(0 .5rem .6rem #000a)}
-.scales-combo{font:800 1.5rem/1.15 "Alegreya",serif;color:#ffd98a;text-shadow:0 .1rem .15rem #000a}
+.scales-board{position:absolute;left:0;bottom:0;transform:translateX(-50%);min-width:11.5rem;padding:.05rem .7rem .15rem;text-align:center;color:#fff2cf;border:1.1rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.5rem / 0 stretch;filter:drop-shadow(0 .5rem .6rem #000a)}
+.scales-combo{font:800 1.5rem/1.15 "Alegreya",serif;color:#ffe2a0;text-shadow:0 .1rem .15rem #000a}
 .scales-combo:empty,.scales-total:empty{display:none}
-.scales-row{display:flex;justify-content:center;align-items:baseline;gap:.55rem;font-size:2.9rem;line-height:1.05;font-weight:800;text-shadow:0 .12rem .18rem #000b;transition:font-size .16s}
-.scales-row b{display:inline-block;min-width:1ch}.scales-row b:empty{display:none}
-.scales-row i{font-style:normal;font-size:.68em;color:#e0b878}.scales-row i[hidden]{display:none}
-.scales-mult{color:#ff8a66}
-.scales-total{--grow:1;font-size:calc(3.9rem * var(--grow));line-height:1.02;font-weight:800;color:#fff0bf;-webkit-text-stroke:.42rem #2a1509;paint-order:stroke fill;transform-origin:50% 70%}
+.scales-row{display:flex;justify-content:center;align-items:center;gap:.3rem;font-size:2.7rem;line-height:1.05;font-weight:800;text-shadow:0 .12rem .18rem #000b}
+.scales-row b{display:inline-block;min-width:1ch}.scales-row .glyph{width:.86em;height:.86em}
+.scales-times{display:inline-flex;align-items:center;gap:.24rem}.scales-times:empty{display:none}
+.scales-times>i:not(.glyph){font-style:normal;font-size:.72em;color:#b1925c;margin:0 .1rem 0 .2rem}
+.scales-mult{color:#ff8a6b}
+.scales-total{--grow:1;font-size:calc(3.9rem * var(--grow));line-height:1.02;font-weight:800;color:#ffd45c;-webkit-text-stroke:.42rem #2a1509;paint-order:stroke fill;transform-origin:50% 70%}
 .scales[data-mode=done] .scales-row{font-size:1.75rem}
-/* Прогноз до запуска: та же табличка, но тихая. */
-.scales[data-mode=guess]{opacity:.9}
-.scales[data-mode=guess] .scales-row{font-size:1.5rem;color:#dcc9a0}
-.scales[data-mode=guess] .scales-mult{color:#e0987e}
-.scales[data-mode=guess] .scales-combo{font-size:1.3rem;color:#d9bd84}
-.scales[data-mode=guess] .scales-total{font-size:2.5rem;color:#f2dfb2;-webkit-text-stroke:.28rem #2a1509}
+/* Итог летит с таблички в полосу пути */
+.total-fly{position:fixed;left:0;top:0;z-index:65;pointer-events:none;will-change:transform;font:800 3.9rem/1.02 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ffd45c;-webkit-text-stroke:.36rem #2a1509;paint-order:stroke fill;white-space:nowrap}
 
-/* Листок у мыши: что станет с очками, сколько проездов. Отказ краснеет. */
-.plan{display:grid;gap:.12rem;padding:.55rem .95rem .65rem;border-radius:.45rem;background:url("/ui/paper.webp") center/100% 100%;color:#2a1a10;font-size:max(14px,1.25rem);line-height:1.2;font-weight:500;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #6d4629;opacity:0;transition:opacity .09s}
+/* Листок у мыши говорит две вещи: прибавку и дорогу. Отказ краснеет. */
+.plan{z-index:3;display:grid;justify-items:center;gap:.25rem;padding:.4rem .95rem .5rem;border-radius:.45rem;background:url("/ui/paper.webp") center/100% 100%;color:#2a1a10;font-size:max(14px,1.25rem);line-height:1.2;font-weight:500;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #6d4629;opacity:0;transition:opacity .09s}
 .plan.on{opacity:1}
 .plan b{font-weight:800}
-.plan-score{display:flex;align-items:baseline;gap:.4rem;font-weight:800;font-size:1.3em;color:#6b4a30}
-.plan-score i{font-style:normal;opacity:.7}.plan-score b{font-size:1.45em;line-height:1}
-.plan-score.up b{color:#1f6d34}.plan-score.down b{color:#a5301b}
-.plan-row{display:flex;align-items:center;gap:.35rem}.plan-row .sp{width:1.7rem;margin:-.2rem 0}
-.plan-row.small{font-size:max(12px,.82em);color:#6b4a30;margin-top:-.15rem}
-/* Копия листка после того, как улицу отпустили: две секунды стоит, потом тает. */
+.plan-gain{font-size:2.05em;line-height:1;color:#7a614a}
+.plan-gain.up{color:#1f6d34}.plan-gain.down{color:#b0301a}
+.plan-road{display:flex;align-items:center;gap:.22rem;font-weight:800;font-size:1.12em;line-height:1}
+.plan-road i:not(.glyph){font-style:normal;opacity:.6}.plan-road .glyph{font-size:1.15em;margin-right:.12rem}
+.plan-road.long{color:#b0301a}
+/* Копия листка после того, как дорогу отпустили: две секунды стоит, потом тает. */
 .plan.stay{opacity:1;animation:stay 2.4s forwards}
 @keyframes stay{0%,82%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
-.plan-row.bad{color:#a5301b;font-weight:800}
-.plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}
+.plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;padding:.55rem .95rem .6rem;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}
 
 /* Город в пути: подпись под кубиком, который перекатывается по пустому столу. */
 .waiting{width:0;height:0}
 .waiting span{position:absolute;left:0;top:4.6rem;transform:translateX(-50%);color:#f6e8c8;font-weight:500;font-size:max(16px,1.5rem);text-shadow:0 .1rem .3rem #000c;animation:waiting .5s both}
 @keyframes waiting{from{opacity:0}}
-/* Казны на столе ещё нет, поэтому и бирка с её счётом не показывается. */
-#ui.no-city>.desk>.ledger-place.on{visibility:hidden}

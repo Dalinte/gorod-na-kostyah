@@ -1,41 +1,43 @@
 import * as THREE from 'three'
 import type { Cell, Die, Face, GameEvent, LaunchEvent, RunState, Source } from '../core/types.ts'
-import { DICE } from '../content/index.ts'
-import { num, plural } from '../ui/dom.ts'
+import { num } from '../ui/dom.ts'
+import { turnSpot } from '../ui/path.ts'
 import type { City } from './city.ts'
 import { DIE, DieView } from './die.ts'
 import { CHIPS, COINS, DUST, EMBERS, FIRE, FLASH, FLASHES, GLASS, GLINT, MOTES, PAINTS as PAINT_DROPS, PEBBLES, SHARDS, SMOKE, SPARKS, STARS, WAVE, WISPS } from './faces.ts'
 import { rnd, type Burst, type Fx } from './fx.ts'
 import type { Grade } from './grade.ts'
-import type { Label, Labels } from './labels.ts'
+import { pic, type Label, type Labels } from './labels.ts'
 import { ghostPaint } from './models.ts'
 import { ease, tween } from './motion.ts'
 import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Ground } from './path.ts'
 import { Rider } from './rider.ts'
 import { isCount, score } from './score.ts'
+import type { Signs } from './signs.ts'
 import type { Stage } from './stage.ts'
 import { SMALL, tierOf, type Scales } from './tally.ts'
 import type { World } from './world.ts'
 
 /** На клетке видно не больше стольких кубиков, остальные едут в той же пачке, и над ней стоит число. */
 const PACK = 8
-/** Больше кубиков на улице это уже толпа: очки видны только у самых ценных, искр меньше. */
+/** Больше кубиков на дороге это уже толпа: очки видны только у самых ценных, искр меньше. */
 const CROWD = 14
 /** На сколько кубик выше мостовой посреди моста. */
 const HUMP = 0.23
-/** Сколько секунд искра летит с крючка амулета. */
+/** Сколько секунд искра летит от амулета. */
 const FLIGHT = 0.3
 type Move = Extract<LaunchEvent, { e: 'move' }>
 type Of<E extends LaunchEvent['e']> = Extract<LaunchEvent, { e: E }>
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3()
 
-/** Проигрывает журнал запуска: кубики катятся, здания отвечают, казна считает. */
+/** Проигрывает журнал хода: кубики катятся, дома отвечают, казна считает. */
 export class Ride {
   /** Спокойная картинка: без дрожи, замедлений и салюта. */
   calm = false
   private readonly stage: Stage
   private readonly city: City
+  private readonly signs: Signs
   private readonly labels: Labels
   private readonly fx: Fx
   private readonly scales: Scales
@@ -43,7 +45,7 @@ export class Ride {
   private readonly grade: Grade
   private finish: (() => void) | null = null
 
-  // Всё, что живёт один запуск.
+  // Всё, что живёт один ход.
   private group = new THREE.Group()
   private riders = new Map<number, Rider>()
   private moves = new Map<string, Move>()
@@ -53,14 +55,16 @@ export class Ride {
   private now = 0
   private starts: readonly number[] = []
   private crowd = 0
-  /** Когда с крючка вылетала искра. Под номером −1 последняя из всех. */
+  /** Когда от амулета вылетала искра. Под номером −1 последняя из всех. */
   private readonly sparked = new Map<number, number>()
   private readonly gains = new Map<string, number>()
   private readonly badges: { label: Label; lead: Rider | null }[] = []
   private readonly gates = new Map<number, Cell>()
+  /** Что казна уже получила от города по дороге. */
+  private bank = { sum: 0, mult: 0 }
 
-  constructor(stage: Stage, city: City, labels: Labels, fx: Fx, scales: Scales, world: World, grade: Grade) {
-    this.stage = stage; this.city = city; this.labels = labels; this.fx = fx; this.scales = scales; this.world = world; this.grade = grade
+  constructor(stage: Stage, city: City, signs: Signs, labels: Labels, fx: Fx, scales: Scales, world: World, grade: Grade) {
+    this.stage = stage; this.city = city; this.signs = signs; this.labels = labels; this.fx = fx; this.scales = scales; this.world = world; this.grade = grade
   }
 
   skip() { this.finish?.() }
@@ -76,7 +80,7 @@ export class Ride {
     const hall = new THREE.Group()
     for (const d of dice) for (const twin of [false, true]) { const v = new DieView(d, twin); this.kept.push(v); hall.add(v.object) }
     if (!old.length) {
-      // Первый раз собираем и то, что появится только по ходу дела: горящий кубик, застрявший двойник, эхо повтора.
+      // Первый раз собираем и то, что появится только по ходу дела: горящий кубик, копия, которая не доехала, эхо повтора.
       for (const twin of [false, true]) { const v = new DieView(dice[0]!, twin); v.tint('#ffffff'); this.kept.push(v); hall.add(v.object) }
       const echo = ghostPaint('#9fe6ff', 0.3)
       echo.blending = THREE.AdditiveBlending; echo.depthWrite = false
@@ -96,15 +100,22 @@ export class Ride {
     this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear(); this.sparked.clear()
     this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
     this.stage.scene.add(this.group)
-    this.scales.start(before)
+    this.scales.start()
+    this.bank = { sum: 0, mult: 0 }
     this.fx.amount = this.calm ? 0.4 : 1
     for (const e of events) if (e.e === 'move') { this.moves.set(e.runner + '|' + e.t, e); if (!e.from) this.gates.set(e.runner, e.to) }
 
     const at = (t: number) => (t < 0 ? 0 : starts[Math.min(t, starts.length - 1)]!)
-    const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map(({ time, event }) => ({ time, run: (skipped) => { this.show(event, skipped); onBeat(event, skipped) } }))
+    const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map(({ time, event }) => ({ time, run: (skipped) => {
+      // Место хода запоминаем раньше, чем полоса пути услышит итог: потом «нынешним» станет следующее.
+      const spot = event.e === 'total' && !skipped && !this.calm ? turnSpot() : null
+      this.show(event, skipped)
+      onBeat(event, skipped)
+      if (spot) this.scales.send(spot)
+    } }))
     // Кубик выкатывается из ворот за такт до первой клетки.
     for (const e of events) if (e.e === 'depart') cues.push({ time: Math.max(0, at(e.t - 1)), run: () => this.spawn(e, at(e.t - 1), at(e.t)) })
-    // Амулет действует издалека: искра с его крючка вылетает чуть раньше и прилетает в самый миг.
+    // Амулет действует издалека: искра от него вылетает чуть раньше и прилетает в самый миг.
     for (const { time, event } of plan.cues) if ('source' in event && event.source.by === 'amulet') { const { index } = event.source; cues.push({ time: Math.max(0, time - FLIGHT), run: (skipped) => { if (!skipped) this.spark(event, index) } }) }
     // Казна считает: камера наклоняется к весам, свет сходится в круг, перед итогом всё замирает.
     const rideEnd = starts.at(-1)!, total = plan.cues.find((c) => c.event.e === 'total')
@@ -131,7 +142,7 @@ export class Ride {
     })
   }
 
-  /** Улица пустеет: застрявшие гаснут, надписи уходят, камера возвращается. */
+  /** Дорога пустеет: кто не доехал, гаснет, надписи уходят, камера возвращается. */
   private sweep() {
     for (const r of this.riders.values()) {
       if (r.tag) this.labels.drop(r.tag)
@@ -157,7 +168,7 @@ export class Ride {
     r.view.lay(face)
     r.repaint(e.pips)
     const next = this.moves.get(e.runner + '|' + (e.t + 1)), out = next ? between(first, next.to) : EAST
-    // Разгон: из темноты ворот кубик трогается медленно и вылетает на улицу.
+    // Разгон: из темноты ворот кубик трогается медленно и вылетает на дорогу.
     r.roll(edge(this.ground, first, first).add(v1.set(-0.46, 0, 0)).clone(), standing(this.ground, first, WEST, out), EAST, from, Math.max(0.12, to - from), 2, 1.7)
     const gate = this.ground.at(first, 0.3).add(v1.set(-0.72, 0, 0))
     this.fx.burst({ ...FLASH, colors: ['#ffb45a'], size: 1, life: 0.3 }, 1, gate); this.fx.burst(MOTES, 4, gate, RIGHT); this.fx.burst(DUST, 2, gate.setY(gate.y - 0.24), RIGHT)
@@ -283,18 +294,26 @@ export class Ride {
 
   // ───────── События ─────────
 
-  /** Прибавка над зданием или кубиком. Частые прибавки одного места складываются в одно растущее число. */
-  private gain(place: string, add: number, at: THREE.Vector3, color: string) {
+  /** Прибавка: «+4 ★». Частые прибавки одного места (`place`) складываются в одно растущее число. `lift`: насколько выше точки, в rem. */
+  private gain(place: string, add: number, what: string, at: THREE.Vector3, lift = 0, color = '#fff1c4') {
     const growing = this.labels.growing(place) !== null, sum = (growing ? this.gains.get(place) ?? 0 : 0) + add
     this.gains.set(place, sum)
     if (!sum) return
     const big = Math.log10(1 + Math.abs(sum))
-    this.labels.pop((sum > 0 ? '+' : '−') + num(Math.abs(sum)), at, { key: place, color: sum > 0 ? color : '#ff9478', size: Math.min(1.85, 1.25 + big * 0.2), life: 0.75, rank: 4 + big })
+    this.labels.pop(`${sum > 0 ? '+' : '−'}${num(Math.abs(sum))} ${what}`, at, { key: place, color: sum > 0 ? color : '#ff9478', size: Math.min(1.9, 1.35 + big * 0.18), life: 0.62, rank: 4 + big, lift })
   }
-  private word(text: string, at: THREE.Vector3, color: string, key = '', size = 1.7) { this.labels.pop(text, at, { key, color, size, life: 1.05, rank: 8 }) }
+  /** Значок без числа или с готовым числом. */
+  private word(text: string, at: THREE.Vector3, key = '', color = '#fff1c4', size = 1.9) { this.labels.pop(text, at, { key, color, size, life: 1.05, rank: 8 }) }
+  /** Над чем стоит прибавка дома или детали. Обычно над кубиком, который её получил: видно, что дало каждое касание. В толпе числа копятся над домом. */
+  private spotOf(e: { t: number; source: Source }, r: Rider, kind: string): { place: string; at: THREE.Vector3; lift: number } {
+    const house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined
+    if (this.riders.size > CROWD && house) return { place: `${kind} b${house.id}`, at: this.city.roof(house, v2), lift: this.signs.lift(house.id) }
+    if (this.riders.size > CROWD && e.source.by === 'amulet') return { place: `${kind} a${e.source.index}`, at: v2.copy(r.centre).setY(r.centre.y + 0.55), lift: 0 }
+    return { place: `${kind} r${r.id} ${e.t}`, at: v2.copy(r.centre).setY(r.centre.y + 0.42), lift: 0 }
+  }
 
   /**
-   * Искра с крючка амулета к кубику, а если амулет платит казне, то к табличке над ней.
+   * Искра от амулета к кубику, а если амулет платит казне, то к табличке над ней.
    * Прибавок очков в толпе сотни, поэтому их искры мельче и не чаще двадцати в секунду.
    */
   private spark(e: LaunchEvent, amulet: number) {
@@ -311,7 +330,7 @@ export class Ride {
     for (let i = 0; i < n; i++) this.fx.fly({ ...MOTES, size: (small ? 0.36 : 0.75) * (1 - i / (n + 3)), grow: 0.75, life: FLIGHT, colors: i ? ['#ffd98a', '#ffb84a'] : ['#fff6dc'] }, from, to, 0.2, i * 0.007)
   }
 
-  /** Откуда пришло действие: сердце здания, деталь под кубиком или сам кубик. */
+  /** Откуда пришло действие: сердце дома, деталь под кубиком или сам кубик. */
   private origin(s: Source, r: Rider | undefined, out: THREE.Vector3): THREE.Vector3 {
     const house = s.by === 'building' ? this.city.houses.get(s.id) : undefined
     if (house) return this.city.heart(house, out)
@@ -326,6 +345,7 @@ export class Ride {
       case 'depart': if (!r) this.spawn(e, this.now, this.now + 0.1); break
       case 'act': {
         if (skipped) break
+        this.signs.hit(e.building, e.cell, this.crowd > 0.5 ? 0.7 : 1)
         this.city.strike(e.building, this.crowd > 0.5 ? 0.25 : 0.6, e.again === 'encore' || e.again === 'repeat', this.crowd, r && !r.hidden ? r.centre : undefined)
         break
       }
@@ -336,14 +356,14 @@ export class Ride {
         // Кубик уже в казне, а дом доплатил ему вслед.
         if (r.paid) this.scales.owe(e.to - e.from)
         if (skipped) break
-        const add = e.to - e.from, house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined
+        const add = e.to - e.from
         if (r.tag) r.tag.bump = Math.max(r.tag.bump, 0.35)
         if (!r.gone) r.kick(Math.min(1, Math.log10(1 + Math.abs(add)) * 0.5))
         if (e.source.by === 'piece') this.city.nudge(e.source.cell)
-        if (house) this.gain('b' + e.source.by + house.id, add, this.city.roof(house, v1), house.face.tone)
-        // Свои мелочи кубика видны на его числе. Отдельно показываем только крупное: огонь, стекло, амулет. В толпе амулет считает всех сразу.
-        else if (e.source.by === 'amulet' && this.riders.size > CROWD) this.gain('a' + e.source.index, add, v1.copy(r.centre).setY(r.centre.y + 0.55), '#ffe9b0')
-        else if (!r.hidden && Math.abs(add) >= 6) this.gain('r' + r.id, add, v1.copy(r.centre).setY(r.centre.y + 0.42), '#ffe9b0')
+        // Свои мелочи кубика видны на его числе. Отдельно показываем дома, детали, амулеты и всё крупное: огонь, стекло.
+        if (e.source.by === 'die' && Math.abs(add) < 6) break
+        const { place, at, lift } = this.spotOf(e, r, 'points')
+        if (!r.hidden || lift) this.gain(place, add, pic('points'), at, lift)
         break
       }
       case 'face': {
@@ -353,16 +373,15 @@ export class Ride {
         if (skipped) { r.repaint(e.to); break }
         r.turnOver()
         fx.burst(GLINT, 2, r.centre); fx.burst(FLASHES, 6, r.centre)
+        if (!r.hidden) { const { place, at } = this.spotOf(e, r, 'face'); this.word(pic(e.from + e.to === 7 ? 'flip' : e.to > e.from ? 'faceUp' : 'faceDown'), at, place) }
         break
       }
       case 'range': {
         if (e.source.by === 'piece' && !skipped) this.city.nudge(e.source.cell, 1)
         if (!r || quiet || e.to <= e.from) break
-        const add = e.to - e.from
         fx.burst(HASTE, 7, r.centre); r.kick(0.4)
-        // Одна надпись на здание или деталь: за каждым кубиком она не повторяется, а вздрагивает на месте.
-        const from = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined
-        this.word(`+${add} ${plural(add, 'ход', 'хода', 'ходов')}`, from ? this.city.roof(from, v1) : v1.copy(r.centre).setY(r.centre.y + 0.4), '#a8dcf0', 'range' + (from?.id ?? (e.source.by === 'piece' ? key(e.source.cell) : 'x')), 1.5)
+        const { place, at, lift } = this.spotOf(e, r, 'range')
+        this.gain(place, e.to - e.from, pic('cells'), at, lift, '#cdeefb')
         break
       }
       case 'twin': this.split(e, skipped); break
@@ -387,7 +406,7 @@ export class Ride {
         r.view.tint('#fff2ff', '#ff8ae0', 2.2, 0.3, '#b060ff')
         if (quiet) break
         fx.burst(STARS, 9, r.centre); fx.burst(FLASH, 1, r.centre); r.kick(1)
-        this.word('джокер', v1.copy(r.centre).setY(r.centre.y + 0.5), '#ffb0ea', 'wild')
+        this.word(pic('wild'), v1.copy(r.centre).setY(r.centre.y + 0.5), 'wild' + r.id)
         break
       }
       case 'engrave': {
@@ -399,7 +418,7 @@ export class Ride {
         // Резец высекает искры прямо из верхней грани.
         const top = v1.copy(r.centre).setY(r.centre.y + 0.24)
         fx.burst(SPARKS, 16, top); fx.burst({ ...GLINT, colors: ['#ffe48a'] }, 3, top); if (changed) r.turnOver(); else r.kick(0.5)
-        this.word(add > 0 ? `грань +${add}` : 'новая грань', v2.copy(top).setY(top.y + 0.2), '#ffd24a', 'engrave' + r.id, 1.6)
+        this.word(add > 0 ? `+${num(add)} ${pic('forever')}` : pic('forever'), v2.copy(top).setY(top.y + 0.2), 'engrave' + r.id, '#ffd98a')
         break
       }
       case 'burn': {
@@ -417,7 +436,7 @@ export class Ride {
         const ice = r.kind === 'ice', shards = ice ? { ...GLASS, colors: ['#d8f4ff', '#9fdcf2', '#ffffff'] } : SHARDS
         fx.burst(shards, 20, r.centre, undefined, r.pos.y + 0.03); fx.burst(FLASH, 1, r.centre); fx.burst(GLINT, 4, r.centre); fx.burst({ ...WAVE, colors: ['#ffd9a0'], alpha: 0.5 }, 1, v1.copy(r.pos).setY(r.pos.y + 0.03))
         this.world.shake(0.22)
-        this.word('разбился', v1.copy(r.centre).setY(r.centre.y + 0.3), '#ff9478', 'break')
+        this.word(pic('glass'), v1.copy(r.centre).setY(r.centre.y + 0.3), 'break' + r.id)
         break
       }
       case 'stall': {
@@ -431,10 +450,10 @@ export class Ride {
         if (inn) {
           // Постоялый двор зовёт на ночлег: кубик прыгает в дом, очки остаются с ним.
           this.city.strike(inn.id, 0.7, false, 0)
-          this.word(`сохранил ${num(e.kept!)}`, v1.copy(r.centre).setY(r.centre.y + 0.4), '#ffe2a0', 'kept')
+          this.word(`${pic('house')} ${num(e.kept!)} ${pic('points')}`, v1.copy(r.centre).setY(r.centre.y + 0.4), 'kept' + r.id)
           const door = this.city.heart(inn, new THREE.Vector3())
           void tween(this.stage, 0.26, () => {}).then(() => { if (r.object.parent === this.group) r.jump(() => door, 0.5, 0.3, 2, 0.4, () => { r.object.visible = false; fx.burst(MOTES, 8, door) }) })
-        } else this.word('застрял', v1.copy(r.centre).setY(r.centre.y + 0.3), '#d8c4b0', 'stall')
+        } else this.word(pic('cells', true), v1.copy(r.centre).setY(r.centre.y + 0.3), 'stall' + key(e.cell), undefined, 2.2)
         break
       }
       case 'arrive': {
@@ -444,8 +463,8 @@ export class Ride {
         r.paid = e.pays > 0
         const rush = this.riders.size > CROWD, land = () => {
           this.scales.land(r, e.pays, rush)
-          // Испытание обесценило грань или двойника: кубик в чаше, а счёт стоит на месте.
-          if (!skipped && e.points > 0 && !e.pays) this.word('без очков', this.scales.pan().setY(this.scales.mouth.y + 0.45), '#ff9a80', 'void', 1.5)
+          // Испытание обесценило грань или копию: кубик в чаше, а счёт стоит на месте.
+          if (!skipped && e.points > 0 && !e.pays) this.word(`0 ${pic('points')}`, this.scales.pan().setY(this.scales.mouth.y + 0.45), 'void', '#ff9a80')
         }
         if (skipped) { land(); break }
         r.object.visible = true
@@ -454,6 +473,8 @@ export class Ride {
       }
       case 'treasury': {
         if (!skipped) { const from = this.origin(e.source, r, v1); for (let i = 0; i < 3; i++) fx.fly({ ...MOTES, size: 0.26, grow: 0.6, life: 0.42, colors: ['#ffb08a', '#ffe0b0'] }, from, this.scales.sign, 1.1, i * 0.05) }
+        if (!skipped && r) for (const [kind, what] of [['sum', 'points'], ['mult', 'mult']] as const) if (e[kind] !== this.bank[kind]) { const { place, at, lift } = this.spotOf(e, r, kind); this.gain(place, e[kind] - this.bank[kind], pic(what), at, lift) }
+        this.bank = { sum: e.sum, mult: e.mult }
         this.scales.gather(e, skipped)
         break
       }
@@ -461,9 +482,7 @@ export class Ride {
         if (skipped) break
         const house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined, at = house ? this.city.roof(house, v1) : this.origin(e.source, r, v1)
         fx.burst(COINS, 7, at, undefined, this.ground.at([Math.round(at.x), Math.round(at.z)], 0.05).y)
-        const place = e.e + (house?.id ?? 'x'), sum = (this.labels.growing(place) ? this.gains.get(place) ?? 0 : 0) + e.add
-        this.gains.set(place, sum)
-        this.word('+' + sum + ' ' + plural(sum, 'монета', 'монеты', 'монет'), v2.copy(at).setY(at.y + 0.12), '#ffd24a', place, 1.6)
+        this.gain('coins ' + (house?.id ?? 'x'), e.add, pic('coin'), v2.copy(at).setY(at.y + 0.12), house ? this.signs.lift(house.id) : 0, '#ffe08a')
         break
       }
       case 'sign': if (!skipped) this.city.nudge(e.cell, e.turned ? 1 : 0.5); break
@@ -483,8 +502,7 @@ export class Ride {
         r.reskin(new DieView({ kind: e.to, faces: r.faces }, r.twin), { kind: e.to, faces: r.faces })
         if (quiet) break
         fx.burst(e.to === 'wood' ? CHIPS : GLASS, 8, r.centre, undefined, r.pos.y + 0.03); fx.burst(GLINT, 4, r.centre); fx.burst(FLASH, 1, r.centre); r.kick(0.8)
-        // Амулет меняет один кубик за запуск, поэтому говорим словом, каким он стал.
-        if (e.source.by === 'amulet') this.word(DICE.find((d) => d.id === e.to)!.name.split(' ')[0]!.toLowerCase(), v1.copy(r.centre).setY(r.centre.y + 0.95), '#f0c890', 'kind', 1.6)
+        this.word(pic(e.to === 'wood' ? 'wood' : 'glass'), v1.copy(r.centre).setY(r.centre.y + 0.6), 'kind' + r.id)
         break
       }
       case 'leave': {
@@ -497,18 +515,18 @@ export class Ride {
           fx.burst(WISPS, 6, to); fx.burst(MOTES, 10, to)
           if (e.given > 0) for (let i = 0; i < 4; i++) fx.fly({ ...MOTES, size: 0.24, life: 0.45, colors: ['#ffe9b0'] }, to, this.scales.mouth, 1.2, i * 0.05)
         })
-        this.word(e.given > 0 ? `казне ${num(e.given)}` : 'остался здесь', v1.copy(r.centre).setY(r.centre.y + 0.4), '#e8dcc0', 'leave')
+        this.word(e.given > 0 ? `${pic('grave')} +${num(e.given)} ${pic('points')}` : pic('grave'), v1.copy(r.centre).setY(r.centre.y + 0.4), 'leave' + r.id)
         break
       }
-      case 'revive': if (!skipped) { const at = this.origin(e.source, undefined, v1); fx.burst(WISPS, 8, at); this.word('кубик вернулся', v2.copy(at).setY(at.y + 0.5), '#b8ffd0', 'revive') } break
+      case 'revive': if (!skipped) { const at = this.origin(e.source, undefined, v1); fx.burst(WISPS, 8, at); this.word(`+1 ${pic('die')}`, v2.copy(at).setY(at.y + 0.5), 'revive' + e.die, '#b8ffd0') } break
       default: break
     }
   }
 
-  /** Кубик покинул улицу: число снимаем сразу. */
+  /** Кубик покинул дорогу: число снимаем сразу. */
   private lose(r: Rider) { r.gone = true; if (r.tag) { this.labels.drop(r.tag); r.tag = null } }
 
-  /** Двойник: из кубика выходит светлый силуэт и встаёт следом. */
+  /** Копия: из кубика выходит голубой силуэт и встаёт следом. Над ним тот же значок, что на карте и на доме. */
   private split(e: Of<'twin'>, skipped: boolean) {
     const parent = this.riders.get(e.of)
     if (!parent) return
@@ -524,6 +542,7 @@ export class Ride {
     if (skipped || t.hidden) return
     t.appear(); t.kick(1); parent.kick(0.2)
     const at = parent.centre
+    this.word(pic('copy'), v1.copy(at).setY(at.y + 0.5), 'copy ' + (this.riders.size > CROWD && e.source.by === 'building' ? e.source.id : e.runner), undefined, 2.3)
     this.fx.burst({ ...FLASH, colors: ['#c8efff'], size: 0.8, life: 0.3 }, 1, at); this.fx.burst(GLINT, 2, at); this.fx.burst(FLASHES, 5, at)
     this.fx.burst({ ...WAVE, colors: ['#a8e6ff'], size: 0.42, grow: 2.2 }, 1, v1.copy(parent.pos).setY(parent.pos.y + 0.03))
   }

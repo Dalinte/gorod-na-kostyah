@@ -40,6 +40,7 @@ export function slabsOf(board: Pick<RunState['board'], 'streets' | 'pieces'>, gr
   return out
 }
 
+const WHITE = new THREE.Color(1, 1, 1), FAR = new THREE.Color(0.52, 0.075, 0.05)
 interface Laid extends Slab { age: number; still: boolean }
 interface Stack { meshes: THREE.InstancedMesh[]; slabs: Laid[] }
 const ROOM = 80
@@ -77,10 +78,21 @@ export class Paving {
       for (const s of stack.slabs) s.still = false
       for (const m of stack.meshes) { m.count = Math.min(ROOM, stack.slabs.length); m.visible = m.count > 0 }
     }
+    this.dye()
     this.update(0)
   }
 
   clear() { this.lay([]) }
+
+  private far: ReadonlySet<string> = new Set()
+  /** Сюда обычный кубик не доедет: эти камни тёмно-красные. */
+  shade(far: ReadonlySet<string>) { this.far = far; this.dye() }
+  private dye() {
+    for (const { meshes, slabs } of this.stacks.values()) for (const m of meshes) {
+      slabs.forEach((s, i) => { if (i < ROOM) m.setColorAt(i, this.far.has(key(s.cell)) ? FAR : WHITE) })
+      m.instanceColor!.needsUpdate = true
+    }
+  }
 
   /** Пока хоть один кусок летит, отвечает true. */
   update(dt: number): boolean {
@@ -115,6 +127,8 @@ export class Paving {
         mesh.renderOrder = 1
         mesh.castShadow = name === 'bridge' || name.includes('slope') || name.includes('up') || name.includes('down')
         mesh.frustumCulled = false
+        // Краска камней есть с самого начала: иначе первая красная клетка пересобрала бы программу видеокарты.
+        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3).fill(1), 3)
         this.group.add(mesh)
         return mesh
       }) }

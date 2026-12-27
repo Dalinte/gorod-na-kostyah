@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import { COMBOS } from '../content/index.ts'
-import type { LaunchEvent, LaunchForecast, RunState } from '../core/types.ts'
+import type { LaunchEvent } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
+import { glyph } from '../ui/glyph.ts'
 import { COINS, CONFETTI, FLASH, GLINT, MOTES, SPARKS, STARS, WAVE } from './faces.ts'
 import { rnd, type Fx } from './fx.ts'
 import type { Labels } from './labels.ts'
 import type { Models } from './models.ts'
+import { ease } from './motion.ts'
 import type { Rider } from './rider.ts'
 import type { Stage } from './stage.ts'
 
@@ -15,13 +17,16 @@ const AXIS = new THREE.Vector3(0, 1.02, 0.37), ARM = 0.4, EAR = 0.02
 const HEAP: readonly (readonly [number, number, number])[] = [[-0.075, 0, 0.045], [0.075, 0, 0.045], [0, 0, -0.08], [0.06, 0.13, -0.03], [-0.065, 0.13, -0.02], [0.005, 0.13, 0.075], [0, 0.255, 0.01]]
 export const SMALL = 0.33
 
-/** Насколько велик итог рядом с данью: от тихого стука до праздника на весь город. */
+/** Насколько велик итог рядом с целью: от тихого стука до праздника на весь город. */
 export function tierOf(total: number, gathered: number, tribute: number): 0 | 1 | 2 | 3 {
   const share = total / Math.max(1, tribute)
   return share >= 1 || (gathered >= tribute && gathered - total < tribute) ? 3 : share >= 0.4 ? 2 : share >= 0.12 ? 1 : 0
 }
 
-/** Весы казны: чаши качаются от каждого кубика, табличка копит сумму и считает итог. До запуска на ней бледный прогноз. */
+/** Итог постоит над казной столько секунд и столько же летит в полосу пути. */
+const HOLD = 0.34, FLY = 0.4
+
+/** Весы казны: чаши качаются от каждого кубика, табличка копит звёзды, бьёт по ним множителем и отдаёт итог полосе пути. Она есть только во время хода. */
 export class Scales {
   private readonly stage: Stage
   private readonly fx: Fx
@@ -49,10 +54,11 @@ export class Scales {
 
   private readonly combo = h('div', { class: 'scales-combo' })
   private readonly left = h('b', { class: 'scales-sum' })
-  private readonly cross = h('i', null, '×')
   private readonly right = h('b', { class: 'scales-mult' })
+  /** «× 2» после комбинации. Пока кубики едут, здесь копится то, что к множителю прибавил город: «+1 ×». */
+  private readonly times = h('span', { class: 'scales-times' })
   private readonly total = h('div', { class: 'scales-total' })
-  private readonly board = h('div', { class: 'scales-board' }, this.combo, h('div', { class: 'scales-row' }, this.left, this.cross, this.right), this.total)
+  private readonly board = h('div', { class: 'scales-board' }, this.combo, h('div', { class: 'scales-row' }, this.left, glyph('points'), this.times), this.total)
   private readonly el = h('div', { class: 'scales', 'data-mode': 'off' }, this.board)
   private readonly signAt = new THREE.Vector3()
 
@@ -96,27 +102,23 @@ export class Scales {
   /** Середина таблички: сюда слетаются огоньки множителя. */
   get sign() { return this.signAt }
 
-  hide() { if (!this.leaving) this.el.dataset.mode = 'off' }
+  hide() { this.el.dataset.mode = 'off' }
 
-  forecast(f: LaunchForecast) {
-    clearTimeout(this.leaving); this.leaving = 0
-    this.el.dataset.mode = 'guess'
-    this.combo.textContent = nameOf(f.combo)
-    this.left.textContent = num(f.sum); this.right.textContent = short(f.mult); this.cross.hidden = false
-    this.total.textContent = num(f.total)
-    this.total.style.removeProperty('--grow')
-    this.empty()
-  }
-
-  start(_run: RunState) {
-    clearTimeout(this.leaving); this.leaving = 0
+  start() {
+    clearTimeout(this.leaving)
+    this.arrive?.()
     this.empty()
     this.sum = this.shown = this.mult = this.landed = this.bonus = 0
     this.counted = false
     this.el.dataset.mode = 'live'
     this.combo.textContent = this.total.textContent = this.right.textContent = ''
-    this.left.textContent = '0'; this.cross.hidden = true
+    this.total.style.visibility = ''
+    this.times.replaceChildren()
+    this.left.textContent = '0'
   }
+
+  /** Множитель словами формулы у лотка. */
+  private multiply(mult: number) { this.right.textContent = short(mult); this.times.replaceChildren(h('i', null, '×'), this.right) }
 
   /** Кубик упал в чашу. `points` это то, что казна зачтёт. */
   land(r: Rider, points: number, crowd: boolean) {
@@ -150,54 +152,89 @@ export class Scales {
   /** Казна получила очки или множитель ещё по дороге. */
   gather(e: Extract<LaunchEvent, { e: 'treasury' }>, skipped: boolean) {
     if (e.sum !== this.bonus) { this.sum += e.sum - this.bonus; this.bonus = e.sum; if (!skipped) { this.beat(this.left, 1.25); this.spin += 1.1 } }
-    if (e.mult !== this.mult) { this.mult = e.mult; this.right.textContent = this.mult ? '+' + short(this.mult) : ''; if (!skipped) { this.beat(this.right, 1.5); this.sway[1] += 3 } }
+    if (e.mult !== this.mult) { this.mult = e.mult; this.right.textContent = '+' + short(this.mult); this.times.replaceChildren(...(this.mult ? [this.right, glyph('mult')] : [])); if (!skipped) { this.beat(this.times, 1.5); this.sway[1] += 3 } }
     this.wake()
   }
 
-  /** Перед итогом весы замирают на вдохе. */
-  hush() { this.spin += 2.2; this.sway[0] += 3; this.sway[1] -= 3; this.wake() }
+  /** Перед итогом весы замирают на вдохе, а множитель отступает для удара. */
+  hush() {
+    this.spin += 2.2; this.sway[0] += 3; this.sway[1] -= 3; this.wake()
+    this.move(this.times, [{ translate: '0' }, { translate: '1.3rem', scale: 1.25 }], 190, 'cubic-bezier(.2,.7,.4,1)', 'forwards')
+  }
 
   count(e: LaunchEvent, skipped: boolean) {
     const at = this.pans[1].getWorldPosition(new THREE.Vector3()).setY(this.group.position.y + this.bowl + 0.1)
     this.counted = true
     if (e.e === 'combo') {
       this.sum = this.shown = e.sum
-      this.left.textContent = num(e.sum); this.right.textContent = short(e.mult); this.cross.hidden = false
+      this.left.textContent = num(e.sum); this.multiply(e.mult)
       this.combo.textContent = nameOf(e.combo)
       this.weigh(1 + Math.min(2, Math.floor(e.mult / 6)), skipped)
       if (skipped) return
-      this.beat(this.combo, 1.7); this.beat(this.right, 1.8)
+      this.beat(this.combo, 1.7); this.beat(this.times, 1.8)
       this.fx.burst(GLINT, 4, at); this.fx.burst(SPARKS, 8, at)
       // Кубики комбинации подпрыгивают в чаше.
       for (const r of this.heap) if (e.runners.includes(r.id)) this.fx.burst(MOTES, 3, r.object.getWorldPosition(new THREE.Vector3()))
     } else if (e.e === 'scoreStep' || e.e === 'paintSet') {
       const mult = e.mult, sum = e.e === 'scoreStep' ? e.sum : this.sum, grew = mult / Math.max(0.1, Number(this.right.dataset.v ?? 1))
       if (sum !== this.sum) { this.sum = this.shown = sum; this.left.textContent = num(sum); if (!skipped) this.beat(this.left, 1.5) }
-      this.right.textContent = short(mult)
+      this.multiply(mult)
       this.weigh(this.weights.filter((w) => w.visible).length + 1, skipped)
       if (skipped) return
       this.beat(this.right, Math.min(2.2, 1.45 + grew * 0.12))
       this.fx.burst(GLINT, 2, at); this.fx.burst(SPARKS, 7, at); this.fx.burst(MOTES, 5, this.signAt)
     } else if (e.e === 'total') {
-      this.left.textContent = num(e.sum); this.right.textContent = short(e.mult); this.cross.hidden = false
+      this.left.textContent = num(e.sum); this.multiply(e.mult)
       this.total.textContent = num(e.total)
       const tier = tierOf(e.total, e.gathered, e.tribute)
       this.el.dataset.mode = 'done'
       this.total.style.setProperty('--grow', String([1, 1.12, 1.32, 1.55][tier]))
       this.spin -= 5 + tier * 2; this.aim = 0; this.sway[0] += 7; this.sway[1] -= 7
-      // Итог падает с высоты: удар приходится на первый же миг.
-      this.total.getAnimations().forEach((a) => a.cancel())
-      const fall = this.total.animate([{ scale: 2.7, opacity: 0.2, offset: 0 }, { scale: 0.93, opacity: 1, offset: 0.26 }, { scale: 1.06, offset: 0.5 }, { scale: 1, offset: 1 }], { duration: 430, easing: 'cubic-bezier(.3,0,.5,1)' })
-      fall.playbackRate = Math.max(0.5, this.stage.speed)
+      if (skipped) return
+      // Множитель бьёт по звёздам, и на их месте вырастает итог: удар приходится на первый же миг.
+      this.move(this.times, [{ translate: '1.3rem', scale: 1.25 }, { translate: '-2.6rem', scale: 1.5, offset: 0.4 }, { translate: '0' }], 260, 'cubic-bezier(.5,0,.6,1)')
+      this.move(this.left, [{ translate: '0' }, { translate: '-.7rem', rotate: '-5deg', offset: 0.42 }, { translate: '0' }], 300, 'ease-out')
+      this.move(this.total, [{ scale: 2.7, opacity: 0.2, offset: 0 }, { scale: 0.93, opacity: 1, offset: 0.26 }, { scale: 1.06, offset: 0.5 }, { scale: 1, offset: 1 }], 430, 'cubic-bezier(.3,0,.5,1)')
     }
     this.right.dataset.v = String('mult' in e ? e.mult : 1)
     this.wake()
   }
 
-  /** Табличка ещё повисит, чтобы игрок рассмотрел итог, и уйдёт сама. */
-  leave(seconds = 3.2) {
+  /** Долететь сразу: ход оборвали или начался следующий. */
+  private arrive: (() => void) | null = null
+  /** Итог поднимается с таблички и летит на место этого хода в полосе пути. Табличка гаснет, число остаётся там. */
+  send(spot: HTMLElement) {
+    const place = spot.querySelector<HTMLElement>('b')
+    if (!place) return
+    const copy = h('b', { class: 'total-fly' }, this.total.textContent)
+    let t = 0, way: { x: number; y: number; dx: number; dy: number; size: number } | null = null, stop = () => {}
+    place.style.visibility = 'hidden'
+    const land = (this.arrive = () => { this.arrive = null; stop(); copy.remove(); place.style.visibility = '' })
+    stop = this.stage.animate((dt) => {
+      if ((t += dt) < HOLD) return
+      if (!way) {
+        const a = this.total.getBoundingClientRect(), b = spot.getBoundingClientRect()
+        way = { x: a.x + a.width / 2, y: a.y + a.height / 2, dx: b.x + b.width / 2 - a.x - a.width / 2, dy: b.y + b.height / 2 - a.y - a.height / 2, size: Math.min(1, (b.height * 0.62) / a.height) }
+        copy.style.fontSize = getComputedStyle(this.total).fontSize
+        document.body.append(copy)
+        this.total.style.visibility = 'hidden'
+        this.el.dataset.mode = 'off'
+      }
+      const k = Math.min(1, (t - HOLD) / FLY), e = ease.inOut(k)
+      copy.style.transform = `translate(-50%,-50%) translate(${(way.x + way.dx * e).toFixed(1)}px,${(way.y + way.dy * e - Math.sin(k * Math.PI) * 46).toFixed(1)}px) scale(${(1 + (way.size - 1) * e + Math.sin(k * Math.PI) * 0.16).toFixed(3)})`
+      if (k < 1) return
+      land()
+      this.move(place, [{ scale: 1.8 }, { scale: 0.9, offset: 0.5 }, { scale: 1 }], 260, 'ease-out')
+      return false
+    })
+  }
+
+  /** Ход кончился: табличка уходит сразу, кубики ещё полежат в чаше. */
+  leave() {
+    this.arrive?.()
+    this.hide()
     clearTimeout(this.leaving)
-    this.leaving = window.setTimeout(() => { this.leaving = 0; this.el.dataset.mode = 'off'; this.empty() }, seconds * 1000)
+    this.leaving = window.setTimeout(() => this.empty(), 1600)
   }
 
   /** Праздник по размеру итога: монеты, волна по городу, салют. */
@@ -267,9 +304,11 @@ export class Scales {
     })
   }
 
-  private beat(el: HTMLElement, from: number) {
+  private beat(el: HTMLElement, from: number) { this.move(el, [{ scale: from }, { scale: 1 }], 260, 'cubic-bezier(.2,1.4,.4,1)') }
+  /** Новое движение предмета обрывает прошлое и идёт со скоростью игры. */
+  private move(el: HTMLElement, frames: Keyframe[], duration: number, easing: string, fill: FillMode = 'none') {
     el.getAnimations().forEach((a) => a.cancel())
-    el.animate([{ scale: from }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' }).playbackRate = Math.max(0.5, this.stage.speed)
+    el.animate(frames, { duration, easing, fill }).updatePlaybackRate(Math.max(0.5, this.stage.speed))
   }
 }
 

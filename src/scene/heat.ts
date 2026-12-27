@@ -3,7 +3,7 @@ import type { Cell } from '../core/types.ts'
 import type { Stage } from './stage.ts'
 
 /**
- * Тепло мест: при взятой карте клетки светятся по силе места. Это подсказка, а не ответ: ни стрелок, ни слов.
+ * Тепло мест: при взятой карте клетки светятся по силе места, на лучших стоит прибавка.
  * Примерки считаются порциями по кадрам, рука от них не дёргается. Пока счёт идёт, клетки светятся ровно,
  * потом яркость плавно расходится: сильные места разгораются, занятые гаснут, остальные остаются спокойными.
  */
@@ -47,6 +47,32 @@ export function warmth(gains: readonly (number | null)[]): number[] {
   return gains.map((g) => (g === null || g <= base ? 0 : g >= bar ? 0.7 + 0.3 * ((g - base) / span) : 0.1 + 0.4 * ((g - base) / span)))
 }
 
+/** Больше чисел на поле глаз разом не берёт. */
+const NUMBERS = 6, FEW = 3
+
+/**
+ * На каких клетках написать прибавку. Только лучшие места, не больше шести чисел: остальное говорит цвет.
+ * Равные места подписаны все. Их слишком много: подписаны несколько самых далёких друг от друга, цвет у остальных тот же.
+ * `all`: в уроке число стоит на каждой клетке, где есть прибавка.
+ */
+export function numbered(cells: readonly Cell[], gains: readonly (number | null)[], all = false): number[] {
+  const heat = warmth(gains), value = (i: number) => Math.round(gains[i] ?? 0), good = cells.map((_, i) => i).filter((i) => value(i) > 0)
+  if (all) return good
+  // Прибавка одинакова везде: цвет о ней молчит, поэтому число всё равно нужно.
+  const flat = heat.every((h) => h === 0), list = good.filter((i) => flat || heat[i]! >= 0.7).sort((a, b) => value(b) - value(a)), out: number[] = []
+  while (list.length) {
+    const same = list.filter((i) => value(i) === value(list[0]!))
+    list.splice(0, same.length)
+    if (out.length + same.length <= NUMBERS) { out.push(...same); continue }
+    if (out.length) break
+    const far = (i: number) => Math.min(...out.map((k) => Math.abs(cells[i]![0] - cells[k]![0]) + Math.abs(cells[i]![1] - cells[k]![1])))
+    out.push(same[0]!)
+    while (out.length < FEW) out.push(same.filter((i) => !out.includes(i)).reduce((a, b) => (far(b) > far(a) ? b : a)))
+    break
+  }
+  return out
+}
+
 /** Счёт по одному предмету: какие места уже примерены и на чём остановились. */
 interface Count { key: string; city: object; weigh: boolean; spots: readonly Spot[]; gains: (number | null)[]; next: number; best: number | null }
 
@@ -64,6 +90,8 @@ export class Heat {
   private now: Count | null = null
   private quietTo = 1
   private running = false
+  /** Все места примерены. */
+  onReady: (() => void) | null = null
 
   constructor(stage: Stage) {
     this.stage = stage
@@ -85,7 +113,7 @@ export class Heat {
 
   /**
    * Осветить места. `city` это состояние забега: новый город, новый счёт. `key` называет то, что в руке.
-   * `weigh` ложь: прогноз скрыт или броска ещё не было, тогда все доступные клетки светятся одинаково.
+   * `weigh` ложь: прогноз скрыт, тогда все доступные клетки светятся одинаково.
    */
   show(city: object, key: string, weigh: boolean, spots: () => readonly Spot[]) {
     if (this.now && this.now.city === city && this.now.key === key && this.now.weigh === weigh) return
@@ -97,6 +125,9 @@ export class Heat {
     this.mesh.visible = list.length > 0
     this.wake()
   }
+
+  /** Что посчитано. null: ещё считаем или показывать нечего. */
+  get ready(): { spots: readonly Spot[]; gains: readonly (number | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
 
   hide() { if (!this.now) return; this.now = null; this.mesh.visible = false; this.stage.invalidate() }
 
@@ -142,6 +173,7 @@ export class Heat {
   private settle(n: Count) {
     const called = n.spots.some((s) => s.house), heat = n.weigh ? warmth(n.gains) : n.gains.map(() => 0)
     this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? v * 0.5 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : called && !n.spots[i]!.house ? HUSH : 1)))
+    this.onReady?.()
   }
 
   private write(heat: readonly number[], from: readonly number[], to: readonly number[] = from) {

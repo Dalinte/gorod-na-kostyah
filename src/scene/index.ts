@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { App, CreateScene, Scene } from '../app/contract.ts'
-import type { RunState } from '../core/types.ts'
+import type { GameEvent, RunState } from '../core/types.ts'
 import { LANDS } from '../content/index.ts'
 import { onSettings, settings } from '../app/settings.ts'
 import { Build } from './build.ts'
@@ -10,7 +10,9 @@ import { Grade } from './grade.ts'
 import { Halos } from './halo.ts'
 import { Labels } from './labels.ts'
 import { Models, twice } from './models.ts'
+import { EVERYWHERE, reachOf } from './reach.ts'
 import { Ride } from './ride.ts'
+import { Signs } from './signs.ts'
 import { Scales } from './tally.ts'
 import { Stage } from './stage.ts'
 import { Wait } from './wait.ts'
@@ -44,11 +46,12 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.62, exposure: 1.12, sun: { color: '#ffd8a8', intensity: 3.5, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
   const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), fx = new Fx(stage), labels = new Labels(stage, overlay)
-  const city = new City(stage, models, fx, halos), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, labels, fx, scales, world, grade)
+  const city = new City(stage, models, fx, halos), signs = new Signs(stage, city, overlay), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, signs, labels, fx, scales, world, grade)
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
-  const build = new Build(app, stage, models, city, fx, labels, overlay), wait = new Wait(stage, fx, labels)
+  labels.avoid = () => signs.boxes()
+  const build = new Build(app, stage, models, city, signs, fx, labels, overlay), wait = new Wait(stage, fx, labels)
 
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
   const root = document.querySelector('#ui')
@@ -100,9 +103,16 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     }, PATIENCE)
   }
   const expect = (on: boolean) => { expected = on; mind() }
-  /** Пустой тёмный стол: город ещё в пути или меняется земля. Бирка казны прячется вместе с казной. */
+  /** Город после команды: дома, дорога с красным концом, таблички. */
+  const settle = (run: RunState | null, animate: boolean, events: readonly GameEvent[] = []) => {
+    const ground = world.ground!
+    city.sync(run ?? DISPLAY, ground, animate, events)
+    city.paving.shade((run ? reachOf(run) : EVERYWHERE).beyond)
+    signs.sync(run, ground)
+  }
+  /** Пустой тёмный стол: город ещё в пути или меняется земля. Табличка казны прячется вместе с казной. */
   const curtain = () => {
-    city.clear(); scales.stand(null); scales.hide(); build.enter(null)
+    city.clear(); signs.clear(); scales.stand(null); scales.hide(); build.enter(null)
     world.group.visible = false
     halos.power.value = 0
     grade.dim(1, true)
@@ -130,7 +140,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
 
   const scene: CityScene & { stage: Stage; parts: object } = {
     /** Для снимков и замеров: ручной ход кадров, число вызовов отрисовки, внутренности. */
-    stage, parts: { city, world, fx, labels, scales, ride, grade, halos, build },
+    stage, parts: { city, signs, world, fx, labels, scales, ride, grade, halos, build },
     async load() {
       begin()
       for (;;) {
@@ -164,7 +174,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
         grade.dim(run ? 0 : 0.9, !run)
         build.enter(run ? ground : null)
         // Без забега на столе в полутьме стоит маленький город. Заодно земля первого забега уже загружена.
-        city.sync(run ?? DISPLAY, ground, false)
+        settle(run, false)
         guess()
         // `place` снова отвечает: всё, что стоит на экране рядом с городом, занимает свои места.
         root?.classList.remove('no-city')
@@ -173,8 +183,11 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     },
     async play(before, events, after, onBeat) {
       await ready
-      if (events.some((e) => 't' in e)) await ride.play(before, events, world.ground!, onBeat)
-      if (world.ground) city.sync(after, world.ground, true, events)
+      const rode = events.some((e) => 't' in e)
+      if (rode) { signs.launch(true); try { await ride.play(before, events, world.ground!, onBeat) } finally { signs.launch(false) } }
+      if (!world.ground) return
+      settle(after, true, events)
+      if (rode) signs.earn(after, (building) => app.loss(before, { building }))
     },
     skip() { ride.skip() },
     place(what) {

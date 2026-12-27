@@ -1,0 +1,34 @@
+/* Таблички над домами. Стоят неподвижно и ничего не мерцает: пока город спокоен, браузер их не перерисовывает */
+.house-signs{--size:1;z-index:1;font-size:calc(1rem*var(--size))}
+/* Внешний слой ездит за крышей, средний держит сдвиг от соседей, внутренний подпрыгивает */
+.house-sign{position:absolute;left:0;top:0;will-change:translate;opacity:0;transition:opacity .16s}
+.house-sign.placed{opacity:1}
+.house-seat{position:absolute;left:0;bottom:0;transform:translateX(-50%);transition:translate .2s cubic-bezier(.3,.9,.4,1)}
+.house-body{position:relative;display:grid;justify-items:center;gap:.16em;transform-origin:50% 100%}
+.house-plate{position:relative;display:flex;align-items:center}
+.house-plate .house-badge{gap:.16em}
+/* Вспышка: свет по краям поверх таблички, а не фильтр на ней. Число посередине читается и в этот миг */
+.house-flash{position:absolute;inset:0;border-radius:.62em;background:radial-gradient(closest-side,#ffd15c00 30%,#ffe08acc);box-shadow:0 0 1.1em .45em #ffc04a,inset 0 0 0 .14em #fff3c0;opacity:0;pointer-events:none}
+
+/* Второй ряд: огоньки касаний и сколько дом принёс */
+.house-row{display:flex;align-items:center;justify-content:center;gap:.4em;height:1.3em}
+.house-dots{display:flex;gap:.24em}
+.house-dots i{width:.88em;height:.88em;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3c0,#ffc93c 46%,#e08f12);box-shadow:0 0 0 .13em #2a170a,0 0 .5em .1em #ffb52e99}
+/* Дорога дома не касается: огонёк пустой */
+.house-dots .dark{background:#1c100899;box-shadow:inset 0 0 0 .13em #b9a888,0 0 0 .12em #1c1008}
+.house-dots .add{background:radial-gradient(circle at 38% 32%,#f2fffc,#7fe3d4 46%,#2c9d8c);box-shadow:0 0 0 .13em #0f3a34,0 0 .7em .2em #7fe3d4}
+.house-dots .lost{background:#2a0c06aa;box-shadow:inset 0 0 0 .15em #ff6a50,0 0 0 .12em #2a0c06}
+.house-gain{font:800 1.45em/1 "Alegreya Sans",sans-serif;color:#ffd75e;-webkit-text-stroke:.26em #24130a;paint-order:stroke fill;letter-spacing:.01em}
+.house-gain:empty{display:none}
+.house-gain.loss{color:#ff8d74}.house-gain.none{color:#c9bda6}
+
+/* Карта или дорога в руке: таблички отступают, остаются те, у кого что-то меняется */
+.house-signs.pale .house-sign.placed:not(.live,[data-up]){opacity:.34}
+.house-sign.shut{filter:grayscale(1)}.house-sign.shut.placed{opacity:.5}
+.house-sign.live .house-badge,.house-sign.grown .house-badge{box-shadow:0 0 0 .1em #7fe3d4,0 .16em .3em #0009}
+.house-rise{font-size:1.3em;margin-left:-.35em;margin-top:-.9em}
+
+/* Такая же карта в руке поднимет этот дом: значок уровня и прибавка */
+.house-sign[data-up] .house-badge{box-shadow:0 0 0 .12em #ffd75e,0 0 .9em .2em #ffb84a99}
+.house-sign.grown .house-up{display:none}
+.house-up{position:absolute;left:50%;bottom:100%;display:flex;align-items:center;gap:.2em;transform:translateX(-50%);font:800 1.7em/1 "Alegreya Sans",sans-serif;color:#ffe08a;-webkit-text-stroke:.24em #24130a;paint-order:stroke fill}

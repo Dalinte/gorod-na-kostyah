@@ -13,6 +13,10 @@ export const between = (a: Cell, b: Cell): Dir => [b[0] - a[0], b[1] - a[1]]
 export const same = (a: Dir | Cell, b: Dir | Cell) => a[0] === b[0] && a[1] === b[1]
 export const flip = (d: Dir): Dir => [-d[0], -d[1]]
 
+/** Касания: клетки дороги вплотную к этой клетке, по ходу движения. На мосту дорог две, и касания тоже два. */
+export const touchesOf = (board: Pick<Board, 'streets'>, cell: Cell): Cell[] =>
+  board.streets.flatMap((s) => s.cells.filter((c) => Math.abs(c[0] - cell[0]) + Math.abs(c[1] - cell[1]) === 1))
+
 /** Земля: где в сцене лежит клетка. Столбец идёт по X, строка по Z, высота террасы по Y. */
 export class Ground {
   readonly land: LandDef

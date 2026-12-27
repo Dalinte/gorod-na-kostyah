@@ -24,7 +24,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Даёт ещё один переброс.',
   },
   {
-    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 3 },
+    id: 'cherries', name: 'Вишни', rarity: 'common', num: { a: 3 },
     // И Фулл-хаус, и Каре: пока вишни усиливали один Сет, четыре одинаковых оказывались хуже трёх.
     effects: [{ on: 'score', if: { combo: ['three', 'house', 'four', 'five', 'six', 'seven', 'snakes'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает множитель за одинаковые грани.',

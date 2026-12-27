@@ -144,7 +144,7 @@ export const PAINT_SET: Record<Paint, string> = { red: 'Набор красно�
 
 // ───────── Род имени: «Подкова прибавила», «Перо прибавило», «Бубенцы прибавили» ─────────
 export type Kin = 'm' | 'f' | 'n' | 'pl'
-const ODD: Record<string, Kin> = { 'Две вишни': 'pl', 'Купеческая печать': 'f' }
+const ODD: Record<string, Kin> = { 'Купеческая печать': 'f' }
 export function kinOf(name: string): Kin {
   if (ODD[name]) return ODD[name]
   // «Змеиные глаза», «Песочные часы»: множественное число видно по прилагательному.

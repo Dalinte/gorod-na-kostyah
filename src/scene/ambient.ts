@@ -64,21 +64,52 @@ export class Dust {
   }
 }
 
+/** Два огня: где горят и как сильно. */
+const FIRES = { uFireA: { value: new THREE.Vector4() }, uFireB: { value: new THREE.Vector4() } }
+/**
+ * Честный свет свечей для немногих мелких вещей: самих свечей и медного бортика, в котором они отражаются.
+ * Формулы те же, что у точечного источника, но считает их только этот материал, а не вся сцена.
+ */
+export function byCandles(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const m = material.clone()
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, FIRES)
+    s.fragmentShader = 'uniform vec4 uFireA, uFireB;\n' + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      for (int i = 0; i < 2; i++) {
+        vec4 fire = i == 0 ? uFireA : uFireB; vec3 way = (viewMatrix * vec4(fire.xyz, 1.)).xyz - geometryPosition; float far = length(way);
+        IncidentLight lamp; lamp.direction = way / far; lamp.color = vec3(1., .3372, .0648) * fire.w * getDistanceAttenuation(far, 7., 1.6); lamp.visible = true;
+        RE_Direct(lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      }`)
+  }
+  m.customProgramCacheKey = () => 'candles'
+  return m
+}
+
 /** Язычок пламени на свече стола: дрожит сам, стол и край города под ним теплее. */
 export class Candle {
   readonly group = new THREE.Group()
-  readonly light: THREE.PointLight
+  /** Где горит огонь и как сильно он светит: этот свет запечён в стол, а на край города ложится пятном. */
+  readonly top = new THREE.Vector3()
+  readonly power: number
+  /** Дрожь огня: около единицы. */
+  glow = 1
   private readonly flame: THREE.Mesh
   private time: number
   constructor(model: THREE.Object3D, power: number, seed: number) {
     this.time = seed
     model.rotation.y = seed
-    // Воск просвечивает от собственного пламени.
-    model.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') { const wax = (o.material as THREE.MeshStandardMaterial).clone(); wax.emissive.set('#ff9a50'); wax.emissiveIntensity = 0.2; o.material = wax } })
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const { name } = o.material as THREE.Material
+      if (name !== 'matte' && name !== 'metal') return
+      const own = byCandles(o.material as THREE.MeshStandardMaterial)
+      // Воск просвечивает от собственного пламени.
+      if (name === 'matte') { own.emissive.set('#ff9a50'); own.emissiveIntensity = 0.2 }
+      o.material = own
+    })
     this.group.add(model)
     const box = new THREE.Box3().setFromObject(model)
-    this.light = new THREE.PointLight('#ff9d48', power, 7, 1.6)
-    this.light.position.set(0, box.max.y + 0.12, 0)
+    this.high = box.max.y + 0.12
     this.flame = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 3.2; vec4 mv = modelViewMatrix * vec4(0., 0., 0., 1.); mv.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz)); mv.z += .2; gl_Position = projectionMatrix * mv; }',
@@ -86,14 +117,60 @@ export class Candle {
     }))
     this.flame.position.set(0, box.max.y - 0.05, 0)
     this.flame.renderOrder = 10
-    this.group.add(this.light, this.flame)
-    this.base = power
+    this.group.add(this.flame)
+    this.power = power
+    // Стол рисуется после города, а свеча стоит на столе.
+    model.traverse((o) => { if (o instanceof THREE.Mesh) o.renderOrder = 5 })
   }
-  private readonly base: number
+  private readonly high: number
+  /** Свеча встала на место. */
+  settle() { this.group.updateMatrixWorld(); this.top.set(0, this.high, 0).applyMatrix4(this.group.matrixWorld) }
   flicker(dt: number) {
     this.time += dt
     const t = this.time, k = 1 + Math.sin(t * 9.1) * 0.05 + Math.sin(t * 23.7) * 0.035 + Math.sin(t * 3.3) * 0.05
-    this.light.intensity = this.base * k
+    this.glow = k
     this.flame.scale.set(1 + Math.sin(t * 13.3) * 0.05, k * 1.08, 1)
   }
 }
+
+/**
+ * Свет свечей на краю доски и деревьях рядом. Вместо двух источников, которые считал бы каждый материал сцены,
+ * поверх готовых земли и города ложатся два пятна: картинка × (1 + пятно). Стол рисуется позже, на нём этот свет уже запечён.
+ */
+export class CandlePools {
+  readonly mesh: THREE.InstancedMesh
+  private readonly glow = { value: new THREE.Vector2(1, 1) }
+  constructor() {
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: { uGlow: this.glow, uInk: { value: WARM } }, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+      vertexShader: 'varying vec2 vAt; varying float vForce; uniform vec2 uGlow; attribute vec2 flame; void main() { vAt = position.xz * SIZE; vForce = flame.x * (gl_InstanceID == 0 ? uGlow.x : uGlow.y); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position * SIZE, 1.); }'.replaceAll('SIZE', POOL.toFixed(1)),
+      // Та же убыль света, что у источника, в долях дневного света земли. Картинка уже в цвете экрана, поэтому корень.
+      fragmentShader: /* glsl */`varying vec2 vAt; varying float vForce; uniform vec3 uInk;
+        void main() {
+          float d = length(vec3(vAt, .8)), fall = min(1., d / 7.), k = 1. - fall * fall * fall * fall;
+          vec3 more = uInk * vForce * pow(d, -1.6) * k * k * .8 / d / 3.2;
+          gl_FragColor = vec4((pow(1. + more, vec3(.4545)) - 1.) * smoothstep(POOL, POOL * .7, length(vAt)), 1.);
+        }`.replaceAll('POOL', POOL.toFixed(1)),
+    }), 2)
+    this.mesh.geometry.setAttribute('flame', new THREE.InstancedBufferAttribute(new Float32Array(4), 2))
+    this.mesh.frustumCulled = false
+    // После земли и до стола.
+    this.mesh.renderOrder = 3
+    this.mesh.count = 0
+  }
+  stand(candles: readonly Candle[]) {
+    const m = new THREE.Matrix4(), flame = this.mesh.geometry.getAttribute('flame') as THREE.BufferAttribute
+    candles.forEach((c, i) => { this.mesh.setMatrixAt(i, m.makeTranslation(c.top.x, 0, c.top.z)); flame.setX(i, c.power) })
+    this.mesh.count = candles.length
+    this.power = candles.map((c) => c.power)
+    candles.forEach((c, i) => { const { value } = i ? FIRES.uFireB : FIRES.uFireA; value.set(c.top.x, c.top.y, c.top.z, c.power) })
+    this.mesh.instanceMatrix.needsUpdate = flame.needsUpdate = true
+  }
+  flicker(a: number, b: number) { this.glow.value.set(a, b); FIRES.uFireA.value.w = this.power[0]! * a; FIRES.uFireB.value.w = this.power[1]! * b }
+  private power = [0, 0]
+}
+/** Цвет пятна. Подобран по кадрам с настоящими источниками света. */
+const WARM = new THREE.Vector3(0.8, 0.36, 0.12)
+/** Дальше стольких клеток от свечи её света на земле уже не видно. */
+const POOL = 4.5

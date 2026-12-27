@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import type { Cell, LandDef } from '../core/types.ts'
-import { Candle, Dust, waterPaint } from './ambient.ts'
+import { byCandles, Candle, CandlePools, Dust, waterPaint } from './ambient.ts'
 import { Ground, STEP } from './path.ts'
 import type { Halos } from './halo.ts'
 import type { Models } from './models.ts'
 import type { Stage } from './stage.ts'
+import { Table } from './table.ts'
 
 /** Полосы экрана, которые занимает интерфейс, в долях окна 1920×1080. Город помещается между ними. */
 const FREE = { top: 116 / 1080, bottom: 284 / 1080, left: 188 / 1920, right: 84 / 1920 }
@@ -40,7 +41,9 @@ export class World {
   still = false
   private readonly models: Models
   private readonly halos: Halos
+  private readonly desk: Table
   private readonly table: THREE.Mesh
+  private readonly pools: CandlePools
   /** Земля темнее и холоднее построек: на ней видны кубики. */
   private readonly soil = soilPaint()
   private readonly water: THREE.MeshStandardMaterial
@@ -66,20 +69,20 @@ export class World {
     this.stage = stage
     this.models = models
     this.halos = halos
-    this.table = new THREE.Mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wood(), roughness: 0.5, envMapIntensity: 0.7 }))
-    this.table.receiveShadow = true
-    this.table.position.y = -0.4
+    this.desk = new Table(stage, wood())
+    this.table = this.desk.mesh
+    this.pools = new CandlePools()
     // Холодный отсвет окна справа сзади: он отделяет крыши от темноты.
     const fill = new THREE.DirectionalLight('#7f9ad0', 0.75)
     fill.position.set(9, 6, -7)
-    stage.scene.add(this.table, this.group, fill)
+    stage.scene.add(this.table, this.group, fill, this.pools.mesh)
     stage.scene.fog = new THREE.Fog('#1e1410', 17, 36)
     stage.onResize(() => this.frame())
     stage.beforeRender.add((dt) => this.camera(dt))
     this.water = waterPaint(stage)
     this.dust = new Dust(stage)
     stage.scene.add(this.dust.points)
-    stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt) })
+    stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt); this.glow() })
   }
 
   /** Модели приехали: на стол встают свечи. */
@@ -93,6 +96,9 @@ export class World {
     }
     this.frame()
   }
+
+  /** Свечи дрожат, и вместе с ними их свет на столе и на краю города. */
+  private glow() { const [a, b] = this.candles; if (a && b) { this.desk.flicker(a.candle.glow, b.candle.glow); this.pools.flicker(a.candle.glow, b.candle.glow) } }
 
   /** Середина свободного стола: здесь ждут город. */
   get middle() { return this.home.look.clone().setY(this.table.position.y) }
@@ -117,11 +123,19 @@ export class World {
     await this.bring(land)
     if (this.models.has(`${land.id}:land`)) {
       const base = this.models.make(`${land.id}:land`)
-      base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = this.soil })
+      // Земля после домов и мостовой: то, что они закрыли, видеокарта не красит дважды. Номер ставим сеткам: у группы он сдвинул бы её целиком за стол.
+      base.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        const { name } = o.material as THREE.Material
+        o.renderOrder = 2
+        if (name === 'matte') o.material = this.soil
+        // Медный бортик отражает свечи сам, поэтому их пятно ложится до него.
+        else if (name === 'metal') { o.material = byCandles(o.material as THREE.MeshStandardMaterial); o.renderOrder = 3.5 }
+      })
       this.group.add(base)
       if (this.models.has(`${land.id}:water`)) {
         const water = this.models.make(`${land.id}:water`)
-        water.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = this.water; o.castShadow = false } })
+        water.traverse((o) => { if (o instanceof THREE.Mesh) { o.renderOrder = 2; o.material = this.water; o.castShadow = false } })
         this.group.add(water)
       }
       this.table.position.y = new THREE.Box3().setFromObject(base).min.y
@@ -206,11 +220,29 @@ export class World {
       // У края экрана перспектива валит предметы наружу. Чуть наклоняем свечу обратно: на картинке она стоит прямо.
       const top = (lean: number) => probe.set(lean, 1, 0).add(g.position).project(camera).x, straight = probe.copy(g.position).project(camera).x, a = top(0), b = top(0.2)
       g.rotation.z = -Math.atan((0.2 * (straight - a)) / (b - a))
+      candle.settle()
     }
+    this.pools.stand(this.candles.map((c) => c.candle))
+    this.glow()
+    this.stale = true
     this.stage.invalidate()
   }
 
+  /** Свет стола пора запечь заново: сменилась земля, окно или место свечей. */
+  private stale = false
+  private bake() {
+    const { camera } = this.stage
+    if (!this.group.visible) { this.desk.raise(); this.stale = true; return }
+    if (!this.stale || !this.stands.length || this.candles.length < 2) return
+    this.stale = false
+    camera.position.copy(this.home.at)
+    camera.lookAt(this.home.look)
+    camera.updateMatrixWorld()
+    this.desk.bake(this.candles.map((c) => c.candle))
+  }
+
   private camera(dt: number) {
+    this.bake()
     const { camera } = this.stage, k = 1 - Math.exp(-dt * 3.4)
     if (this.still) this.sway.set(0, 0)
     else this.sway.lerp(this.mouse, k)

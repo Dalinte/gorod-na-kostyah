@@ -112,6 +112,7 @@ export class Paving {
       s = { slabs: [], meshes: this.models.meshes(name).map((m) => {
         const mesh = new THREE.InstancedMesh(m.geometry, this.material ?? m.material, ROOM)
         mesh.receiveShadow = true
+        mesh.renderOrder = 1
         mesh.castShadow = name === 'bridge' || name.includes('slope') || name.includes('up') || name.includes('down')
         mesh.frustumCulled = false
         this.group.add(mesh)

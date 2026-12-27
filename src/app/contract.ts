@@ -39,8 +39,8 @@ export interface AppEvents {
   refused: { refusal: Refusal; command: Command }
   /** Игрок навёлся на здание, амулет или карту дома: сцена подсвечивает, интерфейс показывает подсказку. */
   hover: Hover
-  /** Сцена примерила карту под мышью ко всем клеткам. `best`: что прибавит лучшая из них. null: прибавки нет нигде. */
-  weighed: { offer: number; best: Worth | null }
+  /** Сцена примерила карту под мышью ко всем местам. `best`: что прибавит новый дом на лучшей клетке, `raise`: что прибавит подъём дома, который уже стоит. null: прибавки нет. */
+  weighed: { offer: number; best: Worth | null; raise: Worth | null }
   /** Игрок щёлкнул по зданию в городе: интерфейс предлагает перенести его или снести. */
   pick: { building: number }
   /** Интерфейс просит звук к своей анимации. Зовётся в её начале. */
@@ -72,7 +72,7 @@ export interface App {
   hold(hand: Hand): void
   hover(what: Hover): void
   /** Сцена досчитала карту, на которую навёлся игрок. */
-  weighed(offer: number, best: Worth | null): void
+  weighed(offer: number, best: Worth | null, raise: Worth | null): void
   pick(building: number): void
   pause(on: boolean): void
   /** Подать звук движению, о котором правила не знают: предмет въехал на стол, развернулся свиток. */

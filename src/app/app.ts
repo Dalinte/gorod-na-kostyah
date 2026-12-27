@@ -95,7 +95,7 @@ export class Game implements App {
   }
 
   hover(what: AppEvents['hover']) { this.emit('hover', what) }
-  weighed: App['weighed'] = (offer, best) => { this.emit('weighed', { offer, best }) }
+  weighed: App['weighed'] = (offer, best, raise) => { this.emit('weighed', { offer, best, raise }) }
   pick(building: number) { this.emit('pick', { building }) }
 
   pause(on: boolean) {

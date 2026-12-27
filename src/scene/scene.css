@@ -39,7 +39,10 @@
 .plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;padding:.55rem .95rem .6rem;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}
 
 /* Нижняя строка подсказки карты: что даст лучшее место в городе. Высота своя с самого начала: слова придут позже, а подсказка не дёрнется */
-.tip-foot .peek{display:flex;align-items:center;justify-content:center;gap:.35em;height:1.35em;font-size:max(15px,1.3rem);line-height:1;color:#2a1a10;animation:peek .16s both}
+.tip-foot .peek{display:grid;place-content:center;gap:.15em;height:1.35em;font-size:max(15px,1.3rem);line-height:1;color:#2a1a10;animation:peek .16s both}
+/* Карта поднимет дом или поставит второй такой же: два числа, каждое своей строкой */
+.tip-foot .peek.two{height:2.85em}
+.peek span{display:flex;align-items:center;justify-content:center;gap:.35em}
 .peek b{display:flex;align-items:center;gap:.1em;font-size:1.3em;font-weight:800;color:#1f6d34}
 .peek .glyph{width:.95em;height:.95em;vertical-align:0}
 @keyframes peek{from{opacity:0;transform:translateY(.25rem)}}

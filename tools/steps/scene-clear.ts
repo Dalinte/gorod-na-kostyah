@@ -8,7 +8,7 @@ import { BUILDINGS } from '../../src/content/index.ts'
 import type { Board, Cell, RunState } from '../../src/core/types.ts'
 import { touchesOf } from '../../src/scene/path.ts'
 import { reachOf } from '../../src/scene/reach.ts'
-import { compare, gainOf, giftsOf, signed, worthOf, type Worth } from '../../src/scene/worth.ts'
+import { bestOf, compare, gainOf, giftsOf, signed, worthOf, type Worth } from '../../src/scene/worth.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(`tests/fixtures/${name}.json`, 'utf8')) as { before: RunState; after: RunState }
 const simple = read('launch-simple'), rich = read('launch-rich'), wave2 = read('launch-wave2'), crowd = read('launch-crowd')
@@ -116,12 +116,14 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       check(`9. ${name}: мышь проехала мимо`, `примерок ${await run('takes')}, на поле ${await bare()}`, await run('takes') === 0 && await bare() === '0,false,false,false')
       for (const [i, def] of defs.entries()) {
         await onto(i); await counted(); await page.waitForFunction('document.querySelector(".tips.on .peek")?.innerText', undefined, { timeout: 4000 }); await pause(150)
-        const seen = await field(), more = await extras(), said = await foot(), top = Math.max(...(await gains()).map((g) => gainOf(g))), best = (await gains()).find((g) => gainOf(g) === top)!
+        const seen = await field(), more = await extras(), said = await foot(), houses = await run<boolean[]>('scene.parts.build.heat.ready.spots.map((s) => !!s.house)'), all = await gains()
+        // Карта поднимет дом, который уже стоит: подсказка говорит и о подъёме, и о втором таком же.
+        const line = (name: string, house: boolean) => { const w = bestOf(all.filter((_, k) => houses[k] === house)); return w ? [`${name}: ${signed(w[giftsOf(w)[0]!]).replace(/\s/g, ' ')}`] : [] }, grows = houses.includes(true), wants = (grows ? [...line('Улучшение', true), ...line('Второй дом', false)] : line('Лучшее место', false)).join(' ')
         if (def === 'hammer') await shot(`clear-peek-${wide}`)
         await run('takes = 0'); await page.mouse.down(); await page.mouse.up(); await pause(350)
         const held = await run<string>('game.hand.kind + game.hand.offer'), again = await run<number>('takes'), same = await field()
         check(`9. ${name}, ${def}: числа те же, что в руке`, `${seen.split(', ').length} чисел, взяли ${held}, пересчитано ${again}`, seen.length > 3 && seen === same && held === 'offer' + i && again === 0)
-        check(`9. ${name}, ${def}: лучшее место в подсказке`, said, said === `Лучшее место: ${signed(best[giftsOf(best)[0]!]).replace(/\s/g, ' ')}` && more === 'false,false,false,empty')
+        check(`9. ${name}, ${def}: лучшее место в подсказке`, said, said === wants && more === 'false,false,false,empty')
         await run("game.hold({ kind: 'empty' })"); await away(); await pause(260)
         check(`9. ${name}, ${def}: увёл мышь, поле чистое`, `${await bare()}, строка: ${await foot()}`, await bare() === '0,false,false,false' && await foot() === 'строки нет')
       }

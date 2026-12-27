@@ -117,7 +117,7 @@ export class Offers {
     const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
       cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
     if (offer.kind === 'building') this.draggable(el, i)
-    const best = offer.kind === 'building' ? peek(this.app, el, i) : undefined
+    const best = offer.kind === 'building' ? peek(this.app, el, i, !!face.better) : undefined
     tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
     return el
   }

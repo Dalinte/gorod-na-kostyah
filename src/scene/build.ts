@@ -457,7 +457,8 @@ export class Build {
       })
       // Подсказка карты закрывает часть поля: лучшее число она скажет сама.
       const { held } = this
-      if (ready && held !== this.app.hand && held.kind === 'offer') this.app.weighed(held.offer, bestOf(ready.gains))
+      const top = (house: boolean) => bestOf(ready!.gains.filter((_, i) => !!ready!.spots[i]!.house === house))
+      if (ready && held !== this.app.hand && held.kind === 'offer') this.app.weighed(held.offer, top(false), top(true))
       // Числа появились позже листка: пусть он выберет место заново.
       this.corner = -1
     }

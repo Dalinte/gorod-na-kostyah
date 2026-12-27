@@ -59,7 +59,8 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'scored': return build && launches > 0
       // Дом уже стоит: такая карта его усилит, и показывать место больше незачем.
       case 'offered': return build && !!run.offers && (!s.card || (run.offers.some((o) => 'def' in o && o.def === s.card) && !run.board.buildings.some((b) => b.def === s.card)))
-      case 'sameCard': return build && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
+      // Усилил дом сам: второй раз говорить не о чем.
+      case 'sameCard': return build && run.board.buildings.every((b) => b.level < 2) && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
       case 'taken': return build && run.board.buildings.length > 0
       // Совет о гранях приходит к свежему броску: до него в лотке лежат старые кубики, и щёлкать по ним незачем.
       case 'takenAgain': return tray && run.rerollsUsed === 0 && run.board.buildings.length > 1

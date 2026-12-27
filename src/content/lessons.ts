@@ -2,7 +2,7 @@ import type { LessonDef } from '../core/types.ts'
 
 /**
  * Уроки Предместья. В каждом одна новая вещь и задача, которую нельзя решить без неё: это проверяет `tests/lessons.test.ts`.
- * Цели, зёрна, броски и карты подбирает баланс. Слова подсказок не длиннее восьми слов: остальное показывает рука.
+ * Цели, зёрна, броски и карты подбирает баланс: цель берёт и тот, кто только слушает подсказки и копит одинаковые грани. Слова подсказок не длиннее восьми слов: остальное показывает рука.
  */
 export const LESSONS: readonly LessonDef[] = [
   {
@@ -23,7 +23,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
     id: 'house', name: 'Дом', news: 'house', seed: 'house-3',
-    goals: [290], turns: 3, rerolls: 2, range: 13, bend: false,
+    goals: [220], turns: 3, rerolls: 2, range: 13, bend: false,
     cards: [['forge'], ['bakery']],
     desk: ['rounds', 'board', 'offers'],
     steps: [
@@ -35,7 +35,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.
     id: 'bend', name: 'Дорога', news: 'bend', seed: 'bend-73',
-    goals: [550], turns: 3, rerolls: 2, range: 13, bend: true,
+    goals: [500], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'forge', cell: [3, 1] }],
     cards: [[], ['bakery']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
@@ -59,7 +59,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Дорога уже огибает Дом близнецов. Вразброс он молчит, рядом срабатывает почти на каждом кубике.
     id: 'order', name: 'Порядок', news: 'order', seed: 'order-55',
-    goals: [600], turns: 3, rerolls: 2, range: 13, bend: false,
+    goals: [400], turns: 3, rerolls: 2, range: 13, bend: false,
     houses: [{ def: 'twinhouse', cell: [3, 2], level: 2 }],
     street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
     rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3], [4, 1, 6, 4, 1]],
@@ -73,7 +73,7 @@ export const LESSONS: readonly LessonDef[] = [
     // Дом близнецов стоит у казны и платит за одинаковые грани подряд. Копия едет сразу за своим кубиком, поэтому сделанная
     // у ворот получит всё, а сделанная в конце к нему опоздает. Без копий ему нужны одинаковые кубики рядом.
     id: 'copy', name: 'Копия', news: 'copy', seed: 'copy-26',
-    goals: [1200], turns: 3, rerolls: 2, range: 13, bend: true,
+    goals: [840], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'twinhouse', cell: [4, 2], level: 3 }],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     rolls: [[], [], [1, 2, 3, 4, 5]],
@@ -87,7 +87,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Первый раунд лёгкий и приносит монеты, второй рассчитан на амулет. В нём каждый бросок начинается с двух одинаковых: на Сете оба амулета сильны.
     id: 'shop', name: 'Лавка', news: 'coins', seed: 'shop-7',
-    goals: [2100, 4400], turns: 3, rerolls: 2, range: 13, bend: true,
+    goals: [1500, 4400], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'forge', cell: [2, 2], level: 3 }, { def: 'bakery', cell: [4, 1], level: 2 }],
     street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]],
     cards: [['hammer', 'mirrorshop', 'bakery'], ['forge', 'twinhouse', 'mill'], ['bakery', 'mirrorshop', 'gatehouse'], ['forge', 'hammer', 'twinhouse'], ['mirrorshop', 'mill', 'bakery'], ['hammer', 'forge', 'garden']],

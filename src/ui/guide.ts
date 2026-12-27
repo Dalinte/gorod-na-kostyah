@@ -139,7 +139,8 @@ export class Guide {
     this.last = time
     if (p && !this.bubble.classList.contains('on')) mouse.moved = 0
     this.bubble.classList.toggle('on', !!p)
-    this.ring.classList.toggle('on', !!p)
+    // Кубик, который просят переставить, уже обведён в самом лотке: вторая рамка вокруг него лишняя.
+    this.ring.classList.toggle('on', !!p && !(hint.hand?.to && document.querySelector('.seat.lead')))
     if (!p) return
     const box = this.bubble.getBoundingClientRect()
     this.bubble.classList.toggle('ghost', !hint.closes && mouse.moved > 12 && mouse.x > box.left && mouse.x < box.right && mouse.y > box.top && mouse.y < box.bottom)

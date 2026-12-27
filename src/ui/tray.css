@@ -5,11 +5,11 @@
 .tray-gate{position:absolute;left:3.1rem;top:7rem;width:3.4rem;opacity:.95;filter:drop-shadow(0 .2rem .25rem #000a)}
 .tray-gate::after{content:"";position:absolute;left:100%;top:50%;width:.9rem;height:.9rem;margin:-.45rem 0 0 .1rem;border:solid #e9c777;border-width:0 0 .22rem .22rem;rotate:45deg}
 .seats{position:absolute;left:8rem;right:4.6rem;top:1.15rem;height:12.4rem}
-/* Подсказка о порядке: светится кубик и край места, куда его нести */
-.tray-goal{position:absolute;left:50%;top:2.9rem;height:7.9rem;transform:translateX(calc(var(--x) - 50%));border:.24rem dashed #ffd76a;border-radius:1.1rem;box-shadow:0 0 1.1rem .1rem #ffb84a88,inset 0 0 1rem #ffb84a66;opacity:0;pointer-events:none;z-index:3}
-.tray-goal::before{content:"";position:absolute;left:50%;top:-1.5rem;margin-left:-1rem;border:solid transparent;border-width:1.25rem 1rem 0;border-top-color:#ffd76a;filter:drop-shadow(0 0 .3rem #ffb84a)}
+/* Подсказка о порядке: светится кубик и край места, куда его нести. Цвет тот же, каким игра отмечает «сюда»: золотом обведена комбинация */
+.tray-goal{position:absolute;left:50%;top:2.9rem;height:7.9rem;transform:translateX(calc(var(--x) - 50%));border:.26rem dashed var(--good);border-radius:1.1rem;box-shadow:0 0 1.1rem .1rem #2fc7b388,inset 0 0 1rem #2fc7b366;opacity:0;pointer-events:none;z-index:3}
+.tray-goal::before{content:"";position:absolute;left:50%;top:-1.5rem;margin-left:-1rem;border:solid transparent;border-width:1.25rem 1rem 0;border-top-color:var(--good);filter:drop-shadow(0 0 .3rem #2fc7b3)}
 .tray-goal.on{opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.busy .tray-goal{opacity:0}
-.seat.lead::after{content:"";position:absolute;inset:2.95rem .1rem .55rem;border-radius:1rem;box-shadow:0 0 0 .22rem #ffd76a,0 0 1.3rem .2rem #ffb84a;pointer-events:none;opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.dragging .seat.lead::after{display:none}
+.seat.lead::after{content:"";position:absolute;inset:2.75rem -.1rem .3rem;border-radius:1.1rem;box-shadow:0 0 0 .26rem var(--good),0 0 1.3rem .2rem #2fc7b3;pointer-events:none;opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.dragging .seat.lead::after{display:none}
 .seat{position:absolute;left:50%;top:0;width:var(--seat);height:100%;margin-left:calc(var(--seat)/-2);transform:translateX(var(--x));transition:transform .2s var(--soft);cursor:default;touch-action:none}
 .tray.live .seat,.tray.asking .seat{cursor:pointer}.seat.held .tag{opacity:0}.seat.held{transition:none;z-index:2;cursor:grabbing!important}
 .tray.busy .seat{cursor:default}

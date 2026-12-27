@@ -152,14 +152,14 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
     lessonOffers(s, ev)
     return
   }
-  const picks = rulesOf(state).picks, played = s.launch
   if (won) {
+    // Каждый лишний ход приносит свою карту сразу. Карта первого хода ждёт следующего раунда.
     s.closedBuilding = null
-    nextOffers(s, ev, picks - played + 1)
+    nextOffers(s, ev, s.launchesLeft)
   } else {
     s.launch++
     strike(s, ev)
-    nextOffers(s, ev, played <= picks ? 1 : 0)
+    nextOffers(s, ev, 1)
   }
 }
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x, i) => x === b[i])

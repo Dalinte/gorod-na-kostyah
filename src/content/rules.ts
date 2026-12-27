@@ -11,7 +11,6 @@ export const BASE_RULES: Rules = {
   departMax: 99,
   trayMax: 6,
   hooks: 5,
-  picks: 3,
   offerCards: 3,
   shopAmulets: 2,
   shopPrice: 0,

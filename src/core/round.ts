@@ -2,7 +2,7 @@
 import { TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { lessonOf } from './lesson.ts'
-import { lessonOffers, meet, pickAmulets, pickDice } from './offers.ts'
+import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
@@ -57,7 +57,9 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   s.roads = null
   ev.push({ e: 'roundStarted', round, tribute: s.tribute, trials: s.trials })
   strike(s, ev)
-  lessonOffers(s, ev)
+  if (s.lesson) lessonOffers(s, ev)
+  // Перед каждым ходом карта, и перед первым тоже. В начале забега их две, их кладёт `newRun`.
+  else if (round > 1) nextOffers(s, ev, 1)
 }
 
 /** «Забастовка»: закрывается здание, которое в прошлом запуске сработало чаще всех, при равенстве старшее. */

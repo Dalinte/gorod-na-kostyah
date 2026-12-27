@@ -51,7 +51,7 @@ test('лишний переброс не меняет лавку и предло
   const start = replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }])
   const go = (commands: Command[]) => {
     let s: RunState = { ...start, tribute: 1 }
-    for (const c of [...commands, { type: 'launch' }, { type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'openShop' }] as Command[]) {
+    for (const c of [...commands, { type: 'launch' }, { type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'openShop' }] as Command[]) {
       const r = core.apply(s, c)
       assert.ok(r.ok, JSON.stringify(c))
       s = r.state
@@ -90,9 +90,9 @@ test('после раунда приходят деньги, ход растёт
   let s: RunState = { ...replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }]), tribute: 1, round: 3, road: 'jewellers' }
   const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state; return r.events }
   go({ type: 'launch' })
-  assert.equal(s.picksLeft, 2, 'раунд, выигранный первым запуском, всё равно даёт три предложения')
+  assert.equal(s.picksLeft, 1, 'два лишних хода, две карты')
   assert.equal(core.apply(s, { type: 'openShop' }).ok, false)
-  for (let i = 0; i < 3; i++) go({ type: 'skipOffer' })
+  for (let i = 0; i < 2; i++) go({ type: 'skipOffer' })
   const { coins } = s, range = core.rulesOf(s).range
   go({ type: 'openShop' })
   assert.equal(s.coins, coins + 5 + 4)
@@ -152,4 +152,25 @@ test('в Предместье бывают только простые испы�
   const seen = new Set<string>()
   for (let i = 0; i < 60; i++) for (const id of core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state.nextTrials) seen.add(id)
   assert.deepEqual([...seen].sort(), ['collector', 'narrowGate', 'shortDay'])
+})
+
+test('перед каждым ходом ровно одна карта, в начале забега две, за каждый лишний ход ещё одна', () => {
+  let turns = 0, spared = 0
+  for (let i = 0; i < 80; i++) {
+    let cards = 0
+    anyRun(`cards-${i}`, (before, command, after) => {
+      if (command.type === 'take' || command.type === 'skipOffer') cards++
+      if (command.type === 'roll') {
+        assert.equal(cards, before.stats.launches ? 1 : 2, `зерно ${i}, раунд ${before.round}, ход ${before.launch}`)
+        cards = 0
+        turns++
+      }
+      if (command.type === 'launch' && after.phase === 'build' && after.gathered >= after.tribute) {
+        assert.equal(after.offers ? after.picksLeft + 1 : 0, after.launchesLeft)
+        spared += after.launchesLeft
+      }
+      if (command.type === 'openShop') { assert.equal(cards, before.launchesLeft); cards = 0 }
+    }, i % 2 ? 6 : 0)
+  }
+  assert.ok(turns > 200 && spared > 100, `${turns} ${spared}`)
 })

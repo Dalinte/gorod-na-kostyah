@@ -58,7 +58,7 @@
 .mark{position:absolute;left:50%;top:.1rem;width:2.7rem;margin-left:-1.35rem;opacity:0;transform:scale(.4) rotate(-90deg);transition:opacity .15s,transform .25s var(--spring);pointer-events:none;filter:drop-shadow(0 .2rem .25rem #000a)}
 .seat.chosen .tag{opacity:0;transform:translateY(-.5rem)}.seat.chosen .mark{opacity:1;transform:none}.seat.chosen::before{opacity:0}
 /* Новый кубик над лотком: место для него очерчено, а кто уступит своё, тот краснеет вместе с пятном под ним */
-.tray.hosting .tray-body{filter:drop-shadow(0 0 1rem #2fc7b3) drop-shadow(0 .5rem .8rem #000c)}
+.tray.hosting .tray-body{filter:drop-shadow(0 0 1rem #2fc7b3) drop-shadow(0 .5rem .8rem #000c)}/* Вопрос висит выше кубика, который держат над лотком */.tray.hosting .tray-ask{top:-5rem}
 .tray.asking .seat:hover{background:radial-gradient(closest-side,#ff4a3066,#ff4a3000)}
 
 /* Под кубиком: постоянная прибавка грани и помощник первого или последнего */

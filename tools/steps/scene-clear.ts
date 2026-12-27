@@ -109,10 +109,11 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
         check(`9. ${name}, ${def}: увёл мышь, поле чистое`, `${await bare()}, строка: ${await foot()}`, await bare() === '0,false,false,false' && await foot() === 'строки нет')
       }
     }
-    // Одна карта уже в руке, а мышь над другой: город отвечает о той, на которую смотрят. Вернулся на поле: снова о той, что в руке.
-    await onto(0); await counted(); const first = await field(); await onto(1); await pause(250); await counted(); const second = await field(); await run('game.hold({ kind: "offer", offer: 0 })'); await pause(200); const other = await field()
-    await move([2, 3]); await pause(150); const back = await field(); await run("game.hold({ kind: 'empty' })"); await away(); await pause(260)
-    check('9. карта в руке, мышь над другой', `${other === second} и ${back !== second}`, first !== second && other === second && back !== second)
+    // Город отвечает о последнем, что сделал игрок: взял карту клавишей, навёлся на другую, вернулся с первой на поле.
+    await onto(0); await counted(); const first = await field(); await onto(1); await pause(250); await counted(); const second = await field()
+    await page.keyboard.press('Digit1'); await pause(250); await counted(); const taken = await field()
+    await onto(2); await onto(1); await pause(250); await counted(); const other = await field(); await move([2, 3]); await pause(150); const back = await field(); await run("game.hold({ kind: 'empty' })"); await away(); await pause(260)
+    check('9. взял клавишей, навёлся на другую, вернулся', `${taken === first}, ${other === second}, ${back !== second}`, first !== second && taken === first && other === second && back !== second)
     // Кубик и деталь чисел не показывают. В тумане молчит и дом.
     await put({ ...build, offers: [{ kind: 'die', def: 'wood' }, { kind: 'piece', def: 'ramp' }, { kind: 'building', def: 'hammer', level: 1 }] }, 1200); await away()
     for (const [i, what] of ['кубик', 'деталь'].entries()) { await onto(i); await pause(700); check(`9. ${what}: чисел нет`, `${await bare()}, строка: ${await foot()}`, await bare() === '0,false,false,false' && !/место/.test(await foot())) }

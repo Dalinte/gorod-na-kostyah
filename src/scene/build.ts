@@ -153,7 +153,8 @@ export class Build {
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); this.cancel() })
     // Esc сначала опустошает руку и только потом открывает паузу.
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && (app.hand.kind !== 'empty' || this.drag)) { e.preventDefault(); this.cancel() } }, true)
-    app.on('hand', () => { this.sign = null; this.drag = null; this.refresh() })
+    // Взял карту, хотя бы клавишей: город отвечает о ней, а не о той, где лежит мышь. Навёлся на другую потом: снова о той, на которую смотрит.
+    app.on('hand', (hand) => { this.sign = null; this.drag = null; if (hand.kind !== 'empty') { clearTimeout(this.glance); this.peek = null } this.refresh() })
     app.on('state', () => { this.sign = null; this.drag = null; if (this.peek?.of !== app.run?.offers) this.peek = null; this.refresh() })
     app.on('busy', () => this.refresh())
     app.on('hover', (what) => { city.glow(what && 'building' in what ? what.building : null); this.look(what && 'offer' in what ? what.offer : null, what ? 0 : LINGER) })

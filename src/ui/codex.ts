@@ -40,7 +40,8 @@ function wordsOf(met: ReadonlySet<string>): Set<string> {
   const ribbons = [...BUILDINGS.filter((b) => met.has(b.id)).map((b) => houseFace(b.id)), ...DICE.filter((d) => met.has(d.id)).map((d) => dieFace(d.id))].flatMap((face) => face.words ?? [])
   // «Ещё одно» пишут на карте любого дома, который уже вырос до предела.
   const another = BUILDINGS.some((b) => met.has(b.id)) ? ['another'] : []
-  return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons, ...another].map((id) => `term:${id}`))
+  const star = met.has('star') ? ['star'] : []
+  return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons, ...another, ...star].map((id) => `term:${id}`))
 }
 
 /** Гильдии, о которых игрок уже знает: открыты с начала, зажжены в старом городе, строят нынешний город или встретились домом. */

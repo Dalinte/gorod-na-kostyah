@@ -1,13 +1,18 @@
-import type { GlyphId } from '../core/types.ts'
+import type { GlyphId, Pips } from '../core/types.ts'
+import type { Token } from './glyphrow.ts'
 
 // Рисунки значков: поле 32×32, заливка и тёмный контур, две-три краски. На 16 пикселях линия ровно вдвое тоньше.
 // Здесь только строки SVG, без страницы: лист значков собирает и обычный скрипт.
+
+/** Вспомогательные рисунки: их нет в общем словаре понятий, они живут только внутри строки. */
+export type ExtraId = 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back'
+export type MarkId = GlyphId | ExtraId
 
 const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', BONE = '#fbf1dc', DUSK = '#cdb489'
 const BLUE = '#4d9cc6', SKY = '#c3e8f4', VIOLET = '#8e63bb', GREEN = '#4fa65a', STONE = '#b3ab9d', BRICK = '#cf5a30', WOOD = '#b07a45', TEAL = '#5fd6c2'
 
 const SPOTS: Record<number, readonly (readonly [number, number])[]> = {
-  0: [], 1: [[.5, .5]], 2: [[.29, .71], [.71, .29]], 3: [[.25, .75], [.5, .5], [.75, .25]],
+  0: [], 1: [[.5, .5]], 2: [[.29, .71], [.71, .29]], 3: [[.25, .75], [.5, .5], [.75, .25]], 4: [[.28, .28], [.72, .28], [.28, .72], [.72, .72]],
   5: [[.26, .26], [.74, .26], [.5, .5], [.26, .74], [.74, .74]], 6: [[.29, .24], [.29, .5], [.29, .76], [.71, .24], [.71, .5], [.71, .76]],
 }
 /** Грань кубика: угол, сторона, сколько точек. */
@@ -32,7 +37,7 @@ const WAX = (() => {
   return d + 'z'
 })()
 
-const ART: Record<GlyphId, string> = {
+const ART: Record<MarkId, string> = {
   // ───────── Что получаешь ─────────
   points: shape(STAR, GOLD) + flat('M16 6.4l2.6 6.7-2.6 8.3-5-1.2 1-4.5-3.7-3.6 5.1-.5z', SHINE),
   mult: `<g transform="rotate(45 16 16)">${shape('M11.6 3.6h8.8v8h8v8.8h-8v8h-8.8v-8h-8v-8.8h8z', RED)}</g>` + flat('M8.6 8.4l3-1 4.4 4.7 4.4-4.7 2 .3-6.4 6.9z', '#ff8a6b'),
@@ -49,47 +54,92 @@ const ART: Record<GlyphId, string> = {
   copy: die(3, 3, 18, 2) + die(11, 11, 18, 2, SKY, 'fill-opacity=".72" stroke-opacity=".78"'),
   faceUp: die(2, 11.6, 17.4, 3) + shape('M24.6 3l6 8.4h-3.4v15.2h-5.2V11.4h-3.4z', GREEN),
   faceDown: die(2, 11.6, 17.4, 3) + shape('M24.6 28l6-8.4h-3.4V4.4h-5.2v15.2h-3.4z', BRICK),
-  flip: die(2, 2, 14, 1) + die(16, 16, 14, 6) + line('M20.4 6.4c3.6 0 5.2 1.6 5.2 4.4', VIOLET, 2.6, 1.9) + shape('M21.4 9.6h8.4l-4.2 4.8z', VIOLET, 'stroke-width="1.8"') + line('M11.6 25.6c-3.6 0-5.2-1.6-5.2-4.4', VIOLET, 2.6, 1.9) + shape('M10.6 22.4H2.2l4.2-4.8z', VIOLET, 'stroke-width="1.8"'),
+  flip: die(1.6, 1.6, 14.4, 1) + die(16, 16, 14.4, 6) + line('M19.6 5.4c4.6 0 6.6 1.8 6.6 5', VIOLET, 3.2, 1.8) + shape('M20.8 9.2h10.4l-5.2 5.6z', VIOLET, 'stroke-width="1.8"') + line('M12.4 26.6c-4.6 0-6.6-1.8-6.6-5', VIOLET, 3.2, 1.8) + shape('M11.2 22.8H.8L6 17.2z', VIOLET, 'stroke-width="1.8"'),
   forever: shape('M10.4 2.8h11.2l7.6 7.6v11.2l-7.6 7.6H10.4l-7.6-7.6V10.4z', BRICK) + `<path d="M16 16c-2.6-3.6-4.4-4.8-6.2-4.8a4.8 4.8 0 0 0 0 9.6c1.8 0 3.6-1.2 6.2-4.8s4.4-4.8 6.2-4.8a4.8 4.8 0 0 1 0 9.6c-1.8 0-3.6-1.2-6.2-4.8z" fill="none" stroke="#ffe9b0" stroke-width="3.2"/>`,
-  wild: shape('M16 23C16 12 13 6 8.5 6 5 6 3.2 10 3.5 15.4 5.5 12 8 13 8 23z', VIOLET) + shape('M16 23c0-11 3-17 7.5-17 3.5 0 5.3 4 5 9.400C26.500 12 24 13 24 23z', GREEN) + shape('M10.600 23C11 15 13.200 9 16 4.600 18.800 9 21 15 21.400 23z', RED) + `<rect x="6.400" y="21.800" width="19.200" height="6.600" rx="2.200" fill="${GOLD}"/>` + ball(3.8, 16.8, 2.6, GOLD) + ball(28.2, 16.8, 2.6, GOLD) + ball(16, 4.4, 2.8, GOLD),
-  stall: die(2, 5, 19.4, 3) + ball(22.6, 21.6, 8, RED) + `<path d="M18.800 21.600h7.600" fill="none" stroke="${BONE}" stroke-width="3.400"/>`,
+  wild: shape('M16 23C16 12 13 6 8.5 6 5 6 3.2 10 3.5 15.4 5.5 12 8 13 8 23z', VIOLET) + shape('M16 23c0-11 3-17 7.5-17 3.5 0 5.3 4 5 9.4C26.5 12 24 13 24 23z', GREEN) + shape('M10.6 23C11 15 13.2 9 16 4.6 18.8 9 21 15 21.4 23z', RED) + `<rect x="6.4" y="21.8" width="19.2" height="6.6" rx="2.2" fill="${GOLD}"/>` + ball(3.8, 16.8, 2.6, GOLD) + ball(28.2, 16.8, 2.6, GOLD) + ball(16, 4.4, 2.8, GOLD),
+  stall: die(2, 5, 19.4, 3) + ball(22.6, 21.6, 8, RED) + `<path d="M18.8 21.6h7.6" fill="none" stroke="${BONE}" stroke-width="3.4"/>`,
 
   // ───────── Про город ─────────
-  house: `<rect x="21" y="5" width="4.600" height="8" fill="${BRICK}"/>` + shape('M6.600 14h18.800v14.400H6.600z', '#f3dcae') + shape('M16 3.400L29.800 16.200H2.200z', RED) + shape('M12.800 28.400v-8.200h6.400v8.200z', WOOD, 'stroke-width="2"'),
-  near: shape('M3.400 17h11.800v11.400H3.400z', '#f3dcae') + shape('M16.800 17h11.800v11.400H16.800z', '#f3dcae') + shape('M9.200 6.600L16.400 18H1.600z', RED) + shape('M22.800 6.600L30.400 18H15.600z', BLUE),
-  pass: line('M2.600 27.600h26.800', STONE, 3.600, 1.800) + die(12.600, 4, 17, 5) + line('M3.200 8.200h5.600', SKY, 2.200, 1.700) + line('M2.600 14h5', SKY, 2.200, 1.700) + line('M4.600 19.800h4.200', SKY, 2.200, 1.700),
-  corner: line('M9.600 30V17.600c0-5 3-8 8-8H30', STONE, 10.400, 2.200) + `<path d="M9.600 29v-3.600M10 17.200c.6-4.200 3-6.800 7.200-7.400M25.400 9.600H29" fill="none" stroke="${BONE}" stroke-width="2.400"/>`,
-  road: shape('M11.400 3h9.200l8.200 26H3.200z', STONE) + `<path d="M16 6.400v2.400M16 13.200v4M16 21.800v5" fill="none" stroke="${BONE}" stroke-width="2.800"/>`,
-  water: `<rect x="3" y="5" width="26" height="22" rx="5" fill="${BLUE}"/><path d="M6.600 13.400c1.600-2.600 3.200-2.600 4.700 0s3.100 2.600 4.700 0 3.100-2.600 4.700 0 3.100 2.600 4.700 0M6.600 20.600c1.600-2.600 3.200-2.600 4.700 0s3.100 2.600 4.700 0 3.100-2.600 4.700 0 3.100 2.600 4.700 0" fill="none" stroke="#eaf8fd" stroke-width="2.600"/>`,
-  empty: `<rect x="4" y="4" width="24" height="24" rx="5" fill="#a9cd6d" stroke-width="2.600" stroke-dasharray="5.200 4.400"/>`,
-  level: shape('M5 22.600L16 13l11 9.600v6.600L16 19.600 5 29.200z', BRONZE) + shape('M5 12.800L16 3.200l11 9.600v6.600L16 9.800 5 19.400z', GOLD),
-  unique: shape('M9 4.600h14l6.600 8.200L16 28.800 2.400 12.800z', '#b27be0') + flat('M10 5.800h12l1.600 6H8.400z', '#e6cdf8') + `<path d="M3.400 12.800h25.200M11.600 12.800L16 27.400l4.400-14.600" fill="none" stroke-width="1.700"/>`,
-  repeat: line('M5.600 15.600v-2.800c0-2.800 1.400-4.200 4.200-4.200h11', BLUE, 3.200, 2) + shape('M20.400 3.200l9 5.400-9 5.400z', BLUE, 'stroke-width="2"') + line('M26.400 16.400v2.800c0 2.800-1.400 4.200-4.200 4.200h-11', BLUE, 3.200, 2) + shape('M11.600 18l-9 5.400 9 5.400z', BLUE, 'stroke-width="2"'),
+  house: `<rect x="21" y="5" width="4.6" height="8" fill="${BRICK}"/>` + shape('M6.6 14h18.8v14.4H6.6z', '#f3dcae') + shape('M16 3.4L29.8 16.2H2.2z', RED) + shape('M12.8 28.4v-8.2h6.4v8.2z', WOOD, 'stroke-width="2"'),
+  near: shape('M3.4 17h11.8v11.4H3.4z', '#f3dcae') + shape('M16.8 17h11.8v11.4H16.8z', '#f3dcae') + shape('M9.2 6.6L16.4 18H1.6z', RED) + shape('M22.8 6.6L30.4 18H15.6z', BLUE),
+  pass: line('M2.6 27.6h26.8', STONE, 3.6, 1.8) + die(12.6, 4, 17, 5) + line('M3.2 8.2h5.6', SKY, 2.2, 1.7) + line('M2.6 14h5', SKY, 2.2, 1.7) + line('M4.6 19.8h4.2', SKY, 2.2, 1.7),
+  corner: `<g stroke-linecap="butt">${line('M10.4 30V18.4c0-5 3-8 8-8H30', STONE, 11, 2.4)}</g><path d="M10.4 27.2v-3M10.9 17c.8-3.6 3-5.6 6.4-6.1M24.4 10.4h3" fill="none" stroke="${BONE}" stroke-width="2.6"/>`,
+  road: shape('M11.4 3h9.2l8.2 26H3.2z', STONE) + `<path d="M16 6.4v2.4M16 13.2v4M16 21.8v5" fill="none" stroke="${BONE}" stroke-width="2.8"/>`,
+  water: `<rect x="3" y="5" width="26" height="22" rx="5" fill="${BLUE}"/><path d="M6.6 13.4c1.6-2.6 3.2-2.6 4.7 0s3.1 2.6 4.7 0 3.1-2.6 4.7 0 3.1 2.6 4.7 0M6.6 20.6c1.6-2.6 3.2-2.6 4.7 0s3.1 2.6 4.7 0 3.1-2.6 4.7 0 3.1 2.6 4.7 0" fill="none" stroke="#eaf8fd" stroke-width="2.6"/>`,
+  empty: `<rect x="4" y="4" width="24" height="24" rx="5" fill="#a9cd6d" stroke-width="2.6" stroke-dasharray="5.2 4.4"/>`,
+  level: shape('M5 22.6L16 13l11 9.6v6.6L16 19.6 5 29.2z', BRONZE) + shape('M5 12.8L16 3.2l11 9.6v6.6L16 9.8 5 19.4z', GOLD),
+  unique: shape('M9 4.6h14l6.6 8.2L16 28.8 2.4 12.8z', '#b27be0') + flat('M10 5.8h12l1.6 6H8.4z', '#e6cdf8') + `<path d="M3.4 12.8h25.2M11.6 12.8L16 27.4l4.4-14.6" fill="none" stroke-width="1.7"/>`,
+  repeat: line('M5.6 15.6v-2.8c0-2.8 1.4-4.2 4.2-4.2h11', BLUE, 3.2, 2) + shape('M20.4 3.2l9 5.4-9 5.4z', BLUE, 'stroke-width="2"') + line('M26.4 16.4v2.8c0 2.8-1.4 4.2-4.2 4.2h-11', BLUE, 3.2, 2) + shape('M11.6 18l-9 5.4 9 5.4z', BLUE, 'stroke-width="2"'),
 
   // ───────── Как часто ─────────
-  once: ball(14.600, 14.600, 11.800, BONE) + `<path d="M10.800 10.800l4.600-2.600v13" fill="none" stroke-width="3.800"/>` + line('M18.600 24.600l3.400 3.200 6.800-8', GREEN, 3, 2),
-  nth: ball(5.600, 18, 3.900, DUSK) + ball(14.800, 18, 3.900, DUSK) + ball(25.200, 18, 5.300, GOLD) + shape('M25.200 10.400l-3.600-5.400h7.200z', RED, 'stroke-width="1.800"'),
+  once: ball(14.6, 14.6, 11.8, BONE) + `<path d="M10.8 10.8l4.6-2.6v13" fill="none" stroke-width="3.8"/>` + line('M18.6 24.6l3.4 3.2 6.8-8', GREEN, 3, 2),
+  nth: ball(5.4, 20, 4.2, DUSK) + ball(14.8, 20, 4.2, DUSK) + ball(25.4, 19.4, 6, GOLD) + shape('M25.4 11.4l-4.4-7.4h8.8z', RED, 'stroke-width="1.9"'),
 
   // ───────── Стихии ─────────
-  fire: shape('M17 2.600c.6 6 9.400 9.400 9.400 17.400 0 5.800-4.600 9.600-10.400 9.600S5.600 25.800 5.600 20c0-4 2-6.600 4.200-8.800.4 2.400 1.200 3.800 2.800 4.400C12 10.600 13.600 5.600 17 2.600z', '#f3742b') + flat('M16.400 16c.4 3 4.600 4.200 4.600 7.800 0 2.600-2.200 4.200-5 4.200s-5-1.600-5-4.200c0-2 1.200-3.200 2.200-4.200.4.8.8 1.200 1.400 1.400-.2-1.800.4-3.600 1.800-5z', '#ffd75e'),
-  glass: `<rect x="3.600" y="3.600" width="24.800" height="24.800" rx="5.600" fill="#bdeaf5"/>` + flat('M7 12.600L12.600 7h4.200L7 16.800z', '#fff') + `<path d="M19.600 4l-3.400 8.400 5 4.400-6.400 4.800 1.600 6.400M21.200 16.800l6.600-1.600M14.800 21.600L6 23.400" fill="none" stroke-width="2"/>`,
-  paint: shape('M16.400 3.600c7.600 0 13.200 4.600 13.200 10.800 0 4.600-3.200 6-6.400 6-3 0-3.800 1.800-2.800 4 1.200 2.600-.6 4.600-4.400 4.600-7.600 0-13.600-5.400-13.600-12.400S8.600 3.600 16.400 3.600z', '#ecc78d') + `<g stroke-width="1.500">${ball(9, 13.4, 3, RED)}${ball(16.2, 9, 3, BLUE)}${ball(23.4, 12.6, 3, '#f7d03d')}</g>` + ball(10.6, 21.4, 2.3, INK, 'stroke="none"'),
-  grave: shape('M7.400 28V13.200a8.600 8.600 0 0 1 17.200 0V28z', '#bfb8ab') + `<path d="M16 9.600v11.400M12 13.600h8" fill="none" stroke-width="2.800"/>` + line('M4.200 28.400h23.600', '#7ba14c', 2.400, 1.600),
-  heat: shape('M11.800 7a4.200 4.200 0 0 1 8.400 0v10.800a7 7 0 1 1-8.400 0z', BONE) + flat('M14.400 11.600h3.200v8a4.600 4.600 0 1 1-3.200 0z', RED) + `<path d="M24 6.400h3.400M24 11.400h3.400M24 16.400h3.400" fill="none" stroke-width="2.200"/>`,
+  fire: shape('M17 2.6c.6 6 9.4 9.4 9.4 17.4 0 5.8-4.6 9.6-10.4 9.6S5.6 25.8 5.6 20c0-4 2-6.6 4.2-8.8.4 2.4 1.2 3.8 2.8 4.4C12 10.6 13.6 5.6 17 2.6z', '#f3742b') + flat('M16.4 16c.4 3 4.6 4.2 4.6 7.8 0 2.6-2.2 4.2-5 4.2s-5-1.6-5-4.2c0-2 1.2-3.2 2.2-4.2.4.8.8 1.2 1.4 1.4-.2-1.8.4-3.6 1.8-5z', '#ffd75e'),
+  glass: `<rect x="3.6" y="3.6" width="24.8" height="24.8" rx="5.6" fill="#bdeaf5"/>` + flat('M7 12.6L12.6 7h4.2L7 16.8z', '#fff') + `<path d="M19.6 4l-3.4 8.4 5 4.4-6.4 4.8 1.6 6.4M21.2 16.8l6.6-1.6M14.8 21.6L6 23.4" fill="none" stroke-width="2"/>`,
+  paint: shape('M16.4 3.6c7.6 0 13.2 4.6 13.2 10.8 0 4.6-3.2 6-6.4 6-3 0-3.8 1.8-2.8 4 1.2 2.6-.6 4.6-4.4 4.6-7.6 0-13.6-5.4-13.6-12.4S8.6 3.6 16.4 3.6z', '#ecc78d') + `<g stroke-width="1.5">${ball(9, 13.4, 3, RED)}${ball(16.2, 9, 3, BLUE)}${ball(23.4, 12.6, 3, '#f7d03d')}</g>` + ball(10.6, 21.4, 2.3, INK, 'stroke="none"'),
+  grave: shape('M7.4 28V13.2a8.6 8.6 0 0 1 17.2 0V28z', '#bfb8ab') + `<path d="M16 9.6v11.4M12 13.6h8" fill="none" stroke-width="2.8"/>` + line('M4.2 28.4h23.6', '#7ba14c', 2.4, 1.6),
+  heat: shape('M11.8 7a4.2 4.2 0 0 1 8.4 0v10.8a7 7 0 1 1-8.4 0z', BONE) + flat('M14.4 11.6h3.2v8a4.6 4.6 0 1 1-3.2 0z', RED) + `<path d="M24 6.4h3.4M24 11.4h3.4M24 16.4h3.4" fill="none" stroke-width="2.2"/>`,
 
   // ───────── Забег ─────────
   goal: ball(16, 16, 13, RED) + ball(16, 16, 8.6, BONE, 'stroke="none"') + ball(16, 16, 4.4, RED, 'stroke="none"'),
-  shop: `<path d="M6.400 13v10M25.600 13v10" fill="none" stroke-width="2.800"/><rect x="3.600" y="20.800" width="24.800" height="7.800" rx="1.400" fill="${WOOD}"/>` + shape('M5.600 3.600h20.800l4 9.400c0 1.800-1.200 3-2.800 3s-2.900-1.200-2.900-3c0 1.800-1.300 3-2.900 3S19 14.800 19 13c0 1.800-1.300 3-3 3s-3-1.200-3-3c0 1.800-1.200 3-2.800 3s-2.900-1.200-2.900-3c0 1.800-1.300 3-2.900 3s-2.800-1.200-2.800-3z', BONE) + flat('M6.400 4.800h4l-1.800 9.400c-.8 1-3.600.8-4-.6zM13.800 4.800h4.400l.4 8.600c-.6 1.800-4.600 1.800-5.200 0zM21.600 4.800h4l1.800 8.800c-.4 1.400-3.200 1.600-4 .6z', RED),
-  trial: shape(WAX, '#b8242f') + ball(16, 16, 9.6, '#d43a42', 'stroke="none"') + `<g stroke="none">${ball(16, 14.4, 6.6, BONE)}<rect x="12.400" y="18" width="7.200" height="5.200" rx="1.400" fill="${BONE}"/>${ball(13.4, 15, 1.9, INK)}${ball(18.6, 15, 1.9, INK)}<path d="M15 20.800h.9v2.600H15zM16.500 20.800h.9v2.600h-.9z" fill="${INK}"/></g>`,
-  crown: shape('M4 9.600l6.600 6L16 5.600l5.400 10 6.600-6-2.400 17.600H6.400z', GOLD) + ball(4, 9, 2.300, SHINE) + ball(16, 5, 2.300, SHINE) + ball(28, 9, 2.300, SHINE) + ball(16, 20.800, 2.600, RED, 'stroke-width="1.600"'),
-  amulet: line('M6.400 3.400c0 8 4 12.200 9.600 12.200s9.600-4.200 9.600-12.200', '#e0a15a', 2, 1.600) + ball(16, 21.400, 7.600, GOLD) + ball(16, 21.400, 3.600, TEAL, 'stroke-width="1.800"'),
-  candle: shape('M10.800 14.600h10.400V27H10.800z', BONE) + flat('M12 15.800h4.200v4.600c0 1.400-1.800 1.400-1.800 0 0-1-1-1-1 0H12z', '#fff') + shape('M5.600 26h20.800l-2.400 3.600H8z', GOLD) + shape('M16 2.200c3 3.400 4 5 4 7a4 4 0 0 1-8 0c0-2 1-3.600 4-7z', '#ffb03a'),
-  fresh: shape('M14.200 5c1.500 8.200 4.100 10.800 12.200 12.400-8.100 1.600-10.700 4.200-12.200 12.400C12.700 21.600 10.100 19 2 17.400 10.100 15.800 12.700 13.200 14.200 5z', TEAL) + shape('M25.200 2c.8 3.800 1.800 4.800 5.400 5.600-3.600.8-4.600 1.800-5.400 5.600-.8-3.800-1.800-4.800-5.400-5.600 3.600-.8 4.600-1.800 5.400-5.600z', GOLD, 'stroke-width="1.900"'),
+  shop: `<path d="M6.4 13v10M25.6 13v10" fill="none" stroke-width="2.8"/><rect x="3.6" y="20.8" width="24.8" height="7.8" rx="1.4" fill="${WOOD}"/>` + shape('M5.6 3.6h20.8l4 9.4c0 1.8-1.2 3-2.8 3s-2.9-1.2-2.9-3c0 1.8-1.3 3-2.9 3S19 14.8 19 13c0 1.8-1.3 3-3 3s-3-1.2-3-3c0 1.8-1.2 3-2.8 3s-2.9-1.2-2.9-3c0 1.8-1.3 3-2.9 3s-2.8-1.2-2.8-3z', BONE) + flat('M6.4 4.8h4l-1.8 9.4c-.8 1-3.6.8-4-.6zM13.8 4.8h4.4l.4 8.6c-.6 1.8-4.6 1.8-5.2 0zM21.6 4.8h4l1.8 8.8c-.4 1.4-3.2 1.6-4 .6z', RED),
+  trial: shape(WAX, '#b8242f') + ball(16, 16, 9.6, '#d43a42', 'stroke="none"') + `<g stroke="none">${ball(16, 14.4, 6.6, BONE)}<rect x="12.4" y="18" width="7.2" height="5.2" rx="1.4" fill="${BONE}"/>${ball(13.4, 15, 1.9, INK)}${ball(18.6, 15, 1.9, INK)}<path d="M15 20.8h.9v2.6H15zM16.5 20.8h.9v2.6h-.9z" fill="${INK}"/></g>`,
+  crown: shape('M4 9.6l6.6 6L16 5.6l5.4 10 6.6-6-2.4 17.6H6.4z', GOLD) + ball(4, 9, 2.3, SHINE) + ball(16, 5, 2.3, SHINE) + ball(28, 9, 2.3, SHINE) + ball(16, 20.8, 2.6, RED, 'stroke-width="1.6"'),
+  amulet: line('M6.4 3.4c0 8 4 12.2 9.6 12.2s9.6-4.2 9.6-12.2', '#e0a15a', 2, 1.6) + ball(16, 21.4, 7.6, GOLD) + ball(16, 21.4, 3.6, TEAL, 'stroke-width="1.8"'),
+  candle: shape('M10.8 14.6h10.4V27H10.8z', BONE) + flat('M12 15.8h4.2v4.6c0 1.4-1.8 1.4-1.8 0 0-1-1-1-1 0H12z', '#fff') + shape('M5.6 26h20.8l-2.4 3.6H8z', GOLD) + shape('M16 2.2c3 3.4 4 5 4 7a4 4 0 0 1-8 0c0-2 1-3.6 4-7z', '#ffb03a'),
+  fresh: shape('M14.2 5c1.5 8.2 4.1 10.8 12.2 12.4-8.1 1.6-10.7 4.2-12.2 12.4C12.7 21.6 10.1 19 2 17.4 10.1 15.8 12.7 13.2 14.2 5z', TEAL) + shape('M25.2 2c.8 3.8 1.8 4.8 5.4 5.6-3.6.8-4.6 1.8-5.4 5.6-.8-3.8-1.8-4.8-5.4-5.6 3.6-.8 4.6-1.8 5.4-5.6z', GOLD, 'stroke-width="1.9"'),
+
+  // ───────── Только внутри строки ─────────
+  crowd: line('M2.6 27.4h26.8', STONE, 3.6, 1.8) + die(1.6, 11.6, 9.4, 1) + die(11.3, 7.6, 9.4, 1) + die(21, 11.6, 9.4, 1),
+  dyed: die(4, 4, 24, 0) + flat('M5.2 19c3.6-3.4 6.4-3 10.2-.6s7.4 1.8 11.4-1.8v6c0 2.6-1.8 4.2-4.4 4.2H9.6c-2.6 0-4.4-1.6-4.4-4.2z', RED) + die(4, 4, 24, 5, 'none'),
+  dyes: die(4, 4, 24, 0) + flat('M5.2 9.4c0-2.6 1.6-4.2 4.2-4.2h3.4v21.6H9.4c-2.6 0-4.2-1.6-4.2-4.2z', RED) + flat('M12.8 5.2h6.4v21.6h-6.4z', BLUE) + flat('M19.2 5.2h3.4c2.6 0 4.2 1.6 4.2 4.2v13.2c0 2.6-1.6 4.2-4.2 4.2h-3.4z', '#f7d03d') + die(4, 4, 24, 0, 'none'),
+  // Краски отличаются и цветом, и знаком: круг, ромб, треугольник. Такие же знаки стоят у едущих кубиков.
+  red: die(4, 4, 24, 0, RED) + ball(16, 16, 5.4, BONE, 'stroke-width="1.8"'),
+  blue: die(4, 4, 24, 0, BLUE) + shape('M16 9.2l6.8 6.8-6.8 6.8L9.2 16z', BONE, 'stroke-width="1.8"'),
+  yellow: die(4, 4, 24, 0, '#f7d03d') + shape('M16 9.6l6.8 11.8H9.2z', BONE, 'stroke-width="1.8"'),
+  lastTurn: ball(12.4, 19.6, 10.2, GREEN) + shape('M9.6 14.4v10.4l8.2-5.2z', BONE, 'stroke-width="1.8"') + `<path d="M17.4 13V2.2" fill="none" stroke-width="2.6"/><rect x="17.4" y="2.2" width="12.8" height="8.8" fill="${BONE}"/>` + flat('M18.6 3.2h3.5v3.4h-3.5zM25.6 3.2h3.5v3.4h-3.5zM22.1 6.6h3.5V10h-3.5z', INK),
+  wood: die(4, 4, 24, 0, WOOD) + `<path d="M9 24c0-9 5-15 15-15M13.6 25c.4-6 4-10.4 11-11" fill="none" stroke="#7d4f27" stroke-width="2"/>` + `<g fill="${BONE}" stroke="none"><circle cx="10.6" cy="21.4" r="2.6"/><circle cx="16" cy="16" r="2.6"/><circle cx="21.4" cy="10.6" r="2.6"/></g>`,
+  trade: shape('M4.4 14.4h14.4v13.8H4.4z', '#f3dcae') + shape('M11.6 4.4L22.4 15.4H.8z', RED) + ball(22.4, 21.6, 7.8, GOLD) + `<rect x="20.2" y="17.4" width="4.4" height="8.4" rx="1.6" fill="${SHINE}" stroke="${BRONZE}" stroke-width="1.6"/>`,
+  kinds: die(2, 14.6, 14, 1) + die(9.4, 1.8, 13, 0, GOLD) + die(17.2, 15.6, 13, 0, GREEN),
+  blank: `<rect x="4.4" y="4.4" width="23.2" height="23.2" rx="5.6" fill="#fff" fill-opacity=".25" stroke-width="2.2" stroke-dasharray="4.6 4"/>`,
+  back: line('M9 9.6h11c5 0 8 2.8 8 7.2s-3 7.2-8 7.2h-9', VIOLET, 3.6, 2) + shape('M11.4 2.8v13.6L2.4 9.6z', VIOLET, 'stroke-width="2"'),
 }
 
-/** Готовый рисунок: строка SVG. */
-export const glyphSvg = (id: GlyphId): string =>
-  `<svg viewBox="0 0 32 32" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${ART[id]}</svg>`
+const svg = (inner: string, width = 32) => `<svg viewBox="0 0 ${width} 32" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`
+/** Готовый рисунок: строка SVG. `off`: понятие перечёркнуто. */
+export const glyphSvg = (id: MarkId, off = false): string =>
+  svg(off ? `<g opacity=".62">${ART[id]}</g><path d="M5 27.4L27.4 4.8" stroke-width="7"/><path d="M5 27.4L27.4 4.8" stroke="${RED}" stroke-width="3.4"/>` : ART[id])
+/** Грань с точками: та же рука, что у значков. */
+export const faceSvg = (pips: Pips): string => svg(die(4, 4, 24, pips))
+
+const SIGNS: Record<Extract<Token, { is: 'pair' }>['sign'], string> = {
+  '=': 'M27 13.4h7M27 19h7', '>': 'M27.6 11.2l6 5-6 5', '<': 'M33.4 11.2l-6 5 6 5', '+': 'M27 16.2h7M30.5 12.7v7', '≠': 'M27 13.4h7M27 19h7M33 9.6l-5 13.2',
+}
+function pairSvg(t: Extract<Token, { is: 'pair' }>): string {
+  const one = (x: number, pips: Pips) => (t.dyed ? `<g transform="translate(${x - 2.8} 1.6) scale(.9)">${ART.dyed}</g>` : die(x, 5, 22, pips))
+  return svg(`${one(1.6, t.a)}${one(37.4, t.b)}<path d="${SIGNS[t.sign]}" fill="none" stroke="currentColor" stroke-width="2.8"/>`, 61)
+}
+
+// ───────── Строка значков ─────────
+
+/** Число: «+4», а при надстройке «+4 → 10». */
+function numberHtml(t: Extract<Token, { is: 'n' }>): string {
+  const now = t.was ? t.text.replace(/^[+×≥≤]/, '') : t.text
+  return `<b class="g-n${t.bad ? ' bad' : ''}${t.fresh ? ' fresh' : ''}">${t.was ? `<span class="g-was">${t.was}</span><span class="g-to">→</span>` : ''}${now}</b>`
+}
+export const rowHtml = (tokens: readonly Token[]): string => tokens.map((t) => {
+  const fresh = 'fresh' in t && t.fresh ? ' fresh' : ''
+  switch (t.is) {
+    case 'mark': return `<i class="glyph g-${t.id}${fresh}">${glyphSvg(t.id, t.off)}</i>`
+    case 'face': return `<i class="glyph g-face${fresh}">${faceSvg(t.pips)}</i>`
+    case 'pair': return `<i class="glyph g-pair${fresh}">${pairSvg(t)}</i>`
+    case 'n': return numberHtml(t)
+    case 'then': return '<i class="g-then"></i>'
+    case 'gap': return '<i class="g-gap"></i>'
+  }
+}).join('')
 
 /** Как понятие называется вслух. Порядок этот же и на листе значков. */
 export const GLYPH_NAMES: Record<GlyphId, string> = {
@@ -102,3 +152,19 @@ export const GLYPH_NAMES: Record<GlyphId, string> = {
   fire: 'огонь', glass: 'стекло', paint: 'краска', grave: 'могила', heat: 'жар',
   goal: 'цель', shop: 'лавка', trial: 'испытание', crown: 'победа', amulet: 'амулет', candle: 'свеча', fresh: 'новое',
 }
+const EXTRA_NAMES: Record<ExtraId, string> = {
+  crowd: 'все кубики на дороге', dyed: 'крашеный кубик', dyes: 'все краски', red: 'красная краска', blue: 'синяя краска', yellow: 'жёлтая краска', lastTurn: 'последний ход',
+  wood: 'деревянный кубик', trade: 'торговый дом', kinds: 'разные кубики', blank: 'пропуск', back: 'назад',
+}
+const PAIR_NAMES = { '=': 'как у прошлого', '>': 'меньше прошлого', '<': 'на 1 больше прошлого', '+': 'в сумме 7', '≠': 'новая грань' } as const
+/** Строка словами: для чтения вслух. */
+export const rowWords = (tokens: readonly Token[]): string => tokens.map((t) => {
+  switch (t.is) {
+    case 'mark': return (t.off ? 'без: ' : '') + ({ ...GLYPH_NAMES, ...EXTRA_NAMES })[t.id]
+    case 'face': return `грань ${t.pips}`
+    case 'pair': return t.dyed ? 'краска как у прошлого' : t.a === 1 ? '1 как 6' : PAIR_NAMES[t.sign]
+    case 'n': return t.was ? `${t.was} станет ${t.text}` : t.text
+    case 'then': return ':'
+    case 'gap': return ';'
+  }
+}).join(' ').replace(/ ([:;])/g, '$1')

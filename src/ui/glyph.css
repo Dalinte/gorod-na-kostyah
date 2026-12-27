@@ -1,3 +1,20 @@
 /* Значок стоит в строке как буква: высота от размера шрифта, рисунок в glyphart.ts */
 .glyph{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex:none;font-style:normal}
 .glyph>svg{display:block;width:100%;height:100%;overflow:visible}
+
+/* Строка значков: «условие ▸ что будет». Размер задаёт шрифт места, где она стоит */
+.formula{display:inline-flex;align-items:center;justify-content:center;gap:.22em;font:800 1.5em/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.formula .glyph{vertical-align:0}
+.g-pair{width:2.55em}
+/* Грани одного условия держатся вместе */
+.g-face+.g-face{margin-left:-.12em}
+.g-n{font-weight:800}.g-n.bad{color:#b3271a}
+.g-was{opacity:.62}.g-to{margin:0 .18em;opacity:.8;font-weight:500}
+.g-then{width:.42em;height:.62em;margin:0 .14em;background:currentColor;opacity:.62;clip-path:polygon(0 0,100% 50%,0 100%)}
+.g-gap{width:.4em}
+/* Чего на прошлом уровне не было */
+.formula .fresh{border-radius:.25em;box-shadow:0 0 0 .1em #3f9b5066;background:#3f9b5026}
+
+/* Табличка над домом в городе */
+.house-badge{padding:.22em .5em .2em;border-radius:.42em;background:#24160cf0;color:#fff0c4;box-shadow:0 0 0 .07em #c9a24b,0 .16em .3em #0009}
+.house-badge .g-n.bad{color:#ff9a84}

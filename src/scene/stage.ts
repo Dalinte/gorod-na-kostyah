@@ -98,7 +98,8 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target)
 
     this.camera = new THREE.PerspectiveCamera(o.fov ?? 32, 1, 0.1, 200)
-    new ResizeObserver(() => this.resize()).observe(canvas)
+    // Наблюдатель приходит после кадра и до показа: новый размер стирает холст, и рисовать надо сразу.
+    new ResizeObserver(() => { if (canvas.clientWidth !== this.wide || canvas.clientHeight !== this.tall) { this.resize(); this.renderNow() } }).observe(canvas)
     document.addEventListener('visibilitychange', () => this.wake())
     this.resize()
     this.wake()
@@ -225,8 +226,9 @@ export class Stage {
       // На слабой видеокарте тени в движении считаются через кадр: глаз этого не ловит.
       const moved = (playing && (!this.lame || this.odd)) || (this.dirty && !playing)
       this.run(real * this.pace * slow, real, playing)
-      this.renderNow(moved)
+      // Новая чёткость стирает холст, поэтому меняем её до рисования: иначе экран на кадр гаснет.
       if (this.adaptive && playing && !this.asleep) this.weigh(real)
+      this.renderNow(moved)
     }
     this.asleep = false
     if (this.playing || this.dirty) this.wake()

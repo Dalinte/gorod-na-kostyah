@@ -16,14 +16,6 @@ export interface StageOptions {
 
 type Task = (dt: number, time: number) => boolean | void
 
-/**
- * Мягкая тень: четыре выборки по повёрнутому квадрату вместо пяти со случайным поворотом на каждой точке.
- * Край такой же мягкий и без шума, а видеокарте не нужны десять синусов.
- */
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float phi = interleavedGradientNoise[\s\S]*?\) \* 0\.2;/, `
-  vec4 near = shadowCoord.xyxy + vec4(-.62, -.25, .62, .25) * radius.xyxy, side = shadowCoord.xyxy + vec4(.25, -.62, -.25, .62) * radius.xyxy;
-  shadow = (texture(shadowMap, vec3(near.xy, shadowCoord.z)) + texture(shadowMap, vec3(near.zw, shadowCoord.z)) + texture(shadowMap, vec3(side.xy, shadowCoord.z)) + texture(shadowMap, vec3(side.zw, shadowCoord.z))) * .25;`)
-
 /** Ниже этой чёткости цифры на гранях уже мутнеют. */
 const LEAST = 0.7
 

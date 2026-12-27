@@ -134,7 +134,9 @@ export class Path {
     // Полоса не достаёт до амулетов: лишнее уходит по одному, первыми дальние палатки, потом второй раунд впереди.
     const list = ahead(round, at.all)
     this.trim = () => {
-      const wide = () => this.el.isConnected && this.el.offsetWidth > parseFloat(getComputedStyle(document.documentElement).fontSize) * 43.8
+      // До 700 пикселей при 1920. На маленьком экране буквы крупнее своего места, поэтому полосе можно чуть больше, но не до первого амулета.
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), rail = document.querySelector('.hooks:not(.gone)')?.getBoundingClientRect(), free = rail?.width ? (rail.left + rem * 1.4 - innerWidth / 2) * 2 : Infinity
+      const wide = () => this.el.isConnected && this.el.offsetWidth > Math.min(free, rem * (rem < 15 ? 48 : 43.8))
       paint(list, 2)
       if (wide()) paint(list, 1)
       if (wide() && list.length > 2) paint(list.filter((_, i) => i !== 1), 1)

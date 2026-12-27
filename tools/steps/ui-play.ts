@@ -16,10 +16,11 @@ export default async (p: Page) => {
   let stuck = 0, last = '', fast = false
   for (let step = 0; step < 260 && Date.now() - t0 < 100_000; step++) {
     await p.waitForFunction(() => !(window as unknown as { game: G }).game.busy, undefined, { timeout: 20000 })
+    const news = p.locator('.news.on .plate'); if (await news.count()) { await p.waitForTimeout(450); await once('news'); await news.click(); await p.waitForTimeout(450); last = ''; continue }
     for (const ok of await p.locator('.hint.on .hint-ok').all()) await ok.click({ timeout: 800 }).catch(() => {})
     const now = await game(p, (g) => { const r = g.run!; return { key: [r.phase, r.round, r.launch, r.picksLeft, r.offers?.length, r.rewards.length, r.coins, r.board.buildings.length, r.rerollsLeft, r.tray.length, r.dice.length].join(), phase: r.phase, offers: r.offers, rewards: r.rewards.length, coins: r.coins, won: r.gathered >= r.tribute, round: r.round, gathered: r.gathered, tribute: r.tribute, amulets: r.amulets.length, trial: r.trials.length } })
     stuck = now.key === last ? stuck + 1 : 0; last = now.key
-    // В обучении ручка скорости приезжает ко второму запуску.
+    // В первых уроках ручки скорости ещё нет.
     if (!fast && await p.locator('.knob[aria-label=Скорость]').isVisible()) { fast = true; await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF') }
     if (stuck > 5) { log('ЗАСТРЯЛ', now); await p.screenshot({ path: '.shots/play-stuck.png' }); break }
     // Один раз посреди забега перезагружаем страницу: заставка предлагает продолжить, и всё стоит на своих местах.
@@ -32,6 +33,8 @@ export default async (p: Page) => {
     }
     if (now.trial) await once('trial')
     if (now.phase === 'won' || now.phase === 'lost') { log('КОНЕЦ', now.phase, `раунд ${now.round}`, `${now.gathered} из ${now.tribute}`); await p.waitForTimeout(1300); await once('last'); if (!(await p.locator('.end.on').count())) await p.keyboard.press('Space'); await p.waitForTimeout(2600); await once('end'); log((await p.locator('.end.on').count()) ? 'итоги открылись по кнопке' : 'ИТОГИ НЕ ОТКРЫЛИСЬ'); break }
+    // Награды раунда сначала летят в запас, экран открывается следом.
+    if (now.rewards || now.phase === 'shop') await p.locator('.reward.on, .shop.on').first().waitFor({ timeout: 3000 })
     if (now.rewards) { await once('reward'); const gift = p.locator('.gift'); if (await gift.count()) await gift.first().click(); else { await p.locator('.gifts .plate').click(); await p.waitForTimeout(300); await once('upgrade'); await p.locator('.pick-house:not(:disabled)').first().click() } await p.waitForTimeout(350); if (await p.locator('.pick-die').count()) await p.locator('.pick-die').first().click(); await p.waitForTimeout(200); continue }
     if (now.phase === 'shop') { await once('shop'); const ware = p.locator('.ware:not(.dear):not(:disabled)'); if (now.amulets < 5 && (await ware.count())) { await ware.first().click(); await p.waitForTimeout(300); if (await p.locator('.pick-die').count()) { await once('swap'); await p.locator('.pick-die').first().click() } await p.waitForTimeout(200); await once('bought') } else { await p.keyboard.press('Space'); await p.waitForTimeout(450) } continue }
     if (now.phase === 'roads') { await once('roads'); await p.locator('.sign').last().click(); await p.waitForTimeout(400); continue }

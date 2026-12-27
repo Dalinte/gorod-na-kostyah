@@ -501,7 +501,7 @@ export class Tray {
 
   /** Полоска под кубиком: `+12` со знаком «навсегда» и портреты тех, кто помогает первому или последнему. */
   private under(seat: Seat, marks: readonly OrderMark[], run: RunState) {
-    const add = seat.die.faces[seat.face]!.engraved, off = run.trials.includes('rain'), key = JSON.stringify([add, off, marks])
+    const add = run.phase === 'tray' ? seat.die.faces[seat.face]!.engraved : 0, off = run.trials.includes('rain'), key = JSON.stringify([add, off, marks])
     if (key === seat.under) return
     seat.under = key
     const forever = h('span', { class: `forever-chip${off ? ' off' : ''}` }, h('b', null, `+${num(add)}`), glyph('forever'))

@@ -100,7 +100,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const picking = () => { const run = app.run; return run?.phase === 'tray' && !app.busy && tray.chosen.size > 0 && tray.canReroll([...tray.chosen]) }
 
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
-  const codex = () => openCodex(app, screens), options = () => openSettings(app, screens, { lessons: () => { app.sendProfile({ type: 'lessons', set: 'reset' }); play() } })
+  const codex = () => openCodex(app, screens), options = () => openSettings(app, screens, { lessons: () => { app.sendProfile({ type: 'lessons', set: 'reset' }); screens.closeAll(); chain(() => app.startLesson(app.nextLesson()!)) } })
   const shop = new Shop(app, screens, spots), roads = new Roads(app), reward = new RewardBox(app, screens, spots)
   /** Урок записан в профиль, и сразу начинается следующий: экранов между ними нет. */
   let hop = false
@@ -288,6 +288,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (closePop() || ledger.close() || tray.cancel()) return
     if (away === 'setup') go2(app.profile.runs ? 'city' : 'title')
     else if (away === 'city') go2('title')
+    else if (place === finish.el) go2('title')
     else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
   }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })

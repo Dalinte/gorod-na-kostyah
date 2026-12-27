@@ -34,6 +34,8 @@ export class Screens {
     ;(el.querySelector<HTMLElement>('[autofocus], button:not(:disabled)') ?? el).focus({ preventScroll: true })
     return el
   }
+  /** Начинается другое дело: пауза и настройки под вопросом тоже уходят. */
+  closeAll() { while (this.stack.length) this.close() }
   close(el?: HTMLElement) {
     const i = el ? this.stack.findIndex((s) => s.el === el) : this.stack.length - 1
     if (i < 0) return

@@ -179,7 +179,7 @@ export class Guide {
 
 const GAP = 26
 /** Чего подсказка не закрывает: сначала то, из чего выбирают, потом остальные вещи стола. */
-const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .tray-ask.on, .score.in, .scales:not([data-mode=off]) .scales-board, .shop-side>*'
+const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .tray-ask.on, .score.in, .score.in .score-page, .scales:not([data-mode=off]) .scales-board, .shop-side>*'
 const THINGS = '.tray, .path:not(.gone), .res:not(.gone), .knob:not(.gone), .hooks:not(.gone), .box.in, .dock.in, .piecebox:not(.empty)'
 function blocksOf(at: Box): { box: Box; weight: number }[] {
   const inside = (a: Box, b: Box) => a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2

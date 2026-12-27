@@ -16,10 +16,10 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'roadLoft', name: 'Старая застава', text: 'Дорожники строят Постоялый двор, Поворотный круг и Триумфальную арку.', cost: 6, needs: ['roadHouse'], at: [600, 60], opens: { buildings: ['inn', 'turntable', 'arch'] } },
 
   // ───────── Костяная улица ─────────
-  { id: 'boneCarver', name: 'Костерезная', text: 'В предложениях появляются подпиленный и вёрткий кубики.', cost: 3, needs: ['lampSquare'], at: [370, 330], opens: { dice: ['loaded', 'nimble'] } },
+  { id: 'boneCarver', name: 'Костерезная', text: 'На картах появляются деревянный и подпиленный кубики.', cost: 3, needs: ['lampSquare'], at: [370, 330], opens: { dice: ['wood', 'loaded'] } },
   { id: 'iceHouse', name: 'Ледник', text: 'В предложениях появляются стеклянный и ледяной кубики.', cost: 4, needs: ['boneCarver'], at: [260, 280], opens: { dice: ['glass', 'ice'] } },
   { id: 'foundry', name: 'Литейная', text: 'В предложениях появляются железный и свинцовый кубики.', cost: 4, needs: ['boneCarver'], at: [270, 390], opens: { dice: ['iron', 'lead'] } },
-  { id: 'cradle', name: 'Колыбельная', text: 'В предложениях появляется сросшийся кубик.', cost: 6, needs: ['iceHouse', 'foundry'], at: [160, 330], opens: { dice: ['double'] } },
+  { id: 'cradle', name: 'Колыбельная', text: 'На картах появляются сросшийся и вёрткий кубики.', cost: 6, needs: ['iceHouse', 'foundry'], at: [160, 330], opens: { dice: ['double', 'nimble'] } },
   { id: 'diceChest', name: 'Комод с кубиками', text: 'В начале забега ты меняешь один костяной кубик на любой из трёх.', cost: 8, needs: ['cradle'], at: [70, 280], opens: { feature: 'startDie' } },
 
   // ───────── Улица ювелиров ─────────
@@ -37,9 +37,9 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр в лавке умеет золотить грань: она приносит монету.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
 
   // ───────── Мостовая улица ─────────
-  { id: 'signWorkshop', name: 'Мастерская указателей', text: 'В предложениях появляются указатели «Чётные», «Мелочь» и «По очереди».', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['signEven', 'signSmall', 'signTurns'] } },
-  { id: 'roundabout', name: 'Дом на кольце', text: 'В предложениях появляются Мост и указатель «По кругу».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['bridge', 'signLoop'] } },
-  { id: 'marketplace', name: 'Дом у площади', text: 'В предложениях появляется Площадь.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['square'] } },
+  { id: 'signWorkshop', name: 'Мастерская дорог', text: 'На картах появляются Горка и Ухаб.', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['ramp', 'bump'] } },
+  { id: 'roundabout', name: 'Дом на кольце', text: 'На картах появляются указатели «Чётные», «Мелочь» и «По очереди».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['signEven', 'signSmall', 'signTurns'] } },
+  { id: 'marketplace', name: 'Дом у площади', text: 'На картах появляются Мост, указатель «По кругу» и Площадь.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['bridge', 'signLoop', 'square'] } },
   { id: 'archive', name: 'Городской архив', text: 'В городе строят Школу, Дом Семи и Театр.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
   { id: 'oldBelfry', name: 'Старая звонница', text: 'В городе строят Колокольню, Амбар и Весовую.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
   { id: 'changers', name: 'Меняльный ряд', text: 'Ты можешь сменить предложение за монеты.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { feature: 'refreshOffers' } },
@@ -80,8 +80,9 @@ export const OPEN_FROM_START = {
     'glassworks', 'annealer', 'shardshop', 'bottlery', 'chandelier', 'stainedglass',
     'graveyard', 'gravedigger', 'coffinmaker', 'wake', 'crypt', 'chapelOfRest',
   ],
-  dice: ['wood', 'gold', 'jade', 'mirror'],
-  pieces: ['ramp', 'bump'],
+  dice: ['gold', 'jade', 'mirror'],
+  /** Деталей улицы новичок не видит, пока не зажжёт Мастерскую дорог. */
+  pieces: [] as readonly string[],
   amulets: [
     'horseshoe', 'whistle', 'feather', 'rabbitFoot', 'cherries', 'ropeLadder', 'merchantSeal', 'purse',
     'handMirror', 'candleEnd', 'sleighBells',

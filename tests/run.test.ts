@@ -160,3 +160,9 @@ test('лавка улучшает только комбинации, на кот
   }, 6)
   assert.ok(seen > 100)
 })
+
+test('подарки гильдий ждут за Предместьем: там новичок ещё только узнаёт сами гильдии', () => {
+  const gifts = (land: 'suburb' | 'river') => { const { state: s } = core.newRun({ ...setup, land, guilds: ['smith', 'road'] }); return [s.pieceBox.length, s.dice[0]!.faces[5]!.engraved, s.extraRules.range ?? 0] }
+  assert.deepEqual(gifts('suburb'), [0, 0, 0])
+  assert.deepEqual(gifts('river'), [1, 12, 2])
+})

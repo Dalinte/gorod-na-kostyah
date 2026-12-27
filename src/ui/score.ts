@@ -1,7 +1,7 @@
 import './score.css'
 import type { App } from '../app/contract.ts'
-import { IDLE_PAIR } from '../content/index.ts'
-import type { ComboId, LaunchForecast, Pips, RunState } from '../core/types.ts'
+import { WEAK_COMBOS } from '../content/index.ts'
+import type { ComboId, LaunchForecast, RunState } from '../core/types.ts'
 import { accountOf, did, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
@@ -64,12 +64,10 @@ export class Score {
   }
 
   private show(run: RunState, guess: LaunchForecast) {
-    const first = !this.shown, a = accountOf(run, guess.events)!, def = combo(guess.combo), plain = def.id === 'scatter'
+    const first = !this.shown, a = accountOf(run, guess.events)!, def = combo(guess.combo), plain = WEAK_COMBOS.has(def.id)
     this.shown = guess
     const faces = guess.events.find((e) => e.e === 'combo'), pips = faces?.e === 'combo' ? faces.runners.map((id) => guess.runners.find((r) => r.runner === id)!.pips).sort((x, y) => y - x) : []
-    // Собрал одну или две пары и ждёшь множителя: доска говорит прямо, что за них не платят.
-    const pairs = plain ? pairsOf(guess) : []
-    this.name.replaceChildren(h('span', null, pairs.length ? IDLE_PAIR : def.name), h('span', { class: `score-faces${pairs.length ? ' idle' : ''}` }, (pairs.length ? pairs : pips).slice(0, 8).map((p) => pip(p))))
+    this.name.replaceChildren(h('span', null, def.name), h('span', { class: 'score-faces' }, pips.slice(0, 8).map((p) => pip(p))))
     this.name.classList.toggle('plain', plain)
     // Новая комбинация выскакивает, прежняя просто стоит.
     if (guess.combo !== this.made && !plain) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.add('made') }
@@ -103,12 +101,6 @@ export class Score {
     tip(more, () => ({ title: `Ещё ${rest.length} ${plural(rest.length, 'помощник', 'помощника', 'помощников')}`, text: rest.map((x) => x.text).join('\n') }))
     return [...list.slice(0, room).map(chip), more]
   }
-}
-
-/** Грани, которые доедут парой. Копии в комбинацию не идут, поэтому и пары с ними нет. */
-function pairsOf(guess: LaunchForecast): Pips[] {
-  const home = guess.runners.filter((r) => r.die !== null && r.fate === 'arrived').map((r) => r.pips)
-  return ([6, 5, 4, 3, 2, 1] as Pips[]).filter((p) => home.filter((x) => x === p).length > 1).flatMap((p) => [p, p])
 }
 
 /** Помощники в том порядке, в каком их считает казна: сначала очки, потом множитель. Копии стоят в лотке за своими кубиками, улучшение комбинации видно в таблице. */

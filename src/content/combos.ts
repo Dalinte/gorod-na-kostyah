@@ -1,4 +1,4 @@
-import type { ComboDef } from '../core/types.ts'
+import type { ComboDef, ComboId } from '../core/types.ts'
 
 /** Набор одной краски среди доехавших кубиков прибавляет к множителю. Берётся самый большой. */
 export const PAINT_SETS: readonly { count: number; mult: number }[] = [
@@ -7,10 +7,12 @@ export const PAINT_SETS: readonly { count: number; mult: number }[] = [
 
 /**
  * Комбинации от слабой к сильной. Казна сама берёт ту, что даёт больше очков.
- * Две одинаковые грани это ещё не комбинация: множитель начинается с Сета.
+ * Пару и Две пары собирает почти любой бросок, поэтому дают они чуть-чуть, а настоящий множитель начинается с Сета.
  */
 export const COMBOS: readonly ComboDef[] = [
   { id: 'scatter', name: 'Нет комбинации', needs: 'Ничего не совпало', sample: [1, 3, 4, 6], mult: 1, up: 0, shape: { any: true } },
+  { id: 'pair', name: 'Пара', needs: '2 одинаковые', sample: [3, 3], mult: 1.2, up: 0, shape: { same: 2 } },
+  { id: 'twoPairs', name: 'Две пары', needs: '2 и 2', sample: [5, 5, 2, 2], mult: 1.5, up: 0, shape: { pairs: true } },
   { id: 'three', name: 'Сет', needs: '3 одинаковые', sample: [4, 4, 4], mult: 2, up: 1, shape: { same: 3 } },
   { id: 'shortRun', name: 'Малый стрит', needs: '4 подряд', sample: [2, 3, 4, 5], mult: 3, up: 1, shape: { run: 4 } },
   { id: 'house', name: 'Фулл-хаус', needs: '3 и 2', sample: [6, 6, 6, 2, 2], mult: 4, up: 2, shape: { house: true } },
@@ -24,5 +26,5 @@ export const COMBOS: readonly ComboDef[] = [
   { id: 'seven', name: 'Королевский покер', needs: '7 одинаковых', sample: [3, 3, 3, 3, 3, 3, 3], mult: 30, up: 6, shape: { same: 7 }, hidden: true },
 ]
 
-/** Одинаковые грани, за которые ничего не дают. Так говорят и доска у лотка, и казна. */
-export const IDLE_PAIR = 'Пара не считается'
+/** Ради этих не останавливаются: есть чем перебрасывать, значит, стоит искать Сет. */
+export const WEAK_COMBOS: ReadonlySet<ComboId> = new Set(['scatter', 'pair', 'twoPairs'])

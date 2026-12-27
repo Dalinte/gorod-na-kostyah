@@ -5,10 +5,12 @@ import { combosOf, insideOf, sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
 import {
   ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
-  type BuildingOwner, type Owner, type Runner, type World,
-} from './effects.ts'
+  type BuildingOwner, type Owner, type Runner, type World, tenths } from './effects.ts'
 import { rulesOf } from './rules.ts'
 import type { Amulet, ComboDef, ComboId, Die, LaunchEvent, NumKey, Rules, RunState, Source, TrayDie, Trigger } from './types.ts'
+
+/** Итог хода без дробей. У 1,2 нет точной записи в двоичных числах, и без поправки 95 × 1,2 вышло бы 113, а не 114. */
+const worth = (sum: number, mult: number) => Math.floor(sum * mult + 1e-6)
 
 const NOTHING: Compiled = { all: [], on: {}, repeats: false }
 /** Страховка от будущих таблиц: столько клеток не проедет ни один кубик. */
@@ -298,7 +300,7 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   const paint = paintSet(w, home)
   const start = { sum: w.sum + points, mult: w.mult + (paint?.add ?? 0) }
   const multOf = ({ def }: { def: ComboDef }) =>
-    start.mult + (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0))
+    tenths(start.mult + (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0)))
 
   // Казна пробует каждую комбинацию вместе с амулетами и берёт лучшую, при равенстве старшую.
   w.scoring = true
@@ -307,7 +309,7 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
     w.sum = start.sum
     w.mult = multOf(m)
     score(w, m.def.id, false)
-    const total = Math.floor(w.sum * w.mult)
+    const total = worth(w.sum, w.mult)
     if (total >= bestTotal) { best = m; bestTotal = total }
   }
   const mults: Partial<Record<ComboId, number>> = {}
@@ -325,11 +327,11 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   }
   w.sum = start.sum
   w.mult = multOf(best)
-  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: w.mult - (paint?.add ?? 0) })
+  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: tenths(w.mult - (paint?.add ?? 0)) })
   if (paint) emit(w, { t: w.t, e: 'paintSet', ...paint, mult: w.mult })
   score(w, best.def.id, true)
   w.mult = Math.max(1, w.mult)
-  const total = Math.max(0, Math.floor(w.sum * w.mult)), { sum, mult } = w
+  const total = Math.max(0, worth(w.sum, w.mult)), { sum, mult } = w
   emit(w, { t: w.t, e: 'total', sum, mult, total, gathered: state.gathered + total, tribute: state.tribute })
   w.scoring = false
 

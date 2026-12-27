@@ -5,6 +5,9 @@ import type {
   Board, BuildingTag, Cell, ComboId, Die, DieKindId, Face, GameEvent, LaunchEvent, Paint, Pips, Rules, Source, Trigger,
 } from './types.ts'
 
+/** Множитель считается до десятых: Пара даёт 1,2. Поправка снимает хвосты двоичной записи. */
+export const tenths = (x: number) => Math.floor(x * 10 + 1e-6) / 10
+
 export const PENDING = 0, MOVING = 1, ARRIVED = 2, STALLED = 3, BROKEN = 4, LEFT = 5
 
 /** Краски лежат битами: общую ищем одним «и». */
@@ -465,7 +468,7 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
       return
     case 'sum': case 'mult': {
       if (a.op === 'sum') w.sum += amount(w, o, ctx, a.amount)
-      else w.mult = a.mul === a.mul ? Math.floor(w.mult * a.mul) : w.mult + Math.max(0, amount(w, o, ctx, a.amount))
+      else w.mult = tenths(a.mul === a.mul ? w.mult * a.mul : w.mult + Math.max(0, amount(w, o, ctx, a.amount)))
       if (!w.scoring) emit(w, { t, e: 'treasury', sum: w.sum, mult: w.mult, source })
       return
     }

@@ -18,7 +18,7 @@ type Need = readonly (readonly [face: number, count: number])[]
 
 /** Сколько кубиков нужно на эту комбинацию. Сросшийся идёт за два. */
 export function sizeOf({ shape: s }: ComboDef): number {
-  return 'same' in s ? s.same : 'run' in s ? s.run : 'house' in s ? 5 : 'all' in s ? s.min : 'kinds' in s ? s.kinds : 0
+  return 'same' in s ? s.same : 'run' in s ? s.run : 'house' in s ? 5 : 'pairs' in s ? 4 : 'all' in s ? s.min : 'kinds' in s ? s.kinds : 0
 }
 
 const inside = new Map<ComboId, readonly ComboId[]>()
@@ -97,9 +97,8 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
           }
           needs.push(need)
         }
-      } else {
-        needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, 3], [b, 2]]))
-      }
+      } else if ('pairs' in s) needs = faces.flatMap((a, i) => faces.slice(i + 1).map((b): Need => [[a, 2], [b, 2]]))
+      else needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, 3], [b, 2]]))
       const need = best(needs)
       if (need) out.push({ def, runners: take(need) })
     }

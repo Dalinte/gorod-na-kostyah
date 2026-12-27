@@ -117,7 +117,7 @@ test('«Бросок»: послушал подсказку, и выпала т�
     const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
     s = go(s, { type: 'reroll', dice: spare })
     assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
-    assert.ok(core.forecast(s).total >= was * 2)
+    assert.ok(core.forecast(s).total >= was * 1.6)
   }
 })
 

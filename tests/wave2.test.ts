@@ -89,7 +89,7 @@ test('редкие стечения: Зеркальный ключ, Стекля
   assert.equal(run({ dice: [['glass', 6], ['bone', 5]], amulets: ['glassEye'] }).mult - run({ dice: [['glass', 6], ['bone', 5]] }).mult, num('glassEye'))
   const late: Town = { ...crash, buildings: [...forges.slice(0, -2), ['stainedglass', [6, 1]]] }
   assert.ok(run(late).events.some((e) => e.e === 'act' && e.building === Math.max(...town({ street: LINE, ...late }).board.buildings.map((b) => b.id))))
-  assert.equal(run({ dice: bones(6, 6), buildings: [['mausoleum', [1, 1]]], more: { graves: 13 } }).mult, 1 + Math.floor(13 / num('mausoleum')))
+  assert.equal(run({ dice: bones(6, 5), buildings: [['mausoleum', [1, 1]]], more: { graves: 13 } }).mult, 1 + Math.floor(13 / num('mausoleum')))
   assert.equal(core.rulesOf(town({ amulets: ['hourglass'] })).launches, 4)
 })
 

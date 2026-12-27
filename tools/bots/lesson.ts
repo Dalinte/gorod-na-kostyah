@@ -1,5 +1,5 @@
 // Урок глазами бота: можно ли пройти его с новой вещью, без неё и наугад.
-import { LESSONS } from '../../src/content/index.ts'
+import { LESSONS, WEAK_COMBOS } from '../../src/content/index.ts'
 import { core } from '../../src/core/index.ts'
 import { makeRng } from '../../src/core/rng.ts'
 import type { Command, LessonId, RunState, TutorialMoment } from '../../src/core/types.ts'
@@ -87,7 +87,7 @@ export function listener(lesson: LessonId, habit: Habit, attempt = 0, seed?: str
       go({ type: 'roll' }); continue
     }
     const pips = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips), keep = kept(habit, pips), toss = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
-    if (s.rerollsLeft && toss.length && !(habit === 'content' && core.forecast(s).combo !== 'scatter')) { go({ type: 'reroll', dice: toss }); continue }
+    if (s.rerollsLeft && toss.length && !(habit === 'content' && !WEAK_COMBOS.has(core.forecast(s).combo))) { go({ type: 'reroll', dice: toss }); continue }
     // Рука ведёт кубик за кубиком, пока перестановка заметно поднимает ход.
     const table = () => ({ run: s, busy: false, rules: () => core.rulesOf(s), forecast: () => core.forecast(s), tryOrder: (dice: readonly number[]) => { const r = core.apply(s, { type: 'order', dice }); return r.ok ? core.totalOf(r.state) : 0 } }) as unknown as App
     for (let n = 0; n < 6 && says('orderPays'); n++) { const move = bestMove(table()); if (!move || !go({ type: 'order', dice: moved(s.tray.map((q) => q.die), move.from, move.to) })) break }

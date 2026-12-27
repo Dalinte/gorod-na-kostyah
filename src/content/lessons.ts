@@ -78,7 +78,7 @@ export const LESSONS: readonly LessonDef[] = [
     // Дом близнецов стоит у казны и платит за одинаковые грани подряд. Копия едет сразу за своим кубиком, поэтому сделанная
     // у ворот получит всё, а сделанная в конце к нему опоздает. Без копий ему нужны одинаковые кубики рядом.
     id: 'copy', name: 'Копия', news: 'copy', seeds: ['copy-1075', 'copy-819', 'copy-584'],
-    goals: [720], turns: 3, rerolls: 2, range: 13, bend: true,
+    goals: [820], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'twinhouse', cell: [4, 2], level: 3 }],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],

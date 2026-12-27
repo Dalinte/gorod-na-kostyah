@@ -85,7 +85,7 @@ export function outcome(state: RunState): { total: number; stalled: number } {
 export function multsOf(state: RunState): Partial<Record<ComboId, number>> {
   if (state.phase === 'tray') return launch(state, state.tray, { quiet: true, mults: true }).mults
   const all = usualRuns(state, true).map((l) => l.mults), out: Partial<Record<ComboId, number>> = {}
-  for (const id of Object.keys(all[0]!)) out[id] = Math.round(all.reduce((n, m) => n + m[id]!, 0) / all.length)
+  for (const id of Object.keys(all[0]!)) out[id] = Math.round((all.reduce((n, m) => n + m[id]!, 0) / all.length) * 10) / 10
   return out
 }
 

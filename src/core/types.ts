@@ -369,6 +369,7 @@ export interface ComboDef {
   shape:
     | { same: number }                 // столько одинаковых
     | { house: true }                  // тройка и пара
+    | { pairs: true }                  // две разные пары
     | { run: number }                  // столько граней подряд
     | { all: Pips; min: number }       // все доехавшие с этой гранью, не меньше min
     | { kinds: number }                // столько разных видов кубиков

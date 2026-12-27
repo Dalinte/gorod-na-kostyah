@@ -15,13 +15,13 @@ const AROUND: Cell[] = [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], 
 const points = (t: Town) => run(town(t)).runners.map((r) => r.points)
 const bones = (...pips: number[]) => pips.map((p) => ['bone', p] as const)
 
-test('пример из правил: 80 × 2 = 160, сапог слева и справа от Подковы', () => {
+test('пример из правил: 80 × 2,2 = 176, сапог слева и справа от Подковы', () => {
   const s = town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['horseshoe'] })
   const f = run(s)
-  assert.deepEqual([f.sum, f.mult, f.total, f.combo], [80, 2, 160, 'scatter'])
+  assert.deepEqual([f.sum, f.mult, f.total, f.combo], [80, 2.2, 176, 'pair'])
   assert.deepEqual(f.runners.map((r) => r.points), [18, 18, 16, 15, 13])
-  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['horseshoe', 'shortBoot'] })).mult, 3)
-  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['shortBoot', 'horseshoe'] })).mult, 2)
+  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['horseshoe', 'shortBoot'] })).mult, 3.3)
+  assert.equal(run(town({ street: AROUND, buildings: [['forge', [3, 2]]], amulets: ['shortBoot', 'horseshoe'] })).mult, 2.8)
 })
 
 test('прогноз равен запуску, быстрый счёт без журнала даёт то же', () => {
@@ -99,7 +99,7 @@ test('двойник с последней клетки въезжает в ка
   const s = town({ street: LINE, buildings: [['mirrorshop', [6, 1]]], dice: bones(6, 6) })
   const arrive = events(s, 'arrive'), twin = events(s, 'twin')[0]!
   assert.equal(twin.t + 1, arrive.find((e) => e.runner === twin.runner)!.t)
-  assert.equal(run(s).combo, 'scatter')
+  assert.equal(run(s).combo, 'pair')
   assert.equal(run({ ...s, amulets: [{ id: 'crookedCrown', charge: 0 }] }).combo, 'three')
 })
 
@@ -209,7 +209,7 @@ test('испытания: Сборщик, Узкие ворота, Ревизо�
   assert.equal(trial('collector', { dice: bones(6, 6, 1) }).sum, 1)
   assert.equal(trial('collector', { dice: bones(6, 6, 6, 1) }).combo, 'three')
   assert.equal(trial('narrowGate', { dice: bones(1, 2, 3, 4, 5, 6) }).runners.length, 5)
-  assert.equal(trial('auditor', { dice: bones(2, 2, 2) }, { usedCombos: ['three'] }).mult, 1)
+  assert.equal(trial('auditor', { dice: bones(2, 2, 2) }, { usedCombos: ['three', 'pair'] }).mult, 1)
   assert.equal(trial('glaze', { street: AROUND, buildings: [['forge', [3, 2]]], dice: bones(1) }).sum, 9)
   const s = { ...town({ street: LINE, buildings: [['forge', [3, 1]], ['mill', [4, 1]]] }), trials: ['strike'], tribute: 1e9 }
   const x = core.apply(s, { type: 'launch' })
@@ -221,7 +221,9 @@ test('комбинации: джокер, сросшийся, колпак, ра
   const combo = (t: Town) => run(town(t)).combo
   assert.equal(combo({ street: LINE, buildings: [['jester', [3, 1]]], dice: bones(1, 1, 6, 6, 6) }), 'five')
   assert.equal(combo({ dice: [['double', 4], ['bone', 4]] }), 'three')
-  assert.equal(combo({ dice: bones(4, 4, 1, 1, 6) }), 'scatter', 'две одинаковые грани ещё не комбинация')
+  assert.equal(combo({ dice: bones(4, 4, 1, 1, 6) }), 'twoPairs')
+  assert.equal(combo({ dice: bones(4, 4, 1, 2, 6) }), 'pair')
+  assert.equal(combo({ dice: bones(6, 4, 3, 1) }), 'scatter')
   assert.equal(combo({ dice: bones(1, 6, 6), amulets: ['jesterCap'] }), 'three')
   assert.equal(combo({ dice: bones(1, 2, 3, 4, 5, 6) }), 'stairs')
   assert.equal(combo({ dice: bones(1, 1, 1, 1) }), 'snakes')

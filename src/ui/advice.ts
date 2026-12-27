@@ -1,4 +1,4 @@
-import { COMBOS } from '../content/index.ts'
+import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
 import { landOf } from '../core/board.ts'
 import { core } from '../core/index.ts'
 import type { BuildingId, Cell, ComboId, GlyphId, Pips, RunState } from '../core/types.ts'
@@ -69,7 +69,7 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
   const { list, skips } = turns, mults = core.multsOf(run), multOf = (id: ComboId) => mults[id] ?? COMBOS.find((c) => c.id === id)!.mult
   const all = Math.max(1, run.gathered), lost: [number, Advice][] = []
   const add = (share: number, advice: Advice) => { if (share >= WORTHY) lost.push([share, advice]) }
-  const bare = list.filter((t) => t.combo.id === 'scatter')
+  const bare = list.filter((t) => WEAK_COMBOS.has(t.combo.id))
   if (bare.length) add((bare.length / list.length) * (multOf('three') - 1), bare.some((t) => t.spare)
     ? { sign: 'reroll', text: 'Трать перебросы, пока не соберёшь три одинаковых.' }
     : { sign: 'mult', text: `Собирай три одинаковых: Сет умножает очки на ${spell(multOf('three'))}.` })
@@ -79,6 +79,6 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
   if (found?.bend) add(found.bend.gain / Math.max(1, core.totalOf({ ...run, phase: 'build' })), { sign: 'road', house: found.bend.house, text: `Обогни это здание дорогой: ход принесёт на ${num(found.bend.gain)} больше.` })
   if (lost.length) return lost.sort((a, b) => b[0] - a[0])[0]![1]
   // Упущенного нет: зовём к комбинации постарше той, что получалась.
-  const top = Math.max(1, ...list.map((t) => multOf(t.combo.id))), next = COMBOS.filter((c) => c.id !== 'scatter' && (mults[c.id] ?? 0) > top).sort((a, b) => mults[a.id]! - mults[b.id]!)[0]
+  const top = Math.max(1, ...list.map((t) => multOf(t.combo.id))), next = COMBOS.filter((c) => !WEAK_COMBOS.has(c.id) && (mults[c.id] ?? 0) > top).sort((a, b) => mults[a.id]! - mults[b.id]!)[0]
   return next ? { sign: 'mult', text: `Собирай ${next.name}: множитель вырастет до ${spell(mults[next.id]!)}.` } : { sign: 'reroll', text: 'Попробуй ещё раз, кубики выпадут другие.' }
 }

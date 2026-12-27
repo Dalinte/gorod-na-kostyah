@@ -1,4 +1,4 @@
-import { HINTS, LANDS, LESSONS, PIECES } from '../content/index.ts'
+import { HINTS, LANDS, LESSONS, PIECES, WEAK_COMBOS } from '../content/index.ts'
 import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import { bestMove, spareDice } from '../ui/order.ts'
@@ -55,7 +55,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'chosen': return tray && run.rerollsLeft > 0 && spareDice(run).length > 0 && ui.place('spare') === null
       case 'rerolled': return tray && run.rerollsUsed > 0
       // В уроке сначала решают, что перебросить: рука ждёт готовой комбинации или последнего переброса.
-      case 'orderPays': return tray && !!bestMove(app) && (!run.lesson || !run.rerollsLeft || app.forecast()?.combo !== 'scatter')
+      case 'orderPays': return tray && !!bestMove(app) && (!run.lesson || !run.rerollsLeft || !WEAK_COMBOS.has(app.forecast()?.combo ?? 'scatter'))
       case 'orderDoubles': return tray && app.profile.runs < NOVICE && (bestMove(app)?.total ?? 0) >= 2 * (app.forecast()?.total ?? Infinity)
       case 'scored': return build && launches > 0
       // Дом уже стоит: такая карта его усилит, и показывать место больше незачем.

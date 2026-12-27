@@ -3,9 +3,9 @@ import type { GuildDef, GuildId } from '../core/types.ts'
 import { BUILDINGS } from '../content/index.ts'
 import { dieFace, faceTip, houseFace } from './card.ts'
 import { dieFigure } from './dieart.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { glyph, guildFormula } from './glyph.ts'
-import { crest, figure, guild, pip } from './look.ts'
+import { crest, figure, guild, icon, pip } from './look.ts'
 import { tip } from './tip.ts'
 
 /**
@@ -21,6 +21,11 @@ export function guildFace(id: GuildId, live: boolean): HTMLElement[] {
 /** Знамёна, на которые только смотрят. */
 export const banners = (ids: readonly GuildId[], live = false): HTMLElement =>
   h('div', { class: 'flags' }, ids.map((id) => h('div', { class: 'banner fixed on', style: { '--cloth': guild(id).color } }, guildFace(id, live))))
+
+/** Гильдии, которых у игрока ещё нет: маленькие размытые знамёна под замком и подпись, где их взять. Имён нет и в разметке. */
+export const shutBanners = (rest: readonly GuildDef[]): HTMLElement => h('div', { class: 'banners-shut' },
+  h('div', { class: 'shut-row', 'aria-hidden': 'true' }, rest.map((g) => h('span', { class: 'banner-shut', style: { '--cloth': g.color } }, h('span', { class: 'shut-cloth' }, crest(g.id)), icon('lock')))),
+  h('p', null, icon('candle'), `Ещё ${rest.length} ${plural(rest.length, 'откроется', 'откроются', 'откроются')} в старом городе`))
 
 /** Подарок гильдии картинкой: кубик, деталь или прибавка к граням. */
 export function giftPicture({ gift: { dice, pieces, range, engrave, engraveAll } }: GuildDef): HTMLElement {

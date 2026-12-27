@@ -33,16 +33,18 @@ export function familiar(run: RunState, profile: ProfileState): ReadonlySet<Desk
   return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap(whole))
 }
 
-/** У каждого мастера своё место за прилавком. Кто ещё не пришёл, того место пустует: остальные из-за него не сдвигаются. */
-export const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'joiner', 'buyer']
-/** Лавки подряд, с первого свободного забега: кто приходит в каждой. Первый забег заходит в лавку дважды, остальные приходят во втором. */
-const VISITS: readonly (readonly ServiceId[])[] = [['architect'], ['mason'], ['engraver'], ['joiner'], ['buyer']]
-const FIRST_RUN = 2
+/** Порядок за прилавком: кто бы сегодня ни пришёл, Зодчий стоит левее Гравёра. */
+const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'joiner', 'buyer']
+const mark = (id: ServiceId) => `master:${id}`
+/** Кто играл до того, как мастера стали приходить по двое, видел их всех разом: отметок у него нет, а новостью они ему не будут. */
+const knowsAll = (profile: ProfileState) => profile.runs > 1 && !COUNTER.some((id) => profile.hints.includes(mark(id)))
 
-/** Кто стоит за прилавком и кто из них пришёл только сейчас. С третьего забега все на месте сразу, в уроке мастеров нет. */
-export function mastersOf(run: RunState, profile: ProfileState, _talk = true): { here: readonly ServiceId[]; fresh: readonly ServiceId[] } {
-  if (run.lesson) return { here: [], fresh: [] }
-  if (profile.runs > 1) return { here: COUNTER, fresh: [] }
-  const visit = profile.runs * FIRST_RUN + run.round, come = VISITS.slice(0, visit).flat()
-  return { here: COUNTER.filter((id) => come.includes(id)), fresh: VISITS[visit - 1] ?? [] }
+/** Кто стоит за прилавком и кого из них игрок видит впервые. Кто пришёл, решает ядро. В сохранениях старее этого правила там все. */
+export function mastersOf(run: RunState, profile: ProfileState): { here: readonly ServiceId[]; fresh: readonly ServiceId[] } {
+  if (run.lesson || !run.shop) return { here: [], fresh: [] }
+  const { services } = run.shop, here = services ? COUNTER.filter((id) => services.includes(id)) : COUNTER
+  return { here, fresh: knowsAll(profile) ? [] : here.filter((id) => !profile.hints.includes(mark(id))) }
 }
+/** Отметки в профиль, когда игрок уходит из лавки: с этими мастерами он знаком. */
+export const metMasters = (here: readonly ServiceId[], profile: ProfileState): readonly string[] =>
+  (knowsAll(profile) ? COUNTER : here).map(mark).filter((id) => !profile.hints.includes(id))

@@ -4,25 +4,35 @@
 .shop>*{z-index:1}
 /* Полоса пути видна и в лавке: заголовок и строка о прошлом броске стоят под ней */
 .shop-title{position:absolute;left:0;right:0;top:8.3rem;text-align:center}
-.shelf{position:absolute;left:50%;top:calc(50vh - 6.15*var(--u) - 9.6rem);transform:translateX(-50%);display:flex;justify-content:center;gap:1rem}
-.ware{position:relative;width:17.2rem;display:grid;grid-template-rows:9.6rem auto;justify-items:center;text-align:center}
+/* На полке три вещи, поэтому они крупные. С Большой лавкой их четыре, и они чуть меньше */
+.shelf{--gap:2.6rem;--ware:min(23rem,(90rem - (var(--n,3) - 1)*var(--gap))/var(--n,3));--art:calc(var(--ware)*.6);position:absolute;left:50%;top:calc(50vh - 6.15*var(--u) - var(--art));transform:translateX(-50%);display:flex;justify-content:center;gap:var(--gap)}
+.ware{position:relative;width:var(--ware);display:grid;grid-template-rows:var(--art) auto;justify-items:center;text-align:center}
 .shelf.fresh .ware{animation:rise .45s var(--soft) calc(var(--i)*70ms) backwards}
-.ware-art{width:9.4rem;height:9.6rem;display:grid;align-items:end;transition:transform .2s var(--spring);transform-origin:50% 100%;filter:drop-shadow(0 .5rem .35rem #000b)}
-.ware-art>.fig{width:9rem;height:9rem;object-fit:contain;justify-self:center}.ware-art>.sp{width:8.8rem;justify-self:center}
-.ware:hover:not(:disabled) .ware-art{transform:scale(1.08) translateY(-.3rem)}.ware:active:not(:disabled) .ware-art{transform:scale(.97)}
-.ware-tag{position:relative;width:100%;min-height:calc(10.4*var(--u) - 2.2rem);margin-top:2.6rem;padding:.7rem .7rem .55rem;display:grid;gap:.25rem;align-content:start;grid-template-rows:auto auto 1fr auto;justify-items:center;line-height:1.16;--wide:15.4rem}
+.ware-art{width:var(--art);height:var(--art);display:grid;align-items:end;transition:transform .2s var(--spring);transform-origin:50% 100%;filter:drop-shadow(0 .6rem .4rem #000b)}
+.ware-art>.fig{width:96%;height:96%;object-fit:contain;justify-self:center}.ware-art>.sp{width:94%;height:auto;justify-self:center}
+.ware:hover:not(:disabled) .ware-art{transform:scale(1.07) translateY(-.3rem)}.ware:active:not(:disabled) .ware-art{transform:scale(.97)}
+.ware-tag{position:relative;width:100%;min-height:12.4rem;margin-top:2.6rem;padding:.8rem .9rem .65rem;display:grid;gap:.35rem;align-content:start;grid-template-rows:auto auto 1fr auto;justify-items:center;line-height:1.16;--wide:calc(var(--ware) - 2rem);--row:2rem}
+.ware-tag .card-name,.smith-tag .card-name{font-size:max(19px,1.95rem)}.ware-tag .card-text,.smith-tag .card-text{font-size:max(16px,1.42rem);line-height:1.2}
 .ware-tag .ribs{top:-1.05rem}
 .ware-tag::before,.ware-tag::after{content:"";position:absolute;top:-2rem;width:.16rem;height:2.1rem;background:#d8bf8c;box-shadow:.05rem 0 .1rem #000a}.ware-tag::before{left:22%}.ware-tag::after{right:22%}
 .ware:hover:not(:disabled) .ware-tag{filter:brightness(1.05);box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 1.4rem #a06a2a33}
 .ware.sold{cursor:default}.ware.sold .ware-art{opacity:0;transform:translateY(-1rem) scale(.8);transition:opacity .25s,transform .3s}.ware.sold .ware-tag{filter:brightness(.72)}
-.counter{position:absolute;left:2.2rem;right:17.6rem;bottom:1rem;display:flex;justify-content:center;gap:.8rem;--card:16rem;--face:11rem}
-.smith{position:relative;flex:0 1 var(--card);min-width:0;display:grid;justify-items:center;align-content:end;text-align:center}
-.smith>.sp{width:var(--face);margin-bottom:-.5rem;transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .4rem .4rem #000a)}
-.smith:hover:not(:disabled)>.sp{transform:scale(1.06)}.smith:active:not(:disabled)>.sp{transform:scale(.98)}
-/* Новый мастер поднимается из-за своей бирки */
-.smith.comes>.smith-tag{position:relative;z-index:1}.smith.comes>.sp{animation:come .62s calc(var(--turn)*.18s + .3s) both}
-@keyframes come{0%{transform:translateY(12.5rem)}66%{transform:translateY(-.7rem)}100%{transform:none}}
-.smith-tag{width:100%;min-height:11.3rem;padding:1rem .7rem .55rem;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;gap:.22rem;line-height:1.15;--wide:14.2rem}
+.ware-tag .price,.smith-tag .price{font-size:max(20px,1.95rem)}
+
+/* Двое мастеров стоят перед прилавком в пояс, рядом с каждым его бирка */
+.counter{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:2.4rem;pointer-events:none;--face:20.5rem}.smith{pointer-events:auto}
+.smith{position:relative;flex:none;display:grid;grid-template-columns:var(--face) 20.6rem;align-items:center;text-align:center}
+.smith>.sp{width:var(--face);transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .5rem .6rem #000b)}
+.smith:hover:not(:disabled)>.sp{transform:scale(1.045)}.smith:active:not(:disabled)>.sp{transform:scale(.985)}
+.smith-tag{position:relative;z-index:1;width:100%;min-height:12.4rem;margin-left:-.9rem;padding:.9rem .9rem .65rem;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;gap:.35rem;line-height:1.15;--wide:18.4rem;--row:2rem}.smith-tag .ribs{top:-1.05rem}
+/* Кого игрок видит впервые, тот поднимается из-за края стола */
+.smith.comes>.sp{animation:come .62s calc(var(--turn)*.18s + .3s) both}.smith.comes>.smith-tag{animation:rise .4s calc(var(--turn)*.18s + .62s) var(--soft) both}
+@keyframes come{0%{transform:translateY(105%)}66%{transform:translateY(-3%)}100%{transform:none}}
+/* Сохранение старее нынешних правил: на полке пять вещей, за прилавком все пятеро, портрет над биркой */
+.shelf.crowd{--gap:1rem;--ware:17.2rem}.shelf.crowd .ware-tag{--row:1.62rem;padding:.7rem .7rem .55rem;gap:.25rem}
+.counter.crowd{left:2.2rem;right:17.6rem;bottom:1rem;gap:.8rem;--face:11rem}.crowd .smith{flex:0 1 16rem;min-width:0;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:end}.crowd .smith>.sp{margin-bottom:-.5rem}
+.crowd .smith-tag{min-height:11.3rem;margin-left:0;padding:1rem .7rem .55rem;gap:.22rem;--wide:14.2rem;--row:1.62rem}.crowd .card-name{font-size:var(--f-name)!important}.crowd .card-text{font-size:var(--f-body)!important}
+
 .shop-worth{position:absolute;left:0;right:0;top:12rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
 .price .glyph{width:1.35em;height:1.35em;vertical-align:0}
 .smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}

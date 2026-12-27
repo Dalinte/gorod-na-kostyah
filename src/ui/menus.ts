@@ -1,4 +1,5 @@
 import type { App } from '../app/contract.ts'
+import type { DeskItem } from '../core/types.ts'
 import { onSettings, set, settings, type Settings } from '../app/settings.ts'
 import { onDesk } from './desk.ts'
 import { h } from './dom.ts'
@@ -18,6 +19,27 @@ export const skipLessons = (screens: Screens, act: () => void) => confirm(screen
 function wipe() {
   for (const key of ['kosti.profile', 'kosti.run', 'kosti.ledger', 'kosti.forever', 'kosti.income']) try { localStorage.removeItem(key) } catch { /* хранилище закрыто: стирать нечего */ }
   location.reload()
+}
+
+/** Клавиши стола и что они делают. `with`: вещь, без которой клавиша пока ничего не даёт, и тогда о ней молчим. */
+const KEYS: readonly { caps: readonly string[]; does: string; with?: DeskItem }[] = [
+  { caps: ['Пробел'], does: 'Нажимает большую кнопку' },
+  { caps: ['R'], does: 'Перебрасывает выбранные кубики' },
+  { caps: ['1', '2', '3'], does: 'Выбирают карту или путь', with: 'offers' },
+  { caps: ['Z'], does: 'Отменяет прошлый шаг', with: 'undo' },
+  { caps: ['Tab'], does: 'Показывает все комбинации', with: 'board' },
+  { caps: ['E'], does: 'Раскрывает разбор хода' },
+  { caps: ['F'], does: 'Меняет скорость кубиков', with: 'pace' },
+  { caps: ['P'], does: 'Ставит игру на паузу', with: 'pace' },
+  { caps: ['Esc'], does: 'Открывает меню и закрывает окна' },
+]
+/** Список клавиш: на самих кнопках их не пишем. */
+export function openKeys(app: App, screens: Screens) {
+  const here = app.run && onDesk(app.run, app.profile), works = (item?: DeskItem) => !item || (here ? here.has(item) : app.profile.runs > 0)
+  const el = h('div', { class: 'veil' }, h('div', { class: 'board menu' }, h('h2', null, 'Клавиши'),
+    h('dl', { class: 'keys' }, KEYS.filter((k) => works(k.with)).map((k) => [h('dt', null, k.caps.map((cap) => h('kbd', null, cap))), h('dd', null, k.does)])),
+    h('button', { class: 'plate', type: 'button', autofocus: true, onclick: () => screens.close(el) }, 'Понятно')))
+  screens.show(el)
 }
 
 const SPEEDS: readonly (readonly [Settings['speed'], string])[] = [[1, 'Обычная'], [2, 'Быстрая']]
@@ -45,6 +67,7 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   const paced = app.profile.runs > 0 || settings.speed > 1 || (!!app.run && onDesk(app.run, app.profile).has('pace'))
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu settings' }, h('h2', null, 'Настройки'), slider('music', 'Музыка'), slider('sfx', 'Звуки'),
     paced && h('div', { class: 'opt' }, h('span', null, 'Скорость'), speeds), toggle('hints', 'Подсказки в игре'),
+    h('div', { class: 'opt' }, h('span', null, 'Клавиши'), h('button', { class: 'coin-pick', type: 'button', onclick: () => openKeys(app, screens) }, 'Показать')),
     h('div', { class: 'slip-row' },
       taught && patch('Пройти уроки заново', () => confirm(screens, 'Пройти уроки заново?', app.run ? 'Нынешняя игра закончится.' : 'Свечи и дома останутся.', 'Начать уроки', () => { screens.close(el); go.lessons() })),
       !fresh && patch('Начать с чистого листа', () => confirm(screens, 'Начать с чистого листа?', 'Свечи, дома, победы и начатая игра пропадут навсегда.', 'Стереть всё', wipe))),
@@ -56,7 +79,7 @@ export function openPause(app: App, screens: Screens, go: { codex: () => void; b
   const item = (label: string, act: () => void, cls = 'patch', focus = false) => h('button', { class: cls, type: 'button', autofocus: focus, onclick: act }, label), leave = (act: () => void) => () => { screens.close(el); act() }
   const lesson = !!app.run?.lesson
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
-    ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('На заставку', leave(go.title)),
+    ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('На заставку', leave(go.title)),
     lesson ? item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')
       : item('Сдаться', () => confirm(screens, 'Закончить игру?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за неё пока нет.', 'Сдаться', leave(() => void app.send({ type: 'giveUp' }))))))
   const was = app.paused

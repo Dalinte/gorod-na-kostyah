@@ -19,5 +19,7 @@
 .codex-demo{width:100%;margin-top:.4rem}.codex-sign .glyph{width:9rem;height:9rem}.codex-big.seal .fig{bottom:1rem}.codex-faces{display:flex;gap:.4rem;justify-content:center}.codex-faces .pip{width:2.4rem;height:2.4rem}.codex-empty{margin:auto;max-width:28rem;font-size:max(18px,1.8rem);line-height:1.25;color:var(--ink-2)}
 .codex-close{margin-top:.5rem}
 /* Чего игрок ещё не встречал: видно, что оно есть, но не видно, что это */
-.codex-item.shut{pointer-events:none}.codex-item.shut>*{filter:blur(.36rem) saturate(.8) brightness(.86);opacity:.74}
-.codex-smudge{width:7rem;height:1rem;border-radius:1rem;background:#5b3a22}.words .codex-item.shut>.glyph{filter:blur(.26rem) saturate(.5)}.codex-item.shut>.codex-smudge{filter:blur(.3rem);opacity:.32}
+.codex-item.shut{position:relative;pointer-events:none;background:#6b40201f;box-shadow:inset 0 .14rem .45rem #6b402052}.codex-item.shut>:not(.codex-lock){filter:blur(.3rem) saturate(.3) brightness(.62) sepia(.35);opacity:.5}
+.codex-item.shut>.codex-lock{position:absolute;right:.25rem;bottom:.2rem;width:2.1rem;height:2.1rem;filter:drop-shadow(0 .1rem .12rem #3a1f1099)}
+.words .codex-item.shut{padding-right:2.8rem}.words .codex-item.shut>.codex-lock{right:.5rem;bottom:50%;transform:translateY(50%);width:1.8rem;height:1.8rem}
+.codex-smudge{width:7rem;height:1rem;border-radius:1rem;background:#5b3a22}.words .codex-item.shut>.glyph{filter:blur(.24rem) saturate(.3)}.codex-item.shut>.codex-smudge{filter:blur(.3rem);opacity:.32}

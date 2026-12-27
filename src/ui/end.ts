@@ -90,7 +90,7 @@ export class End {
       h('div', { class: 'end-goal', role: 'img', 'aria-label': `Собрано ${num(run.gathered)} из ${num(run.tribute)}` }, h('span', { class: 'end-trough' }, h('i', { style: { '--part': part.toFixed(3) } }, part > 0.2 && h('b', null, num(run.gathered)))), token('flag'), h('b', null, num(run.tribute))),
       this.say(adviceOf(run, this.turns, this.found)),
       h('div', { class: 'end-doors' },
-        h('div', { class: 'end-door' }, door('Переиграть раунд', () => this.replay(), !quit), h('small', null, 'Город вернётся к началу раунда.')),
+        h('div', { class: 'end-door' }, door('Переиграть раунд', () => this.replay(), !quit), h('small', null, run.start?.phase === 'shop' ? 'Начнёшь с лавки перед раундом.' : 'Город вернётся к началу раунда.')),
         h('div', { class: 'end-door' }, door('Закончить', () => this.leave(), quit, candles > 0 && h('span', { class: 'cost' }, `+${candles}`, icon('candle'))), candles > 0 && h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why)))),
     ]
   }

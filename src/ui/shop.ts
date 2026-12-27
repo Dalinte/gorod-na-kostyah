@@ -2,12 +2,11 @@ import './shop.css'
 import { mustBuy } from './action.ts'
 import type { App } from '../app/contract.ts'
 import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
-import { settings } from '../app/settings.ts'
 import { SERVICES } from '../content/index.ts'
 import { amuletFace, cardTag, cardTip, comboFace, dieFace, type Face } from './card.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
 import { multAt } from './combos.ts'
-import { COUNTER, mastersOf } from './desk.ts'
+import { mastersOf, metMasters } from './desk.ts'
 import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, serviceFormula } from './glyph.ts'
@@ -19,7 +18,7 @@ import { tip } from './tip.ts'
 
 const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', glyph('coin'), String(n))
 
-/** Лавка: товары стоят на полке с бирками, у прилавка ждут мастера. */
+/** Лавка: на полке три вещи с бирками, у прилавка двое мастеров. Выбор маленький, поэтому всё крупное. */
 export class Shop {
   readonly el: HTMLElement
   private readonly app: App
@@ -30,18 +29,21 @@ export class Shop {
   private readonly side = h('div', { class: 'shop-side' })
   private readonly worth = h('p', { class: 'shop-worth' })
   private stock = ''
-  /** Кто уже стоит за прилавком в этой лавке. Новенький выходит на глазах. null: лавку показали не с начала, все стоят. */
-  private stood: ReadonlySet<ServiceId> | null = null
+  /** Кто сейчас за прилавком. */
+  private here: readonly ServiceId[] = []
+  /** Лавка только что открылась: мастер, которого игрок ещё не видел, выходит у него на глазах. */
+  private opening = false
 
   constructor(app: App, screens: Screens, spots: Spots) {
     this.app = app
     this.screens = screens
     this.spots = spots
     this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.worth, this.shelf, this.counter, this.side)
+    // Знакомство с мастером длится, пока игрок в лавке: перезагрузил страницу, и лента на месте.
+    app.on('state', ({ run }) => { if (!this.here.length || run?.phase === 'shop') return; const marks = metMasters(this.here, app.profile); this.here = []; for (const id of marks) app.sendProfile({ type: 'hint', id }) })
   }
 
-  /** Лавка только что открылась: все, о ком игрок уже знает, стоят на местах. */
-  open() { const run = this.app.run; if (run) { const { here, fresh } = mastersOf(run, this.app.profile, settings.hints); this.stood = new Set(here.filter((id) => !fresh.includes(id))) } }
+  open() { this.opening = true }
 
   update(run: RunState) {
     const shop = run.shop
@@ -49,10 +51,14 @@ export class Shop {
     const stock = JSON.stringify(shop.items.map((i) => ({ ...i, sold: 0 }))), fresh = stock !== this.stock
     this.stock = stock
     this.shelf.classList.toggle('fresh', fresh)
+    this.shelf.style.setProperty('--n', String(shop.items.length))
+    this.shelf.classList.toggle('crowd', shop.items.length > 4)
     this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
-    const { here } = mastersOf(run, this.app.profile, settings.hints), come = this.stood ? here.filter((id) => !this.stood!.has(id)) : []
-    this.stood = new Set(here)
-    this.counter.replaceChildren(...COUNTER.filter((id) => here.includes(id)).map((id) => this.service(id, run, come.indexOf(id))))
+    const { here, fresh: strangers } = mastersOf(run, this.app.profile), come = this.opening ? strangers : []
+    this.here = here
+    this.opening = false
+    this.counter.classList.toggle('crowd', here.length > 2)
+    this.counter.replaceChildren(...here.map((id) => this.service(id, run, strangers.includes(id), come.indexOf(id))))
     // Сколько приносит город прямо сейчас: по этому числу и покупают. В первой лавке обучения его ещё не с чем сравнить.
     const worth = run.lesson || this.app.rules().hideForecast ? 0 : this.app.worth()
     this.worth.replaceChildren(...(worth ? ['Ход с Сетом приносит ', h('b', null, num(worth)), glyph('points')] : []))
@@ -80,15 +86,15 @@ export class Shop {
     return el
   }
 
-  /** `turn`: каким по счёту мастер выходит из-за прилавка, −1 если он уже стоит. */
-  private service(id: ServiceId, run: RunState, turn: number) {
+  /** `fresh`: игрок видит его впервые. `turn`: каким по счёту мастер выходит к прилавку, −1 если он уже стоит. */
+  private service(id: ServiceId, run: RunState, fresh: boolean, turn: number) {
     const def = SERVICES[id], used = run.shop!.servicesUsed.includes(id)
     const costs = id === 'architect' ? run.board.buildings.filter((b) => b.level < 3).map((b) => this.app.price({ service: id, building: b.id })) : [this.app.price({ service: id })]
     const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
     const off = used || none || full
     const note = used ? 'Готово' : none ? 'Здания уже выросли' : full ? 'Лоток уже полон мест' : null
     return h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
-      master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
+      master(id), h('span', { class: 'sheet smith-tag' }, fresh && h('span', { class: 'ribs' }, h('b', { class: 'rib fresh' }, 'Новое')), h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
         note ? h('b', { class: 'over' }, note) : id === 'buyer' ? null : price(cost, run.coins, new Set(costs).size > 1)))
   }
 

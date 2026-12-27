@@ -6,7 +6,7 @@ import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { formula, glyph } from './glyph.ts'
-import { crest, dieKind, node, pip, seal, stand } from './look.ts'
+import { crest, dieKind, icon, node, pip, seal, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { plain } from './text.ts'
 
@@ -48,10 +48,10 @@ const guildsOf = (app: App, met: ReadonlySet<string>) => new Set<GuildId>([
   ...OPEN_FROM_START.guilds, ...app.profile.lit.flatMap((id) => node(id).opens.guild ?? []), ...(app.run?.lesson ? [] : app.run?.guilds ?? []), ...BUILDINGS.flatMap((b) => (b.guild && met.has(b.id) ? [b.guild] : [])),
 ])
 
-/** Чего игрок ещё не встречал: размытый рисунок. Имени нет и в разметке, иначе его прочёл бы поиск по странице. */
+/** Чего игрок ещё не встречал: размытый рисунок в своей ячейке под замком. Без замка казалось бы, что картинка не загрузилась. Имени нет и в разметке, иначе его прочёл бы поиск по странице. */
 function shut(art: HTMLElement, ...more: Node[]): HTMLElement {
   for (const el of [art, ...art.querySelectorAll('*')]) for (const name of ['aria-label', 'role', 'title']) el.removeAttribute(name)
-  return h('span', { class: 'codex-item shut', 'aria-hidden': 'true' }, art, more)
+  return h('span', { class: 'codex-item shut', 'aria-hidden': 'true' }, art, more, icon('lock', 'codex-lock'))
 }
 
 /**

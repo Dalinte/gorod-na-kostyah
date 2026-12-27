@@ -145,6 +145,8 @@ export class Game implements App {
   startRun(setup: Omit<NewRun, 'unlocked' | 'known' | 'seed'> & { seed?: string }) {
     const seed = setup.seed ?? Math.random().toString(36).slice(2, 8)
     const { state, events } = this.core.newRun({ ...setup, seed, unlocked: this.profile.lit, known: this.profile.seen })
+    // Карта из прошлой игры в новой уже другая.
+    this.hold({ kind: 'empty' })
     this.past = []
     this.run = state
     this.store(state)
@@ -164,6 +166,7 @@ export class Game implements App {
     if (!this.run) return
     const { lesson, phase } = this.run, done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run })
     if (lesson && phase === 'lost') this.tries.set(lesson, (this.tries.get(lesson) ?? 0) + 1)
+    this.hold({ kind: 'empty' })
     this.setProfile(done.profile)
     this.run = null
     this.past = []

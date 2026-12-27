@@ -62,3 +62,11 @@ test('доли домов вместе с гранями кубиков дают
   const one = { ...before, board: { ...before.board, buildings: before.board.buildings.slice(0, 1) } }, only = one.board.buildings[0]!.id
   assert.equal(game.shares(one).get(only), Math.max(0, core.totalOf(one) - alone))
 })
+
+test('карта из руки не переходит в другую игру: новый урок, новый город и выход её отпускают', () => {
+  const game = begin(), held = () => game.hold({ kind: 'offer', offer: 0 })
+  for (const leave of [() => game.startLesson('house'), () => game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'] }), () => game.leaveRun()]) {
+    held(); assert.equal(game.hand.kind, 'offer')
+    leave(); assert.equal(game.hand.kind, 'empty')
+  }
+})

@@ -1,4 +1,5 @@
 import './shop.css'
+import { mustBuy } from './action.ts'
 import type { App } from '../app/contract.ts'
 import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
@@ -60,7 +61,7 @@ export class Shop {
     this.side.replaceChildren(
       // Полка урока всегда одна и та же, менять на ней нечего.
       ...(run.lesson ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, 'Обновить', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
-      h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше', h('kbd', null, 'Пробел')))
+      ...(mustBuy(run) ? [] : [h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше', h('kbd', null, 'Пробел'))]))
   }
 
   private face(item: ShopItem, run: RunState): Face {

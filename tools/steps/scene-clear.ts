@@ -1,6 +1,6 @@
 // Город читается без слов: таблички над домами, прибавки на клетках, предел дороги, казна и копии. Судит сам, кончается ошибкой, если что-то не сошлось.
 //   npm run quick -- --query "?fixture=launch-simple" --steps tools/steps/scene-clear.ts --wait 0        и ещё раз с --size 1366x768
-//   PART=city,place,hand,side,road,why,tip,lesson,ride выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
+//   PART=city,place,hand,dense,side,road,why,tip,lesson,ride выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
@@ -34,7 +34,7 @@ interface Mark { cell: string; text: string; size: number; best: boolean; rect: 
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), wide = page.viewportSize()!.width
-  const parts = (process.env.PART ?? 'city,place,hand,side,road,why,tip,lesson,ride').split(',')
+  const parts = (process.env.PART ?? 'city,place,hand,dense,side,road,why,tip,lesson,ride').split(',')
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log(`${good ? 'да ' : 'НЕТ'} ${what.padEnd(58)}`, value) }
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -116,6 +116,23 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Туман: ни одного числа.
     await put({ ...build, trials: ['fog'] }); await hold(0); await move([2, 3])
     check('2. в тумане чисел нет', `${(await numbers()).length} на клетках, листок «${await leaf()}»`, !(await numbers()).length && !/[+−]\d/.test(await leaf()))
+  }
+
+  if (parts.includes('dense')) {
+    // Тесные города: ни одно число не прячется под табличкой, под табличкой призрака и под листком лежит самое большее пара мелких.
+    for (const [name, state, defs] of [['Холм, 15 домов', rich.after, ['mill', 'forge']], ['Гавань, 17 домов', wave2.after, ['garden', 'hammer']], ['Река, 13 домов', crowd.after, ['forge', 'tavern']]] as const) {
+      await put({ ...state, phase: 'build', picksLeft: 1, offers: defs.map((def) => ({ kind: 'building' as const, def, level: 1 as const })) })
+      for (const [offer, def] of defs.entries()) {
+        await away(); await hold(offer); const marks = await numbers(), deep: number[] = [await hidden()], under: string[] = []
+        for (const m of [marks[0], marks.find((x) => x.best), marks.at(-1)]) if (m) {
+          await move(m.cell.split(',').map(Number) as unknown as Cell); await pause(230); deep.push(await hidden())
+          const leafAt = await run<Rect>('(() => { const r = document.querySelector(".plan.on").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })()')
+          under.push(...(await numbers()).filter((n) => n.best && over(n.rect, leafAt) > 4).map((n) => n.cell))
+        }
+        check(`1. ${name}, ${def}: числа видны`, `подписано ${marks.length}, накладка ${deep.map((d) => d.toFixed(0)).join('/')}, под листком лучших ${under.length}`, Math.max(...deep) <= 3 && under.length <= 1)
+      }
+      await shot(`clear-dense-${state.board.buildings.length}-${wide}`)
+    }
   }
 
   if (parts.includes('side')) {

@@ -17,7 +17,7 @@ const STRAY = 0.42
 /** Выше этой черты лежит полоса пути, в rem. */
 const ROOF = 7.9
 /** Шаг между камнями вместе с просветом, в em: как в signs.css. */
-const STONE = 1.04
+const STONE = 1.02
 
 /** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. `best`: место из лучших. */
 export interface Note { at: THREE.Vector3; up: number; w: number; h: number; best: boolean }

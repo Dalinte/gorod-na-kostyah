@@ -12,20 +12,22 @@
 
 /* Второй ряд: камни касаний и сколько дом принёс */
 .house-row{position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;height:1.3em}
-/* Касание это светлый камень мостовой: квадратная плитка, а не монета. Рядом они лежат как кусок дороги */
-.house-dots{display:flex;gap:.16em}
-.house-dots i{width:.88em;height:.88em;border-radius:.2em;background:linear-gradient(155deg,#fff6e2,#e6d8bb 55%,#c9b894);box-shadow:inset 0 -.14em 0 #978566,0 0 0 .13em #2a1c12,0 0 .5em .06em #ffeabf80}
+/* Касание это светлый камень мостовой. Камни лежат вплотную, с общим тёмным швом: кусок дороги, а не монеты и не кубики */
+.house-dots{display:flex;gap:.12em;padding:.13em;border-radius:.24em;background:#23160d}
+.house-dots i{width:.9em;height:.8em;border-radius:.1em;background:linear-gradient(165deg,#f7e8ca,#dcc7a0 55%,#c2aa82);box-shadow:inset 0 .07em 0 #fff6e0,inset 0 -.1em 0 #97805b}
 /* Искра над сработавшим камнем. Слой готов заранее, как и у вспышки */
-.house-spark{position:absolute;left:50%;top:50%;width:.88em;height:.88em;margin:-.44em;border-radius:.2em;background:#fffdf0;box-shadow:0 0 .6em .25em #fff0c0;opacity:0;will-change:opacity,scale;pointer-events:none}
+.house-spark{position:absolute;left:50%;top:50%;width:.9em;height:.8em;margin:-.4em -.45em;border-radius:.1em;background:#fffdf0;box-shadow:0 0 .6em .25em #fff0c0;opacity:0;will-change:opacity,scale;pointer-events:none}
 /* Дорога дома не касается: камень тёмный */
-.house-dots .dark{background:#2b211aaa;box-shadow:inset 0 0 0 .12em #8d8069,0 0 0 .12em #1c1008}
-.house-dots .add{background:linear-gradient(155deg,#fbfffe,#aef0e5 55%,#5cc4b3);box-shadow:inset 0 -.12em 0 #37988a,0 0 0 .13em #0f3a34,0 0 .7em .2em #7fe3d4}
-.house-dots .lost{background:#2a0c06aa;box-shadow:inset 0 0 0 .15em #ff6a50,0 0 0 .12em #2a0c06}
+.house-dots .dark{background:#4b3d2f;box-shadow:inset 0 0 0 .08em #6d5b46}
+.house-dots .add{background:linear-gradient(165deg,#f4fffc,#a6eee2 55%,#5fc9b8);box-shadow:inset 0 .07em 0 #fff,inset 0 -.1em 0 #37988a,0 0 .6em .16em #7fe3d4}
+.house-dots .lost{background:#4a1408;box-shadow:inset 0 0 0 .13em #ff6a50}
 .house-gain{display:flex;align-items:center;gap:.14em;font:800 1.45em/1 "Alegreya Sans",sans-serif;color:#ffd75e;-webkit-text-stroke:.26em #24130a;paint-order:stroke fill;letter-spacing:.01em}
 .house-gain .glyph{width:.86em;height:.86em}
 .house-gain:empty{display:none}
 .house-gain.none{color:#c9bda6}
 
+/* Табличке некуда уйти с числа на клетке: уступает она, а не число */
+.house-sign.placed.under:not(.live,.wall,[data-up]){opacity:.16}
 /* Карта или дорога в руке: таблички отступают, остаются те, у кого что-то меняется */
 .house-signs.pale .house-sign.placed:not(.live,.wall,[data-up]){opacity:.34}
 .house-signs.pale .house-sign.placed.under:not(.live,.wall,[data-up]){opacity:0}

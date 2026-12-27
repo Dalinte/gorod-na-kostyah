@@ -34,7 +34,7 @@ export default async (first: Page) => {
       await page.mouse.move(p[0] + dx, p[1] + dy, { steps: 6 })
       await page.waitForTimeout(300)
     }
-    // Первый дом уже стоит, второй примеряем прямо на улицу.
+    // Первый дом уже стоит, второй примеряем прямо на дорогу.
     await run('game.hold({ kind: "offer", offer: 0 })')
     await spot(2, 1, 0, 14)
     await page.mouse.down(); await page.mouse.up()
@@ -44,7 +44,7 @@ export default async (first: Page) => {
     console.log('стройка: зданий', await run('game.run.board.buildings.length'), 'в руке', await run('game.hand.kind'))
     await page.waitForTimeout(500)
     await page.screenshot({ path: `${out}/scene-build.png` })
-    // Изгиб: здание ставим, лишние карты отпускаем, улицу тянем к новому дому.
+    // Изгиб: дом ставим, лишние карты отпускаем, дорогу тянем к новому дому.
     await page.mouse.down(); await page.mouse.up()
     await page.waitForTimeout(800)
     await run('for (let i = 0; i < 9 && game.run.offers; i++) game.send({ type: "skipOffer" })')

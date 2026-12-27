@@ -1,4 +1,4 @@
-// Амулет действует от своего крючка: искра летит к кубику и прилетает, когда он меняется. Ладанка делает первый кубик деревянным, Зеркальный ключ даёт двойников на повороте, Игла ждёт последнего у ворот.
+// Амулет действует со своего места: искра летит к кубику и прилетает, когда он меняется. Ладанка делает первый кубик деревянным, Зеркальный ключ даёт копии на повороте, Игла ждёт последнего у ворот.
 //   npm run shot -- --query "?fixture=launch-rich" --steps tools/steps/scene-hooks.ts --wait 0
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
@@ -13,7 +13,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
   await page.evaluate((s) => { const w = window as unknown as { game: { start(scene: unknown, run: unknown): void }; scene: unknown }; w.game.start(w.scene, s) }, state as unknown)
   await page.waitForTimeout(900)
-  // Записываем каждую искру: какой амулет, когда вылетела, насколько мимо крючка и куда летит. Рядом миг самого действия.
+  // Записываем каждую искру: какой амулет, когда вылетела, насколько мимо амулета и куда летит. Рядом миг самого действия.
   await run(`(() => {
     const { ride, fx } = scene.parts, spark = ride.spark.bind(ride), show = ride.show.bind(ride), fly = fx.fly.bind(fx)
     window.sparks = []; window.deeds = []
@@ -39,18 +39,18 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await run('go(() => false)')
   const sparks = await run<Spark[]>('sparks'), deeds = await run<Spark[]>('deeds')
   let bad = 0
-  // Каждая искра к кубику обязана вылететь с крючка и попасть в кубик в миг действия.
+  // Каждая искра к кубику обязана вылететь от амулета и попасть в кубик в миг действия.
   for (const s of sparks) {
     if (s.id === undefined) continue
     const d = deeds.find((x) => x.e === s.e && x.index === s.index && x.id === s.id && x.at > s.at + 0.2), wait = d ? d.at - s.at : -1, miss = d ? Math.hypot(s.to[0] - d.to[0], s.to[1] - d.to[1]) : -1
     const good = !!d && s.off < 3 && wait > 0.27 && wait < 0.33 && miss < 70
     if (!good) bad++
-    console.log(good ? 'да ' : 'НЕТ', `${s.e} с крючка ${s.index + 1} к кубику ${s.id}:`, d ? `летела ${wait.toFixed(2)} с, мимо крючка на ${s.off.toFixed(1)}, мимо кубика на ${miss.toFixed(0)} точек` : 'действия не было')
+    console.log(good ? 'да ' : 'НЕТ', `${s.e} от амулета ${s.index + 1} к кубику ${s.id}:`, d ? `летела ${wait.toFixed(2)} с, мимо амулета на ${s.off.toFixed(1)}, мимо кубика на ${miss.toFixed(0)} точек` : 'действия не было')
   }
   // Прибавки очков в толпе делят искру, а редкие дела показаны все.
   for (const d of deeds) if ((d.e === 'kind' || d.e === 'twin') && !sparks.some((s) => s.e === d.e && s.id === d.id && s.index === d.index)) { bad++; console.log('НЕТ', d.e, 'без искры, кубик', d.id) }
   const count: Record<string, number> = {}
-  for (const s of sparks) count[`${s.e} с крючка ${s.index + 1}`] = (count[`${s.e} с крючка ${s.index + 1}`] ?? 0) + 1
-  console.log('искр за запуск:', sparks.length, JSON.stringify(count))
+  for (const s of sparks) count[`${s.e} от амулета ${s.index + 1}`] = (count[`${s.e} от амулета ${s.index + 1}`] ?? 0) + 1
+  console.log('искр за ход:', sparks.length, JSON.stringify(count))
   if (bad || deeds.length < 3) throw new Error(`Не сошлось: ${bad}, действий ${deeds.length}`)
 }

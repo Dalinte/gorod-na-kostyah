@@ -123,7 +123,7 @@ export class Fx {
     d[o + 24] = 0; d[o + 25] = 0; d[o + 26] = 0; d[o + 27] = 0
   }
 
-  /** Одна частица, которая прилетит точно в `to` к концу жизни: огонёк от здания к весам. `arc` поднимает путь. */
+  /** Одна частица, которая прилетит точно в `to` к концу жизни: огонёк от дома к весам. `arc` поднимает путь. */
   fly(p: Burst, from: THREE.Vector3, to: THREE.Vector3, arc = 0.6, delay = 0, idle = false) {
     const o = this.next * STRIDE
     this.one(p, from, UP, -99, 0, delay)

@@ -542,7 +542,10 @@ export class Ride {
     if (skipped || t.hidden) return
     t.appear(); t.kick(1); parent.kick(0.2)
     const at = parent.centre
-    this.word(pic('copy'), v1.copy(at).setY(at.y + 0.5), 'copy ' + (this.riders.size > CROWD && e.source.by === 'building' ? e.source.id : e.runner), undefined, 2.3)
+    // В толпе копии сыплются одна за другой: значок остаётся над домом, который их делает.
+    const { place, at: top, lift } = this.spotOf(e, parent, 'copy')
+    if (this.riders.size <= CROWD) this.word(pic('copy'), v1.copy(at).setY(at.y + 0.5), place + e.runner, undefined, 2.3)
+    else if (lift) this.labels.pop(pic('copy'), top, { key: place, size: 2, life: 0.8, rank: 6, lift })
     this.fx.burst({ ...FLASH, colors: ['#c8efff'], size: 0.8, life: 0.3 }, 1, at); this.fx.burst(GLINT, 2, at); this.fx.burst(FLASHES, 5, at)
     this.fx.burst({ ...WAVE, colors: ['#a8e6ff'], size: 0.42, grow: 2.2 }, 1, v1.copy(parent.pos).setY(parent.pos.y + 0.03))
   }

@@ -49,7 +49,7 @@ export class Marks {
 
 const POINTS = 420, WIDE = 0.13
 
-/** Бегущие стрелки вдоль улицы: видно, куда и какой дорогой поедут кубики. */
+/** Бегущие стрелки вдоль дороги: видно, куда и каким путём поедут кубики. */
 export class Trail {
   readonly mesh: THREE.Mesh
   private readonly at = new Float32Array(POINTS * 2 * 3)
@@ -82,7 +82,7 @@ export class Trail {
 
   clear() { this.mesh.visible = false }
 
-  /** Провести стрелки по улицам. */
+  /** Провести стрелки по дорогам. */
   draw(streets: readonly Street[], ground: Ground, ink = '#ffe48a', bridges: ReadonlySet<string> = new Set()) {
     this.ink.value.set(ink)
     let n = 0
@@ -114,7 +114,7 @@ export class Trail {
       path.forEach((p, i) => {
         here.copy(p); next.copy(path[i + 1] ?? p)
         const dir = i < path.length - 1 ? a.subVectors(next, here) : a.subVectors(here, path[i - 1] ?? here)
-        // Первая и последняя точки невидимы: ленты разных улиц не склеиваются.
+        // Первая и последняя точки невидимы: ленты разных дорог не склеиваются.
         put(here, dir, far, i > 0 && i < path.length - 1 ? 1 : 0)
         if (i < path.length - 1) far += here.distanceTo(next)
       })
@@ -137,10 +137,10 @@ export class Turns {
       if (!s.from || !s.into) continue
       const goal = s.cells[0] ?? s.into, d = between(s.from, goal), back = !s.cells.length
       const a = ground.at(s.from, 0), b = ground.at(goal, 0), along = new THREE.Vector3(d[0], 0, d[1]), side = new THREE.Vector3(-d[1], 0, d[0])
-      // Высота на полпути: на склоне стрелка лежит вместе с улицей.
+      // Высота на полпути: на склоне стрелка лежит вместе с дорогой.
       const lift = (k: number) => a.y + (b.y - a.y) * k + 0.066
       const spot = (go: number, off: number) => a.clone().addScaledVector(along, go).addScaledVector(side, off).setY(lift(go))
-      // Возврат на соседнюю клетку той же улицы это петля вдоль бортика, поворот на свою дорогу это короткая прямая стрелка.
+      // Возврат на соседнюю клетку той же дороги это петля вдоль бортика, поворот на свою дорогу это короткая прямая стрелка.
       const curve = new THREE.CatmullRomCurve3(back ? [spot(-0.16, 0), spot(-0.1, 0.16), spot(0.16, 0.2), spot(0.5, 0.2), spot(0.78, 0.17), spot(0.86, 0.03)] : [spot(0.02, 0), spot(0.2, 0), spot(0.42, 0)])
       const steps = back ? 22 : 5, w = 0.045, tip = curve.getPoint(1), aim = curve.getTangent(1).setY(0).normalize(), across = new THREE.Vector3(-aim.z, 0, aim.x)
       const first = at.length / 3

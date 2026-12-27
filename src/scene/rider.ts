@@ -12,7 +12,7 @@ const turn = new THREE.Quaternion(), forward = new THREE.Vector3(), axle = new T
 
 interface Leg { a: THREE.Vector3; m: THREE.Vector3; b: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; turns: number; done: number; start: number; time: number; ease: number }
 interface Leap { from: THREE.Vector3; to: () => THREE.Vector3; high: number; spin: THREE.Vector3; turns: number; q: THREE.Quaternion; age: number; time: number; size: number; shrink: number; then: () => void }
-/** Место в пачке: сдвиг от середины улицы, этаж и размер. */
+/** Место в пачке: сдвиг от середины дороги, этаж и размер. */
 export interface Slot { x: number; z: number; floor: number; size: number }
 
 /** Один едущий кубик: качение с тяжёлым стуком, прыжки, переворот грани, перелёты по дуге. */
@@ -33,7 +33,7 @@ export class Rider {
   paints: readonly Paint[] = []
   burning = false
   joker = false
-  /** Кубик выбыл или уже в казне: улица для него кончилась. */
+  /** Кубик выбыл или уже в казне: дорога для него кончилась. */
   gone = false
   /** Казна зачла его очки: всё, что дома добавят вслед, тоже пойдёт в счёт. */
   paid = false
@@ -71,7 +71,7 @@ export class Rider {
   get centre() { return this.view.object.position }
   get size() { return BIG * this.now.size }
 
-  /** Подменить кубик другим видом, не сбивая езду: новая гравировка, стекло. */
+  /** Подменить кубик другим видом, не сбивая езду: новая грань, стекло. */
   reskin(view: DieView, die: { kind: DieKindId; faces: readonly Face[] }) {
     const old = this.view
     view.object.position.copy(old.object.position); view.object.quaternion.copy(old.object.quaternion); view.object.scale.copy(old.object.scale); view.object.visible = old.object.visible
@@ -98,7 +98,7 @@ export class Rider {
     Object.assign(this.was, this.now)
   }
 
-  /** Здание сработало: кубик подскакивает. Частые толчки держат его в воздухе, но не уносят. */
+  /** Дом сработал: кубик подскакивает. Частые толчки держат его в воздухе, но не уносят. */
   kick(power: number) { if (!this.gone) this.rise = Math.max(this.rise, (2.1 + power * 1.1) * Math.max(0, 1 - this.lift / 0.2)) }
 
   /** Быстрый кувырок, посреди которого сверху оказывается новая грань. */
@@ -110,7 +110,7 @@ export class Rider {
     for (const d of [UP, DOWN, this.heading, axle.copy(this.heading).negate()]) this.view.show(this.view.toward(d), pips, this.face)
   }
 
-  /** Перелёт по дуге: назад по улице, в чашу весов, в окно постоялого двора. */
+  /** Перелёт по дуге: назад по дороге, в чашу весов, в окно постоялого двора. */
   jump(to: () => THREE.Vector3, high: number, time: number, turns: number, shrink: number, then: () => void) {
     this.leg = null
     this.pos.x += this.now.x; this.pos.z += this.now.z; this.pos.y += this.now.floor * DIE * this.size + this.lift
@@ -121,7 +121,7 @@ export class Rider {
     this.leap = { from, to, high, spin: spin.normalize(), turns, q: this.base.clone(), age: 0, time, size: this.size, shrink, then }
   }
 
-  /** Застрял: осел на бок и погас. */
+  /** Не доехал: осел на бок и погас. */
   settle() { this.gone = true; this.leg = null; this.sit = 0.0001; this.rise = 1.2 }
   appear() { this.pop = 0 }
 

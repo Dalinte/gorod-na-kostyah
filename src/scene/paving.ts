@@ -6,7 +6,7 @@ import { flip, higher, key, NORTH, quarter, same, STEP, tileModel, tilesOf, yawT
 /** Кусок мостовой: модель, клетка и поворот. */
 export interface Slab { id: string; name: string; cell: Cell; at: THREE.Vector3; yaw: number; long: number }
 
-/** Мостовая из готовых кусков. Нужна и городу, и призраку новой улицы под мышью. */
+/** Мостовая из готовых кусков. Нужна и городу, и призраку новой дороги под мышью. */
 export function slabsOf(board: Pick<RunState['board'], 'streets' | 'pieces'>, ground: Ground): Slab[] {
   const { tiles, over } = tilesOf(board), out: Slab[] = []
   const bridges = new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
@@ -46,7 +46,7 @@ interface Stack { meshes: THREE.InstancedMesh[]; slabs: Laid[] }
 const ROOM = 80
 const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
 
-/** Все куски мостовой одной улицы: по одному вызову отрисовки на вид куска. Новые ложатся друг за другом. */
+/** Все куски мостовой одной дороги: по одному вызову отрисовки на вид куска. Новые ложатся друг за другом. */
 export class Paving {
   readonly group = new THREE.Group()
   /** Камень лёг на место: здесь летит пыль. */
@@ -58,7 +58,7 @@ export class Paving {
   private readonly fall: number
   private readonly high: number
 
-  /** `material` перекрашивает мостовую целиком: светящаяся улица под мышью. `fall` и `high`: сколько секунд и с какой высоты ложится камень. */
+  /** `material` перекрашивает мостовую целиком: светящаяся дорога под мышью. `fall` и `high`: сколько секунд и с какой высоты ложится камень. */
   constructor(models: Models, material: THREE.Material | null = null, fall = 0.2, high = STEP * 1.5) { this.models = models; this.material = material; this.fall = fall; this.high = high }
 
   get slabs(): Laid[] { return [...this.stacks.values()].flatMap((s) => s.slabs) }

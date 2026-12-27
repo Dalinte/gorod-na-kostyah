@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Board, Cell, LandDef, Street, StreetId } from '../core/types.ts'
 
-/** Договор о размерах с моделями: ступень террасы и верх мостовой. */
+/** Договор о размерах с моделями: высота террасы и верх мостовой. */
 export const STEP = 0.3
 export const ROAD = 0.05
 
@@ -30,13 +30,13 @@ export class Ground {
   at(c: Cell, lift = 0) { return new THREE.Vector3(c[0], this.level(c) * STEP + lift, c[1]) }
 }
 
-/** Клетка мостовой: в какие стороны из неё выходит улица. */
+/** Клетка мостовой: в какие стороны из неё выходит дорога. */
 export interface Tile { cell: Cell; arms: Dir[]; street: StreetId }
 
-/** Вся линия улицы: у боковой вместе с клеткой указателя и клеткой слияния. */
+/** Вся линия дороги: у боковой вместе с клеткой указателя и клеткой слияния. */
 export const lineOf = (s: Street): Cell[] => [...(s.from ? [s.from] : []), ...s.cells, ...(s.into ? [s.into] : [])]
 
-/** Второй проход через мост попадает в `over`: он рисуется поверх нижней улицы. */
+/** Второй проход через мост попадает в `over`: он рисуется поверх нижней дороги. */
 export function tilesOf(board: Pick<Board, 'streets'>): { tiles: Map<string, Tile>; over: Map<string, Tile> } {
   const tiles = new Map<string, Tile>(), over = new Map<string, Tile>()
   const add = (map: Map<string, Tile>, cell: Cell, street: StreetId, arms: Dir[]) => {
@@ -88,7 +88,7 @@ export function tileModel(arms: readonly Dir[]): { name: string; yaw: number } {
 export function standing(ground: Ground, cell: Cell, from: Dir, to: Dir): THREE.Vector3 {
   const p = ground.at(cell, ROAD)
   if (!same(from, flip(to))) { p.x += (from[0] + to[0]) * 0.146; p.z += (from[1] + to[1]) * 0.146 }
-  // Склон занимает всю нижнюю клетку: в её середине улица на половине высоты.
+  // Склон занимает всю нижнюю клетку: в её середине дорога на половине высоты.
   if (higher(ground, cell, from) !== higher(ground, cell, to)) p.y += STEP / 2
   return p
 }

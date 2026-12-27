@@ -41,6 +41,7 @@ interface Sign {
   moved: string
   /** Когда табличка подпрыгнула в последний раз. */
   hit: number
+  jump: Animation | null
 }
 
 /**
@@ -153,23 +154,29 @@ export class Signs {
 
   // ───────── Ход ─────────
 
-  /** Кубики поехали или доехали. */
-  launch(on: boolean) { this.busy = on; this.root.classList.toggle('ride', on); this.stale = true; this.stage.invalidate() }
+  /** Кубики поехали или доехали. Табличка казны растёт вместе с суммой, и соседние расступаются дальше. */
+  launch(on: boolean) {
+    this.busy = on
+    this.stale = true
+    const board = document.querySelector('.scales-board')
+    if (on && board) this.grows.observe(board); else this.grows.disconnect()
+    this.stage.invalidate()
+  }
+  private readonly grows = new ResizeObserver(() => { this.stale = true })
 
   /** Дом сработал: табличка подпрыгивает, вспыхивает и она сама, и огонёк того касания, где сейчас кубик. */
   hit(id: number, cell: Cell, power = 1) {
     const s = this.signs.get(id), now = performance.now(), pace = Math.max(0.5, this.stage.speed)
     if (!s || !this.run) return
     const lamp = s.dots.children[touchesOf(this.run.board, s.cell).findIndex((c) => same(c, cell))]
-    lamp?.animate([{ scale: 2.1, filter: 'brightness(2)' }, { scale: 1, filter: 'none' }], { duration: 380, easing: 'ease-out' }).updatePlaybackRate(pace)
+    lamp?.animate([{ scale: 2.1 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }).updatePlaybackRate(pace)
     // В толпе дом срабатывает чаще, чем успевает упасть: новый прыжок ждёт, пока кончится взлёт прошлого.
     if (now - s.hit < 90 / pace) return
     s.hit = now
-    for (const a of s.body.getAnimations()) a.cancel()
-    s.body.animate([
-      { transform: 'translateY(0) scale(1)' }, { transform: `translateY(${-0.55 * power}em) scale(${1 + 0.2 * power})`, offset: 0.24, easing: 'cubic-bezier(.4,0,.9,.6)' },
-      { transform: 'translateY(0) scale(1.06,.92)', offset: 0.62 }, { transform: 'none' },
-    ], { duration: 340, easing: 'cubic-bezier(.15,.8,.4,1)' }).updatePlaybackRate(pace)
+    // Растёт сам внешний слой: он и так лежит в видеокарте отдельно, и браузеру не приходится перерисовывать табличку.
+    s.jump?.cancel()
+    s.jump = s.el.animate([{ scale: 1 }, { scale: 1 + 0.24 * power, offset: 0.24, easing: 'cubic-bezier(.4,0,.9,.6)' }, { scale: '1.05 .93', offset: 0.62 }, { scale: 1 }], { duration: 340, easing: 'cubic-bezier(.15,.8,.4,1)' })
+    s.jump.updatePlaybackRate(pace)
     s.plate.lastElementChild!.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).updatePlaybackRate(pace)
   }
 
@@ -204,7 +211,7 @@ export class Signs {
   private make(b: Pick<Building, 'id' | 'def' | 'level' | 'cell'>): Sign {
     const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' })
     const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
-    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, dots, gain, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', hit: 0 }
+    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, dots, gain, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', hit: 0, jump: null }
     this.write(s, b.def, b.level)
     if (!needsRoad(b.def)) dots.remove()
     this.root.append(el)

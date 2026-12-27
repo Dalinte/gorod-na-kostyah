@@ -20,7 +20,8 @@ export function spread(want: readonly Box[], walls: readonly Box[], o: { roof: n
   let best: ReturnType<typeof spread> | null = null
   for (const size of SIZES) {
     if (best && size < o.least) break
-    const home = want.map((b): Box => ({ x: b.x, y: b.y - (b.h * size) / 2, w: b.w * size, h: b.h * size })), now = home.map((b) => ({ ...b }))
+    // Под полосу пути табличка не заходит с самого начала, даже если ей никто не мешает.
+    const home = want.map((b): Box => ({ x: b.x, y: Math.max(o.roof + (b.h * size) / 2, b.y - (b.h * size) / 2), w: b.w * size, h: b.h * size })), now = home.map((b) => ({ ...b }))
     /** Самая глубокая накладка, которая осталась. */
     let clash = 0
     for (let round = 0; round <= ROUNDS; round++) {
@@ -40,10 +41,10 @@ export function spread(want: readonly Box[], walls: readonly Box[], o: { roof: n
       now.forEach((b, i) => {
         const h = home[i]!
         b.x = Math.max(h.x - o.reach, Math.min(h.x + o.reach, b.x))
-        b.y = Math.max(o.roof + b.h / 2, h.y - o.reach, Math.min(Math.max(h.y, o.roof + b.h / 2) + o.reach, b.y))
+        b.y = Math.max(o.roof + b.h / 2, h.y - o.reach, Math.min(h.y + o.reach, b.y))
       })
     }
-    const got = { size, shift: now.map((b, i) => ({ x: b.x - home[i]!.x, y: b.y - home[i]!.y })), clash }
+    const got = { size, shift: now.map((b, i) => ({ x: b.x - want[i]!.x, y: b.y + b.h / 2 - want[i]!.y })), clash }
     if (!best || clash < best.clash) best = got
     // Накладку тоньше просвета глаз не видит.
     if (clash <= GAP) return got

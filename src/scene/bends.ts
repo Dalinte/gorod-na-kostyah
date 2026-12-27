@@ -2,7 +2,7 @@ import type { App } from '../app/contract.ts'
 import type { Cell, RunState, StreetId } from '../core/types.ts'
 import { key, same } from './path.ts'
 
-/** Изгиб: какую клетку улицы куда потянуть и сколько это прибавит к прошлому броску. */
+/** Изгиб: какую клетку дороги куда потянуть и сколько это прибавит к прошлому броску. */
 export interface Bend { street: StreetId; grab: Cell; to: Cell; gain: number }
 
 /** Сколько миллисекунд подряд можно считать между кадрами. */
@@ -11,7 +11,7 @@ const SLICE = 5
 const WORTHY = 0.03
 
 /**
- * Изгибы нынешнего города. Одну и ту же улицу дают многие движения мыши, поэтому каждая линия примеряется один раз.
+ * Изгибы нынешнего города. Одну и ту же дорогу дают многие движения мыши, поэтому каждая линия примеряется один раз.
  * Для клетки под мышью прибавки спрашивает подсветка, а лучший изгиб всего города считается между кадрами,
  * когда о нём спросила подсказка обучения.
  */
@@ -27,7 +27,7 @@ export class Bends {
 
   constructor(app: App) { this.app = app }
 
-  /** Клетки, которые можно потянуть: концы улицы закреплены. */
+  /** Клетки, которые можно потянуть: концы дороги закреплены. */
   private grabs(run: RunState) { return run.board.streets.flatMap((s) => s.cells.slice(s.from ? 0 : 1, s.into ? undefined : -1).map((grab) => ({ street: s.id, grab }))) }
 
   /** Другой город: всё, что посчитано, уже неправда. */
@@ -37,7 +37,7 @@ export class Bends {
     return run
   }
 
-  /** Прибавка к прошлому броску, если потянуть `grab` к `to`. null: улица туда не дойдёт или останется прежней. */
+  /** Прибавка к прошлому броску, если потянуть `grab` к `to`. null: дорога туда не дойдёт или останется прежней. */
   gain(street: StreetId, grab: Cell, to: Cell): number | null {
     const run = this.fresh(), old = run?.board.streets.find((s) => s.id === street)?.cells, cells = old && this.app.bend(street, grab, to)
     if (!cells || (cells.length === old.length && cells.every((c, i) => same(c, old[i]!)))) return null

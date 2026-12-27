@@ -13,7 +13,7 @@ export interface Spot {
   at: THREE.Vector3
   /** Сторона, в которую клетка поднимается: свет ложится по склону. */
   rise?: readonly [number, number]
-  /** Здесь стоит дом, который можно надстроить: свет ложится кольцом вокруг него и горит сразу, без примерки. */
+  /** Здесь стоит дом, который можно поднять: свет ложится кольцом вокруг него и горит сразу, без примерки. */
   house?: boolean
   /** Место точно свободно, его можно показать сразу. Остальные проявятся после примерки. */
   sure: boolean
@@ -34,7 +34,7 @@ const BEST = 3, CROWDED = 5, WORTHY = 0.25
 export function warmth(gains: readonly (number | null)[]): number[] {
   const open = gains.filter((g): g is number => g !== null), top = Math.max(0, ...open), base = Math.max(0, Math.min(...open)), span = top - base
   if (!open.length || span <= Math.max(0.5, top * 0.03)) return gains.map(() => 0)
-  // Идём от сильных мест к слабым, равные берём вместе. Первая ступень горит всегда, даже если таких мест много.
+  // Идём от сильных мест к слабым, равные берём вместе. Лучшая горсть горит всегда, даже если таких мест много.
   const line = open.filter((g) => g > base).sort((a, b) => b - a)
   let bar = Infinity
   for (let i = 0; i < line.length && i < BEST;) {
@@ -168,7 +168,7 @@ export class Heat {
     this.settle(n)
   }
 
-  /** Свет до примерки. Есть что надстроить: дом зовёт первым, а клетки отступают, даже самые сильные. */
+  /** Свет до примерки. Есть что поднять: дом зовёт первым, а клетки отступают, даже самые сильные. */
   private first(list: readonly Spot[]) { const called = list.some((s) => s.house); return list.map((s) => (!s.sure ? 0 : called && !s.house ? HUSH : 1)) }
   private settle(n: Count) {
     const called = n.spots.some((s) => s.house), heat = n.weigh ? warmth(n.gains) : n.gains.map(() => 0)
@@ -219,7 +219,7 @@ void main() {
   float line = 1. - smoothstep(wide - soft, wide + soft, abs(d + wide)), inside = 1. - smoothstep(-soft, soft, d);
   float core = exp(-dot(vAt, vAt) * 1.5), lit = smoothstep(0., .08, vHeat), hot = smoothstep(.35, .85, vHeat);
   // Спокойная клетка это бледный свет поверх травы. Тёплая добавляет краску: золотую, а у лучших мест оранжевую, как уголь.
-  // Ступени идут ровно вверх: каждая следующая и теплее, и светлее прошлой.
+  // Яркость растёт ровно: каждое место сильнее прошлого и теплее, и светлее.
   vec3 ink = mix(vec3(1., .74, .25), vec3(1., .50, .11), hot);
   float cover = lit * (.12 + .34 * smoothstep(0., 1., vHeat)) * (.7 + .55 * core), rim = lit * (.42 + .4 * vHeat);
   vec3 fill = vec3(.126, .113, .092) * (1. - .5 * hot) + ink * (cover + lit * (.07 + .1 * vHeat + .2 * core * hot));

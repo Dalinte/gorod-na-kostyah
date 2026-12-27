@@ -9,7 +9,7 @@ import { score } from '../../src/scene/score.ts'
 const base = JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before as RunState
 const face = (pips: number, engraved = 0) => ({ pips: pips as 1, engraved }), usual = [1, 2, 3, 4, 5, 6].map((p) => face(p))
 const kinds = ['bone', 'wood', 'glass', 'gold', 'bone', 'jade', 'lead']
-/** Главная улица без колец, вдоль неё дома, у каждого из которых своё действие. */
+/** Главная дорога без колец, вдоль неё дома, у каждого из которых своё действие. */
 export const zoo: RunState = {
   ...base, amulets: [], tribute: 900, gathered: 0, round: 1,
   dice: kinds.map((kind, i) => ({ id: 100 + i, kind, faces: usual, kept: 0 })), tray: [1, 5, 6, 4, 1, 3, 2].map((pips, i) => ({ die: 100 + i, face: pips - 1, freeRerollsLeft: 0 })),

@@ -37,7 +37,7 @@ function frameObject(o: THREE.Object3D, view = new THREE.Vector3(0.55, 0.62, 1),
   }
 }
 
-/** ?dice: все виды кубиков, их двойники и шесть граней костяного. */
+/** ?dice: все виды кубиков, их копии и шесть граней костяного. */
 async function showDice() {
   const { DieView, DIE_KINDS } = await import('./die.ts')
   const face = (pips: number, engraved = 0) => ({ pips: pips as 1, engraved })
@@ -58,7 +58,7 @@ async function showDice() {
 declare global { interface Window { ready?: boolean; names?: string[]; thumb?: (name: string) => string } }
 
 if (thumbs) {
-  // Картинки зданий для карточек: рисуем каждую модель отдельно на прозрачном фоне.
+  // Картинки домов для карточек: рисуем каждую модель отдельно на прозрачном фоне.
   window.names = names
   window.thumb = (name) => {
     const o = models.make(name)

@@ -12,10 +12,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await shot('rest-tray')
   await page.evaluate('window.dispatchEvent(new Event("blur")); document.hasFocus = () => false; window.dispatchEvent(new Event("blur"))')
   await rate('окно потеряло фокус')
-  // Спокойная картинка: запуск проходит целиком, а в покое сцена не рисует ничего.
+  // Спокойная картинка: ход проходит целиком, а в покое сцена не рисует ничего.
   await page.evaluate('localStorage.setItem("settings", JSON.stringify({ calm: true }))')
   await open('?fixture=launch-rich')
-  console.log('спокойный запуск, с:', await page.evaluate(`new Promise((done) => { const t = performance.now(); game.on('busy', (on) => { if (!on) done(((performance.now() - t) / 1000).toFixed(2)) }); game.send({ type: 'launch' }) })`))
+  console.log('спокойный ход, с:', await page.evaluate(`new Promise((done) => { const t = performance.now(); game.on('busy', (on) => { if (!on) done(((performance.now() - t) / 1000).toFixed(2)) }); game.send({ type: 'launch' }) })`))
   await shot('rest-calm')
   await page.waitForTimeout(3800)
   await rate('спокойная картинка в покое')

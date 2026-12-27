@@ -1,4 +1,4 @@
-// Стройка настоящей мышью на настоящем ядре: здание на улицу, изгиб, отказ, наведение, боковая улица, деталь в руку.
+// Стройка настоящей мышью на настоящем ядре: дом на дорогу, изгиб, отказ, наведение, боковая дорога, деталь в руку.
 //   npm run shot -- --steps tools/steps/scene-hand.ts --wait 0        SIZE=1366x768 меняет окно
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -24,9 +24,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await click()
   for (const [i, ms] of [150, 150, 180, 200].entries()) { await page.waitForTimeout(ms); await shot('build-2-land-' + i) }
   await page.waitForTimeout(500)
-  await state('здание на улице')
+  await state('дом на дороге')
   await run('game.run.offers && game.hold({ kind: "offer", offer: 1 })')
-  // Мышь у верхнего края клетки, а сверху уже стоит дом: улица сама обходит снизу.
+  // Мышь у верхнего края клетки, а сверху уже стоит дом: дорога сама обходит снизу.
   await spot(2, 2, 0, -14)
   console.log('сторона под мышью занята, курсор:', await run('document.querySelector("#scene").style.cursor'))
   await shot('build-3-side')
@@ -36,7 +36,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await click()
   await page.waitForTimeout(700)
   await run('for (let i = 0; i < 9 && game.run.offers; i++) game.send({ type: "skipOffer" })')
-  await state('второе здание')
+  await state('второй дом')
   await spot(6, 3)
   await page.mouse.down()
   await spot(5, 3)
@@ -50,7 +50,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.waitForTimeout(260)
   await shot('build-7-paved')
   await page.waitForTimeout(500)
-  await state('улица согнута')
+  await state('дорога согнута')
   await spot(2, 1, 0, -20)
   await shot('build-8-hover')
   if (await run('game.run.pieceBox.length')) {
@@ -63,7 +63,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await shot('build-10-branch')
     await click()
     await page.waitForTimeout(700)
-    await state('боковая улица')
+    await state('боковая дорога')
     await shot('build-11-loop')
     // Щелчок по лежащей детали берёт её в руку, правая кнопка кладёт в ящик.
     await spot(5, 3)

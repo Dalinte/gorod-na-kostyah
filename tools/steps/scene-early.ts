@@ -1,4 +1,4 @@
-// Игрок быстрее моделей: жмёт «Начать игру» и «Продолжить забег», пока город ещё едет. Потом сбой сети и её возвращение.
+// Игрок быстрее моделей: жмёт «Играть» и возвращается в начатый урок, пока город ещё едет. Потом сбой сети и её возвращение.
 //   npm run shot -- --steps tools/steps/scene-early.ts --wait 0
 import type { Page } from 'playwright-core'
 
@@ -17,7 +17,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (!good) bad++
     console.log((good ? 'да ' : 'НЕТ') + ' ' + what.padEnd(40), JSON.stringify(s))
   }
-  const start = page.getByRole('button', { name: 'Начать игру' }), again = page.getByRole('button', { name: 'Продолжить забег' })
+  const start = page.getByRole('button', { name: 'Играть', exact: true }), again = start
   const reload = async () => { const t = Date.now(); await page.reload({ waitUntil: 'domcontentloaded' }); await opened(); return ((Date.now() - t) / 1000).toFixed(1) + ' с' }
   /** Модели стоят, пока сценарий не откроет им дорогу: так проверка не зависит от скорости машины. `lost`: сеть их не отдаёт. */
   let lost = false, go = () => {}, road = Promise.resolve()
@@ -32,21 +32,21 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await start.click()
   await pause(250); await check('стол пуст, город в пути', { city: false, failed: false }); await shot('early-dark')
   await pause(700); await check('ждём, кубик катится', travel); await shot('early-wait')
-  // Пока город едет, лоток уже работает: бросаем и просим запуск. Он дождётся города.
+  // Пока город едет, лоток уже работает: бросаем и запускаем. Он дождётся города.
   await page.keyboard.press('Space'); await page.waitForFunction('game.run.phase === "tray" && !game.busy', undefined, { timeout: 9000 }); await check('бросили кубики', { ...travel, phase: 'tray' })
-  await page.keyboard.press('Space'); await pause(250); await check('запуск ждёт города', { ...travel, busy: true })
+  await page.keyboard.press('Space'); await pause(250); await check('ход ждёт города', { ...travel, busy: true })
   go()
-  await arrived(); await pause(900); await check('город приехал, запуск идёт', { ...here, busy: true }); await shot('early-arrived')
-  await page.waitForFunction('!game.busy', undefined, { timeout: 15000 }); await check('запуск кончился', { ...here, gathered: 40 })
+  await arrived(); await pause(900); await check('город приехал, кубики едут', { ...here, busy: true }); await shot('early-arrived')
+  await page.waitForFunction('!game.busy', undefined, { timeout: 15000 }); await check('ход кончился', { ...here, gathered: 20 })
 
   block()
-  console.log('сохранённый забег, заставка через', await reload())
-  await again.click(); await pause(1100); await check('«Продолжить забег», город в пути', travel); await shot('early-resume')
+  console.log('начатый урок, заставка через', await reload())
+  await again.click(); await pause(1100); await check('вернулись в урок, город в пути', travel); await shot('early-resume')
   go()
-  await arrived(); await pause(900); await check('город приехал', { ...here, gathered: 40 }); await shot('early-resumed')
-  const slip = await run<[number, number]>('(() => { const r = document.querySelector(".tally").getBoundingClientRect(), t = scene.place("treasury"); return [Math.round(r.x + r.width / 2), Math.round(t.x + t.w / 2)] })()')
-  if (Math.abs(slip[0] - slip[1]) > 40) bad++
-  console.log(Math.abs(slip[0] - slip[1]) > 40 ? 'НЕТ' : 'да ', 'бирка счёта встала над казной:', slip.join(' и '))
+  await arrived(); await pause(900); await check('город приехал', { ...here, gathered: 20 }); await shot('early-resumed')
+  const quiet = await run<string>('document.querySelector(".scales").dataset.mode')
+  if (quiet !== 'off') bad++
+  console.log(quiet !== 'off' ? 'НЕТ' : 'да ', 'табличка казны молчит вне хода:', quiet)
 
   // Дальше сеть рвём нарочно, поэтому жалобы страницы тоже не считаем.
   page.removeAllListeners('console')

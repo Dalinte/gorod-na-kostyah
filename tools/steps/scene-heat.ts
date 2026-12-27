@@ -1,4 +1,4 @@
-// Тепло мест: карта в руке, клетки светятся по силе места. Предместье, богатый город, деталь, указатель, туман, начало забега.
+// Тепло мест: карта в руке, клетки светятся по силе места, на лучших стоит прибавка. Предместье, богатый город, деталь, указатель, туман, начало забега.
 //   npm run shot -- --steps tools/steps/scene-heat.ts --wait 0
 import type { Page } from 'playwright-core'
 export default async (first: Page) => {
@@ -12,7 +12,7 @@ export default async (first: Page) => {
     await run('document.head.append(Object.assign(document.createElement("style"), { textContent: ".hint, .spot { display: none !important }" }))')
     return { page, run, shot: (name: string) => page.screenshot({ path: `.shots/heat-${name}.png` }) }
   }
-  /** Проиграть запуск мгновенно: дальше стройка с картами и настоящим прошлым броском. */
+  /** Проиграть ход мгновенно: дальше стройка с картами и настоящим прошлым броском. */
   const launch = async (run: (code: string) => Promise<unknown>) => {
     await run(`new Promise((done) => { const off = game.on('busy', (on) => { if (!on) { off(); done() } }); game.send({ type: 'launch' }); setTimeout(() => scene.skip(), 60) })`)
     await new Promise((ok) => setTimeout(ok, 3600))
@@ -53,7 +53,7 @@ export default async (first: Page) => {
     await p.shot('suburb-echo')
     await take(p.run, '{ kind: "building", building: game.run.board.buildings[0].id }', 'перенос дома')
     await p.shot('move')
-    // Такое же здание, как уже стоит: его клетка тоже доступна, там надстройка.
+    // Такой же дом, как уже стоит: его клетка тоже доступна, там он вырастет.
     await p.run('game.hold({ kind: "empty" }); game.run = { ...game.run, offers: [{ kind: "building", def: "forge", level: 1 }] }')
     await take(p.run, '{ kind: "offer", offer: 0 }', 'вторая Кузница')
     await p.shot('upgrade')
@@ -64,15 +64,15 @@ export default async (first: Page) => {
     await p.run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "a" })')
     await p.page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
     await p.run('document.querySelectorAll(".place-screen").forEach((e) => e.remove()); game.send({ type: "roll" })')
-    // Бросок занимает лоток на секунду с лишним: запуск раньше не примут.
+    // Бросок занимает лоток на секунду с лишним: ход раньше не примут.
     await p.page.waitForTimeout(400)
     await p.page.waitForFunction('!game.busy', undefined, { timeout: 8000 })
     await launch(p.run)
-    console.log('урок: фаза', await p.run('game.run.phase'), 'карты', await p.run('JSON.stringify(game.run.offers)'), 'занято', await p.run('game.busy'), 'запусков', await p.run('game.run.stats.launches'))
+    console.log('урок: фаза', await p.run('game.run.phase'), 'карты', await p.run('JSON.stringify(game.run.offers)'), 'занято', await p.run('game.busy'), 'ходов', await p.run('game.run.stats.launches'))
     await p.page.mouse.move(330, 775)
     await take(p.run, '{ kind: "offer", offer: 0 }', 'обучение, первое здание')
     await p.shot('lesson')
-    // До первого броска все клетки одинаковы.
+    // До первого броска места считаются по пробному: 6, 6, 4, 3, 1.
     await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" })')
     await p.page.waitForFunction('game.run.land === "river" && !!scene.place("gate")', undefined, { timeout: 20000 })
     await p.page.waitForTimeout(900)

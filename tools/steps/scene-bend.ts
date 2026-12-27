@@ -1,4 +1,4 @@
-// Изгиб улицы: свет показывает, куда тянуть, подсказка знает лучшее место, а после отпускания видно, что вышло.
+// Изгиб дороги: свет и числа показывают, куда тянуть, подсказка знает лучшее место, а после отпускания видно, что вышло.
 //   npm run shot -- --query "?fixture=launch-simple" --steps tools/steps/scene-bend.ts --wait 0   (и ещё раз с --size 1366x768)
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
@@ -7,9 +7,9 @@ import type { Cell, RunState } from '../../src/core/types.ts'
 const base = JSON.parse(readFileSync('tests/fixtures/launch-simple.json', 'utf8')).after as RunState
 const house = (id: number, def: string, cell: Cell) => ({ id, def, cell, level: 1 as const, counters: [] })
 const city = (cells: Cell[], buildings: ReturnType<typeof house>[]): RunState => ({ ...base, nextId: 50, offers: null, picksLeft: 0, board: { streets: [{ id: 'main', cells }], pieces: [], buildings } })
-/** Кузница стоит в стороне: улицу выгодно обернуть вокруг неё. */
+/** Кузница стоит в стороне: дорогу выгодно обернуть вокруг неё. */
 const aside = city([[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]], [house(1, 'forge', [3, 1])])
-/** Город новичка: улица уже обошла оба дома, лучше не сделать. */
+/** Город новичка: дорога уже обошла оба дома, лучше не сделать. */
 const wrapped = city([[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [6, 2]], [house(1, 'forge', [3, 2]), house(2, 'hammer', [4, 1])])
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -24,18 +24,21 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const light = () => run<{ cell: string; gain: number | null; heat: number; show: number }[]>('(() => { const h = scene.parts.build.heat, n = h.now; return h.mesh.visible && n ? n.spots.map((s, i) => ({ cell: s.cell.join(), gain: n.gains[i], heat: h.data[i * 8 + 4], show: h.data[i * 8 + 6] })) : [] })()')
   const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ') ?? 'листка нет'`)
 
-  // 1. Мышь над улицей: светится, куда её потянуть, сильнее всего там, где прибавка больше.
+  /** Огоньки у домов: горят, новые, потерянные. */
+  const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)
+
+  // 1. Мышь над дорогой: светится, куда её потянуть, сильнее всего там, где прибавка больше.
   await put(aside); await m.move(...await at([3, 2]), { steps: 4 }); await counted()
   const hover = (await light()).filter((x) => x.show > 0), top = Math.max(...hover.map((x) => x.gain!)), hot = hover.filter((x) => x.heat > 0.69)
-  check('1. над улицей светятся места', `${hover.length}, лучшая прибавка ${top}: ${hot.map((x) => x.cell).join(' ')}`, hover.length > 5 && top > 0 && hot.some((x) => x.gain === top) && hot.every((x) => x.gain! > 0))
+  check('1. над дорогой светятся места', `${hover.length}, лучшая прибавка ${top}: ${hot.map((x) => x.cell).join(' ')}`, hover.length > 5 && top > 0 && hot.some((x) => x.gain === top) && hot.every((x) => x.gain! > 0))
   await shot('bend-1-hover')
   const goal = hot.find((x) => x.gain === top)!.cell.split(',').map(Number) as [number, number]
   await m.down(); await m.move(...await at(goal), { steps: 14 }); await pause(250)
-  const during = await plan('.plan.on:not(.stay)'), tags = await run<string>('scene.parts.build.tags.map((t) => t.text).join()')
-  check('3. листок во время перетаскивания', `${during} | над домами ${tags}`, /\d+ → \d/.test(during) && tags.includes('→')); await shot('bend-2-drag')
+  const during = await plan('.plan.on:not(.stay)'), lit3 = await lamps()
+  check('3. листок во время перетаскивания', `${during} | огоньки ${lit3}`, /^\+\d+ \d+ \/ \d+$/.test(during) && lit3 === '3/2/0'); await shot('bend-2-drag')
   await m.up(); await pause(1300)
-  const after = await plan('.plan.stay'), left = await run<string>('scene.parts.build.stays?.tags.map((t) => t.text).join() ?? "чисел нет"')
-  check('3. через 1,3 с после отпускания', `${after} | над домами ${left}`, after === during && left === tags); await shot('bend-3-after')
+  const after = await plan('.plan.stay'), left = await lamps()
+  check('3. через 1,3 с после отпускания', `${after} | огоньки ${left}`, after === during && left === '3/0/0'); await shot('bend-3-after')
   await pause(1500); check('3. потом уходит', await plan('.plan.stay'), await plan('.plan.stay') === 'листка нет' && await run('scene.parts.build.stays === null'))
 
   // 2. Подсказка спрашивает место каждый кадр: сцена отвечает клеткой и светит, куда тянуть.
@@ -46,14 +49,14 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   check('2. место лучшего изгиба и свет без мыши', lead, lit.some((x) => x.heat > 0.69 && x.gain === JSON.parse(lead).gain)); await shot('bend-4-lesson')
   await run('window.asking = false'); await pause(700); check('2. подсказка ушла, свет погас', (await light()).length, !(await light()).length)
 
-  // Новичок: улица уже лежит лучшим образом. Свет ровный, места для подсказки нет, а потеря видна.
+  // Новичок: дорога уже лежит лучшим образом. Свет ровный, места для подсказки нет, а потеря видна.
   await put(wrapped); await m.move(...await at([3, 0]), { steps: 4 }); await counted()
   const calm = (await light()).filter((x) => x.show > 0)
   check('1. прибавок нет: свет ровный', `${calm.length} мест, тёплых ${calm.filter((x) => x.heat > 0).length}`, calm.length > 3 && calm.every((x) => x.heat === 0)); await shot('bend-5-calm')
   await run('(() => { window.asking = true; const ask = () => { window.bend = scene.place("bend"); if (asking) requestAnimationFrame(ask) }; ask() })()'); await pause(2500)
   check('2. выгодного изгиба нет: места нет', await run('JSON.stringify([bend, scene.parts.build.bends.queue?.length])'), await run('bend === null && scene.parts.build.bends.queue?.length === 0')); await run('window.asking = false')
-  await m.down(); await m.move(...await at([2, 0]), { steps: 14 }); await pause(120); await m.up(); await pause(1000)
-  const loss = await plan('.plan.stay'), minus = await run<string>('scene.parts.build.stays?.tags.map((t) => t.text).join() ?? "чисел нет"')
-  check('3. потеря видна через секунду', `${loss} | над домами ${minus}`, /\d+ → \d+/.test(loss) && minus.includes('2 → 1')); await shot('bend-6-loss')
+  await m.down(); await m.move(...await at([2, 0]), { steps: 14 }); await pause(120); const less = await lamps(); await m.up(); await pause(1000)
+  const loss = await plan('.plan.stay')
+  check('3. потеря видна через секунду', `${loss} | огоньки ${less}`, /^−\d+/.test(loss) && less.split(' ').some((x) => !x.endsWith('/0'))); await shot('bend-6-loss')
   if (bad) throw new Error(`Не сошлось: ${bad}`)
 }

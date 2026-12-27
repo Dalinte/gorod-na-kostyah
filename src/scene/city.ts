@@ -22,7 +22,7 @@ export interface House {
   about: Part | null
   coat: Coat
   face: Face
-  /** Главная черта и верх крыши в клетке здания. */
+  /** Главная черта и верх крыши в клетке дома. */
   heart: THREE.Vector3
   top: number
   /** Прыжок, приседание и наклон: пружина помнит скорость, поэтому частые удары складываются, а не спорят. */
@@ -33,14 +33,14 @@ export interface House {
   shine: number
   tone: THREE.Color
   heat: number
-  /** Сколько раз здание сработало только что: каждый следующий удар светит слабее, чтобы не выжечь картинку. */
+  /** Сколько раз дом сработал только что: каждый следующий удар светит слабее, чтобы не выжечь картинку. */
   tired: number
-  /** Здание стоит на месте: можно зажигать окна. */
+  /** Дом стоит на месте: можно зажигать окна. */
   home: boolean
   closed: boolean
   /** Под мышью. */
   pointed: boolean
-  /** Карта в руке может его надстроить: дом зовёт к себе. */
+  /** Карта в руке может его поднять: дом зовёт к себе. */
   called: boolean
 }
 
@@ -49,17 +49,17 @@ const num = (n: number | string | undefined, table: Record<string, number | read
   const v = typeof n === 'string' ? table[n] : n
   return typeof v === 'number' ? v : Array.isArray(v) ? (v as readonly number[])[level - 1] ?? 0 : 0
 }
-/** Счётчик «каждый n-й»: номер эффекта и сколько проездов нужно. */
+/** Счётчик «каждый n-й»: номер эффекта и сколько кубиков нужно. */
 export function countdown(def: string, level: number): { effect: number; of: number } | null {
   const b = BUILDINGS.find((x) => x.id === def), effect = b?.effects.findIndex((e) => e.if?.nth !== undefined) ?? -1
   return b && effect >= 0 ? { effect, of: num(b.effects[effect]!.if!.nth, b.num, level) } : null
 }
 
-/** Всё, что игрок строит: здания, улица и детали. Держит сцену в согласии с состоянием забега. */
+/** Всё, что игрок строит: дома, дорога и детали. Держит сцену в согласии с состоянием забега. */
 export class City {
   readonly group = new THREE.Group()
   readonly houses = new Map<number, House>()
-  /** Мостовая и детали: на время примерки новой улицы призрак прячет её. */
+  /** Мостовая и детали: на время примерки новой дороги призрак прячет её. */
   readonly street = new THREE.Group()
   readonly paving: Paving
   /** Удар оземь: сцена чуть вздрагивает. */
@@ -116,20 +116,20 @@ export class City {
     this.pave(run, animate)
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
     for (const h of this.houses.values()) { h.closed = run.closedBuilding === h.id; h.coat.dim.value = h.closed ? 0.85 : 0; h.heat = 0 }
-    // Заряд прошлого запуска сброшен: Горн остывает сразу, а не при следующем движении.
+    // Заряд прошлого хода сброшен: Горн остывает сразу, а не при следующем движении.
     this.wake()
     this.count(run)
     this.lights()
     this.stage.invalidate()
   }
 
-  // ───────── Здание отвечает кубику ─────────
+  // ───────── Дом отвечает кубику ─────────
 
-  /** Точка, откуда летят искры здания. */
+  /** Точка, откуда летят искры дома. */
   heart(h: House, out: THREE.Vector3) { return out.copy(h.heart).add(h.group.position) }
   roof(h: House, out: THREE.Vector3) { out.copy(h.group.position); out.y += h.top; return out }
 
-  /** Здание сработало: прыжок, вспышка, своя черта. `crowd` от 0 до 1 говорит, сколько всего творится вокруг. */
+  /** Дом сработал: прыжок, вспышка, своя черта. `crowd` от 0 до 1 говорит, сколько всего творится вокруг. */
   strike(id: number, power: number, again: boolean, crowd: number, at?: THREE.Vector3) {
     const h = this.houses.get(id)
     if (!h) return
@@ -149,7 +149,7 @@ export class City {
     this.wake()
   }
 
-  /** Горн и Амбар копят заряд: здание раскаляется или наливается светом. */
+  /** Горн и Амбар копят заряд: дом раскаляется или наливается светом. */
   charge(id: number, to: number) {
     const h = this.houses.get(id)
     if (!h) return
@@ -177,19 +177,19 @@ export class City {
     })
   }
 
-  /** Здание, которое несут на новое место, бледнеет на старом. */
+  /** Дом, который несут на новое место, бледнеет на старом. */
   fade(id: number | null) { for (const h of this.houses.values()) h.coat.dim.value = h.closed ? 0.85 : h.id === id ? 0.7 : 0 }
 
   /** Когда дома начали звать: пульс идёт от середины, и без анимаций свет не застывает на слабой точке. */
   private since = 0
-  /** Эти дома карта в руке может надстроить: они светятся целиком и дышат. */
+  /** Эти дома карта в руке может поднять: они светятся целиком и дышат. */
   beckon(ids: ReadonlySet<number>) {
     let changed = false
     for (const h of this.houses.values()) if (h.called !== ids.has(h.id)) { h.called = ids.has(h.id); if (h.called) h.rise = Math.max(h.rise, 1.1); changed = true }
     if (changed) { this.since = this.age; this.wake() }
   }
 
-  /** Подсветить здание под мышью. null гасит. */
+  /** Подсветить дом под мышью. null гасит. */
   glow(id: number | null) {
     let changed = false
     for (const h of this.houses.values()) if (h.pointed !== (h.id === id)) { h.pointed = h.id === id; changed = true }
@@ -329,7 +329,7 @@ export class City {
     if (!animate) return
     h.home = false
     if (grown) {
-      // Надстройка: дом подпрыгивает на месте, по кайме пробегает золото.
+      // Новый уровень: дом подпрыгивает на месте, по кайме пробегает золото.
       h.rise = 2.6; h.push = -9; h.tone.set('#ffd76a'); h.shine = 1.3
       const at = h.group.position
       this.fx.burst(GOLD_WAVE, 1, spot.copy(at).setY(at.y + 0.08)); this.fx.burst(MOTES, 16, spot.copy(at).setY(at.y + 0.3), undefined, -99, 1.5)
@@ -349,7 +349,7 @@ export class City {
     }, ease.linear).then(() => { h.group.position.y = y; h.group.scale.setScalar(1); h.body.rotation.z = 0; this.land(h, 1.25) })
   }
 
-  /** Здание встало на землю: пыль кругом, камешки, глухой толчок. */
+  /** Дом встал на землю: пыль кругом, камешки, глухой толчок. */
   private land(h: House, power: number) {
     if (!this.houses.has(h.id)) return
     h.push -= 7.5 * power
@@ -390,7 +390,7 @@ export class City {
     void tween(this.stage, 0.3, (k) => { h.group.scale.set(1 + k * 0.12, 1 - k, 1 + k * 0.12) }, ease.in).then(() => this.scrap(h))
   }
 
-  /** Улица перекладывается, только когда изменилась: прежние камни лежат, новые ложатся по порядку. */
+  /** Дорога перекладывается, только когда изменилась: прежние камни лежат, новые ложатся по порядку. */
   private pave(run: RunState, animate: boolean) {
     const now = JSON.stringify([run.board.streets, run.board.pieces, run.land])
     if (now === this.streetKey) return
@@ -417,7 +417,7 @@ export class City {
     const o = this.models.make(p.def)
     const line = run.board.streets.map(lineOf).find((l) => l.some((c) => same(c, p.cell)))!, i = line.findIndex((c) => same(c, p.cell))
     o.position.copy(this.ground.at(p.cell))
-    // Указатель стоит в углу клетки лицом к игроку, остальное лежит вдоль улицы.
+    // Указатель стоит в углу клетки лицом к игроку, остальное лежит вдоль дороги.
     if (!p.def.startsWith('sign')) o.rotation.y = yawTo(line[i + 1] ? between(p.cell, line[i + 1]!) : SOUTH)
     return o
   }
@@ -433,7 +433,7 @@ export class City {
     this.studs.finish()
   }
 
-  /** Собрать все огни города. Здание в полёте не светит. */
+  /** Собрать все огни города. Дом в полёте не светит. */
   lights() {
     this.halos.start()
     for (const h of this.houses.values()) {
@@ -460,7 +460,7 @@ const LAND_WAVE = { ...WAVE, size: 0.7, grow: 2.3, life: 0.35, alpha: 0.4 }
 const GOLD_WAVE = { ...WAVE, colors: ['#ffd24a'], size: 0.8, grow: 2, life: 0.5, alpha: 1 }
 const RUIN = { ...DUST, size: 0.34, grow: 2.4, life: 1, speed: 1, alpha: 0.6 }
 
-/** Гвоздики у здания, которое ждёт n-го проезда: золотые уже набраны. Когда загорится последний, здание сработает. */
+/** Гвоздики у дома, который ждёт n-го кубика: золотые уже набраны. Когда загорится последний, дом сработает. */
 class Studs {
   readonly mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.026, 8, 5), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6 }), 220)
   private readonly rows = new Map<number, { from: number; of: number; to: number; at: THREE.Vector3; flash: number }>()
@@ -495,14 +495,14 @@ class Studs {
 }
 const matrix = new THREE.Matrix4()
 
-/** Эхо повтора: светлый силуэт здания отделяется и тает. По нему видно, что здание сработало ещё раз, а не впервые. */
+/** Эхо повтора: светлый силуэт дома отделяется и тает. По нему видно, что дом сработал ещё раз, а не впервые. */
 class Echoes {
   readonly group = new THREE.Group()
   private readonly models: Models
   private readonly pool: { group: THREE.Group; material: THREE.MeshStandardMaterial; age: number; house: number }[] = []
   constructor(_stage: Stage, models: Models) { this.models = models }
   show(h: House) {
-    // Один силуэт на здание за раз: стопка силуэтов слилась бы в белое пятно.
+    // Один силуэт на дом за раз: стопка силуэтов слилась бы в белое пятно.
     if (this.pool.some((x) => x.house === h.id && x.age < 0.45)) return
     let e = this.pool.find((x) => x.age >= 1)
     if (!e) {

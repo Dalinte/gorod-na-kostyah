@@ -2,7 +2,7 @@ import { BUILDINGS } from '../content/index.ts'
 import type { Burst } from './fx.ts'
 
 /**
- * Чем здание отвечает кубику. Не пятьдесят отдельных эффектов, а по одному характеру на семейство:
+ * Чем дом отвечает кубику. Не пятьдесят отдельных эффектов, а по одному характеру на семейство:
  * кузнецы сыплют искрами, зеркальщики бликуют, шулеры швыряют карты, дорожники поднимают пыль, торговцы звенят монетами.
  */
 export const SPARKS: Burst = { shape: 'spark', mode: 'streak', colors: ['#ffd27a', '#ff9a3c', '#fff2c0'], light: 1, size: 0.085, grow: 0.35, life: 0.5, speed: 2.7, spread: 0.72, gravity: 6, drag: 1.1, stretch: 0.42 }
@@ -34,7 +34,7 @@ export const WAVE: Burst = { shape: 'ring', mode: 'flat', colors: ['#ffe2a8'], l
 export const FLASH: Burst = { shape: 'glow', colors: ['#ffe9b0'], light: 1, size: 0.8, grow: 1.5, life: 0.2, rise: 0.01, alpha: 0.7 }
 
 export interface Face {
-  /** Цвет вспышки самого здания и прибавки над ним. */
+  /** Цвет вспышки самого дома. */
   tone: string
   /** Что вылетает и сколько штук. */
   throws: readonly (readonly [Burst, number])[]
@@ -60,7 +60,7 @@ const FACES = {
   wisps: { tone: '#a8ffc8', throws: [[WISPS, 5]] },
 } satisfies Record<string, Face>
 
-/** Здания, чья черта сильнее их семейства. */
+/** Дома, чья черта сильнее их семейства. */
 const OWN: Record<string, keyof typeof FACES> = {
   garden: 'petals', chapel: 'grace', mill: 'water', fountain: 'water', quench: 'steam', belfry: 'sound', echo: 'sound', post: 'sound', theatre: 'show', jester: 'show', inn: 'light', arch: 'light', pawnshop: 'coins',
   candleshop: 'light', altar: 'fire', vespers: 'sound', chandelier: 'mirror', rainbowHouse: 'show', kaleidoscope: 'show', annealer: 'fire', glassworks: 'fire', bellows: 'steam',
@@ -77,7 +77,7 @@ export function faceOf(def: string): Face {
   return face
 }
 
-/** Где у здания его главная черта: оттуда летят искры и туда смотрит глаз. Остальным хватает середины фасада. */
+/** Где у дома его главная черта: оттуда летят искры и туда смотрит глаз. Остальным хватает середины фасада. */
 export const HEARTS: Record<string, readonly [number, number, number]> = {
   forge: [0.02, 0.46, 0.3], furnace: [0, 0.3, 0.42], bakery: [-0.1, 0.24, 0.42], hammer: [0.27, 0.32, 0.26], brander: [0, 0.36, 0.3], blast: [0, 0.4, 0.4],
   grinder: [0.2, 0.5, 0.25], mirrorshop: [0, 0.42, 0.36], crooked: [0.26, 0.3, 0.36], optician: [0, 0.42, 0.36], quench: [0, 0.95, 0.05], fountain: [0, 0.72, 0.1], mill: [0.13, 0.4, 0.34], belfry: [0, 0.86, 0.2], echo: [0.02, 0.82, 0.28],

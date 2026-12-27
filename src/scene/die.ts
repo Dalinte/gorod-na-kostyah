@@ -127,7 +127,7 @@ function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look
   c.restore()
 }
 
-/** Первые шесть клеток картинки это грани кубика, следующие шесть чистые 1–6 для граней, которые изменили здания. */
+/** Первые шесть клеток картинки это грани кубика, следующие шесть чистые 1–6 для граней, которые изменили дома. */
 interface Sheet { key: string; users: number; map: THREE.CanvasTexture }
 interface Skin { key: string; users: number; sheet: Sheet; materials: THREE.Material[] }
 const skins = new Map<string, Skin>(), sheets = new Map<string, Sheet>()

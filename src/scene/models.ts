@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 /** Окна, фонари и огни: горят своим цветом без освещения. Яркость на всю игру меняется через glow.color. */
 export const glow = new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true })
 
-/** Подвижная часть здания: где её ось и как она движется. Описания лежат в `public/models/parts.json`. */
+/** Подвижная часть дома: где её ось и как она движется. Описания лежат в `public/models/parts.json`. */
 export interface Part { node: string; at: readonly [number, number, number]; axis: 'x' | 'y' | 'z'; kind: 'spin' | 'swing' | 'pump' }
 /** Свет от окна или огня: точка, размер и цвет ореола. */
 export interface Lamp { at: THREE.Vector3; size: number; color: THREE.Color }
@@ -85,7 +85,7 @@ export class Models {
     return box
   }
 
-  /** Здание вместе с подвижной частью. */
+  /** Дом вместе с подвижной частью. */
   house(name: string): { body: THREE.Group; part: THREE.Object3D | null; about: Part | null } {
     const body = new THREE.Group(), about = this.parts[name] ?? null
     body.add(this.make(name))
@@ -159,7 +159,7 @@ export function coat(object: THREE.Object3D): Coat {
 }
 export function strip(object: THREE.Object3D) { object.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose() }) }
 
-/** Светлая кайма по краям и бледная середина: силуэт здания виден, а клетка под ним не прячется. */
+/** Светлая кайма по краям и бледная середина: силуэт дома виден, а клетка под ним не прячется. */
 export function ghostPaint(color: THREE.ColorRepresentation, opacity = 0.55): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, transparent: true, opacity, emissive: color, emissiveIntensity: 0.35, depthWrite: true })
   m.onBeforeCompile = (s) => {

@@ -1,5 +1,6 @@
 import type { App } from '../app/contract.ts'
 import { onSettings, set, settings, type Settings } from '../app/settings.ts'
+import { onDesk } from './desk.ts'
 import { h } from './dom.ts'
 import type { Screens } from './screens.ts'
 import { candlesFor } from './text.ts'
@@ -19,6 +20,8 @@ function wipe() {
   location.reload()
 }
 
+const SPEEDS: readonly (readonly [Settings['speed'], string])[] = [[1, 'Обычная'], [2, 'Быстрая']]
+
 /** Настройки: ползунки это костяшки на латунных прутьях. */
 export function openSettings(app: App, screens: Screens, go: { lessons: () => void }) {
   const slider = (name: 'music' | 'sfx', label: string) => {
@@ -34,12 +37,14 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
     paint()
     return h('div', { class: 'opt' }, h('span', null, label), el)
   }
-  const speeds = h('div', { class: 'speeds', role: 'group', 'aria-label': 'Скорость кубиков' }, ([1, 2, 4] as Settings['speed'][]).map((s) => h('button', { class: 'coin-pick', type: 'button', 'data-s': s, onclick: () => set({ speed: s }) }, `×${s}`)))
+  const speeds = h('div', { class: 'speeds', role: 'group', 'aria-label': 'Скорость' }, SPEEDS.map(([s, name]) => h('button', { class: 'coin-pick', type: 'button', 'data-s': s, onclick: () => set({ speed: s }) }, name)))
   onSettings((s) => { for (const b of speeds.children) b.setAttribute('aria-pressed', String(Number((b as HTMLElement).dataset.s) === s.speed)) })
   const patch = (label: string, act: () => void) => h('button', { class: 'patch', type: 'button', onclick: act }, label)
   const taught = app.nextLesson() === null, fresh = !app.profile.runs && !app.profile.lessons.length
+  // О быстрой скорости игрок узнаёт от кнопки на столе. До неё молчим и здесь.
+  const paced = app.profile.runs > 0 || settings.speed > 1 || (!!app.run && onDesk(app.run, app.profile).has('pace'))
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu settings' }, h('h2', null, 'Настройки'), slider('music', 'Музыка'), slider('sfx', 'Звуки'),
-    h('div', { class: 'opt' }, h('span', null, 'Скорость кубиков'), speeds), toggle('calm', 'Меньше движения'), toggle('hints', 'Подсказки в игре'),
+    paced && h('div', { class: 'opt' }, h('span', null, 'Скорость'), speeds), toggle('calm', 'Меньше движения'), toggle('hints', 'Подсказки в игре'),
     h('div', { class: 'slip-row' },
       taught && patch('Пройти уроки заново', () => confirm(screens, 'Пройти уроки заново?', app.run ? 'Нынешняя игра закончится.' : 'Свечи и дома останутся.', 'Начать уроки', () => { screens.close(el); go.lessons() })),
       !fresh && patch('Начать с чистого листа', () => confirm(screens, 'Начать с чистого листа?', 'Свечи, дома, победы и начатая игра пропадут навсегда.', 'Стереть всё', wipe))),

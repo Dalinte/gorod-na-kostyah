@@ -33,7 +33,7 @@ const hands = (): Job => {
 
 const JOBS: Record<string, () => Job> = {
   ...Object.fromEntries(['simple', 'rich', 'crowd', 'wave2'].flatMap((n) => [
-    [`launch-${n}`, () => launch('launch-' + n)], [`launch-${n}-sfx`, () => launch('launch-' + n, { settings: alone })], [`launch-${n}-x4`, () => launch('launch-' + n, { settings: { speed: 4 }, seconds: 7 })], [`launch-${n}-max`, () => launch('launch-' + n, { settings: { music: 1, sfx: 1 } })],
+    [`launch-${n}`, () => launch('launch-' + n)], [`launch-${n}-sfx`, () => launch('launch-' + n, { settings: alone })], [`launch-${n}-x4`, () => launch('launch-' + n, { settings: { speed: 2 }, seconds: 7 })], [`launch-${n}-max`, () => launch('launch-' + n, { settings: { music: 1, sfx: 1 } })],
   ])),
   'launch-crowd-x2': () => launch('launch-crowd', { settings: { speed: 2 }, seconds: 9 }),
   'launch-crowd-skip': () => launch('launch-crowd', { skip: 2.5, seconds: 7 }),

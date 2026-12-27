@@ -21,3 +21,11 @@ test('каждое имя в хранилище начинается с kosti.',
   assert.ok(names.length >= 5, names.join(' '))
   for (const name of names) assert.match(name, /^kosti\./)
 })
+
+test('скоростей стало две: прежние ×2 и ×4 читаются как быстрая, испорченная запись как обычная', async () => {
+  let turn = 0
+  const open = async (kept: string) => { box.set('kosti.settings', kept); return (await import(`../src/app/settings.ts?${++turn}`)).settings as { speed: number; music: number } }
+  for (const [was, now] of [[1, 1], [2, 2], [4, 2]]) assert.equal((await open(JSON.stringify({ speed: was, music: 0.3 }))).speed, now, `было ×${was}`)
+  assert.equal((await open(JSON.stringify({ speed: 4, music: 0.3 }))).music, 0.3, 'остальное на месте')
+  for (const kept of ['{}', '{', '{"speed":"быстро"}', '{"speed":null}']) assert.equal((await open(kept)).speed, 1, kept)
+})

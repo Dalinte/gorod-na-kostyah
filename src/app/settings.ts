@@ -1,5 +1,6 @@
 // Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
-export interface Settings { music: number; sfx: number; speed: 1 | 2 | 4; calm: boolean; hints: boolean }
+/** `speed`: 1 обычная, 2 быстрая. Во сколько раз быстрая быстрее, решает тот, кто показывает. */
+export interface Settings { music: number; sfx: number; speed: 1 | 2; calm: boolean; hints: boolean }
 
 /**
  * Все игры открываются с одного адреса, и хранилище браузера у них общее: каждое имя начинается с `kosti.`
@@ -10,7 +11,11 @@ const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: globalThis.ma
 const listeners = new Set<(s: Settings) => void>()
 
 function read(): Settings {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return { ...defaults } }
+  try {
+    const kept: Settings = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    // Раньше скоростей было три: ×1, ×2 и ×4. Обе ускоренные читаем как быструю.
+    return { ...kept, speed: kept.speed > 1 ? 2 : 1 }
+  } catch { return { ...defaults } }
 }
 export const settings: Settings = read()
 

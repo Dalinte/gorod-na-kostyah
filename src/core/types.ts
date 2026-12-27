@@ -489,6 +489,8 @@ export interface TermDef {
   id: TermId
   name: string
   text: string
+  /** Значок, который стоит рядом со словом. */
+  glyph?: GlyphId
 }
 
 /** Шаг обучения: его показывают, пока верно `when`. Кончается, когда игрок сделал `until` или прочитал и пошёл дальше. */
@@ -681,10 +683,11 @@ export type Phase =
   | 'won'
   | 'lost'
 
+/** `fresh`: до этой карты игрок такой вещи не видел. */
 export type Offer =
-  | { kind: 'building'; def: BuildingId; level: Level }
-  | { kind: 'die'; def: DieKindId }
-  | { kind: 'piece'; def: PieceId }
+  | { kind: 'building'; def: BuildingId; level: Level; fresh?: true }
+  | { kind: 'die'; def: DieKindId; fresh?: true }
+  | { kind: 'piece'; def: PieceId; fresh?: true }
   | { kind: 'stones'; amount: number }
 
 /** Награда на выбор. Кубик в начале забега ложится вместо костяного. `upgrade` поднимает одно здание. */
@@ -694,8 +697,8 @@ export type Reward =
   | { kind: 'upgrade' }
 
 export type ShopItem =
-  | { kind: 'amulet'; def: AmuletId; price: number; sold: boolean }
-  | { kind: 'die'; def: DieKindId; price: number; sold: boolean }
+  | { kind: 'amulet'; def: AmuletId; price: number; sold: boolean; fresh?: true }
+  | { kind: 'die'; def: DieKindId; price: number; sold: boolean; fresh?: true }
   | { kind: 'decree'; combo: ComboId; price: number; sold: boolean }
 
 /** Мастера: у каждого одна работа за посещение. */

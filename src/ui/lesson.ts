@@ -5,7 +5,7 @@ import { LESSONS, NEWS } from '../content/index.ts'
 import type { RunState } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { token } from './look.ts'
-import { DEAF, paperCard, pressBySpace, showpiece, stageOf } from './news.ts'
+import { DEAF, faceOf, paperCard, pressBySpace, showpiece } from './news.ts'
 
 /** Первый свой город: сразу после последнего урока. */
 export const FIRST_CITY = { land: 'suburb', step: 0, guilds: ['smith', 'mirror'] } as const
@@ -41,7 +41,7 @@ export class LessonEnd {
     this.el.replaceChildren(
       h('div', { class: 'finish' }, won && token('medal'), h('h1', null, won ? (later ? 'Готово!' : 'Уроки пройдены!') : `Не хватило ${num(run.tribute - run.gathered)}`)),
       won
-        ? paperCard({ ribbon: 'Новое', title: news!.title, sign: news!.glyph, show: stageOf(this.app, news!), text: news!.text, button: later ? 'Дальше' : 'В свой город' }, go)
+        ? paperCard({ ...faceOf(this.app, news!), button: later ? 'Дальше' : 'В свой город' }, go)
         : paperCard({ title: lesson.name, sign: news?.glyph ?? 'reroll', show: showpiece(news?.demo ?? lesson.id, news?.glyph ?? 'reroll'), text: (onlyLast && lesson.retryLater) || lesson.retry, button: onlyLast ? 'Повторить раунд' : 'Ещё раз' }, go),
       won && !settings.calm && h('div', { class: 'paper-rain', 'aria-hidden': 'true' }, Array.from({ length: 46 }, (_, i) => h('i', { style: { '--x': `${(i * 37) % 101}%`, '--d': `${((i * 53) % 90) * 9}ms`, '--t': `${1500 + ((i * 71) % 12) * 110}ms`, '--r': `${((i * 97) % 14) * 60 - 400}deg`, '--c': ['#d2452f', '#f0c04c', '#4f93d2', '#5aa85f', '#f0ddb4'][i % 5] } }))) || '')
     this.off = pressBySpace(go)

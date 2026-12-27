@@ -13,6 +13,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.getByRole('button', { name: /Продолжить/ }).click({ timeout: 1500 }).catch(() => {})
   await page.waitForTimeout(900)
   await page.keyboard.press('f'); await page.keyboard.press('f')
+  // Карточка «Новое» приходит через секунду после экрана и может опередить щелчок: сначала закрываем её.
+  await page.addLocatorHandler(page.locator('.news.on .plate'), async (ok) => { await say('карточка: ' + (await page.locator('.news.on h2').innerText())); await ok.click() })
   let stuck = 0, last = ''
   for (let i = 0; i < 260; i++) {
     await idle()

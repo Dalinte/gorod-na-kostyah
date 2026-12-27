@@ -23,6 +23,6 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.keyboard.press('Escape'); await page.waitForTimeout(500); await shot('edge-pause')
   await run('game.send({ type: "giveUp" })'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500); await shot('edge-lost')
   console.log('после сдачи:', await run('game.run.phase'), 'свечей будет', await run('game.candles()'))
-  await page.getByRole('button', { name: /Новый забег/ }).click(); await page.waitForTimeout(1200); await shot('edge-setup')
+  await page.getByRole('button', { name: /Дальше/ }).click(); await page.waitForTimeout(1200); await shot('edge-city')
   console.log('забег закрыт:', await run('game.run === null'), 'свечей', await run('game.profile.candles'))
 }

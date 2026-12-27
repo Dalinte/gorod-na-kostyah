@@ -78,6 +78,9 @@ export function comboFace(id: ComboId, was: number, now: number): Face {
   return { id, name: def.name, rarity: 'common', figure: () => prop('scroll', 'fig'), row: () => comboFormula(def, was, now), text: () => [], about: '', better: 'Множитель растёт до конца игры.', ribbons: [BETTER] }
 }
 
+/** Такая карта поднимет дом или поставит второй. Числа рядом говорят, что выгоднее сейчас, а совет, чем одно отличается от другого. */
+const GROW = 'Улучшай, когда свободных клеток мало. Второй дом займёт ещё одну.'
+
 /** Карта обещает то, что встанет на самом деле: надстроит дом, которому есть куда расти, или построит новый. */
 export function offerFace(offer: Offer, run: RunState | null, trayMax: number): Face {
   switch (offer.kind) {
@@ -85,7 +88,8 @@ export function offerFace(offer: Offer, run: RunState | null, trayMax: number): 
       const grow = (run?.board.buildings ?? []).filter((b) => b.def === offer.def && b.level < 3).sort((a, b) => b.level - a.level)[0]
       const face = houseFace(offer.def, Math.min(3, (grow?.level ?? 0) + offer.level) as Level, grow?.level, !!offer.fresh, run)
       // Такой дом уже вырос до предела: эта карта ставит второй, а не ухудшает первый.
-      return grow || !run?.board.buildings.some((b) => b.def === offer.def) ? face : { ...face, ribbons: [['Ещё один', 'quiet'], ...face.ribbons] }
+      if (grow) return building(offer.def).rarity === 'common' ? { ...face, best: GROW } : face
+      return !run?.board.buildings.some((b) => b.def === offer.def) ? face : { ...face, ribbons: [['Ещё один', 'quiet'], ...face.ribbons] }
     }
     case 'die': return dieFace(offer.def, !!offer.fresh, !!run && run.dice.length >= trayMax)
     case 'piece': return pieceFace(offer.def, !!offer.fresh)

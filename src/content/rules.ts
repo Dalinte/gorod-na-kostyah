@@ -105,6 +105,14 @@ export const SERVICES: Record<ServiceId, {
   buyer: { name: 'Скупщик', text: 'Покупает твой кубик.', price: 0, amount: 2 },
 }
 
+/**
+ * За прилавком двое, каждый раз другие: пятеро мастеров рядом с полкой это слишком большой выбор.
+ * Числа это вес: Зодчий нужен чаще всех, Скупщик реже. В первой земле мастера приходят по одному, в этом порядке.
+ */
+export const COUNTER = { seats: 2, weight: { architect: 3, engraver: 2, mason: 2, joiner: 2, buyer: 1 } satisfies Record<ServiceId, number>, first: ['architect', 'mason'] as readonly ServiceId[] } as const
+/** Кубик, с которого новичок узнаёт, что кубики бывают разные: он лежит среди карт во втором ходу первого своего города. */
+export const FIRST_DIE = 'jade'
+
 /** Свечи в конце забега. */
 export const CANDLES = {
   roundWon: 1,

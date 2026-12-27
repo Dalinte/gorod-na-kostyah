@@ -146,13 +146,28 @@ test('проигранный раунд можно переиграть: гор�
   const twice = lose()
   go({ type: 'replayRound' }); assert.equal(city(), fresh); assert.equal(s.again, 2)
   assert.equal(new Set([once, twice, lose()]).size, 3, 'каждый раз другие броски')
-  // Следующий раунд запоминает уже свой город.
+  // Проиграл второй раунд: возвращаемся в лавку перед ним, полки те же, деньги тоже.
   go({ type: 'replayRound' })
   while (s.offers) go({ type: 'skipOffer' })
   s = { ...s, tribute: 1 }; go({ type: 'roll' }); go({ type: 'launch' }); while (s.offers) go({ type: 'skipOffer' })
-  go({ type: 'openShop' }); go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 })
-  assert.deepEqual([s.round, s.start?.round, s.again], [2, 2, undefined])
+  go({ type: 'openShop' })
+  const shop = () => JSON.stringify([s.phase, s.round, s.coins, s.shop, s.board, s.dice, s.amulets, s.rewards]), counter = shop()
+  assert.deepEqual([s.start?.phase, s.start?.round, s.again], ['shop', 1, undefined])
   assert.notEqual(s.start, first)
-  const lesson = core.newRun({ ...setup, lesson: 'throw' }).state
-  assert.equal(lesson.start, undefined, 'у урока своё «Ещё раз»')
+  const second = () => { go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 }); assert.equal(s.round, 2); return lose() }
+  const third = second()
+  go({ type: 'replayRound' }); assert.equal(shop(), counter); assert.equal(s.again, 1)
+  assert.notEqual(second(), third)
+})
+
+test('в уроке заново начинается только проигранный раунд, купленный амулет остаётся', () => {
+  let { state: s } = core.newRun({ ...setup, lesson: 'shop' })
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  const turn = () => { while (s.offers) go({ type: 'take', offer: 0, at: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [0, 4], [1, 4]].find((at) => core.apply(s, { type: 'take', offer: 0, at: at as [number, number] }).ok) as [number, number] }); go({ type: 'roll' }); go({ type: 'reroll', dice: s.dice.map((d) => d.id) }); const tray = JSON.stringify(s.tray); go({ type: 'launch' }); return tray }
+  s = { ...s, tribute: 1 }; turn(); go({ type: 'openShop' }); go({ type: 'buy', item: 0 }); go({ type: 'leaveShop' })
+  const at = () => JSON.stringify([s.round, s.coins, s.board, s.amulets, s.gathered, s.launch]), before = at()
+  const lose = () => { const rolls: string[] = []; s = { ...s, tribute: 1e9 }; while (s.phase !== 'lost') rolls.push(turn()); return rolls.join() }
+  const once = lose()
+  go({ type: 'replayRound' }); assert.equal(at(), before); assert.equal(s.amulets.length, 1)
+  assert.notEqual(lose(), once, 'кубики другие')
 })

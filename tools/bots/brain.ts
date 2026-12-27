@@ -488,7 +488,7 @@ export class Brain implements Bot {
       if (x.price > coins) return
       out.push([{ type: 'buy', item, swap: x.kind === 'die' && s.dice.length >= rules.trayMax ? this.weak(s)[0] : undefined }])
     })
-    const can = (service: 'architect' | 'engraver', building?: number) => !shop.servicesUsed.includes(service) && core.priceOf(s, { service, building }) <= coins
+    const can = (service: 'architect' | 'engraver', building?: number) => (shop.services ?? [service]).includes(service) && !shop.servicesUsed.includes(service) && core.priceOf(s, { service, building }) <= coins
     const best = (list: Command[], n: number) => list.map((c) => ({ c, next: Game.try(s, c) })).filter((x) => typeof x.next !== 'string')
       .map((x) => ({ c: x.c, u: this.quick(x.next as RunState, 3) })).sort((a, b) => b.u - a.u).slice(0, n).map((x) => [x.c])
     const { w } = this.survey(s), t = look1(s), many = this.k.pairs ? 8 : 5
@@ -552,7 +552,7 @@ export class Brain implements Bot {
   /** Место в лотке стоит столько, сколько прибавит ещё один кубик, со скидкой на то, что его надо дождаться. */
   private joiner(s: RunState, base: number): number | null {
     const rules = core.rulesOf(s)
-    if (s.shop!.servicesUsed.includes('joiner') || rules.trayMax >= 8 || s.dice.length < rules.trayMax - 1 || this.shopsAhead(s) < 1) return null
+    if (s.shop!.servicesUsed.includes('joiner') || !(s.shop!.services ?? ['joiner']).includes('joiner') || rules.trayMax >= 8 || s.dice.length < rules.trayMax - 1 || this.shopsAhead(s) < 1) return null
     const price = core.priceOf(s, { service: 'joiner' })
     if (price > s.coins) return null
     const die = { ...s.dice.find((d) => d.kind === 'bone') ?? s.dice[0]!, id: 9999 }

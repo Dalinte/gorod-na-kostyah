@@ -190,7 +190,7 @@ export class Novice implements Bot {
     const low = s.board.buildings.filter((b) => b.level < 3)
     if (!s.lesson && low.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, low).id })
     if (!s.lesson) list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
-    const can = list.filter((c) => c.type !== 'service' || (!used.includes(c.service) && core.priceOf(s, { service: c.service, building: c.building }) <= s.coins && !(c.service === 'joiner' && rules.trayMax >= 8)))
+    const can = list.filter((c) => c.type !== 'service' || ((s.shop!.services ?? [c.service]).includes(c.service) && !used.includes(c.service) && core.priceOf(s, { service: c.service, building: c.building }) <= s.coins && !(c.service === 'joiner' && rules.trayMax >= 8)))
     if (!can.length || !this.g.do(pick(this.r, can))) this.g.do({ type: 'leaveShop' })
   }
 }

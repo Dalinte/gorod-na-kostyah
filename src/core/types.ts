@@ -713,6 +713,8 @@ export type ServiceId = 'architect' | 'engraver' | 'mason' | 'joiner' | 'buyer'
 export interface Shop {
   items: readonly ShopItem[]
   servicesUsed: readonly ServiceId[]
+  /** Кто сейчас за прилавком. У сохранений старее этого поля нет: там все. */
+  services?: readonly ServiceId[]
   refreshPrice: number
   /** Сколько раз полки обновили за это посещение. */
   refreshes?: number

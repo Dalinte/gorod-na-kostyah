@@ -1,11 +1,11 @@
 // Лавка после раунда: полки, мастера, амулеты, награды и развилка.
-import { COMBOS, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts'
+import { COMBOS, COUNTER, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts'
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { meet, newTo, pickAmulets, pickDice, pickWares } from './offers.ts'
-import { pick, weighted } from './rng.ts'
+import { chance, pick, weighted } from './rng.ts'
 import { giveReward, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -70,8 +70,21 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade' })
   if (isTrialRound(s.round) && !lesson) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3) })
 
-  s.shop = { items: shelf ? wares(s, shelf) : makeShelves(s), servicesUsed: [], refreshPrice: refreshPrice(s, 0), refreshes: 0 }
+  s.shop = { items: shelf ? wares(s, shelf) : makeShelves(s), servicesUsed: [], services: lesson ? [] : mastersFor(s), refreshPrice: refreshPrice(s, 0), refreshes: 0 }
   ev.push({ e: 'shopOpened', shop: s.shop })
+}
+
+/** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. */
+function mastersFor(s: Draft): ServiceId[] {
+  if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, s.round)
+  const rules = rulesNow(s), idle: Partial<Record<ServiceId, boolean>> = { architect: s.board.buildings.every((b) => b.level > 2), joiner: rules.trayMax >= RUN.trayLimit, buyer: s.dice.length <= RUN.minDice }
+  const out: ServiceId[] = []
+  while (out.length < COUNTER.seats) {
+    const left = (Object.keys(COUNTER.weight) as ServiceId[]).filter((id) => !idle[id] && !out.includes(id))
+    if (!left.length) break
+    out.push(weighted(s.rng.shop, left, (id) => COUNTER.weight[id]))
+  }
+  return out
 }
 
 const refreshPrice = (s: Draft, times: number) => {
@@ -86,15 +99,17 @@ function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
   return items
 }
 
+/** На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. */
 function makeShelves(s: Draft): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
   const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : []))
-  const { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting), fresh = newTo(s)
+  const withDie = chance(r, 0.5), { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting, withDie), fresh = newTo(s)
   const items: ShopItem[] = [
     ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
     ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),
   ]
   meet(s, [...amulets, ...kinds])
+  if (kinds.length) return items
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
   items.push({ kind: 'decree', combo: pick(r, within).id, price: PRICES.decree + up, sold: false })
@@ -156,6 +171,7 @@ export const service: Handler<'service'> = (s, c, ev) => {
   const shop = s.shop!, id = c.service, def = SERVICES[id]
   if (!def) return 'noSuchThing'
   if (shop.servicesUsed.includes(id)) return 'alreadyUsed'
+  if (shop.services && !shop.services.includes(id)) return 'noSuchThing'
   const price = servicePrice(s, id, c.building)
   if (s.coins < price) return 'notEnoughCoins'
   const amount = def.amount ?? 0

@@ -111,9 +111,10 @@ function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId
 export const pickDice = (s: Draft, r: RngState, n: number) => diceFrom(s, r, n, new Greeter(s))
 export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []) => amuletsFrom(s, r, n, except, new Greeter(s))
 
-/** Полка лавки: амулеты и один кубик. */
-export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[]): { amulets: AmuletId[]; dice: DieKindId[] } {
+/** Полка лавки: амулеты и, если просят, один кубик. */
+export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean): { amulets: AmuletId[]; dice: DieKindId[] } {
   const greet = new Greeter(s)
+  if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet), dice: [] }
   // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
   if (s.known && !openDice(s).some((d) => greet.knows(d.id))) {
     const dice = diceFrom(s, r, 1, greet)

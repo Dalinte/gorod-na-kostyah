@@ -3,6 +3,7 @@ import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../
 import { Guide } from '../ui/guide.ts'
 import { bestMove, spareDice } from '../ui/order.ts'
 import type { App, Ui } from './contract.ts'
+import { newsMark } from './news.ts'
 import { onSettings, settings } from './settings.ts'
 
 /** Столько миллисекунд подсказка должна пробыть на экране, чтобы считаться прочитанной. */
@@ -57,7 +58,8 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'takenAgain': return (build || tray) && !run.offers && run.board.buildings.length > 1
       // Есть ли выгодный изгиб, считает сцена. Место появится, когда она его найдёт.
       case 'bendPays': return build && !run.offers
-      case 'shopOpened': return run.phase === 'shop' && !run.rewards.length
+      // Сначала лавку представляет карточка, она приходит через секунду. Подсказка раньше неё мелькнула бы и пропала.
+      case 'shopOpened': return run.phase === 'shop' && !run.rewards.length && app.profile.hints.includes(newsMark('shop'))
       case 'roadsShown': return run.phase === 'roads'
       case 'hung': return !!run.sample.length && swapPays(app, run)
       case 'pieceTaken': return build && !run.offers && run.pieceBox.length > 0

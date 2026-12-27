@@ -124,8 +124,9 @@ export class Signs {
   trial(board: Board | null, ghost: { def: string; level: Level; cell: Cell; top: number } | null = null) {
     const run = this.run
     for (const s of this.signs.values()) {
-      const was = run ? touchesOf(run.board, s.cell).length : 0, next = board?.buildings.find((b) => b.id === s.id), now = next ? touchesOf(board!, next.cell).length : was
-      const grown = !!next && next.level !== s.level
+      const was = run ? touchesOf(run.board, s.cell).length : 0, next = board?.buildings.find((b) => b.id === s.id)
+      // Дом, который несут, рассказывает о себе у мыши: на старом месте его табличка молчит.
+      const now = next && same(next.cell, s.cell) ? touchesOf(board!, s.cell).length : was, grown = !!next && next.level !== s.level
       this.light(s, now, was)
       s.el.classList.toggle('live', needsRoad(s.def) && now !== was)
       if (grown !== s.el.classList.contains('grown')) { s.el.classList.toggle('grown', grown); s.plate.replaceChildren(...plateOf(s.def, grown ? next.level : (s.level as Level), grown)); this.stale = true }
@@ -134,6 +135,7 @@ export class Signs {
     let g = this.ghost
     if (!g || g.def !== ghost.def || g.level !== ghost.level) { g?.el.remove(); g = this.ghost = this.make({ id: -1, ...ghost }); g.el.classList.add('live', 'ghost', 'placed') }
     g.at.copy(this.ground.at(ghost.cell, ghost.top)); g.cell = ghost.cell
+    this.stale = true
     g.el.style.zIndex = '40'
     this.light(g, board ? touchesOf(board, ghost.cell).length : 0)
     this.stage.invalidate()
@@ -164,7 +166,7 @@ export class Signs {
   }
   private readonly grows = new ResizeObserver(() => { this.stale = true })
 
-  /** Дом сработал: табличка подпрыгивает, вспыхивает и она сама, и огонёк того касания, где сейчас кубик. */
+  /** Дом сработал: табличка подпрыгивает, вспыхивает и она сама, и огонёк того касания, где сейчас кубик. `power` ноль: без прыжка. */
   hit(id: number, cell: Cell, power = 1) {
     const s = this.signs.get(id), now = performance.now(), pace = Math.max(0.5, this.stage.speed)
     if (!s || !this.run) return
@@ -175,8 +177,8 @@ export class Signs {
     s.hit = now
     // Растёт сам внешний слой: он и так лежит в видеокарте отдельно, и браузеру не приходится перерисовывать табличку.
     s.jump?.cancel()
-    s.jump = s.el.animate([{ scale: 1 }, { scale: 1 + 0.24 * power, offset: 0.24, easing: 'cubic-bezier(.4,0,.9,.6)' }, { scale: '1.05 .93', offset: 0.62 }, { scale: 1 }], { duration: 340, easing: 'cubic-bezier(.15,.8,.4,1)' })
-    s.jump.updatePlaybackRate(pace)
+    if (power) s.jump = s.el.animate([{ scale: 1 }, { scale: 1 + 0.24 * power, offset: 0.24, easing: 'cubic-bezier(.4,0,.9,.6)' }, { scale: '1.05 .93', offset: 0.62 }, { scale: 1 }], { duration: 340, easing: 'cubic-bezier(.15,.8,.4,1)' })
+    s.jump?.updatePlaybackRate(pace)
     s.plate.lastElementChild!.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).updatePlaybackRate(pace)
   }
 
@@ -269,10 +271,16 @@ export class Signs {
     for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) s.size = { w: s.body.offsetWidth / this.size, h: s.body.offsetHeight / this.size }
     const cell = Math.abs(this.stage.project(ground.at([1, 1])).x - this.stage.project(ground.at([0, 1])).x), points = list.map((s) => this.stage.project(s.at))
     const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p.x, p.y, s), ...s.size } })
-    const { size, shift } = spread(want, this.walls(ground), { roof: ROOF * this.rem, reach: STRAY * cell, least: Math.max(0.6, 14 / (1.5 * this.rem)) })
+    const walls = this.walls(ground), room = { roof: ROOF * this.rem, reach: STRAY * cell }, { size, shift } = spread(want, walls, { ...room, least: Math.max(0.6, 14 / (1.5 * this.rem)) })
     if (size !== this.size) { this.size = size; this.root.style.setProperty('--size', String(size)) }
     list.forEach((s, i) => { s.shift = { x: shift[i]!.x, y: shift[i]!.y + want[i]!.y - points[i]!.y }; this.seat(s) })
-    if (this.ghost) { this.ghost.shift = { x: 0, y: Math.max(SINK * this.rem, ROOF * this.rem + this.ghost.size.h * size - this.stage.project(this.ghost.at).y) }; this.seat(this.ghost) }
+    if (!this.ghost) return
+    // Призрак сторонится соседей сам: чужие таблички от движения мыши не прыгают.
+    const g = this.ghost, p = this.stage.project(g.at), own: Box = { x: p.x, y: p.y + SINK * this.rem, w: g.size.w * size, h: g.size.h * size }
+    const near = list.map((s, i): Box => ({ x: points[i]!.x + s.shift.x, y: points[i]!.y + s.shift.y - (s.size.h * size) / 2, w: s.size.w * size, h: s.size.h * size }))
+    const [by] = spread([own], [...walls, ...near], { ...room, least: 1 }).shift
+    g.shift = { x: by!.x, y: by!.y + SINK * this.rem }
+    this.seat(g)
   }
   private seat(s: Sign) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
   /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него. */

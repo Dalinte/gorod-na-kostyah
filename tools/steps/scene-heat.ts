@@ -63,14 +63,14 @@ export default async (first: Page) => {
     const p = await open('')
     await p.run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "a" })')
     await p.page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
-    await p.run('document.querySelectorAll(".place-screen").forEach((e) => e.remove()); game.send({ type: "roll" })')
+    await p.run('document.querySelectorAll(".place-screen").forEach((e) => e.remove()); for (let i = 0; i < 9 && game.run.offers; i++) game.send({ type: "skipOffer" }); game.send({ type: "roll" })')
     // Бросок занимает лоток на секунду с лишним: ход раньше не примут.
     await p.page.waitForTimeout(400)
     await p.page.waitForFunction('!game.busy', undefined, { timeout: 8000 })
     await launch(p.run)
-    console.log('урок: фаза', await p.run('game.run.phase'), 'карты', await p.run('JSON.stringify(game.run.offers)'), 'занято', await p.run('game.busy'), 'ходов', await p.run('game.run.stats.launches'))
+    console.log('первый забег: фаза', await p.run('game.run.phase'), 'карты', await p.run('JSON.stringify(game.run.offers)'), 'занято', await p.run('game.busy'), 'ходов', await p.run('game.run.stats.launches'))
     await p.page.mouse.move(330, 775)
-    await take(p.run, '{ kind: "offer", offer: 0 }', 'обучение, первое здание')
+    await take(p.run, '{ kind: "offer", offer: 0 }', 'первый забег, карта после хода')
     await p.shot('lesson')
     // До первого броска места считаются по пробному: 6, 6, 4, 3, 1.
     await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" })')

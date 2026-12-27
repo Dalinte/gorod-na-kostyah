@@ -345,7 +345,7 @@ export class Ride {
       case 'depart': if (!r) this.spawn(e, this.now, this.now + 0.1); break
       case 'act': {
         if (skipped) break
-        this.signs.hit(e.building, e.cell, this.crowd > 0.5 ? 0.7 : 1)
+        this.signs.hit(e.building, e.cell, this.calm ? 0 : this.crowd > 0.5 ? 0.7 : 1)
         this.city.strike(e.building, this.crowd > 0.5 ? 0.25 : 0.6, e.again === 'encore' || e.again === 'repeat', this.crowd, r && !r.hidden ? r.centre : undefined)
         break
       }

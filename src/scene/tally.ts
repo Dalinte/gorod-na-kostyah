@@ -113,6 +113,7 @@ export class Scales {
     this.el.dataset.mode = 'live'
     this.combo.textContent = this.total.textContent = this.right.textContent = ''
     this.total.style.visibility = ''
+    for (const el of [this.times, this.left, this.total]) el.getAnimations().forEach((a) => a.cancel())
     this.times.replaceChildren()
     this.left.textContent = '0'
   }

@@ -115,6 +115,8 @@ export default async (p: Page) => {
       check('наведение на ход раскрывает его свиток', (await seen('.ledger.open')) && digits(await text('.ledger-top .whole')) === total, await text('.ledger-top')); await p.mouse.move(150, 520, { steps: 3 }); await pause(700); check('свиток сворачивается сам', !(await many('.ledger.open')))
 
       // Метки очереди, постоянная прибавка и дорога длиннее предела.
+      await open('?fixture=launch-crowd'); check('восемь кубиков и длинное имя: ничего не вылезает из доски', await p.evaluate(() => { const box = document.querySelector('.score')!.getBoundingClientRect(); return [...document.querySelectorAll('.score-combo, .score-row, .score-help')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right }) }))
+      check('восемь кубиков: бирки не вылезают из своих мест', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tag')].every((e) => e.scrollWidth <= e.clientWidth + 1))); await formula('восемь кубиков')
       await open('?fixture=launch-rich'); await patch("{ amulets: [{ id: 'whistle', charge: 0 }, { id: 'needle', charge: 0 }] }"); await pause(400); await formula('Холм')
       const marked = await p.evaluate(() => [...document.querySelectorAll('.seat')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((s) => s.querySelectorAll('.order-mark').length))
       check('метки стоят только под первым и последним, кому помогают', marked[0]! > 0 && marked.at(-1)! > 0 && marked.slice(1, -1).every((n) => !n), marked)
@@ -198,6 +200,7 @@ export default async (p: Page) => {
       const had = await run<{ coins: number }>('({ coins: r.coins })'); check('товаров столько же, сколько в лавке', (await many('.ware')) === (await run<number>('r.shop.items.length')))
       const cheap = await run<number>('r.shop.items.findIndex((x, i) => x.kind === "decree" && g.price({ item: i }) <= r.coins)')
       if (cheap >= 0) { await p.locator('.ware').nth(cheap).click(); await pause(300); check('улучшение куплено', (await run<number>('r.coins')) < had.coins && (await many('.ware.sold')) >= 1); await p.keyboard.press('KeyZ'); await pause(200); check('Z отменяет покупку', (await run<number>('r.coins')) === had.coins) }
+      { const range = await run<number>('g.rules().range'); await p.locator('.smith[data-id=mason]').click(); await pause(150); check('клетки от Каменотёса прилетают, лавка на месте', (await many('.prize')) === 1 && (await seen('.shop.on'))); await pause(1200); check('в запасе уже новое число', digits(await text('.res-boot .way ~ b')) === range + 2, await text('.res-boot')) }
       await p.locator('.smith').nth(0).click(); await pause(350); check('Зодчий просит дом', (await many('.pick-house')) === (await run<number>('r.board.buildings.length'))); await p.keyboard.press('Escape'); await pause(350)
       check('испытание видно в лавке перед ним и только там', (await seen('.trial')) === ((await run<number>('r.round')) % 3 === 2))
       await p.keyboard.press('Space'); await pause(500); check('пробел уводит из лавки', (await run('r.phase')) !== 'shop')

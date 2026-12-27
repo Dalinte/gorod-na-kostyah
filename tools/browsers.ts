@@ -15,7 +15,7 @@ page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') 
 let code = 0
 try {
   await page.goto(url, { waitUntil: 'load', timeout: 60000 })
-  const go = page.getByRole('button', { name: 'Начать игру' }).first()
+  const go = page.getByRole('button', { name: 'Играть' }).first()
   await go.waitFor({ state: 'visible', timeout: 60000 })
   await go.click()
   await page.waitForFunction('!!scene.place("treasury")', undefined, { timeout: 60000 })

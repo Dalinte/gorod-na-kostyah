@@ -2,11 +2,11 @@ import './setup.css'
 import type { App } from '../app/contract.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
+import { dieFace, faceTip, houseFace, pieceFace } from './card.ts'
 import { h, num, plural } from './dom.ts'
 import { dieFigure } from './dieart.ts'
 import { formula, glyph, guildFormula } from './glyph.ts'
-import { building, crest, dieKind, figure, icon, land, landCard, node, piece, pip, token } from './look.ts'
-import { describe } from './text.ts'
+import { crest, figure, icon, land, landCard, node, pip, token } from './look.ts'
 import { tip } from './tip.ts'
 
 const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens']) => string | undefined) => lit.map((id) => pick(node(id).opens)).filter((x): x is string => !!x)
@@ -21,8 +21,7 @@ function giftOf(g: GuildDef): HTMLElement {
   const { dice, pieces, range, engrave, engraveAll } = g.gift, el = h('span', { class: 'guild-gift' },
     dice?.map((id) => dieFigure(id)), pieces?.map((id) => figure(id)), range && [h('b', null, `+${range}`), glyph('cells')],
     engrave && [pip(engrave.pips), h('b', null, `+${engrave.add}`), glyph('forever')], engraveAll && [glyph('die'), h('b', null, `+${engraveAll}`), glyph('forever')])
-  const thing = dice?.[0] ? dieKind(dice[0]) : pieces?.[0] ? piece(pieces[0]) : null
-  tip(el, () => ({ title: 'Подарок в начале', body: () => h('p', null, thing ? [h('b', null, thing.name), '. ', ...describe(thing)] : g.gift.text) }))
+  tip(el, () => (dice?.[0] ? faceTip(dieFace(dice[0])) : pieces?.[0] ? faceTip(pieceFace(pieces[0])) : { title: 'Подарок', text: g.gift.text }))
   return el
 }
 
@@ -111,7 +110,7 @@ export class Setup {
     const fresh = !(OPEN_FROM_START.guilds as readonly GuildId[]).includes(g.id) && !BUILDINGS.some((b) => b.guild === g.id && this.app.profile.seen.includes(b.id))
     return h('button', { class: `banner${on ? ' on' : ''}${free ? '' : ' fixed'}`, type: 'button', 'aria-pressed': on, 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
       fresh && h('span', { class: 'banner-new' }, 'Новое'), crest(g.id), h('b', { class: 'banner-name' }, g.name), guildFormula(g.id),
-      h('span', { class: 'banner-houses' }, own.map((b) => { const pic = figure(b.id); const el = h('span', null, pic); tip(el, () => ({ title: building(b.id).name, body: () => h('div', null, formula(b), h('p', null, describe(b))) })); return el })),
+      h('span', { class: 'banner-houses' }, own.map((b) => { const pic = figure(b.id); const el = h('span', null, pic); tip(el, () => faceTip(houseFace(b.id))); return el })),
       this.land !== PLAIN_LAND && giftOf(g))
   }
 

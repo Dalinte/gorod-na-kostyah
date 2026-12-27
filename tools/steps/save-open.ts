@@ -16,7 +16,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await ready()
     await run(`(() => { localStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(save)})) localStorage.setItem(k, v) })()`)
     await page.reload(); await ready()
-    const go = page.getByRole('button', { name: 'Продолжить забег' }), alive = await go.count() > 0
+    const go = page.getByRole('button', { name: 'Продолжить' }), alive = await go.count() > 0
     const profile = await run<{ candles: number; lit: string[]; runs: number }>('({ candles: game.profile.candles, lit: game.profile.lit, runs: game.profile.runs })')
     const kept = name === 'lesson' || (profile.candles === PROFILE.candles && profile.runs === PROFILE.runs && profile.lit.length === JSON.parse(save['kosti.profile']!).data.lit.length)
     if (!alive) { console.log(`${name}: забег забыт, профиль ${kept ? 'цел' : 'ПОТЕРЯН'}`); if (!kept) bad++; continue }

@@ -47,9 +47,17 @@ export function orderMarks(app: App, run: RunState): OrderMark[] {
   ]
 }
 
-/** Метка под кубиком: портреты помощников и прибавка. Чистые очки разных помощников складываются в одну бирку. */
-export function markChips(marks: readonly OrderMark[]): { el: HTMLElement; of: readonly OrderMark[] }[] {
+/**
+ * Метка под кубиком: портреты помощников и прибавка. Чистые очки разных помощников складываются в одну бирку.
+ * `meet` учит бирку рассказывать о помощнике. Их несколько: у каждого портрета свой рассказ.
+ */
+export function markChips(marks: readonly OrderMark[], meet: (el: HTMLElement, m: OrderMark) => void): HTMLElement[] {
   const points = marks.filter((m) => m.points > 0), rest = marks.filter((m) => m.points <= 0), sum = points.reduce((n, m) => n + m.points, 0)
-  const chip = (of: readonly OrderMark[], gain: string, sign: GlyphId) => ({ of, el: h('span', { class: 'order-mark' }, of.slice(0, 3).map(portrait), gain && h('b', null, gain), glyph(sign)) })
+  const chip = (of: readonly OrderMark[], gain: string, sign: GlyphId) => {
+    const faces = of.slice(0, 3).map(portrait), el = h('span', { class: 'order-mark' }, faces, gain && h('b', null, gain), glyph(sign))
+    if (of.length === 1) meet(el, of[0]!)
+    else faces.forEach((face, i) => meet(face, of[i]!))
+    return el
+  }
   return [...(points.length ? [chip(points, signed(sum), 'points')] : []), ...rest.map((m) => chip([m], m.gain, m.sign))]
 }

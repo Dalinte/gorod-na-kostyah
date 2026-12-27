@@ -14,7 +14,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const p = (await run(`(() => { const p = scene.place({ cell: [${x}, ${y}] }); return [p.x + p.w / 2, p.y + p.h + ${dy}] })()`)) as [number, number]
     await page.mouse.move(p[0], p[1], { steps: 5 }); await page.waitForTimeout(250)
   }
-  await page.getByRole('button', { name: 'Начать игру' }).click()
+  await page.getByRole('button', { name: 'Играть' }).click()
   await page.waitForTimeout(1500); await step('начали')
   await page.keyboard.press('Space'); await page.waitForTimeout(1500); await step('бросили')
   for (const i of [2, 3, 4]) await page.locator('.seat').nth(i).click()

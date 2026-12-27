@@ -6,7 +6,7 @@ import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { combo, pip, seal } from './look.ts'
-import { portrait } from './portrait.ts'
+import { meet, portrait } from './portrait.ts'
 import { amount } from './text.ts'
 import { tip } from './tip.ts'
 
@@ -91,9 +91,8 @@ export class Score {
   private helpers(list: readonly Helper[]): HTMLElement[] {
     const room = list.length > HELPERS ? HELPERS - 1 : HELPERS, rest = list.slice(room)
     const chip = (x: Helper) => {
-      const el = h('span', { class: `helper ${x.what}` }, portrait(x), h('b', null, x.gain), x.what === 'points' && glyph('points')), house = x.by === 'building' ? this.app.run?.board.buildings.find((b) => b.def === x.id)?.id : undefined
-      tip(el, () => ({ title: x.name, text: x.text }))
-      if (house !== undefined) { el.addEventListener('pointerenter', () => this.app.hover({ building: house })); el.addEventListener('pointerleave', () => this.app.hover(null)) }
+      const el = h('span', { class: `helper ${x.what}` }, portrait(x), h('b', null, x.gain), x.what === 'points' && glyph('points'))
+      if (!meet(this.app, el, x)) tip(el, () => ({ title: x.name, text: x.text }))
       return el
     }
     if (!rest.length) return list.map(chip)

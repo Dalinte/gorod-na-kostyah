@@ -18,7 +18,7 @@ export default async (p: Page) => {
   await p.goto(`${base}/?state=shop`); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(1200)
   await measure('Гравёр', () => p.locator('.smith').nth(1).click()); await p.keyboard.press('Escape')
   await p.goto(`${base}/?state=lost`); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(1500)
-  await measure('старый город открывается', () => p.getByRole('button', { name: 'В старый город' }).click())
+  await measure('старый город открывается', () => p.getByRole('button', { name: 'Дальше' }).click())
   await measure('старый город в покое', async () => {})
   await measure('дом зажигается', async () => { await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click() }, 1700)
 }

@@ -3,19 +3,19 @@ import type { App } from '../app/contract.ts'
 import type { NodeDef, NodeId, ProfileState } from '../core/types.ts'
 import { OLD_CITY } from '../content/index.ts'
 import { countTo } from './count.ts'
+import { amuletFace, dieFace, faceTip, houseFace, pieceFace, type Face } from './card.ts'
 import { comboSample } from './combos.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
-import { formula, guildFormula } from './glyph.ts'
-import { amulet, amuletArt, building, combo, crest, dieKind, figure, guild, house, icon, landCard, node, piece, pip } from './look.ts'
+import { guildFormula } from './glyph.ts'
+import { amuletArt, combo, crest, figure, guild, house, icon, landCard, node, pip } from './look.ts'
 import { closePop, popOwner, showPop } from './pop.ts'
-import { describe } from './text.ts'
 import { tip, type Tip } from './tip.ts'
 
 /** Горит, можно зажечь или стоит в темноте: о тёмном доме игрок ещё ничего не знает. */
 type State = 'lit' | 'open' | 'dark'
 
-/** Какой домик на листе стоит за какой узел: у каждой улицы свой вид. */
+/** Какой домик на листе стоит за какой узел: у каждого ряда свой вид. */
 const HOUSES: Record<NodeId, number> = {
   lampSquare: 0, cheatHouse: 1, cheatLoft: 1, roadHouse: 2, roadLoft: 2, smithLoft: 3, mirrorLoft: 4,
   boneCarver: 5, iceHouse: 5, foundry: 3, cradle: 5, diceChest: 8, jeweller: 6, antiquary: 6, hermit: 4, jewelBox: 6, cellar: 9, forgedRack: 3,
@@ -51,13 +51,13 @@ interface Goods { title: string; list: Good[] }
 /** Что откроет дом, картинками: «5 амулетов» и их портреты. */
 function goods(def: NodeDef): Goods[] {
   const o = def.opens, many = (n: number, one: string, few: string, lot: string) => `${n} ${plural(n, one, few, lot)}`
-  const thing = (pic: HTMLElement, x: Parameters<typeof formula>[0] & { name: string } & Parameters<typeof describe>[0]): Good => ({ pic, about: () => ({ title: x.name, body: () => h('div', null, formula(x), h('p', null, describe(x))) }) })
+  const thing = (face: Face): Good => ({ pic: face.figure(), about: () => faceTip(face) })
   return [
     ...(o.guild ? [{ title: 'Новая гильдия', list: [{ pic: crest(o.guild, 'fig'), about: () => ({ title: guild(o.guild!).name, body: () => guildFormula(o.guild!) }) }] }] : []),
-    ...(o.buildings ? [{ title: many(o.buildings.length, 'дом', 'дома', 'домов'), list: o.buildings.map((id) => thing(figure(id), building(id))) }] : []),
-    ...(o.dice ? [{ title: many(o.dice.length, 'кубик', 'кубика', 'кубиков'), list: o.dice.map((id) => thing(dieFigure(id), dieKind(id))) }] : []),
-    ...(o.amulets ? [{ title: many(o.amulets.length, 'амулет', 'амулета', 'амулетов'), list: o.amulets.map((id) => thing(amuletArt(id, 'fig'), amulet(id))) }] : []),
-    ...(o.pieces ? [{ title: many(o.pieces.length, 'деталь дороги', 'детали дороги', 'деталей дороги'), list: o.pieces.map((id) => thing(figure(id), piece(id))) }] : []),
+    ...(o.buildings ? [{ title: many(o.buildings.length, 'дом', 'дома', 'домов'), list: o.buildings.map((id) => thing(houseFace(id))) }] : []),
+    ...(o.dice ? [{ title: many(o.dice.length, 'кубик', 'кубика', 'кубиков'), list: o.dice.map((id) => thing(dieFace(id))) }] : []),
+    ...(o.amulets ? [{ title: many(o.amulets.length, 'амулет', 'амулета', 'амулетов'), list: o.amulets.map((id) => thing(amuletFace(id))) }] : []),
+    ...(o.pieces ? [{ title: many(o.pieces.length, 'деталь дороги', 'детали дороги', 'деталей дороги'), list: o.pieces.map((id) => thing(pieceFace(id))) }] : []),
     ...(o.combos ? [{ title: many(o.combos.length, 'комбинация', 'комбинации', 'комбинаций'), list: o.combos.map((id): Good => ({ pic: h('span', { class: 'combo-good' }, comboSample(id), h('b', null, `×${combo(id).mult}`)), about: () => ({ title: combo(id).name, text: `${combo(id).needs}.` }) })) }] : []),
     ...(o.land ? [{ title: 'Новая земля', list: [{ pic: landCard(o.land, 'fig'), about: () => ({ title: 'Новая земля' }) }] }] : []),
   ]
@@ -72,7 +72,7 @@ function lane(a: NodeDef, b: NodeDef): string {
   return `M${x1} ${y1} Q${(x1 + x2) / 2 - dy * bend} ${(y1 + y2) / 2 + dx * bend} ${x2} ${y2}`
 }
 
-/** Старый город: ночная карта прокачки. Дома стоят вдоль улиц и загораются за свечи. */
+/** Старый город: ночная карта прокачки. Дома стоят вдоль дорог и загораются за свечи. */
 export class OldCity {
   readonly el: HTMLElement
   private readonly app: App

@@ -11,7 +11,7 @@ export default async (p: Page) => {
   p.setDefaultTimeout(4000)
   await p.goto(new URL(p.url()).origin + '/'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(500)
   if (process.env.RUN) { await p.evaluate(([land, pair]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, runs: 3 }); g.startRun({ land, step: 0, guilds: pair!.split(','), seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror']); await p.waitForTimeout(400) }
-  else await p.getByRole('button', { name: 'Начать игру' }).click()
+  else await p.getByRole('button', { name: 'Играть' }).click()
   await p.waitForTimeout(500)
   let stuck = 0, last = '', fast = false
   for (let step = 0; step < 260 && Date.now() - t0 < 100_000; step++) {
@@ -25,7 +25,7 @@ export default async (p: Page) => {
     // Один раз посреди забега перезагружаем страницу: заставка предлагает продолжить, и всё стоит на своих местах.
     if (seen.has('placed') && !seen.has('resume')) {
       await p.reload(); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(700); await once('resume')
-      await p.getByRole('button', { name: 'Продолжить забег' }).click(); await p.waitForTimeout(500)
+      await p.getByRole('button', { name: 'Продолжить' }).click(); await p.waitForTimeout(500)
       const back = await game(p, (g) => { const r = g.run!; return [r.phase, r.round, r.launch, r.picksLeft, r.offers?.length, r.rewards.length, r.coins, r.board.buildings.length, r.rerollsLeft, r.tray.length, r.dice.length].join() })
       log(back === now.key ? 'перезагрузка: забег вернулся в тот же миг' : `ПЕРЕЗАГРУЗКА ИЗМЕНИЛА ЗАБЕГ ${now.key} → ${back}`)
       continue

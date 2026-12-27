@@ -2,7 +2,7 @@ import './theme.css'
 import './hud.css'
 import './screens.css'
 import type { Lesson, MountUi } from '../app/contract.ts'
-import type { DeskItem, RunState } from '../core/types.ts'
+import type { DeskItem, GameEvent, RunState } from '../core/types.ts'
 import { onSettings } from '../app/settings.ts'
 import { REFUSALS } from '../content/index.ts'
 import { mainAction } from './action.ts'
@@ -216,13 +216,14 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
 
   // ───────── События приложения ─────────
-  function paint() {
+  /** `events`: что случилось с прошлого раза. Пусто: отмена, загрузка или сменился экран. */
+  function paint(events: readonly GameEvent[] = []) {
     const run = app.run
     show()
     if (!run) return
     desk.dataset.phase = run.phase
     desk.classList.toggle('busy', app.busy)
-    seal.update(run); hooks.update(run); purse.update(run); pieces.update(run, app.hand); tools.update()
+    seal.update(run); hooks.update(run); purse.update(run, events.length > 0); pieces.update(run, app.hand); tools.update()
     arrange(run)
   }
   /** То, что зависит от нынешней подсказки: какие предметы уже приехали. */
@@ -251,12 +252,12 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (won || (launched && over)) hold(won ? 1150 : 900)
     else {
       // Лавка открывается, когда все награды раунда долетели до запаса.
-      const cash = run && !away ? purse.cash(events, { flag: path.prize, spare: path.spare, amulets: hooks.el }) : null
+      const closed = events.some((e) => e.e === 'money' && e.why === 'round'), cash = run && !away && closed ? purse.cash(events, { flag: path.prize, spare: path.spare, amulets: hooks.el }) : null
       if (cash) { const own = moment = { skip: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
     }
     if (events.some((e) => e.e === 'shopOpened')) shop.open()
     tray.update(run, events)
-    paint()
+    paint(events)
     if (won) path.feast()
   })
   app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })
@@ -267,7 +268,6 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (event.e === 'depart') tray.depart(event.die)
     if (event.e === 'combo') dock.light(event.combo)
   })
-  app.on('city', (event) => { if (event.e === 'money') purse.note(event) })
   app.on('refused', async ({ refusal, command }) => {
     // Лоток полон: спрашиваем, какой кубик заменить, и повторяем ту же команду.
     if (refusal === 'needsSwap' && app.run && (command.type === 'buy' || command.type === 'takeReward')) {

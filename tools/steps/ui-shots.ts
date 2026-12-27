@@ -33,7 +33,7 @@ const ACTS: Record<string, (p: Page) => Promise<void>> = {
   fog: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { run: object; emit(e: string, v: unknown): void } }).game; g.run = { ...g.run, trials: ['fog'] }; g.emit('state', { run: g.run, events: [] }) }) },
   light: async (p) => { await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(500) },
   house: async (p) => { await p.locator('.home.open').first().click() },
-  setup: async (p) => { await p.getByRole('button', { name: 'Собраться в забег' }).click() },
+  setup: async (p) => { await p.getByRole('button', { name: 'Играть' }).click() },
   codex: async (p) => { await p.getByRole('button', { name: 'Справочник' }).first().click() },
   settings: async (p) => { await p.getByRole('button', { name: 'Настройки' }).first().click() },
   architect: async (p) => { await p.locator('.smith').nth(0).click() },

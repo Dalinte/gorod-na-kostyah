@@ -16,7 +16,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.keyboard.press('f'); await page.keyboard.press('f')
   await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)} }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })}) })()`)
   await page.waitForTimeout(700)
-  if (await page.getByRole('button', { name: 'Продолжить забег' }).count()) await page.getByRole('button', { name: 'Продолжить забег' }).click()
+  if (await page.getByRole('button', { name: 'Продолжить' }).count()) await page.getByRole('button', { name: 'Продолжить' }).click()
   await page.waitForTimeout(500)
   let bad = 0, launches = 0, round = 0
   const idle = () => page.waitForFunction('!game.busy', undefined, { timeout: 25000 })

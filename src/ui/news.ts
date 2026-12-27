@@ -1,17 +1,15 @@
 import './news.css'
 import type { App } from '../app/contract.ts'
 import type { GlyphId, NewsDef } from '../core/types.ts'
+import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import type { Screens } from './screens.ts'
 
-/** Сценки рисует `demo.ts`. Пока его нет, на сукне стоит крупный значок. */
-const stage = import.meta.glob<{ demo?: (id: string) => HTMLElement }>('./demo.ts', { eager: true })['./demo.ts']
-
-/** Что показать вместо слов: живую сценку, картинку или крупный значок. */
+/** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
 export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
-  const live = id && stage?.demo ? stage.demo(id) : null
-  return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ?? glyph(sign))
+  const live = !!id && hasDemo(id)
+  return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
 }
 
 export interface CardFace {

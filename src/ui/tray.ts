@@ -16,7 +16,7 @@ import { markChips, orderMarks, type OrderMark } from './marks.ts'
 import type { OrderMove } from './order.ts'
 import type { Origins } from './origins.ts'
 import { sayNo } from './pop.ts'
-import { portrait } from './portrait.ts'
+import { meet, portrait } from './portrait.ts'
 import { hideTip, tip } from './tip.ts'
 import { FACES, FACES_WHOM, describe } from './text.ts'
 import { makerOf } from './who.ts'
@@ -148,7 +148,7 @@ export class Tray {
     this.paint()
   }
 
-  /** Кубик выехал в город: в лотке его больше нет до конца запуска. */
+  /** Кубик выехал в город: в лотке его больше нет до конца хода. */
   depart(die: number) {
     const seat = this.seats.get(die)
     if (!seat) return
@@ -506,13 +506,7 @@ export class Tray {
     seat.under = key
     const forever = h('span', { class: `forever-chip${off ? ' off' : ''}` }, h('b', null, `+${num(add)}`), glyph('forever'))
     if (add) tip(forever, () => ({ title: 'Навсегда', body: () => this.givers(seat) }), 120)
-    const chips = markChips(marks).slice(0, 2).map(({ el, of }) => {
-      const house = of.find((m) => m.house !== null)?.house ?? null
-      tip(el, () => ({ title: of[0]!.order === 'first' ? 'Первому кубику' : 'Последнему кубику', text: of.map((m) => `${m.name}${m.gain ? `: ${m.gain}` : ''}`).join('\n') }), 120)
-      if (house !== null) { el.addEventListener('pointerenter', () => this.app.hover({ building: house })); el.addEventListener('pointerleave', () => this.app.hover(null)) }
-      return el
-    })
-    seat.foot.replaceChildren(...(add ? [forever] : []), ...chips)
+    seat.foot.replaceChildren(...(add ? [forever] : []), ...markChips(marks, (el, m) => meet(this.app, el, m)).slice(0, 2))
     seat.foot.classList.toggle('on', seat.foot.childNodes.length > 0)
   }
   /** Кто дал грани постоянную прибавку. */

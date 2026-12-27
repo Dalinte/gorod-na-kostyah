@@ -1,4 +1,4 @@
-// Самый застроенный город для замера цены кадра: node tools/fps.ts --start 'Начать игру' --steps tools/steps/fps-rich.ts
+// Самый застроенный город для замера цены кадра: node tools/fps.ts --start 'Играть' --steps tools/steps/fps-rich.ts
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 

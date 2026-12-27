@@ -1,6 +1,6 @@
 import type { App, Scene } from '../app/contract.ts'
 import type { RunState } from '../core/types.ts'
-import { REFUSALS } from '../content/index.ts'
+import { LESSONS, REFUSALS } from '../content/index.ts'
 
 /** Главное действие: что сделает большая кнопка и пробел прямо сейчас. `nod`: оно закрывает подсказку, на экране для этого уже есть «Понятно». */
 export interface Action { label: string; run: () => void; wait?: string; glow?: boolean; nod?: true }
@@ -18,8 +18,8 @@ export function mainAction(app: App, scene: Scene, nod: (() => void) | null): Ac
   switch (run.phase) {
     case 'tray': return { label: 'Запустить', run: () => void app.send({ type: 'launch' }), glow: !app.rules().hideForecast && !!app.forecast()?.enough }
     case 'build': {
-      const shop = roundDone(run)
-      return { label: shop ? 'В лавку' : 'Бросить', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? REFUSALS.offerWaiting : undefined }
+      const shop = roundDone(run), lesson = LESSONS.find((l) => l.id === run.lesson)
+      return { label: !shop ? 'Бросить' : lesson && !lesson.shops ? 'Дальше' : 'В лавку', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? REFUSALS.offerWaiting : undefined }
     }
     case 'shop': return { label: 'Дальше', run: () => void app.send({ type: 'leaveShop' }) }
     default: return null

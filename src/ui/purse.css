@@ -15,9 +15,6 @@
 .res.up b{animation:gain .5s var(--spring)}.res.down b{animation:loss .4s}.res-boot.up .way,.res-boot.down .way{animation:none}
 @keyframes gain{40%{transform:scale(1.32);color:#fff}}@keyframes loss{30%{transform:translateX(-.2rem);color:var(--bad)}60%{transform:translateX(.2rem)}}
 .res b{display:inline-block}
-.gains{position:absolute;left:calc(100% + .4rem);top:.6rem;display:grid;gap:.3rem;justify-items:start;pointer-events:none}
-.gains p{display:flex;align-items:center;gap:.2rem;padding:.3rem .8rem .25rem;border-radius:.5rem;background:#1a0f08eb;box-shadow:0 .2rem .5rem #0008;animation:gain-note 2.4s var(--soft) forwards}.gains b{font-size:max(17px,1.5rem);color:#ffd970}
-@keyframes gain-note{0%{opacity:0;transform:translateX(-1.5rem)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
 /* Награда в полёте */
 .prize{position:fixed;z-index:66;display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .15rem 1rem;border-radius:2rem;background:#1a0f08f2;box-shadow:0 0 0 .13rem #e0b65a,0 0 1.4rem #ffb84a88;pointer-events:none;will-change:transform}
 .prize b{font:800 max(22px,2.2rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}.prize-range b{color:#bfe9f7}.prize .sp{width:2.9rem;margin:-.3rem -.3rem -.3rem 0}

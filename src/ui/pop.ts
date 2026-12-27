@@ -2,7 +2,7 @@ import { h } from './dom.ts'
 import type { Place } from './tip.ts'
 import { hideTip } from './tip.ts'
 
-// Маленькая карточка с действиями у предмета: перенести или снести здание, продать амулет.
+// Маленькая карточка с действиями у предмета: перенести или снести дом, продать амулет.
 let open: { el: HTMLElement; owner: unknown; off: () => void } | null = null
 
 export function closePop() {

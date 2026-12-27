@@ -1,19 +1,23 @@
 import './purse.css'
 import type { App, Hand } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
-import type { CityEvent, GameEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
+import type { GameEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { TERMS } from '../content/index.ts'
+import { faceTip, pieceFace } from './card.ts'
 import { cellsOf, roadCells } from './cells.ts'
 import { countTo } from './count.ts'
 import { h, num, plural } from './dom.ts'
-import { glyph } from './glyph.ts'
 import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
-import { describe, plain } from './text.ts'
+import { plain } from './text.ts'
 import { tip } from './tip.ts'
 
 type Kind = 'coins' | 'range' | 'graves'
+/** Где игрок щёлкнул последний раз: оттуда и летит то, что он за это получил. */
+const clicked = { x: 0, y: 0 }
+addEventListener('pointerdown', (e) => { clicked.x = e.clientX; clicked.y = e.clientY }, { passive: true, capture: true })
 /** Одна награда раунда: сколько, куда и откуда вылетает. */
 interface Prize { kind: 'coins' | 'range'; add: number; from: Element }
+type From = Element | { x: number; y: number }
 
 /** Запас слева сверху: монеты и дорога «9 / 14 клеток». */
 export class Purse {
@@ -21,12 +25,13 @@ export class Purse {
   readonly range: HTMLElement
   readonly coins: HTMLElement
   private readonly app: App
-  private readonly notes = h('div', { class: 'gains', role: 'status' })
   /** Длина дороги: игрок сравнивает её с тем, сколько проедет кубик, и не считает клетки пальцем. */
   private readonly way = h('b', { class: 'way' })
   private readonly rows: Record<Kind, { row: HTMLElement; n: HTMLElement }>
   /** Награды ещё летят: числа растут по одной, а не прыгают сразу к итогу. */
   private flying = false
+  /** Забег, чьи числа сейчас показаны. */
+  private seed = ''
 
   constructor(app: App) {
     this.app = app
@@ -42,12 +47,14 @@ export class Purse {
     tip(this.coins, () => ({ title: 'Монеты', text: 'На них покупают в лавке.' }))
     tip(this.range, () => this.app.run && { title: 'Дорога', body: () => this.about(this.app.run!) })
     tip(this.rows.graves.row, () => ({ title: 'Могилы', text: plain(TERMS.find((t) => t.id === 'grave')?.text ?? '') }))
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.coins, this.range, this.rows.graves.row, this.notes)
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.coins, this.range, this.rows.graves.row)
   }
 
-  update(run: RunState) {
-    const range = this.app.rules().range, way = roadCells(run), long = way > range
-    if (!this.flying) { this.set('coins', run.coins); this.set('range', range) }
+  /** `won`: игрок только что что-то получил, а не вернул шаг назад: прибавка прилетит на глазах. */
+  update(run: RunState, won = false) {
+    const range = this.app.rules().range, way = roadCells(run), long = way > range, own = won && this.seed === run.seed
+    this.seed = run.seed
+    if (!this.flying) { this.gain('coins', run.coins, own); this.gain('range', range, own) }
     this.way.textContent = Number.isFinite(way) ? String(way) : '?'
     this.range.classList.toggle('long', long)
     this.range.setAttribute('aria-label', `Дорога ${way} из ${range} клеток`)
@@ -60,12 +67,11 @@ export class Purse {
   /** Во время хода монеты прибывают сразу, как их заработали. */
   beat(event: LaunchEvent) { if (event.e === 'coins') this.set('coins', event.to) }
 
-  /** Монеты вне раунда: строка всплывает рядом с запасом и гаснет. */
-  note(event: Extract<CityEvent, { e: 'money' }>) {
-    if (event.coins <= 0 || event.why !== 'skip') return
-    const line = h('p', null, h('b', null, `+${event.coins}`), glyph('coin'))
-    this.notes.append(line)
-    window.setTimeout(() => line.remove(), 2400)
+  /** Прибавка между раундами прилетает на глазах: купил у Каменотёса клетки, продал амулет, отказался от карт. */
+  private gain(kind: 'coins' | 'range', to: number, own: boolean) {
+    const add = to - Number(this.rows[kind].n.dataset.n ?? to)
+    if (!own || add <= 0 || settings.calm || this.app.busy || !this.rows[kind].row.checkVisibility()) { this.set(kind, to); return }
+    void this.throw(kind, add, clicked).landed.then(() => { if (!this.flying && this.app.run) this.set(kind, kind === 'coins' ? this.app.run.coins : this.app.rules().range) })
   }
 
   /**
@@ -99,8 +105,8 @@ export class Purse {
   }
 
   /** Прибавка «+2» прилетает к своему числу. */
-  throw(kind: 'coins' | 'range', add: number, from: Element, ms = 520): { el: HTMLElement; landed: Promise<void> } {
-    const a = from.getBoundingClientRect(), b = this.rows[kind].row.getBoundingClientRect()
+  throw(kind: 'coins' | 'range', add: number, from: From, ms = 520): { el: HTMLElement; landed: Promise<void> } {
+    const a = from instanceof Element ? from.getBoundingClientRect() : { left: from.x, top: from.y, width: 0, height: 0 }, b = this.rows[kind].row.getBoundingClientRect()
     const el = h('div', { class: `prize prize-${kind}` }, h('b', null, `${add < 0 ? '−' : '+'}${num(Math.abs(add))}`), kind === 'coins' ? icon('coin') : icon('boot'))
     document.body.append(el)
     const x = a.left + a.width / 2, y = a.top + a.height / 2, dx = b.left + b.width * 0.42 - x, dy = b.top + b.height / 2 - y
@@ -150,7 +156,7 @@ export class PieceBox {
       const def = piece(id), held = hand.kind === 'piece' && hand.piece === id
       const el = h('button', { class: `piece${held ? ' held' : ''}`, type: 'button', 'aria-label': def.name, disabled: !usable, onclick: () => this.app.hold(held ? { kind: 'empty' } : { kind: 'piece', piece: id }) },
         figure(id), count > 1 && h('b', null, String(count)))
-      tip(el, () => ({ title: def.name, body: () => h('p', null, describe(def)), about: def.text, foot: held ? 'Выбери клетку дороги.' : undefined }))
+      tip(el, () => faceTip(pieceFace(id), { foot: held ? 'Выбери клетку дороги.' : undefined }))
       return el
     }))
   }

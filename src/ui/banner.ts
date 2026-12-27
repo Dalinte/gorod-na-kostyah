@@ -29,7 +29,7 @@ export function giftPicture({ gift: { dice, pieces, range, engrave, engraveAll }
 }
 
 /** Карточка «Подарки»: от какой гильдии, что именно и что это даёт. Особый кубик говорит своими словами. */
-export const giftBanners = (ids: readonly GuildId[]): HTMLElement => h('div', { class: 'flags gifts' }, ids.map((id) => {
+export const giftBanners = (ids: readonly GuildId[]): HTMLElement => h('div', { class: 'flags presents' }, ids.map((id) => {
   const g = guild(id), die = g.gift.dice?.[0]
   return h('div', { class: 'banner fixed on', style: { '--cloth': g.color } }, crest(id), h('b', { class: 'banner-name' }, g.name), giftPicture(g), h('p', { class: 'gift-say' }, die ? dieFace(die).text() : g.gift.text))
 }))

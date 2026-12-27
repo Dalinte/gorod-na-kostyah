@@ -13,5 +13,5 @@
 .flags .banner{filter:drop-shadow(0 .5rem .5rem #0008)}.flags .banner>.sp{width:6.6rem}
 /* Подарок: картинка на светлой бирке, под ней одна фраза */
 .gift-pic{display:flex;align-items:center;gap:.3rem;color:var(--ink);font-weight:800}
-.gifts .gift-pic{padding:.4rem 1rem;border-radius:1.8rem;background:#f0ddb4;font-size:max(19px,2rem);box-shadow:0 .2rem .4rem #0007}.gifts .gift-pic .fig{width:4.4rem;height:4.4rem;object-fit:contain}.gifts .gift-pic .pip{width:3rem;height:3rem}.gifts .gift-pic .glyph{width:2.4rem;height:2.4rem}
-.gift-say{font-size:max(15px,1.45rem);line-height:1.2;text-shadow:0 .1rem .2rem #0009}.gifts{--b:19rem}
+.presents .gift-pic{padding:.4rem 1rem;border-radius:1.8rem;background:#f0ddb4;font-size:max(19px,2rem);box-shadow:0 .2rem .4rem #0007}.presents .gift-pic .fig{width:4.4rem;height:4.4rem;object-fit:contain}.presents .gift-pic .pip{width:3rem;height:3rem}.presents .gift-pic .glyph{width:2.4rem;height:2.4rem}
+.gift-say{font-size:max(15px,1.45rem);line-height:1.2;text-shadow:0 .1rem .2rem #0009}.presents{--b:19rem}

@@ -31,7 +31,7 @@ export const LESSONS: readonly LessonDef[] = [
     desk: ['rounds', 'board', 'offers'],
     steps: [
       { id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
-      { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rolled' },
+      { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rerolled' },
     ],
     retry: 'Ставь дом у поворота: дорога коснётся его дважды.',
   },

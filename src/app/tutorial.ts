@@ -61,7 +61,8 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'offered': return build && !!run.offers && (!s.card || (run.offers.some((o) => 'def' in o && o.def === s.card) && !run.board.buildings.some((b) => b.def === s.card)))
       case 'sameCard': return build && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
       case 'taken': return build && run.board.buildings.length > 0
-      case 'takenAgain': return (build || tray) && !run.offers && run.board.buildings.length > 1
+      // Совет о гранях приходит к свежему броску: до него в лотке лежат старые кубики, и щёлкать по ним незачем.
+      case 'takenAgain': return tray && run.rerollsUsed === 0 && run.board.buildings.length > 1
       // Есть ли выгодный изгиб, считает сцена. Место появится, когда она его найдёт. В уроке просим один раз: дальше дорога уже не та.
       case 'bendPays': return build && !run.offers && (!run.lesson || untouched(run))
       case 'nextRound': return build && run.round > 1 && run.launch === 1

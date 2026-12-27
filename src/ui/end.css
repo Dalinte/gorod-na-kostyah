@@ -16,3 +16,4 @@
 @keyframes light{0%{transform:scale(.3);opacity:0}}
 .end-note>.plate{min-width:20rem;min-height:4.4rem;font-size:max(22px,2.2rem)}
 .end-land{position:relative;display:flex;align-items:center;gap:.9rem;padding:.5rem 1.2rem .5rem .6rem;border-radius:.7rem;background:#8a5a2a1f;color:var(--ink);font:800 max(18px,1.8rem)/1.1 "Alegreya",serif}.end-land .rib{position:absolute;left:-.5rem;top:-.7rem}.end-map{width:7.6rem;height:5rem;object-fit:cover;border-radius:.4rem;box-shadow:0 .15rem .4rem #0006}
+.end-advice{display:flex;align-items:center;gap:.8rem;width:100%;margin:0;padding:.8rem 1.1rem;border-radius:.6rem;background:#8a5a2a1f;text-align:left;color:var(--ink);font-size:max(16px,1.5rem);line-height:1.25}.end-advice .glyph{flex:none;width:2.8rem;height:2.8rem}

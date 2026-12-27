@@ -28,6 +28,10 @@ const why = (part: CandlePart) => {
   return el
 }
 
+/** Сдался, когда цель уже собрана: не хватить ему ничего не могло. */
+const enough = (run: RunState) => run.gathered >= run.tribute
+const lostTitle = (run: RunState) => (enough(run) ? 'Игра закончена' : `Не хватило ${num(run.tribute - run.gathered)}`)
+
 /** Столько миллисекунд разбор считает подряд и столько отдыхает: кадры в это время идут как обычно. */
 const SLICE = 7, BREATH = 5
 
@@ -85,10 +89,10 @@ export class End {
     const all = land(run.land).tributes.length, candles = this.app.candles(), part = Math.min(1, run.gathered / Math.max(1, run.tribute))
     const door = (label: string, act: () => void, main: boolean, ...more: (Node | false)[]) => h('button', { class: main ? 'plate' : 'patch', type: 'button', onclick: act }, label, more)
     return [
-      h('h1', null, `Не хватило ${num(Math.max(0, run.tribute - run.gathered))}`),
+      h('h1', null, lostTitle(run)),
       h('p', { class: 'lead' }, `${land(run.land).name}, раунд ${run.round} из ${all}`),
       h('div', { class: 'end-goal', role: 'img', 'aria-label': `Собрано ${num(run.gathered)} из ${num(run.tribute)}` }, h('span', { class: 'end-trough' }, h('i', { style: { '--part': part.toFixed(3) } }, part > 0.2 && h('b', null, num(run.gathered)))), token('flag'), h('b', null, num(run.tribute))),
-      this.say(adviceOf(run, this.turns, this.found)),
+      !enough(run) && this.say(adviceOf(run, this.turns, this.found)),
       h('div', { class: 'end-doors' },
         h('div', { class: 'end-door' }, door('Переиграть раунд', () => this.replay(), !quit), h('small', null, run.start?.phase === 'shop' ? 'Начнёшь с лавки перед раундом.' : 'Город вернётся к началу раунда.')),
         h('div', { class: 'end-door' }, door('Закончить', () => this.leave(), quit, candles > 0 && h('span', { class: 'cost' }, `+${candles}`, icon('candle'))), candles > 0 && h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why)))),
@@ -113,7 +117,7 @@ export class End {
     total.dataset.n = '0'
     window.setTimeout(() => countTo(total, run.stats.totalScore, 1000), 350)
     return [
-      h('h1', null, won ? 'Город построен!' : `Не хватило ${num(Math.max(0, run.tribute - run.gathered))}`),
+      h('h1', null, won ? 'Город построен!' : lostTitle(run)),
       h('p', { class: 'lead' }, won ? land(run.land).name : `${land(run.land).name}, раунд ${run.round} из ${all}`),
       h('ul', { class: 'end-facts' }, fact('points', total, 'собрано'), fact('turn', h('b', null, num(run.stats.bestLaunch)), 'лучший ход'), fact('die', h('b', null, num(run.stats.bestDie)), 'лучший кубик')),
       best?.b && h('div', { class: 'end-best' }, h('span', { class: 'pick-fig' }, stand(building(best.b.def).rarity), figure(best.b.def)), h('p', null, h('b', null, building(best.b.def).name), h('span', null, `+${num(best.gain)}`, glyph('points')))),

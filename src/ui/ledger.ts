@@ -33,7 +33,7 @@ function page(a: Account, turn: number): HTMLElement {
         a.steps.map((s) => { const [what, by] = change(s); return line(portrait(s), [what], by) }),
         a.steps.length > 0 && h('li', { class: 'whole' }, h('span', null, 'Вышло'), h('b', null, times(a.mult))))),
     !!a.aid?.length && h('section', null, h('h3', null, 'Кто помог больше всех'),
-      h('ul', { class: 'ledger-aid' }, a.aid.slice(0, 3).map((x) => line(portrait(x), [x.name], `+ ${num(x.less)}`)))))
+      h('ul', { class: 'ledger-aid' }, a.aid.slice(0, 3).map((x) => line(portrait(x), [x.name], `+ ${num(x.gain)}`)))))
 }
 
 /** Свиток казначея: висит на пластине сыгранного хода. Наведёшь или щёлкнешь, и он развернётся вниз. */

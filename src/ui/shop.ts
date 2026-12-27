@@ -5,11 +5,12 @@ import { settings } from '../app/settings.ts'
 import { SERVICES } from '../content/index.ts'
 import { amuletFace, cardTag, cardTip, comboFace, dieFace, type Face } from './card.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
+import { multAt } from './combos.ts'
 import { COUNTER, mastersOf } from './desk.ts'
 import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, serviceFormula } from './glyph.ts'
-import { combo, master } from './look.ts'
+import { master } from './look.ts'
 import { sayNo } from './pop.ts'
 import type { Screens } from './screens.ts'
 import { coinsFor } from './text.ts'
@@ -53,7 +54,7 @@ export class Shop {
     this.counter.replaceChildren(...COUNTER.filter((id) => here.includes(id)).map((id) => this.service(id, run, come.indexOf(id))))
     // Сколько приносит город прямо сейчас: по этому числу и покупают. В первой лавке обучения его ещё не с чем сравнить.
     const worth = run.lesson || this.app.rules().hideForecast ? 0 : this.app.worth()
-    this.worth.replaceChildren(...(worth ? ['Прошлый бросок сейчас даст ', h('b', null, num(worth)), glyph('points')] : []))
+    this.worth.replaceChildren(...(worth ? ['Обычный ход приносит ', h('b', null, num(worth)), glyph('points')] : []))
     if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(
@@ -65,8 +66,9 @@ export class Shop {
   private face(item: ShopItem, run: RunState): Face {
     if (item.kind === 'amulet') return amuletFace(item.def, !!item.fresh)
     if (item.kind === 'die') return dieFace(item.def, !!item.fresh, run.dice.length >= this.app.rules().trayMax)
-    const def = combo(item.combo)
-    return comboFace(item.combo, def.mult + def.up * (run.comboLevels[item.combo] ?? 0))
+    // Проданный свиток показывает то, что купили, а не следующее улучшение.
+    const level = (run.comboLevels[item.combo] ?? 0) - Number(item.sold)
+    return comboFace(item.combo, multAt(run, item.combo, level), multAt(run, item.combo, level + 1))
   }
 
   private item(item: ShopItem, i: number, run: RunState) {

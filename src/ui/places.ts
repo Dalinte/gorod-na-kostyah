@@ -57,6 +57,8 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
   // Портрет в это время ещё может выезжать, поэтому берём место, куда он встанет.
   const master = (id: ServiceId): Place | null => { const el = on(`.smith[data-id=${id}]`), r = rect(el), face = el?.querySelector<HTMLElement>('.sp'); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w! * 0.06, y: r.y + face.offsetTop, w: r.w! * 1.12, h: face.offsetHeight - 8 } }) } }
   const side = (el: Element | null | undefined, where: 'left' | 'right' | 'bottom'): Place | null => { const r = rect(el); return r && { ...r, side: where } }
+  /** Вещь берут за рисунок: имя, значки и фраза под ним остаются видны. */
+  const grab = (el: Element | null | undefined): Place | null => { const r = rect(el); return r && { ...r, grip: true } }
   const path = () => side(o.path.el, 'bottom')
   return {
     tray: () => rect(tray.el), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) },
@@ -65,11 +67,11 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     // Кубики над кнопкой закрывать нельзя, поэтому подсказка о броске стоит справа от неё.
     rollButton: () => side(o.go, 'right'), launchButton: () => rect(o.go), rerollButton: () => side(o.again, 'right'),
     // Карту уже взяли: рука показывает только место, куда её нести.
-    card: () => (app.hand.kind === 'empty' ? rect(offers.el.querySelector('.card')) : null), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
+    card: () => (app.hand.kind === 'empty' ? grab(offers.el.querySelector('.card .card-fig')) : null), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
     street, bend, bendTo: () => scene.place('bendTo'), scales: () => around(on('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(o.dock.classList.contains('in') ? o.dock : o.tools.el), rounds: path, abacus: path, range: () => rect(o.purse.range),
     hooks: () => rect(o.hooks.el), trial: () => side(o.seal.el, 'left'), pieceBox: () => (app.run?.pieceBox.length ? rect(o.pieces.el) : null),
-    shop: () => rect(on('.shelf')), shopItem: () => rect(on('.shelf .ware')), roads: () => around(...document.querySelectorAll('.sign')),
+    shop: () => rect(on('.shelf')), shopItem: () => grab(on('.shelf .ware:not(.sold) .ware-art')), roads: () => around(...document.querySelectorAll('.sign')),
     oldCity: () => rect(on('.home.open:not(.poor)') ?? on('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }

@@ -38,7 +38,9 @@ export const badge = (def: Rowed, level: Level = 1): HTMLElement => row(badgeOf(
 export const roadFormula = (def: RoadDef): HTMLElement => row(roadRow(def), 'formula')
 /** Чем занята гильдия. */
 export const guildFormula = (id: GuildId): HTMLElement => row(GUILD_ROWS[id], 'formula')
-/** Улучшение комбинации: «×2 → 3». `mult`: каким множитель стал бы без него. */
-export const comboFormula = (def: ComboDef, mult: number): HTMLElement => row(comboRow(def, mult), 'formula')
+/** Улучшение комбинации: «×2 → 3», множитель до него и после. */
+export const comboFormula = (def: ComboDef, was: number, now: number): HTMLElement => row(comboRow(def, was, now), 'formula')
+/** Своя строка значков там, где предмета с эффектами нет. */
+export const tokens = (list: readonly Token[]): HTMLElement => row(list, 'formula')
 /** Работа мастера в лавке. */
 export const serviceFormula = (id: ServiceId, amount?: number): HTMLElement => row(serviceRow(id, amount), 'formula')

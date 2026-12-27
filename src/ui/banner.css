@@ -1,0 +1,13 @@
+/* Знамя гильдии: ткань её цвета, внизу два хвоста. Ширину задаёт --b */
+.banner{position:relative;width:var(--b);padding:.9rem .7rem 3.2rem;display:grid;justify-items:center;align-content:start;gap:.55rem;text-align:center;color:#fff4d8;transition:transform .22s var(--spring),filter .2s;filter:drop-shadow(0 .7rem .7rem #000a) brightness(.72) saturate(.8)}
+.banner::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0000 60%,#0005),linear-gradient(90deg,#0004,#0000 12%,#ffffff14 30%,#0000 55%,#0004),var(--cloth);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 2.2rem),0 100%)}
+.banner::after{content:"";position:absolute;left:-.5rem;right:-.5rem;top:-.45rem;height:.9rem;border-radius:.5rem;background:linear-gradient(#f0cd79,#a8772b 60%,#6d4a18);box-shadow:0 .2rem .3rem #0009}
+.banner>.sp{width:min(8.6rem,62%);margin-top:.3rem;filter:drop-shadow(0 .3rem .3rem #0008)}
+.banner-name{font:800 max(18px,1.8rem)/1 "Alegreya",serif;text-shadow:0 .1rem .2rem #0009}
+.banner .formula{height:2.6rem;font-size:max(16px,1.55rem);padding:0 .8rem;border-radius:1.4rem;background:#1a0d06b8}
+.banner-houses{display:flex;justify-content:center;gap:.3rem}.banner-houses>span{display:grid;place-items:center;width:calc((var(--b) - 2.6rem)/3);max-width:5.4rem;aspect-ratio:1;border-radius:.6rem;background:#1a0d0666}.banner-houses .fig{width:92%;height:92%;object-fit:contain;filter:drop-shadow(0 .2rem .2rem #000a)}
+.banner.fixed{cursor:default}.banner:not(.fixed):hover{transform:translateY(-.4rem)}.banner:not(.fixed):active{transform:translateY(-.05rem)}
+.banner.on{transform:translateY(-.3rem);filter:drop-shadow(0 .7rem .7rem #000a) drop-shadow(0 0 .8rem #ffc76699)}
+/* Знамёна, на которые только смотрят: карточка «Гильдии» и старый город */
+.flags{display:flex;justify-content:center;gap:1.8rem;padding:1.1rem 0 .4rem;--b:16.5rem}
+.flags .banner{filter:drop-shadow(0 .5rem .5rem #0008)}.flags .banner>.sp{width:6.6rem}

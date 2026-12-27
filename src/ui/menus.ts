@@ -15,7 +15,7 @@ export const skipLessons = (screens: Screens, act: () => void) => confirm(screen
 
 /** Чистый лист: профиль и забег стираются, игра открывается заново. Громкость и скорость остаются. */
 function wipe() {
-  for (const key of ['kosti.profile', 'kosti.run', 'kosti.ledger', 'kosti.forever']) try { localStorage.removeItem(key) } catch { /* хранилище закрыто: стирать нечего */ }
+  for (const key of ['kosti.profile', 'kosti.run', 'kosti.ledger', 'kosti.forever', 'kosti.income']) try { localStorage.removeItem(key) } catch { /* хранилище закрыто: стирать нечего */ }
   location.reload()
 }
 

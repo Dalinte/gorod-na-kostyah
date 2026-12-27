@@ -3,12 +3,11 @@ import type { App } from '../app/contract.ts'
 import type { Reward, RunState } from '../core/types.ts'
 import { BASE_RULES } from '../content/index.ts'
 import { amuletFace, cardTag, cardTip, dieFace } from './card.ts'
-import { chooseBuilding } from './choose.ts'
+import { houseList } from './choose.ts'
 import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
 import { land, road, roadSign, stand, token } from './look.ts'
-import type { Screens } from './screens.ts'
 import { tip } from './tip.ts'
 
 /** Сколько таких ходов уйдёт на эту цель: три места раунда, как на полосе пути, занятые горят. Больше, чем их в раунде: город надо успеть усилить. */
@@ -34,7 +33,7 @@ export class Roads {
     const next = Math.min(run.round + 1, land(run.land).tributes.length)
     // Без этого числа цель не с чем сравнить, и смелый путь похож на лотерею.
     const worth = this.app.rules().hideForecast ? 0 : this.app.worth()
-    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [' Прошлый бросок сейчас даст ', h('b', null, num(worth)), glyph('points')] : []))
+    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [' Обычный ход приносит ', h('b', null, num(worth)), glyph('points')] : []))
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
       const def = road(id)
       return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
@@ -51,17 +50,17 @@ export class Roads {
 export class RewardBox {
   readonly el: HTMLElement
   private readonly app: App
-  private readonly screens: Screens
   private readonly spots: Spots
   private readonly head = h('div', { class: 'headline' })
   private readonly row = h('div', { class: 'gifts' })
+  /** Дома, один из которых поднимут: они лежат прямо здесь, без отдельной кнопки. */
+  private readonly homes = h('div', { class: 'reward-homes' })
   private shown: Reward | null = null
 
-  constructor(app: App, screens: Screens, spots: Spots) {
+  constructor(app: App, spots: Spots) {
     this.app = app
-    this.screens = screens
     this.spots = spots
-    this.el = h('section', { class: 'reward place-screen', 'aria-label': 'Награда' }, this.head, this.row,
+    this.el = h('section', { class: 'reward place-screen', 'aria-label': 'Награда' }, this.head, this.row, this.homes,
       h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'takeReward' }) }, 'Не брать'))
   }
 
@@ -70,11 +69,15 @@ export class RewardBox {
     if (!reward) { this.shown = null; return }
     if (reward === this.shown) return
     this.shown = reward
+    this.el.classList.toggle('upgrade', reward.kind === 'upgrade')
     if (reward.kind === 'upgrade') {
-      this.head.replaceChildren(h('h1', null, 'Подними один дом на уровень'))
-      this.row.replaceChildren(h('button', { class: 'plate', type: 'button', onclick: () => void this.upgrade() }, 'Выбрать дом'))
+      const { lead, list } = houseList(this.app, { command: (building) => ({ type: 'takeReward', building }) }, (building) => { this.app.send({ type: 'takeReward', building }) })
+      this.head.replaceChildren(h('h1', null, 'Подними один дом на уровень'), h('p', { class: 'lead' }, lead))
+      this.row.replaceChildren()
+      this.homes.replaceChildren(list)
       return
     }
+    this.homes.replaceChildren()
     const isAmulet = reward.kind === 'amulet'
     this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, 'Он останется до конца забега.'))
     this.row.replaceChildren(...reward.options.map((id, i) => {
@@ -87,12 +90,9 @@ export class RewardBox {
   }
   pick(i: number) {
     const r = this.app.run?.rewards[0]
+    if (r?.kind === 'upgrade') this.homes.querySelectorAll<HTMLElement>('.pick-house:not(:disabled)')[i]?.click()
     if (!r || r.kind === 'upgrade' || !r.options[i]) return
     const art = this.row.children[i]?.querySelector('.fig') ?? null, from = art?.getBoundingClientRect()
     if (this.app.send({ type: 'takeReward', option: i }) && r.kind === 'amulet') fly(art, from, this.spots.hooks())
-  }
-  private async upgrade() {
-    const building = await chooseBuilding(this.app, this.screens, { title: 'Какой дом поднять?', command: (building) => ({ type: 'takeReward', building }) })
-    if (building !== null) this.app.send({ type: 'takeReward', building })
   }
 }

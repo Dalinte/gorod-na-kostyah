@@ -5,7 +5,7 @@ import type { Token } from './glyphrow.ts'
 // Здесь только строки SVG, без страницы: лист значков собирает и обычный скрипт.
 
 /** Вспомогательные рисунки: их нет в общем словаре понятий, они живут только внутри строки. */
-export type ExtraId = 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back'
+export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back'
 export type MarkId = GlyphId | ExtraId
 
 const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', BONE = '#fbf1dc', DUSK = '#cdb489'
@@ -92,6 +92,8 @@ const ART: Record<MarkId, string> = {
   fresh: shape('M14.2 5c1.5 8.2 4.1 10.8 12.2 12.4-8.1 1.6-10.7 4.2-12.2 12.4C12.7 21.6 10.1 19 2 17.4 10.1 15.8 12.7 13.2 14.2 5z', TEAL) + shape('M25.2 2c.8 3.8 1.8 4.8 5.4 5.6-3.6.8-4.6 1.8-5.4 5.6-.8-3.8-1.8-4.8-5.4-5.6 3.6-.8 4.6-1.8 5.4-5.6z', GOLD, 'stroke-width="1.9"'),
 
   // ───────── Только внутри строки ─────────
+  // Свои точки грани: они горят золотом, потому что сами приносят очки.
+  pips: die(4, 4, 24, 0) + `<g fill="${GOLD}" stroke="${BRONZE}" stroke-width="1.5">${[[10.2, 10.2], [21.8, 10.2], [16, 16], [10.2, 21.8], [21.8, 21.8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.3"/>`).join('')}</g>`,
   crowd: line('M2.6 27.4h26.8', STONE, 3.6, 1.8) + die(1.6, 11.6, 9.4, 1) + die(11.3, 7.6, 9.4, 1) + die(21, 11.6, 9.4, 1),
   dyed: die(4, 4, 24, 0) + flat('M5.2 19c3.6-3.4 6.4-3 10.2-.6s7.4 1.8 11.4-1.8v6c0 2.6-1.8 4.2-4.4 4.2H9.6c-2.6 0-4.4-1.6-4.4-4.2z', RED) + die(4, 4, 24, 5, 'none'),
   dyes: die(4, 4, 24, 0) + flat('M5.2 9.4c0-2.6 1.6-4.2 4.2-4.2h3.4v21.6H9.4c-2.6 0-4.2-1.6-4.2-4.2z', RED) + flat('M12.8 5.2h6.4v21.6h-6.4z', BLUE) + flat('M19.2 5.2h3.4c2.6 0 4.2 1.6 4.2 4.2v13.2c0 2.6-1.6 4.2-4.2 4.2h-3.4z', '#f7d03d') + die(4, 4, 24, 0, 'none'),
@@ -153,6 +155,7 @@ export const GLYPH_NAMES: Record<GlyphId, string> = {
   goal: 'цель', shop: 'лавка', trial: 'испытание', crown: 'победа', amulet: 'амулет', candle: 'свеча', fresh: 'новое',
 }
 export const EXTRA_NAMES: Record<ExtraId, string> = {
+  pips: 'точки грани',
   crowd: 'все кубики на дороге', dyed: 'крашеный кубик', dyes: 'все краски', red: 'красная краска', blue: 'синяя краска', yellow: 'жёлтая краска', lastTurn: 'последний ход',
   wood: 'деревянный кубик', trade: 'торговый дом', kinds: 'разные кубики', blank: 'пропуск', back: 'назад',
 }

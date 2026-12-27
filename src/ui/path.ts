@@ -21,6 +21,10 @@ const ahead = (now: number, all: number): number[] => {
   const near = [now + 1, now + 2].filter((n) => n <= all)
   return all <= now + 2 ? near : [...near, ...(all > now + 3 ? [0] : []), all]
 }
+/** Сколько карт раунда ещё лежит на выбор. */
+const cardsDue = (run: RunState) => (run.offers ? 1 : 0) + run.picksLeft
+/** Что приносит лишний ход. `card`: карта ещё ждёт или её уже взяли. null: карт за него нет. */
+interface Spare { coins: number; card: 'due' | 'taken' | null }
 /** Длинное число пишется мельче: места у пластин одинаковые. */
 const digits = (n: number) => String(Math.round(n)).length
 
@@ -64,7 +68,7 @@ export class Path {
   update(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean; between: boolean }) {
     this.landed = false
     const all = this.rounds(run), done = playedOf(run), places = done + run.launchesLeft, won = run.gathered >= run.tribute
-    const key = JSON.stringify([run.seed, run.lesson, run.round, all, done, places, won, run.phase === 'lost', played.map((a) => a.total), run.gathered, run.tribute, know])
+    const key = JSON.stringify([run.seed, run.lesson, run.round, all, done, places, won, won && [run.phase, cardsDue(run)], run.phase === 'lost', played.map((a) => a.total), run.gathered, run.tribute, know])
     if (key !== this.key) {
       this.key = key
       this.draw(run, played, know, { all, done, places, won })
@@ -118,12 +122,17 @@ export class Path {
 
   private draw(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean; between: boolean }, at: { all: number; done: number; places: number; won: boolean }) {
     const lesson = LESSONS.findIndex((l) => l.id === run.lesson), shops = lesson < 0 || !!LESSONS[lesson]!.shops
-    const spareCoins = know.coins && shops && at.won ? this.app.rules().spareCoins : 0
+    // Последняя цель собрана, и забег на ней кончился: лавки и карт за лишние ходы уже не будет.
+    const spares = at.places - at.done, over = run.phase === 'won'
+    const spare = (i: number): Spare => ({
+      coins: know.coins && shops && at.won && !over ? this.app.rules().spareCoins : 0,
+      card: lesson >= 0 || !at.won || over ? null : i - at.done >= spares - cardsDue(run) ? 'due' : 'taken',
+    })
     const { between } = know, round = run.round + Number(between), sum = between ? this.app.tribute(round) : run.tribute, hard = between && know.trials && round % 3 === 0 && lesson < 0
     this.ledger.clear()
     // Перед следующим раундом все ходы ещё впереди. В «Коротком дне» их на один меньше.
     this.turns = between ? Array.from({ length: (LESSONS[lesson]?.turns ?? BASE_RULES.launches) - Number(hard && run.nextTrials.includes('shortDay')) }, () => h('span', { class: 'path-turn next' }, token('die')))
-      : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spareCoins))
+      : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spare(i)))
     this.goal.textContent = num(sum)
     this.goal.className = `path-sum d${digits(sum)}`
     this.flag.replaceChildren(between ? token(hard ? 'skull' : 'flag') : at.won ? h('i', { class: 'path-check' }) : token('flag', 'red'), !between && token('flagWon', 'gold') || '', this.goal)
@@ -153,7 +162,7 @@ export class Path {
   }
 
   /** Место хода: сыгранный, нынешний, будущий или оставшийся после победы. */
-  private turn(run: RunState, played: readonly Account[], i: number, done: number, won: boolean, spareCoins: number): HTMLElement {
+  private turn(run: RunState, played: readonly Account[], i: number, done: number, won: boolean, spare: Spare): HTMLElement {
     // Разбор первых ходов мог пропасть вместе с хранилищем браузера: всё, что они принесли, стоит на последнем из них.
     const lost = Math.max(0, done - played.length), own = played[i - lost], total = own?.total ?? (i === lost - 1 ? run.gathered - played.reduce((n, a) => n + a.total, 0) : null)
     if (i < done) {
@@ -162,8 +171,9 @@ export class Path {
       return el
     }
     if (won) {
-      const el = h('span', { class: 'path-turn spare' }, spareCoins ? [h('b', { class: 'coins' }, `+${spareCoins}`), glyph('coin')] : token('die'))
-      if (spareCoins) tip(el, () => ({ title: 'Лишний ход', text: `Принесёт ${coins(spareCoins)}.` }))
+      const gifts = [spare.coins > 0 && [h('b', { class: 'coins' }, `+${spare.coins}`), glyph('coin')], spare.card && h('i', { class: `path-card${spare.card === 'taken' ? ' taken' : ''}` }, glyph('house'))], any = spare.coins > 0 || !!spare.card
+      const el = h('span', { class: 'path-turn spare' }, any ? gifts : token('die'))
+      if (any) tip(el, () => ({ title: 'Лишний ход', text: `Приносит ${[...(spare.coins ? [coins(spare.coins)] : []), ...(spare.card ? ['карту'] : [])].join(' и ')}.` }))
       return el
     }
     const now = i === done && run.phase !== 'lost', el = h('span', { class: `path-turn ${now ? 'now' : 'next'}` }, token('die'))

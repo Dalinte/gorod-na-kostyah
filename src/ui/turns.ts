@@ -12,11 +12,11 @@ interface Kept { seed: string; launches: number; round: number; list: readonly A
 /** Сыгранные ходы нынешнего раунда с разбором. Лежат рядом с забегом: перезагрузка их не теряет. */
 export class Turns {
   list: readonly Account[] = []
-  /** Сколько очков за весь забег принёс каждый дом: на столько меньше вышло бы без него. */
+  /** Сколько очков за весь забег принёс каждый дом: сумма его долей в итогах ходов. */
   helped: Record<string, number> = {}
   private readonly app: App
   private past: RunState | null = null
-  private readonly box = slot<Kept>('kosti.ledger', 4)
+  private readonly box = slot<Kept>('kosti.ledger', 5)
 
   constructor(app: App) { this.app = app }
 
@@ -27,7 +27,7 @@ export class Turns {
     const played = past && events.some((e) => e.e === 'total') ? accountOf(past, events) : null
     if (played) {
       const aid = aidOf(this.app, past!), helped = { ...this.helped }
-      for (const x of aid) if (x.by === 'building') helped[x.key] = (helped[x.key] ?? 0) + x.less
+      for (const x of aid) if (x.by === 'building') helped[x.key] = (helped[x.key] ?? 0) + x.gain
       this.list = [...this.list, { ...played, aid: aid.slice(0, 5) }]
       this.helped = helped
       this.box.save({ seed: run.seed, launches: run.stats.launches, round: run.round, list: this.list, helped })

@@ -67,7 +67,12 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
     const between = (lo: number, hi: number) => [n(lo === hi ? `+${spell(lo)}` : `+${spell(lo)}…${spell(hi)}`), mark(what)]
     const of = (x: number) => Math.min(max, base + Math.floor(x / each) * times)
     switch (amount.per) {
-      case 'pips': { const list = (e.if?.pips ?? [1, 2, 3, 4, 5, 6]).map(of); return between(Math.min(...list), Math.max(...list)) }
+      // Свои точки грани и ещё столько: «+⚅ +4», а не «+8…10», по которому не понять, от чего число меняется.
+      case 'pips': {
+        if (each === 1 && times === 1 && max === Infinity) return [n('+'), mark('pips'), ...(base ? [signed(base)] : []), mark(what)]
+        const list = (e.if?.pips ?? [1, 2, 3, 4, 5, 6]).map(of)
+        return between(Math.min(...list), Math.max(...list))
+      }
       case 'charge': return base ? [...between(base, max), mark('heat')] : []
       case 'visits': return between(of(1), max === Infinity ? of(3) : max)
       // Доля от очков самого кубика. Мелкую прибавку сверх основы скажет фраза.
@@ -143,7 +148,8 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
       case 'back': does.push(mark('back'), n(spell(at(a.cells))), mark('road')); break
       case 'twin': { const x = at(a.count, 1); does.push(...(x > 1 ? [n(spell(x))] : []), mark('copy'), ...(a.flip ? [mark('flip')] : [])); break }
       case 'repeat': does.push(mark('repeat')); break
-      case 'encore': { const x = at(a.nth); if (x > 1 || ones) when.push(mark('nth'), ...count(x)); does.push(mark('repeat')); break }
+      // «Через раз» это половина работ соседа.
+      case 'encore': { const x = at(a.nth); does.push(...(x > 1 ? [n(spell(1 / x))] : ones ? [{ is: 'n', text: '1', unit: true } as Token] : []), mark('repeat')); break }
       case 'boost': { const x = at(a.add); if (x) does.push(signed(x), mark('points')); break }
       case 'wild': does.push(mark('wild')); break
       case 'engrave': does.push(...(a.pips === 'prev' ? [PREV.same] : a.pips ? [face(a.pips)] : []), signed(at(a.add)), mark('points'), mark('forever')); break
@@ -189,8 +195,10 @@ function whenOf(e: Effect, kind: Kind, at: (v: Num | undefined, or?: number) => 
   if (c.turning) place.push(mark('corner'))
   if (c.terrain === 'water') place.push(mark('water'))
   if (c.alone) place.push(mark('near', true))
-  if (c.nth !== undefined && (at(c.nth) > 1 || count(1).length)) place.push(mark('nth'), ...count(at(c.nth)))
-  const said = [...about, ...place]
+  // «За каждые 8 проездов»: число и то, что считают, как у «3 кубика ▸ +1».
+  const every = c.nth !== undefined && (at(c.nth) > 1 || count(1).length) ? count(at(c.nth)) : []
+  if (every.length) place.push(mark(e.on === 'act' ? 'house' : 'pass'))
+  const said = [...every, ...about, ...place]
   const base = subject(e, kind, c)
   // «Первые 3 кубика»: предел стоит у самого кубика. У граней и прочих условий его скажет фраза.
   if (limit && limit < ENDLESS && e.on === 'pass' && !place.length && (!about.length || !grows)) {
@@ -238,7 +246,8 @@ function tidy(list: Clause[]): Clause[] {
   return out
 }
 
-const drawn = (t: Token) => t.is === 'mark' || t.is === 'face' || t.is === 'pair'
+/** Точки грани это часть числа, а не ещё один рисунок. */
+const drawn = (t: Token) => (t.is === 'mark' && t.id !== 'pips') || t.is === 'face' || t.is === 'pair'
 const size = (list: readonly Token[]) => list.filter(drawn).length
 /** Больше значков глаз разом не берёт: остальное говорит фраза. */
 export const MOST = 5
@@ -247,7 +256,7 @@ export const MOST = 5
 function special(def: Rowed): Clause[] | null {
   if ('sign' in def && def.sign) {
     if ('loop' in def.sign) return [{ when: [mark('die')], does: [mark('repeat'), ...rowsOf(def, 1).flatMap((c) => c.does)] }]
-    if ('every' in def.sign) return [{ when: [mark('nth'), n(String(def.sign.every))], does: [mark('corner')] }]
+    if ('every' in def.sign) return [{ when: [n(String(def.sign.every)), mark('die')], does: [mark('corner')] }]
     return [{ when: def.sign.pips.map(face), does: [mark('corner')] }]
   }
   if ('bridge' in def && def.bridge) return [{ when: [mark('road')], does: [mark('water')] }]
@@ -284,12 +293,8 @@ export function rowOf(def: Rowed, level: Level = 1, was?: Level): Token[] {
   const a = join(partsOf(def, was, true)), b = join(partsOf(def, level, true))
   if (a.length === b.length && a.every((t, i) => plain(t) === plain(b[i]!))) {
     const both = b.map((t, i): Token => { const old = a[i]!; return t.is === 'n' && old.is === 'n' && old.text !== t.text ? { ...t, was: old.text } : t })
-    return both.filter((t, i) => {
-      if (t.is === 'n' && t.unit && !t.was) return false
-      // «Каждый 1-й» это просто каждый: значок счёта уходит вместе со своей единицей.
-      const next = both[i + 1]
-      return !(t.is === 'mark' && t.id === 'nth' && next?.is === 'n' && next.unit && !next.was)
-    })
+    // «За каждый 1 проезд» это просто каждый: единица уходит.
+    return both.filter((t) => !(t.is === 'n' && t.unit && !t.was))
   }
   // Устройство сменилось: отмечаем то, чего раньше не было.
   const before = join(partsOf(def, was)).map(key2)
@@ -331,8 +336,8 @@ export const GUILD_ROWS: Record<GuildId, readonly Token[]> = {
 }
 
 /** Улучшение комбинации: «Сет ×2 → 3». Длинные комбинации называет имя, рисунок к ним не помещается. */
-export const comboRow = (def: ComboDef, mult: number): Token[] =>
-  [...(def.sample.length <= 4 ? [...def.sample.map(face), { is: 'then' } as Token] : []), { is: 'n', text: `×${mult + def.up}`, was: `×${mult}` }]
+export const comboRow = (def: ComboDef, was: number, now: number): Token[] =>
+  [...(def.sample.length <= 4 ? [...def.sample.map(face), { is: 'then' } as Token] : []), { is: 'n', text: `×${spell(now)}`, was: `×${spell(was)}` }]
 
 /** Работа мастера в лавке. */
 export function serviceRow(id: ServiceId, amount = 0): Token[] {

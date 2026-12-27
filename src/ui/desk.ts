@@ -1,4 +1,4 @@
-import type { DeskItem, ProfileState, RunState, ServiceId } from '../core/types.ts'
+import type { DeskItem, LessonDef, ProfileState, RunState, ServiceId } from '../core/types.ts'
 import { LESSONS } from '../content/index.ts'
 
 // Что стоит на столе и кто за прилавком. Считается только из забега и профиля:
@@ -7,14 +7,21 @@ import { LESSONS } from '../content/index.ts'
 const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial'])
 const lessonOf = (run: RunState) => LESSONS.find((l) => l.id === run.lesson)
 
+/** Места для амулетов приезжают вместе с лавкой, где их продают: до неё пустая рейка только сбивает. */
+const whole = (l: LessonDef): readonly DeskItem[] => (l.shops ? [...l.desk, 'hooks'] : l.desk)
+const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
+
 /** В уроке на столе только то, что ему нужно. В обычном забеге всё на месте с первой минуты. */
-export const onDesk = (run: RunState): ReadonlySet<DeskItem> => { const lesson = lessonOf(run); return lesson ? new Set(lesson.desk) : ALL }
+export function onDesk(run: RunState): ReadonlySet<DeskItem> {
+  const lesson = lessonOf(run)
+  return lesson ? new Set(shopSeen(run) ? whole(lesson) : lesson.desk) : ALL
+}
 
 /** Что игрок уже видел на столе раньше: остальное въезжает у него на глазах. `lessons`: уроки, которые он прошёл. */
 export function familiar(run: RunState, profile: ProfileState): ReadonlySet<DeskItem> {
   const now = LESSONS.findIndex((l) => l.id === run.lesson)
   if (now < 0 && profile.runs > 0) return ALL
-  return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap((l) => l.desk))
+  return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap(whole))
 }
 
 /** У каждого мастера своё место за прилавком. Кто ещё не пришёл, того место пустует: остальные из-за него не сдвигаются. */

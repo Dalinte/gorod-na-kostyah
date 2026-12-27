@@ -7,11 +7,14 @@ import { faceTip, pieceFace } from './card.ts'
 import { cellsOf, roadCells } from './cells.ts'
 import { countTo } from './count.ts'
 import { h, num, plural } from './dom.ts'
+import { Income } from './income.ts'
 import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
 import { plain } from './text.ts'
 import { tip } from './tip.ts'
 
 type Kind = 'coins' | 'range' | 'graves'
+/** Вещь, которая считает могилы или кубики из них. Гравировка пишется похоже, поэтому слово берём целиком. */
+const mourns = (def: { effects: unknown }) => /"(graves?|buried)"/.test(JSON.stringify(def.effects))
 /** Где игрок щёлкнул последний раз: оттуда и летит то, что он за это получил. */
 const clicked = { x: 0, y: 0 }
 addEventListener('pointerdown', (e) => { clicked.x = e.clientX; clicked.y = e.clientY }, { passive: true, capture: true })
@@ -24,6 +27,8 @@ export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
   readonly coins: HTMLElement
+  /** Откуда взялись монеты раунда: видно, пока открыта лавка. */
+  readonly income: Income
   private readonly app: App
   /** Длина дороги: игрок сравнивает её с тем, сколько проедет кубик, и не считает клетки пальцем. */
   private readonly way = h('b', { class: 'way' })
@@ -35,6 +40,7 @@ export class Purse {
 
   constructor(app: App) {
     this.app = app
+    this.income = new Income(app)
     const row = (kind: 'coin' | 'boot' | 'grave', pic: HTMLElement, ...kids: Node[]) => h('div', { class: `res res-${kind}`, tabindex: '0' }, pic, h('div', { class: 'res-n' }, kids))
     const coins = h('b'), range = h('b'), graves = h('b'), word = h('small', null, 'клеток')
     this.rows = {
@@ -47,7 +53,7 @@ export class Purse {
     tip(this.coins, () => ({ title: 'Монеты', text: 'На них покупают в лавке.' }))
     tip(this.range, () => this.app.run && { title: 'Дорога', body: () => this.about(this.app.run!) })
     tip(this.rows.graves.row, () => ({ title: 'Могилы', text: plain(TERMS.find((t) => t.id === 'grave')?.text ?? '') }))
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.coins, this.range, this.rows.graves.row)
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, h('div', { class: 'purse-coins' }, this.coins, this.income.el), this.range, this.rows.graves.row)
   }
 
   /** `won`: игрок только что что-то получил, а не вернул шаг назад: прибавка прилетит на глазах. */
@@ -58,10 +64,11 @@ export class Purse {
     this.way.textContent = Number.isFinite(way) ? String(way) : '?'
     this.range.classList.toggle('long', long)
     this.range.setAttribute('aria-label', `Дорога ${way} из ${range} клеток`)
-    // Могилы видны, когда от них есть толк: играют могильщики или есть вещь, которая их считает.
-    const counts = run.guilds.includes('grave') || run.amulets.some((a) => /grave|buried/.test(JSON.stringify(amulet(a.id).effects))) || run.board.buildings.some((b) => /grave|buried/.test(JSON.stringify(building(b.def).effects)))
-    this.rows.graves.row.classList.toggle('hide', !counts)
-    this.set('graves', run.graves ?? 0)
+    // Могилы видны, когда они есть и от них есть толк: играют могильщики или есть вещь, которая их считает.
+    const graves = run.graves ?? 0, counts = run.guilds.includes('grave') || run.amulets.some((a) => mourns(amulet(a.id))) || run.board.buildings.some((b) => mourns(building(b.def)))
+    this.rows.graves.row.classList.toggle('hide', !graves || !counts)
+    this.set('graves', graves)
+    this.income.update(run)
   }
 
   /** Во время хода монеты прибывают сразу, как их заработали. */

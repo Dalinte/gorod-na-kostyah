@@ -16,6 +16,8 @@ export interface Tip {
   foot?: string
   /** Текст, который игрок уже видит на самом предмете: из него берутся только термины. */
   about?: string
+  /** Слова с лент карты: они поясняются первыми. */
+  words?: readonly string[]
   /** Живая сценка: код предмета и уровень, если это дом. */
   demo?: string
   level?: Level
@@ -23,9 +25,14 @@ export interface Tip {
   best?: string
   /** Сценка ждёт, пока мышь задержится: сначала видна только карта. */
   late?: boolean
+  /** Селектор соседних вещей, которые большая подсказка по возможности не закрывает. */
+  avoid?: string
 }
-/** `side`: с какой стороны подсказке обучения стоять лучше всего. `on`: она может лечь и на сам предмет, в этот прямоугольник. */
-export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom'; on?: Box }
+/**
+ * `side`: с какой стороны подсказке обучения стоять лучше всего. `on`: она может лечь и на сам предмет, в этот прямоугольник.
+ * `grip`: рука берёт вещь сбоку, потому что под ней слова.
+ */
+export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom'; on?: Box; grip?: true }
 
 interface Term { title: string; text: string; glyph?: GlyphId }
 const terms = new Map<string, Term>()
@@ -66,9 +73,10 @@ export const onTipsWake = (wake: () => void) => wakers.add(wake)
 export function hushTips() { hideTip(); hushed = { ...mouse }; wary = true }
 
 /** Пояснение не ложится на подсказку урока. */
-function put(place: Place) {
+function put(place: Place, avoid?: string) {
   const w = layer.offsetWidth, hgt = layer.offsetHeight, at = { x: place.x, y: place.y, w: place.w ?? 0, h: place.h ?? 0 }
-  const blocks = boxesOf('.hint.on').map((box) => ({ box, weight: 6 }))
+  const inside = (b: Box) => b.x + b.w / 2 > at.x && b.x + b.w / 2 < at.x + at.w && b.y + b.h / 2 > at.y && b.y + b.h / 2 < at.y + at.h
+  const blocks = [...boxesOf('.hint.on').map((box) => ({ box, weight: 6 })), ...(avoid ? boxesOf(avoid).filter((b) => !inside(b)).map((box) => ({ box, weight: 0.5 })) : [])]
   const box = boxAt(findSpot(w, hgt, at, 14, ['top', 'bottom', 'right', 'left'], blocks).spot, w, hgt, at, 14) ?? { x: Math.max(8, Math.min(innerWidth - w - 8, at.x)), y: Math.max(8, Math.min(innerHeight - hgt - 8, at.y - hgt - 14)) }
   layer.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`
 }
@@ -78,18 +86,18 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   if (hushed) return
   owner = by
   if (!layer.isConnected) document.body.append(layer)
-  const found = new Set<string>()
+  const found = new Set<string>(tip.words)
   if (tip.about) rich(tip.about, found)
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
   const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo, { level: tip.level }) : null, words = !!(tip.title || tip.body || text)
   const best = tip.best && h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), tip.best[0]!.toLowerCase() + tip.best.slice(1))
   const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const show = (live || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, 2).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.glyph && glyph(t.glyph), t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
+  const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.glyph && glyph(t.glyph), t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
   if (!main && !show && !side.length) { hideTip(); return }
   layer.replaceChildren(...[main, show, side.length && h('div', { class: 'tip-side' }, side)].filter((x): x is HTMLDivElement => !!x))
   layer.classList.add('on')
-  put(place)
+  put(place, tip.avoid)
 }
 export function hideTip(by: unknown = null) {
   if (by !== null && by !== owner) return

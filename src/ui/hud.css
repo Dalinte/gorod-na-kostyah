@@ -67,7 +67,12 @@
 
 /* Знак паузы над городом */
 .desk>.frozen{left:50%;top:9.6rem;display:flex;align-items:baseline;gap:.8rem;padding:.5rem 1.6rem .55rem;border-radius:.6rem;background:linear-gradient(#4a2d1b,#2a1a10);box-shadow:0 0 0 .14rem var(--brass),0 .4rem .8rem #000a;opacity:0;visibility:hidden;transform:translate(-50%,-.6rem);transition:opacity .15s,transform .2s var(--spring)}
-.desk>.frozen.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.frozen b{font:800 max(18px,1.7rem)/1 "Alegreya",serif;color:var(--points)}
+.desk>.frozen.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.frozen b{font:800 max(18px,1.7rem)/1 "Alegreya",serif;color:var(--points)}.frozen span{color:#d9c39a}.frozen kbd{font:800 max(11px,.9rem)/1 "Alegreya Sans",sans-serif;padding:.22em .45em .26em;border-radius:.3em;background:#0003;box-shadow:inset 0 0 0 1px #f6e8c855}
+.desk>.frozen.on:hover{filter:brightness(1.2)}
+
+/* Имена ворот и казны в уроках */
+.desk>.posts{inset:0;pointer-events:none;opacity:0;transition:opacity .25s}.posts.on{opacity:1}
+.post{position:absolute;left:0;top:-1.3rem;padding:.28rem .85rem .24rem;border-radius:.42rem;background:#24160ce6;box-shadow:0 0 0 .09rem #c9a24b,0 .2rem .4rem #0009;color:#fff0c4;font:800 max(15px,1.3rem)/1.1 "Alegreya",serif;white-space:nowrap;transition:transform .1s linear}
 
 /* Предмет въезжает на стол: касание через 0,26 с, потом он чуть отдаёт назад и встаёт. */
 .gone{display:none!important}

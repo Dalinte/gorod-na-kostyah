@@ -21,22 +21,40 @@ const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   marks: async (_, t) => { await t.open('?fixture=launch-rich'); await t.patch("{ amulets: [{ id: 'whistle', charge: 0 }, { id: 'needle', charge: 0 }, { id: 'horseshoe', charge: 0 }] }"); await t.snap() },
   fog: async (_, t) => { await t.open('?state=tray'); await t.patch("{ trials: ['fog'] }"); await t.snap() },
   short: async (_, t) => { await t.open('?fixture=launch-simple'); await t.patch('{ extraRules: { range: -3 } }'); await t.snap() },
+  cherries: async (p, t) => { await t.open('?fixture=launch-simple'); await t.patch("{ amulets: [{ id: 'cherries', charge: 0 }, { id: 'horseshoe', charge: 0 }], comboLevels: { four: 1 } }"); await p.locator('.dock .combo-row').first().hover(); await p.waitForTimeout(600); await t.snap() },
   numbers: async (_, t) => { await t.open('?fixture=launch-crowd'); await t.patch("{ land: 'hill', round: 7, tribute: 510000, gathered: 86400, comboLevels: { seven: 2 }, nextTrials: ['auditor'] }"); await t.snap() },
   // ───────── Полоса пути ─────────
   nine: async (_, t) => { await t.open('?state=build'); await t.patch("{ land: 'hill', round: 4, launch: 2, launchesLeft: 2, gathered: 9400, tribute: 22000, offers: null, picksLeft: 0, trials: [] }"); await t.snap() },
   launch: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Space'); await p.waitForTimeout(2100); await t.snap() },
   scroll: async (p, t) => { await t.open('?fixture=launch-rich'); await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(700); await p.locator('button.path-turn').last().hover(); await p.waitForTimeout(900); await t.snap() },
+  spare: async (_, t) => { await t.open('?state=build'); await t.patch('{ gathered: r.tribute + 40, launch: 1, launchesLeft: 2, picksLeft: 1 }'); await t.snap() },
+  round: async (_, t) => { await t.open('?state=build'); await t.patch('{ gathered: 0, launch: 1, launchesLeft: 3, picksLeft: 0 }'); await t.snap() },
   goal: async (p, t) => { await t.open('?state=build'); await t.patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await p.waitForTimeout(430); await t.snap(); await p.waitForTimeout(1500); await t.snap('shop') },
   // ───────── Уроки и «Новое» ─────────
   first: async (p, t) => { await t.lesson('throw'); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(900); await press(p); await t.snap() },
   bend: async (p, t) => { await t.lesson('bend'); await p.waitForTimeout(1500); await press(p, 'move'); await p.waitForTimeout(500); await t.snap() },
+  card: async (p, t) => { await t.lesson('house'); await p.waitForTimeout(1200); await press(p); await t.snap() },
+  desk: async (p, t) => { await t.lesson('shop'); await p.waitForTimeout(900); await t.snap(); await p.evaluate(() => { const g = (window as unknown as { game: Game }).game, r = g.run as { tribute: number }; g.run = { ...g.run, gathered: r.tribute, launch: 2, launchesLeft: 2, offers: null, picksLeft: 0, stats: { ...(g.run!.stats as object), launches: 1 } }; g.emit('state', { run: g.run, events: [] }) }); await p.waitForTimeout(500); await p.keyboard.press('Space'); await p.locator('.shop.on').waitFor(); await press(p); await t.snap('shop') },
   won: async (p, t) => { await t.lesson('throw'); await t.patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
   lost: async (p, t) => { await t.lesson('bend'); await t.patch('{ launchesLeft: 1, launch: 3 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
   news: async (p, t) => { await t.open('?state=tray'); await p.evaluate((news) => { void (window as unknown as { ui?: { announce(n: unknown): Promise<void> } }).ui?.announce(news) }, NEWS.find((n) => n.id === 'copy')!); await p.waitForTimeout(3600); await t.snap() },
+  guilds: async (p, t) => { await t.open('?state=tray'); await p.evaluate((news) => { void (window as unknown as { ui?: { announce(n: unknown): Promise<void> } }).ui?.announce(news) }, NEWS.find((n) => n.id === 'guilds')!); await p.waitForTimeout(900); await t.snap() },
+  // Первая секунда карточки: оба итога уже видны, кубики ещё стоят.
+  second: async (p, t) => { await t.open('?state=tray'); await p.evaluate((news) => { void (window as unknown as { ui?: { announce(n: unknown): Promise<void> } }).ui?.announce(news) }, NEWS.find((n) => n.id === 'bend')!); await p.waitForTimeout(900); await t.snap() },
+  unique: async (p, t) => { await t.open('?state=build'); await t.patch("{ offers: [{ kind: 'building', def: 'engraver', level: 1, fresh: true }, { kind: 'building', def: 'hammer', level: 1 }, { kind: 'building', def: 'crooked', level: 1 }] }"); await p.locator('.card').first().hover(); await p.waitForTimeout(1500); await t.snap() },
+  // ───────── Лавка и награды ─────────
+  shop: async (p, t) => { await t.open('?state=build'); await t.patch("{ offers: null, picksLeft: 0, gathered: r.tribute + 10, launch: 2, launchesLeft: 2, coins: 30, amulets: [{ id: 'cherries', charge: 0 }, { id: 'luckyCoin', charge: 0 }] }"); await p.keyboard.press('Space'); await p.locator('.shop.on').waitFor(); await t.patch("{ shop: { ...r.shop, items: r.shop.items.map((x) => x.kind === 'decree' ? { ...x, combo: 'three' } : x) } }"); await p.locator('.ware').last().click(); await p.waitForTimeout(700); await p.mouse.move(700, 620); await t.snap() },
+  upgrade: async (p, t) => { await t.open('?state=shop'); await t.patch("{ rewards: [{ kind: 'upgrade' }] }"); await p.waitForTimeout(800); await t.snap() },
+  roads: async (p, t) => { await t.open('?state=roads'); await p.waitForTimeout(800); await t.snap() },
   // ───────── Экраны вокруг ─────────
   title: async (_, t) => { await t.open(''); await t.snap() },
   setup: async (p, t) => { await t.open(''); await t.profile({ candles: 7, wins: { suburb: 2 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'roadHouse'] }); await p.getByRole('button', { name: 'Играть' }).click(); await p.waitForTimeout(1400); await t.snap() },
   city: async (p, t) => { await t.open(''); await t.profile({ candles: 5, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'jeweller'] }); await p.getByRole('button', { name: 'Старый город' }).click(); await p.waitForTimeout(900); await p.locator('.home.open:not(.poor)').first().click(); await p.waitForTimeout(500); await t.snap() },
+  gains: async (p, t) => {
+    await t.open(''); await t.profile({ candles: 16, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await p.getByRole('button', { name: 'Старый город' }).click(); await p.waitForTimeout(900)
+    for (const name of ['Дом шулеров', 'Ювелир', 'Костерезная', 'Мастерская дорог', 'Дом казначея', 'Кузнечный чердак']) { await p.mouse.move(20, 540); await p.waitForTimeout(250); await p.locator(`.home[aria-label^="${name}"]`).hover(); await p.waitForTimeout(500); await t.snap(name.split(' ').at(-1)!.toLowerCase()) }
+    await p.locator('.home[aria-label^="Ювелир"]').click(); await p.waitForTimeout(500); await t.snap('open')
+  },
   end: async (p, t) => { await t.open('?state=won'); await p.waitForTimeout(3300); await t.snap('won'); await t.open('?state=lost'); await p.waitForTimeout(3300); await t.snap('lost') },
   menu: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Tab'); await p.waitForTimeout(500); await t.snap('board'); await p.keyboard.press('Tab'); await p.waitForTimeout(350); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await t.snap('pause') },
 }

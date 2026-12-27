@@ -35,6 +35,7 @@ import { Score } from './score.ts'
 import { Screens } from './screens.ts'
 import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
+import { Signposts } from './signposts.ts'
 import { candlesFor, setupTerms } from './text.ts'
 import { hideTip, hushTips, tip } from './tip.ts'
 import { Title } from './title.ts'
@@ -80,7 +81,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, !!known && (!fresh || known.has(item)), label)
     put(path.el, 'rounds', 'top'); put(hooks.el, 'hooks', 'top'); put(seal.el, 'trial', 'right')
     put(purse.coins, 'coins', 'left'); put(purse.range, 'range', 'left')
-    put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.pause, 'pace', 'right'); put(tools.board, 'board', 'right')
+    put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.board, 'board', 'right')
   }
 
   /** Миг, который нельзя перебивать: флаг падает или награды летят в запас. Пробел его обрывает. */
@@ -101,7 +102,7 @@ export const mountUi: MountUi = (app, root, scene) => {
 
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
   const codex = () => openCodex(app, screens), options = () => openSettings(app, screens, { lessons: () => { app.sendProfile({ type: 'lessons', set: 'reset' }); screens.closeAll(); chain(() => app.startLesson(app.nextLesson()!)) } })
-  const shop = new Shop(app, screens, spots), roads = new Roads(app), reward = new RewardBox(app, screens, spots)
+  const shop = new Shop(app, screens, spots), roads = new Roads(app), reward = new RewardBox(app, spots)
   /** Урок записан в профиль, и сразу начинается следующий: экранов между ними нет. */
   let hop = false
   const chain = (start: () => void) => { hop = true; app.leaveRun(); hop = false; start() }
@@ -163,8 +164,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next) { next.removeAttribute('inert'); root.append(next); void next.offsetWidth; next.classList.add('on') }
   }
 
-  const frozen = h('div', { class: 'frozen', role: 'status' }, h('b', null, 'Пауза'))
-  const desk = h('div', { class: 'desk' }, path.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, score.el, offers.el, tray.el, ledger.el, offers.call, frozen)
+  const frozen = h('button', { class: 'frozen', type: 'button', onclick: () => app.pause(false) }, h('b', null, 'Пауза'), h('span', null, 'Продолжить'), h('kbd', null, 'P'))
+  const posts = new Signposts(app, scene)
+  const desk = h('div', { class: 'desk' }, posts.el, path.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, score.el, offers.el, tray.el, ledger.el, offers.call, frozen)
   root.append(desk)
 
   function act() {
@@ -208,9 +210,8 @@ export const mountUi: MountUi = (app, root, scene) => {
   const board = new ComboBoard('big')
   function toggleBoard() {
     if (board.el.isConnected) { screens.close(board.el.parentElement!); return }
-    const run = app.run
-    if (!run) return
-    board.update(run, app.rules().comboOnce > 0)
+    if (!app.run) return
+    board.update(app)
     board.follow(app)
     screens.show(h('div', { class: 'veil', onclick: () => toggleBoard() }, board.el))
   }
@@ -232,7 +233,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })
     offers.update(run, !here.has('offers') || !!moment, here.has('coins') && !run.lesson)
     tray.lead(lesson?.about() === 'orderPays' ? bestMove(app) : null)
-    dock.update(run, app.rules().comboOnce > 0)
+    posts.update(run)
+    // Множители зависят от выпавших кубиков, и вне лотка таблицу не видно.
+    if (run.phase === 'tray') dock.update(app)
     dock.el.classList.toggle('in', here.has('board') && run.phase === 'tray')
     dock.follow(app)
     paintBar()
@@ -252,7 +255,9 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (won || (launched && over)) hold(won ? 1150 : 900)
     else {
       // Лавка открывается, когда все награды раунда долетели до запаса.
-      const closed = events.some((e) => e.e === 'money' && e.why === 'round'), cash = run && !away && closed ? purse.cash(events, { flag: path.prize, spare: path.spare, amulets: hooks.el }) : null
+      const closed = events.some((e) => e.e === 'money' && e.why === 'round')
+      if (closed && run) purse.income.note(run, events)
+      const cash = run && !away && closed ? purse.cash(events, { flag: path.prize, spare: path.spare, amulets: hooks.el }) : null
       if (cash) { const own = moment = { skip: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
     }
     if (events.some((e) => e.e === 'shopOpened')) shop.open()

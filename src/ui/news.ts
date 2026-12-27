@@ -1,6 +1,7 @@
 import './news.css'
 import type { App } from '../app/contract.ts'
 import type { GlyphId, NewsDef } from '../core/types.ts'
+import { banners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
@@ -11,6 +12,13 @@ import type { Screens } from './screens.ts'
 export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
   const live = !!id && hasDemo(id)
   return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
+}
+
+/** Картинка карточки: у гильдий их знамёна, у испытания его печать, у остального сценка или значок. */
+export function stageOf(app: App, news: NewsDef): HTMLElement {
+  if (news.id === 'guilds') return h('div', { class: 'news-stage guilds' }, banners(app.run?.guilds ?? ['smith', 'mirror']))
+  const trial = news.glyph === 'trial' ? app.run?.trials[0] : undefined
+  return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
 }
 
 export interface CardFace {
@@ -51,9 +59,7 @@ export function announce(app: App, screens: Screens, news: NewsDef): Promise<voi
   return new Promise((done) => {
     const since = performance.now()
     const close = () => { if (performance.now() - since > DEAF) screens.close(el) }
-    // Испытание узнают по его печати: такая же лежит справа на столе.
-    const trial = news.glyph === 'trial' ? app.run?.trials[0] : undefined, show = trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
-    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: 'Новое', title: news.title, sign: news.glyph, show, text: news.text, button: 'Понятно' }, close))
+    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, button: 'Понятно' }, close))
     el.addEventListener('pointerdown', (e) => { if (e.target === el) close() })
     screens.show(el, { onClose: () => { off(); window.setTimeout(done, 240) } })
     const off = pressBySpace(close)

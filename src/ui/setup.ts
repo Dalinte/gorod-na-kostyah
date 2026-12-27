@@ -2,11 +2,12 @@ import './setup.css'
 import type { App } from '../app/contract.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
-import { dieFace, faceTip, houseFace, pieceFace } from './card.ts'
+import { guildFace } from './banner.ts'
+import { dieFace, faceTip, pieceFace } from './card.ts'
 import { h, num, plural } from './dom.ts'
 import { dieFigure } from './dieart.ts'
-import { formula, glyph, guildFormula } from './glyph.ts'
-import { crest, figure, icon, land, landCard, node, pip, token } from './look.ts'
+import { formula, glyph } from './glyph.ts'
+import { figure, icon, land, landCard, node, pip, token } from './look.ts'
 import { tip } from './tip.ts'
 
 const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens']) => string | undefined) => lit.map((id) => pick(node(id).opens)).filter((x): x is string => !!x)
@@ -106,12 +107,10 @@ export class Setup {
 
   /** Знамя гильдии: герб, чем занята, три её дома и подарок. */
   private banner(g: GuildDef, free: boolean) {
-    const on = this.pair.includes(g.id), own = BUILDINGS.filter((b) => b.guild === g.id && b.rarity === 'common').slice(0, 3)
+    const on = this.pair.includes(g.id)
     const fresh = !(OPEN_FROM_START.guilds as readonly GuildId[]).includes(g.id) && !BUILDINGS.some((b) => b.guild === g.id && this.app.profile.seen.includes(b.id))
     return h('button', { class: `banner${on ? ' on' : ''}${free ? '' : ' fixed'}`, type: 'button', 'aria-pressed': on, 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
-      fresh && h('span', { class: 'banner-new' }, 'Новое'), crest(g.id), h('b', { class: 'banner-name' }, g.name), guildFormula(g.id),
-      h('span', { class: 'banner-houses' }, own.map((b) => { const pic = figure(b.id); const el = h('span', null, pic); tip(el, () => faceTip(houseFace(b.id))); return el })),
-      this.land !== PLAIN_LAND && giftOf(g))
+      fresh && h('span', { class: 'banner-new' }, 'Новое'), guildFace(g.id, true), this.land !== PLAIN_LAND && giftOf(g))
   }
 
   /** Третья гильдия вытесняет ту, что выбрана раньше. */

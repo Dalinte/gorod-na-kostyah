@@ -58,8 +58,10 @@ export class Offers {
 
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
-    const left = this.app.run?.picksLeft ?? 0, holding = hand.kind === 'offer'
-    this.say.textContent = (this.app.run?.offers?.length ?? 0) > 1 ? `Возьми одну${left ? `, потом ещё ${left}` : ''}` : 'Возьми карту'
+    const run = this.app.run, left = run?.picksLeft ?? 0, holding = hand.kind === 'offer', then = left ? `, потом ещё ${left}` : ''
+    // Раунд собран, а карты всё идут: игрок должен знать, что это плата за сбережённые ходы.
+    const spared = !!run && !run.lesson && run.gathered >= run.tribute && run.launchesLeft > 0
+    this.say.textContent = spared ? `За лишний ход возьми карту${then}` : (run?.offers?.length ?? 0) > 1 ? `Возьми одну${then}` : 'Возьми карту'
     this.call.classList.toggle('on', holding)
     this.tools.classList.toggle('away', holding)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))

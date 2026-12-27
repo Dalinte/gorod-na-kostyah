@@ -34,7 +34,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       return
     }
     await first(phase)
-    if (phase === 'reward') { const plate = page.locator('.reward .plate'); if (await plate.count()) { await plate.click(); await page.waitForTimeout(400); await first('choose'); await page.locator('.choose button, .pick button, .veil button').first().click() } else await page.locator('.gift').first().click(); await say('награда'); continue }
+    if (phase === 'reward') { await page.locator('.gift, .reward .pick-house:not(:disabled)').first().click(); await say('награда'); continue }
     if (phase === 'offers') {
       // Лучшая карта и клетка по прогнозу самой игры.
       const best = await run<{ offer: number; kind: string; at?: [number, number]; after: number } | null>(`(() => {

@@ -22,3 +22,9 @@
 .cells-from{min-width:17rem}.cells-from ul,.givers{margin:.5rem 0 0;padding:0;list-style:none;display:grid;gap:.15rem}
 .cells-from li,.givers li{display:grid;grid-template-columns:2.4rem 1fr auto;align-items:center;gap:.6rem;min-height:2.3rem}.cells-from li>:first-child,.givers li>:first-child{width:2.4rem;height:2.4rem;object-fit:contain}
 .cells-from li b,.givers li b{font-size:1.15em}.cells-from .bad{color:#a5301b}
+/* Откуда монеты раунда: бирки справа от запаса, пока открыта лавка */
+.purse-coins{display:flex;align-items:center;gap:.5rem}
+.income{display:flex;gap:.4rem}.income:empty{display:none}
+.income-chip{display:flex;align-items:center;gap:.15rem;padding:.12rem .55rem .1rem .7rem;border-radius:1.4rem;background:#1a0f08d9;box-shadow:0 0 0 .1rem #8a6630;animation:rise .4s var(--soft) calc(var(--i)*90ms + .15s) backwards}
+.res~.income b{font:800 max(15px,1.4rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}
+.income-chip .sp,.income-chip .glyph{width:1.95rem;height:1.95rem;margin:-.15rem -.1rem -.15rem 0;vertical-align:0}

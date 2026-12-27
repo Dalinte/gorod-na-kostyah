@@ -62,12 +62,13 @@ class Hand {
     const from = a ?? b, to = a && b ? b : null
     if (!from || polite) { this.set('gone'); this.start = Math.max(this.start, now + (polite ? 0 : 300)); return }
     if (now < this.start) return
-    const plan = to ? DRAG : CLICK, t = (now - this.start) % plan.round, mid = (p: Place) => ({ x: p.x + (p.w ?? 0) * 0.52, y: p.y + (p.h ?? 0) * 0.55 }), p = mid(from), q = to ? mid(to) : p
+    const plan = to ? DRAG : CLICK, t = (now - this.start) % plan.round, mid = (p: Place) => ({ x: p.x + (p.w ?? 0) * (p.grip ? 0.6 : 0.52), y: p.y + (p.h ?? 0) * (p.grip ? 0.36 : 0.55) }), p = mid(from), q = to ? mid(to) : p
     const step = t >= plan.gone ? 'gone' : t >= plan.lift ? 'lift' : t >= plan.move ? 'move' : t >= plan.press ? 'press' : t >= plan.over ? 'over' : 'near'
     const at = step === 'move' || (to && (step === 'lift' || step === 'gone')) ? q : p
     this.el.style.setProperty('--hx', `${Math.round(at.x)}px`)
     this.el.style.setProperty('--hy', `${Math.round(at.y)}px`)
     this.el.classList.toggle('drag', !!to)
+    this.el.classList.toggle('grip', !!from.grip)
     if (to) {
       this.trail.style.left = `${p.x}px`; this.trail.style.top = `${p.y}px`
       this.trail.style.width = `${Math.hypot(q.x - p.x, q.y - p.y)}px`; this.trail.style.rotate = `${Math.atan2(q.y - p.y, q.x - p.x)}rad`

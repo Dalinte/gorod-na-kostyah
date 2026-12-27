@@ -15,6 +15,8 @@
 
 .guide-hand{position:fixed;left:0;top:0;z-index:88;pointer-events:none;transform:translate(var(--hx,0),var(--hy,0));transition:transform .3s var(--soft)}
 .guide-hand>.sp{width:6.6rem;margin:-.55rem 0 0 -.3rem;transform-origin:4% 9%;transition:transform .16s var(--soft),opacity .22s;filter:drop-shadow(.2rem .5rem .35rem #000a)}
+/* Берёт вещь сбоку: ладонь лежит вправо от рисунка, а не поверх слов под ним */
+.guide-hand.grip>.sp{rotate:-46deg}
 .guide-hand[data-step=gone]>.sp,.guide-hand[data-step=near]>.sp{opacity:0;transform:translate(1.6rem,1.9rem)}
 .guide-hand[data-step=gone],.guide-hand[data-step=near]{transition:none}
 .guide-hand[data-step=over]>.sp,.guide-hand[data-step=lift]>.sp{transform:translate(.35rem,.45rem)}

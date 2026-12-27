@@ -37,7 +37,11 @@ const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 
 // ───────── Попытка и её время ─────────
 interface Try { played: Played; films: Film[]; slabs: ReturnType<typeof slabsOf>; touches: ReturnType<typeof touchesOf> }
-interface Part { from: number; to: number; kind: 'roll' | 'ride' | 'rest' | 'change' | 'end'; turn: 0 | 1; round: number }
+interface Part { from: number; to: number; kind: 'show' | 'roll' | 'ride' | 'rest' | 'change' | 'end'; turn: 0 | 1; round: number }
+/** Чем кончилась попытка: это число стоит под сценкой с первого мига. */
+interface Result { sum: number; mult: number; total?: number; worth: number }
+/** Обычная попытка нужна только для сравнения, поэтому едет быстрее. */
+const HASTE = 0.55
 
 function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number } {
   const one = (t: DemoDef['plain']): Try => {
@@ -46,13 +50,15 @@ function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number
   }
   const tries: [Try, Try] = [one(def.plain), one(def.smart)], parts: Part[] = []
   let t = 0
+  // Сначала игрок видит два числа, и только потом трогаются кубики.
   const add = (kind: Part['kind'], turn: 0 | 1, round: number, seconds: number) => { parts.push({ from: t, to: t + seconds, kind, turn, round }); t += seconds }
+  add('show', 0, 0, 1.1)
   for (const turn of [0, 1] as const) {
     if (turn) add('change', 1, 0, 1.25)
     tries[turn].films.forEach((f, round) => {
-      add('roll', turn, round, round || !turn ? 0.75 : 0.2)
+      add('roll', turn, round, round ? (turn ? 0.75 : 0.5) : 0.2)
       // Долгую поездку показываем быстрее: кольцо и так видно.
-      add('ride', turn, round, (f.length + LEAD) * TICK * (f.length > 22 ? 0.72 : 1))
+      add('ride', turn, round, (f.length + LEAD) * TICK * (f.length > 22 ? 0.72 : 1) * (turn ? 1 : HASTE))
     })
     add(turn ? 'end' : 'rest', turn, tries[turn].films.length - 1, turn ? 2.4 : 0.35)
   }
@@ -84,7 +90,7 @@ class Player {
   private loops = 0
   /** Кадр, на котором сценка стоит в покое. */
   private finish = 0
-  private readonly onTime: (turn: 0 | 1, state: Film['tally'][number], over: boolean) => void
+  private readonly onTime: (turn: 0 | 1, over: boolean) => void
 
   constructor(def: DemoDef, onTime: Player['onTime']) {
     this.reel = shoot(def)
@@ -130,8 +136,11 @@ class Player {
     }
     this.raf = requestAnimationFrame(step)
   }
-  /** Чем кончилась обычная попытка. */
-  get first() { const { films, played } = this.reel.tries[0], last = films.at(-1)!.tally.at(-1)!; return { ...last, sum: films.reduce((n, f) => n + f.tally.at(-1)!.sum, 0), coins: played.worth } }
+  /** Чем кончатся обе попытки. Итог с множителем пишем формулой, если ход один. */
+  get results(): [Result, Result] {
+    const of = ({ films, played }: Try): Result => { const last = films.at(-1)!.tally.at(-1)!; return { sum: films.reduce((n, f) => n + f.tally.at(-1)!.sum, 0), mult: last.mult, worth: played.worth, ...(films.length === 1 && last.total !== undefined ? { total: last.total } : {}) } }
+    return [of(this.reel.tries[0]), of(this.reel.tries[1])]
+  }
   /** Остановить на миге от 0 до 1: для снимков. */
   freeze(share: number) { this.loops = LOOPS; this.finish = share * (this.reel.length - 0.01); this.wake(); this.settle(); return this.reel.length }
   /** Последний кадр: обе попытки сыграны, числа на местах. */
@@ -159,9 +168,7 @@ class Player {
     if (ready(art('gates'))) c.drawImage(art('gates'), 0, 0, this.canvas.width, this.canvas.height)
     this.shade(u)
     if (part.kind !== 'change') { this.stores(now, film, t); for (const p of film.pops) this.pop(p, t) }
-    const past = now.films.slice(0, part.round).map((f) => f.tally.at(-1)!), at = film.tally.findLast((x) => x.t <= t) ?? { t: 0, sum: 0, mult: 0, coins: 0 }
-    const state = { ...at, sum: at.sum + past.reduce((n, x) => n + x.sum, 0), coins: at.coins + past.reduce((n, x) => n + x.coins, 0) }
-    this.onTime(part.turn, part.kind === 'change' ? { t: 0, sum: 0, mult: 0, coins: 0 } : state, part.kind === 'end' || (part.kind === 'rest'))
+    this.onTime(part.turn, part.kind === 'end' || part.kind === 'show')
   }
 
   // ───────── Дорога и дома ─────────
@@ -395,24 +402,20 @@ export function demo(id: string, options: { /** Только поле, без п
   const def = demoOf(id, options.level)
   if (!def) return h('div', { class: 'demo' })
   const mark = def.shows === 'coins' ? 'coin' : 'points'
-  const worths = [h('span', { class: 'demo-worth' }), h('span', { class: 'demo-worth' })] as const
-  const box = (i: 0 | 1) => h('div', { class: 'demo-try' }, h('span', null, (i ? def.smart : def.plain).say), worths[i]), boxes = [box(0), box(1)] as const
-  const strip = h('div', { class: 'demo-tries' }, boxes[0], h('i', { class: 'g-then' }), boxes[1])
   const charms = h('div', { class: 'demo-charms' }, [...new Set([...(def.plain.amulets ?? []), ...(def.smart.amulets ?? [])])].map((a) => amuletArt(a)))
-  let shown = '', was = -1
-  const write = (i: 0 | 1, s: Film['tally'][number]) => {
-    const total = def.shows === 'total' && s.total !== undefined
-    worths[i].replaceChildren(...(total ? [h('small', null, `${num(s.sum)} × ${s.mult} =`), num(s.total!)] : [num(def.shows === 'coins' ? s.coins : s.sum), glyph(mark)]))
-  }
-  const player = new Player(def, (turn, s, over) => {
-    const key = `${turn}:${s.sum}:${s.coins}:${s.total ?? ''}:${over}`
-    if (key === shown) return
-    shown = key
-    boxes.forEach((b, i) => { b.classList.toggle('on', i === turn && !(over && turn)); b.classList.toggle('done', i < turn || over); b.classList.toggle('best', i === 1 && turn === 1 && over) })
-    write(turn, s)
-    if (turn !== was) { was = turn; if (turn) write(0, player.first); else worths[1].replaceChildren('…') }
+  const player = new Player(def, (turn, over) => {
+    boxes.forEach((b, i) => b.classList.toggle('on', i === turn && !over))
     charms.classList.toggle('on', !!(turn ? def.smart : def.plain).amulets?.length)
   })
+  // Оба итога и полоски под ними стоят с первого мига: что вторая попытка лучше, видно раньше, чем тронется первый кубик.
+  const results = player.results, most = Math.max(1, ...results.map((r) => r.worth))
+  const box = (i: 0 | 1) => {
+    const r = results[i], whole = r.total !== undefined
+    return h('div', { class: `demo-try${i ? ' best' : ''}` }, h('span', null, (i ? def.smart : def.plain).say),
+      h('span', { class: 'demo-worth' }, whole ? [h('small', null, `${num(r.sum)} × ${r.mult} =`), num(r.total!)] : [num(r.worth), glyph(mark)]),
+      h('i', { class: 'demo-bar', style: { '--part': (Math.max(0, r.worth) / most).toFixed(3) } }))
+  }
+  const boxes = [box(0), box(1)], strip = h('div', { class: 'demo-tries' }, boxes[0], h('i', { class: 'g-then' }), boxes[1])
   const el = h('div', { class: 'demo', role: 'img', 'aria-label': `${def.plain.say}, потом ${def.smart.say.toLowerCase()}: так получается больше` }, h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null), !options.bare && strip)
   return Object.assign(el, { freeze: (share: number) => player.freeze(share) })
 }

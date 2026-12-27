@@ -28,6 +28,9 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-turn.next .sp{filter:brightness(.5) saturate(.7);opacity:.75}
 .path-plus.off{width:.1rem;visibility:hidden}
 .path-turn.spare{display:flex;align-items:center;justify-content:center;gap:.12rem}.path-turn.spare .sp{filter:brightness(.45);opacity:.6}.path-turn .coins{color:#ffd970}.path-turn .glyph{font-size:max(14px,1.15rem)}
+/* Лишний ход приносит монеты и карту: карта маленькая, но настоящая. Взял её, и она бледнеет */
+.path-card{flex:none;display:grid;place-items:center;width:1.62rem;height:2.1rem;margin-left:.12rem;rotate:5deg;border-radius:.24rem;background:linear-gradient(160deg,#fbeccb,#dcbd86);box-shadow:0 0 0 .07rem #7c5a2c,0 .12rem .2rem #000a;transition:opacity .25s,filter .25s}
+.path-turn .path-card .glyph{font-size:max(11px,.98rem);vertical-align:0}.path-card.taken{opacity:.3;filter:grayscale(.8)}
 .path-tick{width:1rem;height:.55rem;border:solid #5a3d10;border-width:0 0 .22rem .22rem;rotate:-45deg}
 
 /* Цель: флаг. Хватает: он загорается. Собрана: флаг упал, на его месте отметка */
@@ -52,8 +55,8 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path.enough .path-pale{opacity:.75}
 
 /* Раунды вокруг: монета прошлых, палатка лавки, узлы с целью */
-.path-link{flex:none;width:.42rem;height:.2rem;border-radius:1rem;background:linear-gradient(#e6c877,#8a6526);box-shadow:0 .08rem .12rem #000a}.path-link.long{width:1.1rem}
-.path-gap{flex:none;width:1rem;height:.26rem;background:radial-gradient(circle,#c39a50 .12rem,#0000 .14rem) 0 0/.5rem 100%}
+.path-link{flex:none;width:.42rem;height:.2rem;border-radius:1rem;background:linear-gradient(#e6c877,#8a6526);box-shadow:0 .08rem .12rem #000a}.path-link.long{width:.95rem}
+.path-gap{flex:none;width:.9rem;height:.26rem;background:radial-gradient(circle,#c39a50 .12rem,#0000 .14rem) 0 0/.5rem 100%}
 .path-past{flex:none;width:2.2rem;height:2.2rem;color:#4c300a}.path b.path-past b,.path-past b{font-size:max(14px,1.25rem);text-shadow:0 .06rem 0 #fff0b0aa}
 .path-shop{flex:none;width:1.85rem}.path-shop .sp{filter:brightness(.8)}.path-shop.here .sp{filter:drop-shadow(0 0 .5rem #ffc766) brightness(1.1)}
 .path-node{flex:none;display:grid;justify-items:center;gap:.12rem;min-width:2.7rem;color:#dcc79c}

@@ -138,7 +138,7 @@ const smith: BuildingDef[] = [
     id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common', opener: true,
     num: { a: [4, 10, 20] },
     effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: { base: 'a', per: 'pips' } } }],
-    text: 'Добавляет очки крупным граням.',
+    text: 'Добавляет крупным граням их точки и ещё {a}.',
     tip: 'Оставляй шестёрки, пятёрки и четвёрки.',
   },
   {
@@ -230,7 +230,7 @@ const mirror: BuildingDef[] = [
     id: 'crooked', name: 'Кривое зеркало', guild: 'mirror', rarity: 'uncommon',
     num: { a: [8, 6, 4], b: [3, 5, 7] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'twin', flip: true } }],
-    text: '[[flip|Переворачивает]] [[copy|копию]] кубика. Не больше {b} за ход.',
+    text: 'Каждый {a}-й проезд даёт [[flip|перевёрнутую]] [[copy|копию]]. Не больше {b} за ход.',
     tip: 'Обведи дорогой и бросай единицы: копии станут шестёрками.',
   },
   {

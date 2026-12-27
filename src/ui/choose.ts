@@ -1,13 +1,14 @@
 import './choose.css'
 import type { App } from '../app/contract.ts'
-import type { Building, Command, Die, EngraveChoice, Level, Pips, RunState } from '../core/types.ts'
+import type { Building, BuildPreview, Command, Die, EngraveChoice, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
 import { cardTag, houseFace } from './card.ts'
 import { dieFigure } from './dieart.ts'
-import { h, num } from './dom.ts'
+import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { building, dieKind, hasFeature, pip, stand } from './look.ts'
 import type { Screens } from './screens.ts'
+import { amount } from './text.ts'
 import { tip } from './tip.ts'
 import { dieTip, lying } from './tray.ts'
 
@@ -30,32 +31,42 @@ function ask<T>(screens: Screens, o: Ask<T>): Promise<T | null> {
 /** Сколько клеток дороги касается дома: столько раз мимо него проедет каждый кубик. */
 export const passesOf = (run: RunState, b: Building) => new Set(run.board.streets.flatMap((s) => s.cells).filter((c) => Math.abs(c[0] - b.cell[0]) + Math.abs(c[1] - b.cell[1]) === 1).map(String)).size
 
+/** Главное, что изменит надстройка: очки обычного хода, а если их нет, монеты или очки навсегда. Нуля не пишем. */
+function gainOf(p: BuildPreview | undefined): HTMLElement | null {
+  if (!p?.ok) return null
+  const stars = p.after - p.before, [n, sign] = stars ? [stars, 'points' as const] : p.coins ? [p.coins, 'coin' as const] : [p.forever ?? 0, 'forever' as const]
+  return n ? h('b', { class: `pick-gain${n < 0 ? ' bad' : ''}` }, `${n < 0 ? '−' : '+'}${amount(Math.abs(n))}`, glyph(sign)) : null
+}
+
+interface Raise { price?: (b: Building) => number; command: (building: number) => Command }
 /**
- * Дом, который поднимется на уровень. `price` пишет цену под фигуркой. `command` это сама надстройка: по ней ядро
- * примеряет прошлый бросок, поэтому дома можно сравнить числом, и лучшие стоят первыми.
+ * Дома, которые можно поднять на уровень. `price` пишет цену под фигуркой. `command` это сама надстройка: по ней ядро
+ * примеряет обычный ход, поэтому дома можно сравнить числом, и лучшие стоят первыми.
  */
-export function chooseBuilding(app: App, screens: Screens, o: { title: string; price?: (b: Building) => number; command: (building: number) => Command }): Promise<number | null> {
+export function houseList(app: App, o: Raise, pick: (building: number) => void): { lead: string; list: HTMLElement } {
   const run = app.run!, blind = app.rules().hideForecast > 0
   const tried = new Map(run.board.buildings.filter((b) => b.level < 3).map((b) => [b.id, app.preview(o.command(b.id))]))
-  const gain = (b: Building) => { const p = tried.get(b.id); return p?.ok ? p.after - p.before : b.level < 3 ? -1 : -2 }
-  return ask<number>(screens, {
-    title: o.title, text: blind || !tried.size ? undefined : 'Зелёным написано, сколько прибавит прошлому броску.', wide: true, build: (done) => {
-      const list = [...run.board.buildings].sort((a, b) => gain(b) - gain(a) || a.level - b.level)
-      if (!list.length) return h('p', { class: 'lead' }, 'В городе пока нет домов.')
-      return h('div', { class: 'pick-grid' }, list.map((b) => {
-        const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
-        const p = tried.get(b.id), twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), more = p?.ok && !blind ? p.after - p.before : 0
-        const face = houseFace(b.def, next, top ? undefined : b.level, false, run)
-        return h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => done(b.id) },
-          h('span', { class: 'pick-fig' }, stand(def.rarity), face.figure()),
-          cardTag(face, 'pick-tag',
-            // Одинаковые дома различает дорога: сколько раз она касается каждого.
-            twin && h('span', { class: 'pick-touch', role: 'img', 'aria-label': `Касаний дороги: ${passes}` }, Array.from({ length: Math.min(6, passes) }, () => h('i'))),
-            h('span', { class: 'pick-foot' }, top ? h('b', { class: 'gone' }, 'Выше некуда') : more > 0 && h('b', { class: 'pick-gain' }, `+${num(more)}`, glyph('points')), price > 0 && h('b', { class: `price${poor ? ' poor' : ''}` }, glyph('coin'), String(price)))))
-      }))
-    },
-  })
+  const worth = (b: Building) => { const p = tried.get(b.id); return p?.ok ? [p.after - p.before, p.forever ?? 0, p.coins ?? 0] : [b.level < 3 ? -1e9 : -2e9, 0, 0] }
+  const list = [...run.board.buildings].sort((a, b) => { const x = worth(a), y = worth(b); return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]! || a.level - b.level })
+  if (!list.length) return { lead: 'В городе пока нет домов.', list: h('div', { class: 'pick-grid' }) }
+  const gains = blind ? 0 : [...tried.values()].filter((p) => gainOf(p)).length
+  return {
+    lead: gains ? 'Зелёным написано, сколько прибавит обычный ход.' : '',
+    list: h('div', { class: 'pick-grid' }, list.map((b) => {
+      const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
+      const twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), face = houseFace(b.def, next, top ? undefined : b.level, false, run)
+      return h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => pick(b.id) },
+        h('span', { class: 'pick-fig' }, stand(def.rarity), face.figure()),
+        cardTag(face, 'pick-tag',
+          // Одинаковые дома различает дорога: сколько раз она касается каждого.
+          twin && h('span', { class: 'pick-touch', role: 'img', 'aria-label': `Касаний дороги: ${passes}` }, Array.from({ length: Math.min(6, passes) }, () => h('i'))),
+          h('span', { class: 'pick-foot' }, top ? h('b', { class: 'gone' }, 'Выше некуда') : !blind && gainOf(tried.get(b.id)), price > 0 && h('b', { class: `price${poor ? ' poor' : ''}` }, glyph('coin'), String(price)))))
+    })),
+  }
 }
+/** Тот же выбор поверх лавки. */
+export const chooseBuilding = (app: App, screens: Screens, o: Raise & { title: string }): Promise<number | null> =>
+  ask<number>(screens, { title: o.title, wide: true, build: (done) => { const { lead, list } = houseList(app, o, done); return h('div', { class: 'pick-all' }, lead && h('p', { class: 'lead' }, lead), list) } })
 
 const dieButton = (die: Die, click: () => void, face?: number) => {
   const el = h('button', { class: 'pick-die', type: 'button', onclick: click }, dieFigure(die.kind), h('span', null, dieKind(die.kind).name.replace(' кубик', '')), h('span', { class: 'mini' }, die.faces.map((f) => pip(f.pips, f.gold ? 'gold' : ''))))

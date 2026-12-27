@@ -17,7 +17,7 @@ export function mainAction(app: App, scene: Scene): Action | null {
     case 'tray': return { label: 'Запустить', run: () => void app.send({ type: 'launch' }), glow: !app.rules().hideForecast && !!app.forecast()?.enough }
     case 'build': {
       const shop = roundDone(run), lesson = LESSONS.find((l) => l.id === run.lesson)
-      return { label: !shop ? 'Бросить' : lesson && !lesson.shops ? 'Дальше' : 'В лавку', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? REFUSALS.offerWaiting : undefined }
+      return { label: !shop ? 'Бросить' : lesson && !lesson.shops ? 'Дальше' : 'В лавку', run: () => void app.send({ type: shop ? 'openShop' : 'roll' }), wait: run.offers ? (run.lesson ? 'Сначала возьми карту.' : REFUSALS.offerWaiting) : undefined }
     }
     case 'shop': return { label: 'Дальше', run: () => void app.send({ type: 'leaveShop' }) }
     default: return null

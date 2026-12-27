@@ -18,6 +18,9 @@ function counters(b: Building): HTMLElement[] {
   })
 }
 
+/** Столько мышь стоит на доме, прежде чем откроется подсказка. Кто целится в клетку дороги рядом, тому она не нужна. */
+const REST = 400
+
 /** Подсказка дома под мышью и карточка с действиями по щелчку. */
 export class BuildingCard {
   private readonly app: App
@@ -26,14 +29,17 @@ export class BuildingCard {
   constructor(app: App, scene: Scene) {
     this.app = app
     this.scene = scene
-    let last: AppEvents['hover'] = null
+    let last: AppEvents['hover'] = null, timer = 0
     const show = (what: AppEvents['hover']) => {
       last = what
+      clearTimeout(timer)
       // Дом подсветила бирка кубика: о нём рассказывает сама бирка.
       if (document.querySelector('.tag.turned:hover')) return
-      const b = what && 'building' in what ? this.find(what.building) : null, place = b && this.scene.place({ building: b.id })
-      if (b && place && app.hand.kind === 'empty') this.tip(b, place)
-      else hideTip(this)
+      hideTip(this)
+      if (what && 'building' in what) timer = window.setTimeout(() => {
+        const b = this.find(what.building), place = b && this.scene.place({ building: b.id })
+        if (b && place && app.hand.kind === 'empty') this.tip(b, place)
+      }, REST)
     }
     app.on('hover', show)
     onTipsWake(() => { if (last) show(last) })

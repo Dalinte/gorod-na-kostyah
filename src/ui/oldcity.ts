@@ -1,16 +1,17 @@
 import './oldcity.css'
 import type { App } from '../app/contract.ts'
+import { diceFor } from '../core/index.ts'
 import type { NodeDef, NodeId, ProfileState } from '../core/types.ts'
-import { OLD_CITY } from '../content/index.ts'
+import { OLD_CITY, RUN } from '../content/index.ts'
+import { banners } from './banner.ts'
 import { countTo } from './count.ts'
-import { amuletFace, dieFace, faceTip, houseFace, pieceFace, type Face } from './card.ts'
+import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
 import { comboSample } from './combos.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
-import { guildFormula } from './glyph.ts'
-import { amuletArt, combo, crest, figure, guild, house, icon, landCard, node, pip } from './look.ts'
+import { amuletArt, combo, crest, figure, guild, house, icon, land, landCard, node, pip, token } from './look.ts'
 import { closePop, popOwner, showPop } from './pop.ts'
-import { tip, type Tip } from './tip.ts'
+import { tip } from './tip.ts'
 
 /** Горит, можно зажечь или стоит в темноте: о тёмном доме игрок ещё ничего не знает. */
 type State = 'lit' | 'open' | 'dark'
@@ -45,25 +46,28 @@ function emblem(def: NodeDef): HTMLElement | null {
   return null
 }
 
-/** Одна вещь, которую откроет дом: портрет и рассказ по наведению. */
-interface Good { pic: HTMLElement; about: () => Tip }
-interface Goods { title: string; list: Good[] }
-/** Что откроет дом, картинками: «5 амулетов» и их портреты. */
-function goods(def: NodeDef): Goods[] {
-  const o = def.opens, many = (n: number, one: string, few: string, lot: string) => `${n} ${plural(n, one, few, lot)}`
-  const thing = (face: Face): Good => ({ pic: face.figure(), about: () => faceTip(face) })
-  return [
-    ...(o.guild ? [{ title: 'Новая гильдия', list: [{ pic: crest(o.guild, 'fig'), about: () => ({ title: guild(o.guild!).name, body: () => guildFormula(o.guild!) }) }] }] : []),
-    ...(o.buildings ? [{ title: many(o.buildings.length, 'дом', 'дома', 'домов'), list: o.buildings.map((id) => thing(houseFace(id))) }] : []),
-    ...(o.dice ? [{ title: many(o.dice.length, 'кубик', 'кубика', 'кубиков'), list: o.dice.map((id) => thing(dieFace(id))) }] : []),
-    ...(o.amulets ? [{ title: many(o.amulets.length, 'амулет', 'амулета', 'амулетов'), list: o.amulets.map((id) => thing(amuletFace(id))) }] : []),
-    ...(o.pieces ? [{ title: many(o.pieces.length, 'деталь дороги', 'детали дороги', 'деталей дороги'), list: o.pieces.map((id) => thing(pieceFace(id))) }] : []),
-    ...(o.combos ? [{ title: many(o.combos.length, 'комбинация', 'комбинации', 'комбинаций'), list: o.combos.map((id): Good => ({ pic: h('span', { class: 'combo-good' }, comboSample(id), h('b', null, `×${combo(id).mult}`)), about: () => ({ title: combo(id).name, text: `${combo(id).needs}.` }) })) }] : []),
-    ...(o.land ? [{ title: 'Новая земля', list: [{ pic: landCard(o.land, 'fig'), about: () => ({ title: 'Новая земля' }) }] }] : []),
-  ]
+/** Одна строка «что появится»: картинка, имя, что делает значками и фраза. */
+const gain = (pic: Node, name: string, row: Node | null, text: Node[]) =>
+  h('div', { class: 'gain' }, h('span', { class: 'gain-pic' }, pic), h('div', { class: 'gain-about' }, h('b', null, name), row && h('span', { class: 'card-row' }, row), h('p', { class: 'card-text' }, text)))
+const thing = (face: Face) => gain(face.figure(), face.name, face.row(), face.text())
+
+/**
+ * Что изменится, когда дом загорится: гильдия знаменем, каждая вещь своей строкой значков и фразой.
+ * Последняя строка говорит, где игрок всё это встретит.
+ */
+function change(def: NodeDef): HTMLElement {
+  const o = def.opens, faces = [...(o.buildings ?? []).map((id) => houseFace(id)), ...(o.dice ?? []).map((id) => dieFace(id)), ...(o.pieces ?? []).map((id) => pieceFace(id)), ...(o.amulets ?? []).map((id) => amuletFace(id))]
+  const combos = (o.combos ?? []).map((id) => {
+    const c = combo(id), dice = diceFor(c)
+    return gain(comboSample(id), c.name, h('b', { class: 'combo-mult' }, `×${c.mult}`), [document.createTextNode(dice > RUN.startDice ? `Нужно ${dice} кубиков, в начале их ${RUN.startDice}.` : `${c.needs}.`)])
+  })
+  const lines = [...faces.map(thing), ...combos], where = o.amulets && faces.length === o.amulets.length ? 'Их продаёт лавка.' : o.dice ? 'Они приходят среди карт и лежат в лавке.' : o.buildings || o.pieces ? 'Они приходят среди карт.' : ''
+  return h('div', { class: 'change' }, def.text && h('p', { class: 'change-say' }, def.text),
+    o.guild && [banners([o.guild]), h('p', { class: 'change-say' }, guild(o.guild).motto)],
+    lines.length > 0 && h('div', { class: `gains${lines.length > 3 ? ' two' : ''}${combos.length ? ' wide' : ''}` }, lines),
+    o.land && h('div', { class: 'gain-land' }, landCard(o.land, 'fig'), h('p', null, `${land(o.land).tributes.length} ${plural(land(o.land).tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(land(o.land).tributes.at(-1)!))),
+    where && !o.guild && h('p', { class: 'change-where' }, where))
 }
-/** Полка с портретами. `live`: по портретам можно водить мышью. */
-const shelfOf = (list: readonly Goods[], live: boolean) => h('div', { class: 'goods' }, list.map((g) => h('div', { class: 'goods-group' }, h('b', null, g.title), h('div', { class: 'goods-row' }, g.list.map((x) => { const el = h('span', null, x.pic); if (live) tip(el, x.about, 80); return el })))))
 
 const W = 1000, H = 620
 /** Мостовая между двумя домами: слегка изогнута, у каждой пары свой изгиб. */
@@ -150,7 +154,7 @@ export class OldCity {
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
       h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
-    tip(el, () => (popOwner() === def.id ? null : { title: def.name, ...(goods(def).length ? { body: () => shelfOf(goods(def), false) } : { text: def.text }), foot: this.why(def) }), 200)
+    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), foot: this.why(def), avoid: '.home.open, .home.lit, .city-candles' }), 90)
     return el
   }
 
@@ -163,7 +167,7 @@ export class OldCity {
   private open(def: NodeDef, el: HTMLElement) {
     if (popOwner() === def.id) { closePop(); return }
     const { profile } = this.app, can = this.state(def, profile) === 'open' && def.cost <= profile.candles, why = this.why(def)
-    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), ...(goods(def).length ? [shelfOf(goods(def), true)] : def.text ? [h('p', null, def.text)] : []),
+    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), change(def),
       can ? h('button', { class: 'plate', type: 'button', onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }) } }, 'Зажечь', h('span', { class: 'cost' }, icon('candle'), String(def.cost))) : h('p', { class: 'kind' }, why ?? ''))
   }
 }

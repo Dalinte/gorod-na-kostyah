@@ -26,5 +26,8 @@
 .gift .card-tag{min-height:11rem;padding:1rem 1rem .9rem;gap:.4rem;--wide:20.6rem;--row:2rem}.gift .ribs{top:-1.1rem}.gift .card-name{font-size:max(19px,1.8rem)}.gift .card-text{font-size:max(16px,1.35rem)}
 .gift kbd{right:-.5rem;top:13.1rem}
 .reward>.patch{position:absolute;left:50%;bottom:8.6rem;transform:translateX(-50%)}
-.gifts>.plate{align-self:center;z-index:1;font-size:max(21px,2.1rem);min-height:4.4rem}
+/* Награда «уровень дому»: дома лежат сразу, выбирают щелчком */
+.reward.upgrade .gifts{display:none}.reward-homes{position:absolute;left:3rem;right:3rem;top:13.4rem;bottom:13rem;display:grid;place-items:center}
+.reward-homes:empty{display:none}.reward-homes .pick-grid{max-height:100%;padding:1.4rem .4rem .8rem}
+.reward.upgrade.on .pick-house{animation:rise .45s var(--soft) backwards}
 .roads .lead .glyph{width:1.5em;height:1.5em;margin-left:.2em}

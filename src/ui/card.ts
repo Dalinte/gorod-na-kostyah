@@ -27,6 +27,8 @@ export interface Face {
   /** Как лучше: одна фраза. */
   best?: string
   ribbons: readonly (readonly [text: string, tone: RibbonTone])[]
+  /** Слова с лент, которые карта поясняет по наведению. */
+  words?: readonly string[]
   /** Метка дома, на которую смотрит что-то из вещей игрока: огонь или торговля. */
   marks?: readonly MarkId[]
 }
@@ -45,17 +47,17 @@ const marksOf = (id: BuildingId, run: RunState | null | undefined): readonly Mar
 
 /** Дом: какого уровня он станет и каким был. `run`: по вещам игрока видно, какие метки дома ему важны. */
 export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh = false, run?: RunState | null): Face {
-  const def = building(id)
+  const def = building(id), unique = def.rarity !== 'common' && !was && level === 1
   return {
     id, level, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
     marks: marksOf(id, run),
-    ribbons: [...(fresh ? [FRESH] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : def.rarity !== 'common' ? [UNIQUE] : [])],
+    ribbons: [...(fresh ? [FRESH] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
   }
 }
 /** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. */
 export function dieFace(id: DieKindId, fresh = false, full = false): Face {
   const def = dieKind(id)
-  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, ribbons: [...(fresh ? [FRESH] : []), ...(full ? [['Замена', 'quiet'] as const] : [])] }
+  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, ribbons: [...(fresh ? [FRESH] : []), ...(def.unique ? [UNIQUE] : []), ...(full ? [['Замена', 'quiet'] as const] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
 }
 export function pieceFace(id: PieceId, fresh = false): Face {
   const def = piece(id)
@@ -65,10 +67,10 @@ export function amuletFace(id: AmuletId, fresh = false): Face {
   const def = amulet(id)
   return { id, name: def.name, rarity: def.rarity, figure: () => amuletArt(id, 'fig'), row: () => formula(def), text: () => describe(def), about: def.text, ribbons: fresh ? [FRESH] : [] }
 }
-/** Улучшение комбинации. `mult`: какой у неё множитель сейчас. */
-export function comboFace(id: ComboId, mult: number): Face {
+/** Улучшение комбинации: множитель до него и после. */
+export function comboFace(id: ComboId, was: number, now: number): Face {
   const def = combo(id)
-  return { id, name: def.name, rarity: 'common', figure: () => prop('scroll', 'fig'), row: () => comboFormula(def, mult), text: () => [document.createTextNode('Множитель растёт до конца забега.')], about: '', ribbons: [['Улучшение', 'quiet']] }
+  return { id, name: def.name, rarity: 'common', figure: () => prop('scroll', 'fig'), row: () => comboFormula(def, was, now), text: () => [document.createTextNode('Множитель растёт до конца забега.')], about: '', ribbons: [['Улучшение', 'quiet']] }
 }
 
 /** Карта обещает то, что встанет на самом деле: надстроит дом, которому есть куда расти, или построит новый. */
@@ -92,9 +94,9 @@ export const cardTag = (face: Face, cls = 'card-tag', ...more: (Node | string | 
   h('span', { class: `sheet ${cls}` }, ribbons(face), markRow(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('span', { class: 'card-text' }, face.text()), more)
 
 /** Что раскрывается рядом с картой: сценка, совет и слова из фразы. */
-export const cardTip = (face: Face, foot?: string): Tip => ({ demo: face.id, level: face.level, best: face.best, about: face.about, foot })
+export const cardTip = (face: Face, foot?: string): Tip => ({ demo: face.id, level: face.level, best: face.best, about: face.about, words: face.words, foot })
 /** Подсказка там, где самой карты нет: сначала карта, потом сценка. */
 export const faceTip = (face: Face, more?: Tip): Tip => ({
   body: () => h('div', { class: 'tip-face' }, ribbons(face), markRow(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('p', { class: 'card-text' }, face.text()), more?.body?.()),
-  demo: face.id, level: face.level, best: face.best, about: face.about, late: true, foot: more?.foot,
+  demo: face.id, level: face.level, best: face.best, about: face.about, words: face.words, late: true, foot: more?.foot,
 })

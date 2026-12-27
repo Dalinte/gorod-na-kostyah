@@ -8,7 +8,7 @@ import type { Token } from './glyphrow.ts'
 export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back'
 export type MarkId = GlyphId | ExtraId
 
-const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', BONE = '#fbf1dc', DUSK = '#cdb489'
+const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', ORANGE = '#e8692a', BONE = '#fbf1dc', DUSK = '#cdb489'
 const BLUE = '#4d9cc6', SKY = '#c3e8f4', VIOLET = '#8e63bb', GREEN = '#4fa65a', STONE = '#b3ab9d', BRICK = '#cf5a30', WOOD = '#b07a45', TEAL = '#5fd6c2'
 
 const SPOTS: Record<number, readonly (readonly [number, number])[]> = {
@@ -40,7 +40,8 @@ const WAX = (() => {
 const ART: Record<MarkId, string> = {
   // ───────── Что получаешь ─────────
   points: shape(STAR, GOLD) + flat('M16 6.4l2.6 6.7-2.6 8.3-5-1.2 1-4.5-3.7-3.6 5.1-.5z', SHINE),
-  mult: `<g transform="rotate(45 16 16)">${shape('M11.6 3.6h8.8v8h8v8.8h-8v8h-8.8v-8h-8v-8.8h8z', RED)}</g>` + flat('M8.6 8.4l3-1 4.4 4.7 4.4-4.7 2 .3-6.4 6.9z', '#ff8a6b'),
+  // Жетон с шестью гранями, а не голый красный крест: тот читался как «закрыть».
+  mult: shape('M16 2.4l11.8 6.8v13.6L16 29.6 4.2 22.8V9.2z', ORANGE) + flat('M16 5.4l8.4 4.9-1.6 1.2L16 7.6l-6.8 3.9-1.6-1.2z', '#ffb27a') + `<g transform="rotate(45 16 16.4)">${flat('M14 8.4h4v6h6v4h-6v6h-4v-6H8v-4h6z', BONE)}</g>`,
   coin: ball(16, 16, 12.6, GOLD) + `<rect x="12.4" y="8.6" width="7.2" height="14.8" rx="2.4" fill="${SHINE}" stroke="${BRONZE}" stroke-width="2"/>`,
   cells: shape('M9 9h9.4v6.6c0 2 2 2.9 5 3.7 3.9 1 5.6 2.8 5.6 5.7v2.6H9z', '#d28b45') + `<rect x="7" y="3.6" width="13.4" height="6" rx="2" fill="#f3d6a2"/>` + `<path d="M8 28h21.4" fill="none" stroke-width="3.6"/>`,
   reroll: line('M5 12.5A12 12 0 0 1 26 9.4', TEAL, 3) + line('M27 19.5A12 12 0 0 1 6 22.6', TEAL, 3) + shape('M29.4 3.4l.6 9.2-8.6-3.2z', TEAL, 'stroke-width="2"') + shape('M2.6 28.6L2 19.4l8.6 3.2z', TEAL, 'stroke-width="2"') + die(10, 10, 12, 1),

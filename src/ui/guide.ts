@@ -29,7 +29,7 @@ for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(typ
 
 /** Шаги руки в миллисекундах от начала круга: подошла, нажала, повела, отпустила, ушла. Потом пауза до конца круга. */
 const CLICK = { over: 260, press: 620, move: Infinity, lift: 860, gone: 1240, round: 2500 }, DRAG = { over: 260, press: 560, move: 760, lift: 1720, gone: 2060, round: 3300 }
-/** Столько рука ждёт после того, как игрок что-то нажал сам. */
+/** Столько рука ждёт после того, как игрок уже при этой подсказке что-то нажал сам. */
 const POLITE = 2600
 
 /**
@@ -41,6 +41,8 @@ class Hand {
   private readonly trail = h('div', { class: 'guide-trail', 'aria-hidden': 'true' })
   private move: NonNullable<Hint['hand']> | null = null
   private start = 0
+  /** С какого мига рука отвечает за нынешнюю подсказку: прошлое нажатие закончило прошлый шаг и новую руку не задерживает. */
+  private since = 0
   private step = ''
   private stop = () => {}
 
@@ -48,7 +50,8 @@ class Hand {
     this.hide()
     if (!move) return
     this.move = move
-    this.start = performance.now() + 450
+    this.since = performance.now()
+    this.start = this.since + 450
     document.body.append(this.trail, this.el)
     this.stop = onStep((now) => this.tick(now))
   }
@@ -57,7 +60,7 @@ class Hand {
   private set(step: string) { if (step === this.step) return; this.step = step; this.el.dataset.step = step; this.trail.classList.toggle('on', step === 'move') }
 
   private tick(now: number) {
-    const a = this.move?.from() ?? null, b = this.move?.to?.() ?? null, polite = down || now - pressed < POLITE
+    const a = this.move?.from() ?? null, b = this.move?.to?.() ?? null, polite = down || (pressed > this.since && now - pressed < POLITE)
     // Начало пути игрок уже взял в руку: осталось показать, куда нести.
     const from = a ?? b, to = a && b ? b : null
     if (!from || polite) { this.set('gone'); this.start = Math.max(this.start, now + (polite ? 0 : 300)); return }

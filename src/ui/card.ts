@@ -51,7 +51,7 @@ export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh =
   return {
     id, level, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
     marks: marksOf(id, run),
-    ribbons: [...(fresh ? [FRESH] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
+    ribbons: [...(fresh ? [FRESH] : []), ...(!was && run?.board.buildings.some((b) => b.def === id) ? [['Ещё один', 'quiet'] as const] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
   }
 }
 /** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. */

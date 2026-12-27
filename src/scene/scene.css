@@ -25,6 +25,7 @@
 .plan b{font-weight:800}
 .plan-gain{display:flex;align-items:center;gap:.1em;font-size:2.05em;line-height:1}
 .plan-gain .glyph{width:.84em;height:.84em}
+.plan-gain small{margin-left:.35em;font-size:.46em;font-weight:500;color:#6b4a2c}
 .plan .up{color:#1f6d34}.plan .down{color:#b0301a}
 /* Чем ещё обернётся стройка: монетами, очками навсегда */
 .plan-more{display:flex;gap:.6em;font-weight:800;font-size:1.12em;line-height:1}

@@ -17,6 +17,8 @@ export interface Stuck { why: 'other' | 'houses' | 'empty' | 'best'; cells: read
 const SLICE = 8, BREATH = 3
 /** Прибавка меньше этой доли хода не стоит ни подсказки, ни упрёка домам. */
 const WORTHY = 0.03
+/** С такой прибавки о нём говорит подсказка забега. */
+const LOUD = 0.15
 /** Дома, что встали на пути, ищем рядом с дорогой: до каждой клетки земли не дальше стольких шагов и от стольких ближних клеток дороги. */
 const NEAR = 4, GRABS = 3
 const steps = (a: Cell, b: Cell) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
@@ -69,8 +71,8 @@ export class Bends {
     return gain
   }
 
-  /** Самый выгодный изгиб города, о котором стоит говорить. null: такого нет или он ещё считается. */
-  best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > this.least ? this.top : null }
+  /** Самый выгодный изгиб города, о котором стоит говорить. null: такого нет или он ещё считается. Урок просит о любом, в забеге ради мелочи игрока не отвлекаем. */
+  best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > (this.of?.lesson ? this.least : this.app.worth() * LOUD) ? this.top : null }
   private get least() { return (this.floor ??= this.app.worth() * WORTHY) }
 
   /** Примерены ли все изгибы города. Первый вопрос запускает счёт. */

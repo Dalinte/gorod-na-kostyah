@@ -150,14 +150,17 @@ export class Game implements App {
     this.emit('state', { run: state, events })
   }
 
-  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], lesson: id }) }
+  /** Сколько раз урок проигран: следующая попытка бросает другие кубики. */
+  private readonly tries = new Map<LessonId, number>()
+  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], lesson: id, attempt: this.tries.get(id) ?? 0 }) }
   nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
   candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run }).candles : 0 }
 
   leaveRun() {
     if (!this.run) return
-    const done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run })
+    const { lesson, phase } = this.run, done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run })
+    if (lesson && phase === 'lost') this.tries.set(lesson, (this.tries.get(lesson) ?? 0) + 1)
     this.setProfile(done.profile)
     this.run = null
     this.past = []

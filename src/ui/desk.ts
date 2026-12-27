@@ -4,17 +4,26 @@ import { LESSONS } from '../content/index.ts'
 // Что стоит на столе и кто за прилавком. Считается только из забега и профиля:
 // перезагрузка посреди урока показывает ровно тот же стол.
 
-const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial'])
+const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial', 'refuse'])
 const lessonOf = (run: RunState) => LESSONS.find((l) => l.id === run.lesson)
 
 /** Места для амулетов приезжают вместе с лавкой, где их продают: до неё пустая рейка только сбивает. */
 const whole = (l: LessonDef): readonly DeskItem[] => (l.shops ? [...l.desk, 'hooks'] : l.desk)
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
-/** В уроке на столе только то, что ему нужно. В обычном забеге всё на месте с первой минуты. */
-export function onDesk(run: RunState): ReadonlySet<DeskItem> {
+/** Первый свой город после уроков: крючки приезжают с лавкой, скорость во втором раунде, печать перед самим испытанием. */
+function firstTown(run: RunState): ReadonlySet<DeskItem> {
+  const out = new Set(ALL), near = run.phase === 'shop' && run.nextTrials.length > 0 && (run.round + 1) % 3 === 0
+  if (!shopSeen(run)) out.delete('hooks')
+  if (run.round < 2) { out.delete('pace'); out.delete('refuse') }
+  if (!run.trials.length && !near) out.delete('trial')
+  return out
+}
+
+/** В уроке на столе только то, что ему нужно, в первом своём городе новое приезжает по одному. Дальше всё на месте с первой минуты. */
+export function onDesk(run: RunState, profile: ProfileState): ReadonlySet<DeskItem> {
   const lesson = lessonOf(run)
-  return lesson ? new Set(shopSeen(run) ? whole(lesson) : lesson.desk) : ALL
+  return lesson ? new Set(shopSeen(run) ? whole(lesson) : lesson.desk) : profile.runs ? ALL : firstTown(run)
 }
 
 /** Что игрок уже видел на столе раньше: остальное въезжает у него на глазах. `lessons`: уроки, которые он прошёл. */

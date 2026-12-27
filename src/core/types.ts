@@ -537,7 +537,8 @@ export interface LessonDef {
   name: string
   /** Новая вещь урока: её карточка показана перед ним. У первого урока её нет. */
   news?: NewsId
-  seed: string
+  /** Зерно каждой попытки. Повтор урока бросает другие кубики, после последнего зерна снова первое. */
+  seeds: readonly [string, ...string[]]
   /** Цель каждого раунда. Собрал последнюю: урок пройден сразу, лишних карт не будет. */
   goals: readonly number[]
   /** Ходов в раунде. */
@@ -579,9 +580,11 @@ export type HandMove = { click: TutorialAnchor } | { drag: TutorialAnchor; to: T
 
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
 export type DeskItem = 'board' | 'rounds' | 'offers' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
+  /** Кнопка «Пропустить»: монета вместо карты. */
+  | 'refuse'
 export type TutorialMoment =
-  /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. */
-  | 'chosen' | 'bendPays' | 'sameCard'
+  /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. Раунд пройден, начался следующий. */
+  | 'chosen' | 'bendPays' | 'sameCard' | 'nextRound'
   | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'pieceLaid' | 'runEnded' | 'nodeLit' | 'closed'
@@ -860,6 +863,8 @@ export interface NewRun {
   unlocked: readonly NodeId[]
   /** Урок берёт из своей записи землю, гильдии, зерно и всё остальное: прочие поля для него не важны. */
   lesson?: LessonId
+  /** Которая это попытка пройти урок, с нуля. */
+  attempt?: number
   /** Всё, что игрок уже видел. Нет поля: известно всё. */
   known?: readonly string[]
 }

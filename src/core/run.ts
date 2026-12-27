@@ -13,10 +13,12 @@ import { layPiece, liftPiece, pave } from './street.ts'
 import { firstSample, order, reroll, roll, runLaunch } from './tray.ts'
 import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from './types.ts'
 
-/** Урок всегда один и тот же: его земля, гильдии и зерно заданы. */
-const lessonRun = (setup: NewRun): NewRun => (setup.lesson
-  ? { ...setup, land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: lessonDef(setup.lesson).seed, unlocked: [] }
-  : setup)
+/** Урок задан целиком: земля, гильдии и зерно каждой попытки. */
+function lessonRun(setup: NewRun): NewRun {
+  if (!setup.lesson) return setup
+  const { seeds } = lessonDef(setup.lesson)
+  return { ...setup, land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: seeds[(setup.attempt ?? 0) % seeds.length]!, unlocked: [] }
+}
 
 export function newRun(asked: NewRun): { state: RunState; events: readonly GameEvent[] } {
   const setup = lessonRun(asked), lesson = setup.lesson ? lessonDef(setup.lesson) : null

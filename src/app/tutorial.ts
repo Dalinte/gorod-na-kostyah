@@ -1,4 +1,4 @@
-import { HINTS, LESSONS, PIECES } from '../content/index.ts'
+import { HINTS, LANDS, LESSONS, PIECES } from '../content/index.ts'
 import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import { bestMove, spareDice } from '../ui/order.ts'
@@ -37,6 +37,8 @@ export function mountTutorial(app: App, ui: Ui): void {
   /** Шаги урока, которые игрок уже сделал в этой попытке. */
   let done = new Set<string>()
   const lessonOf = (run: RunState | null) => LESSONS.find((l) => l.id === run?.lesson)
+  /** Дорога урока лежит как в начале. Смотрим на город, а не на память: она не переживает перезагрузку. */
+  const untouched = (run: RunState) => JSON.stringify(run.board.streets[0]!.cells) === JSON.stringify(lessonOf(run)?.street ?? LANDS.find((l) => l.id === run.land)!.street)
   const steps = (): readonly TutorialStep[] => (app.run ? lessonOf(app.run)?.steps ?? HINTS : [])
   const known = (id: string) => done.has(id) || app.profile.hints.includes(id)
   const learn = (id: string) => { if (known(id)) return; if (app.run?.lesson) done.add(id); else app.sendProfile({ type: 'hint', id }) }
@@ -52,12 +54,14 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'rerolled': return tray && run.rerollsUsed > 0
       case 'orderPays': return tray && !!bestMove(app)
       case 'scored': return build && launches > 0
-      case 'offered': return build && !!run.offers && (!s.card || run.offers.some((o) => 'def' in o && o.def === s.card))
+      // Дом уже стоит: такая карта его усилит, и показывать место больше незачем.
+      case 'offered': return build && !!run.offers && (!s.card || (run.offers.some((o) => 'def' in o && o.def === s.card) && !run.board.buildings.some((b) => b.def === s.card)))
       case 'sameCard': return build && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
       case 'taken': return build && run.board.buildings.length > 0
       case 'takenAgain': return (build || tray) && !run.offers && run.board.buildings.length > 1
-      // Есть ли выгодный изгиб, считает сцена. Место появится, когда она его найдёт.
-      case 'bendPays': return build && !run.offers
+      // Есть ли выгодный изгиб, считает сцена. Место появится, когда она его найдёт. В уроке просим один раз: дальше дорога уже не та.
+      case 'bendPays': return build && !run.offers && (!run.lesson || untouched(run))
+      case 'nextRound': return build && run.round > 1 && run.launch === 1
       // Сначала лавку представляет карточка, она приходит через секунду. Подсказка раньше неё мелькнула бы и пропала.
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length && app.profile.hints.includes(newsMark('shop'))
       case 'roadsShown': return run.phase === 'roads'
@@ -106,7 +110,10 @@ export function mountTutorial(app: App, ui: Ui): void {
   }
 
   /** Игрок сделал то, о чём говорит шаг: он больше не нужен, даже если его не успели показать. */
-  const did = (moment: TutorialMoment) => { for (const s of steps()) if (s.until === moment && (stands(s) || moment === 'bent' || moment === 'ordered')) learn(s.id) }
+  const did = (moment: TutorialMoment) => {
+    // Настойчивый шаг ведёт дальше, пока ещё есть что сделать: переставил кубик, а рядом лежит следующий.
+    for (const s of steps()) if (s.until === moment && (s.insists ? !stands(s) : stands(s) || moment === 'bent' || moment === 'ordered')) learn(s.id)
+  }
 
   const refresh = ui.follow({ about: () => current()?.when ?? null })
 
@@ -128,7 +135,7 @@ export function mountTutorial(app: App, ui: Ui): void {
     if (run && (run.lesson !== last?.lesson || (run.lesson && run.stats.launches < (last?.stats.launches ?? 0)))) done = new Set()
     // Дорога изменилась, а дома стоят где стояли: игрок потянул её сам.
     const street = (r: RunState) => JSON.stringify(r.board.streets.map((s) => s.cells)), houses = (r: RunState) => JSON.stringify(r.board.buildings.map((b) => b.cell))
-    if (run && last?.phase === 'build' && run.phase === 'build' && houses(run) === houses(last) && street(run) !== street(last)) did('bent')
+    if (run && last?.phase === 'build' && run.phase === 'build' && houses(run) === houses(last) && street(run) !== street(last)) { did('bent'); lately.add('bent') }
     if (run?.phase === 'tray' && last?.phase === 'tray' && run.tray.map((t) => t.die).join() !== last.tray.map((t) => t.die).join()) did('ordered')
     last = run
     turn()

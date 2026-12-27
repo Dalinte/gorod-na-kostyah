@@ -10,12 +10,12 @@ export const NEWS: readonly NewsDef[] = [
   { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Обогни дом: три касания вместо одного.' },
   { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Бери одну из трёх. Такая же усилит дом.' },
   { id: 'order', title: 'Порядок', glyph: 'first', demo: 'twinhouse', text: 'Левый кубик едет первым. Меняй их местами.' },
-  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Копия едет следом и везёт половину очков.' },
-  { id: 'coins', title: 'Монеты', glyph: 'coin', text: 'Лишний ход приносит монеты.' },
+  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Копия везёт половину очков. В комбинацию не входит.' },
+  { id: 'coins', title: 'Монеты', glyph: 'coin', text: 'Успел раньше? Лишние ходы приносят монеты.' },
   // Последний урок показывает лавку, когда она открылась, а не заранее.
   { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Купи амулет. Он помогает каждый ход.' },
   // ───────── Первый свободный город и дальше ─────────
-  { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Кузнецы и Зеркальщики присылают тебе свои дома.' },
+  { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Твой первый город строят две гильдии.' },
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
   { id: 'dieKind', title: 'Особый кубик', glyph: 'die', text: 'У него своё правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },

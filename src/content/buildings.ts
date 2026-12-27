@@ -136,9 +136,9 @@ const smith: BuildingDef[] = [
   },
   {
     id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common', opener: true,
-    num: { a: [4, 10, 20] },
-    effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: { base: 'a', per: 'pips' } } }],
-    text: 'Добавляет крупным граням их точки и ещё {a}.',
+    num: { a: [9, 15, 25] },
+    effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: 'a' } }],
+    text: 'Добавляет очки крупным граням.',
     tip: 'Оставляй шестёрки, пятёрки и четвёрки.',
   },
   {
@@ -206,7 +206,7 @@ const mirror: BuildingDef[] = [
     id: 'twinhouse', name: 'Дом близнецов', guild: 'mirror', rarity: 'common', opener: true,
     num: { a: [6, 10, 16] },
     effects: [{ on: 'pass', if: { prev: 'same' }, do: { op: 'points', add: 'a' } }],
-    text: 'Нужны две одинаковые грани подряд.',
+    text: 'Добавляет очки, если прошлый кубик такой же.',
     tip: 'Ставь одинаковые кубики рядом в лотке.',
   },
   {

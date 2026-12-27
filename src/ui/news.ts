@@ -6,11 +6,15 @@ import { banners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { seal, token } from './look.ts'
+import { combo, pip, seal, token } from './look.ts'
 import type { Screens } from './screens.ts'
+
+/** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
+const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('i', { class: 'g-then' }), h('b', null, `×${combo('three').mult}`))
 
 /** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
 export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
+  if (id === 'throw') return triple()
   const live = !!id && hasDemo(id)
   return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
 }
@@ -45,7 +49,7 @@ export function paperCard(o: CardFace, act: () => void): HTMLElement {
 }
 
 /** Сколько миллисекунд новая карточка не слушает щелчки: игрок мог ещё щёлкать по столу. */
-export const DEAF = 420
+export const DEAF = 650
 
 /** Пробел и Enter нажимают кнопку верхней карточки, где бы ни стоял фокус. */
 export function pressBySpace(act: () => void): () => void {

@@ -113,12 +113,14 @@ function brightest(s: RunState): Cell[] {
   return cells.filter((x) => x.p.after === top).map((x) => x.at)
 }
 
-test('«Бросок»: послушал подсказку, и выпала третья шестёрка', () => {
-  let s = go(begin('throw'), { type: 'roll' })
-  const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
-  s = go(s, { type: 'reroll', dice: spare })
-  assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
-  assert.ok(core.forecast(s).total >= was * 2)
+test('«Бросок»: послушал подсказку, и выпала третья шестёрка, с любой попытки', () => {
+  for (const attempt of [0, 1, 2]) {
+    let s = go(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: 'throw', attempt }).state, { type: 'roll' })
+    const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
+    s = go(s, { type: 'reroll', dice: spare })
+    assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
+    assert.ok(core.forecast(s).total >= was * 2)
+  }
 })
 
 test('«Дорога»: изгиб окупается сразу, а второй дом лучше всего встаёт на саму дорогу', () => {

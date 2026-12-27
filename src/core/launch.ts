@@ -1,7 +1,7 @@
 // Запуск: кубики едут по улице такт за тактом, казна считает итог. Случайности внутри нет.
 import { COMBOS, PAINT_SETS, RUN } from '../content/index.ts'
 import { climb, graphOf } from './board.ts'
-import { combosOf, sizeOf } from './combos.ts'
+import { combosOf, insideOf, sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
 import {
   ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
@@ -319,6 +319,9 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
       score(w, def.id, false)
       mults[def.id] = Math.max(1, w.mult)
     }
+    // В Каре есть и Сет. Если Сет с Вишнями дороже, казна возьмёт его: игрок, собравший Каре, ничего не теряет.
+    const own = { ...mults }
+    for (const def of COMBOS) if (own[def.id]) mults[def.id] = Math.max(own[def.id]!, ...insideOf(def).map((id) => own[id] ?? 0))
   }
   w.sum = start.sum
   w.mult = multOf(best)

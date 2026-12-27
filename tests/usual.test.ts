@@ -71,5 +71,7 @@ test('таблица комбинаций показывает тот самый
   assert.ok(n > 250)
   const plain = core.multsOf(site({ dice: bones(5) }))
   assert.deepEqual(plain, Object.fromEntries(COMBOS.filter((c) => !['six', 'seven', 'rainbow', 'stairs'].includes(c.id)).map((c) => [c.id, c.mult])))
-  assert.equal(core.multsOf(site({ dice: bones(5), amulets: ['cherries'] })).three, 2 + num('cherries'))
+  const sweet = core.multsOf(site({ dice: bones(5), amulets: ['cherries'] })), set = 2 + num('cherries')
+  assert.equal(sweet.three, set)
+  assert.deepEqual([sweet.house, sweet.four, sweet.shortRun], [set, set, plain.shortRun], 'внутри Каре и Фулл-хауса лежит Сет: казна возьмёт его, раз он дороже')
 })

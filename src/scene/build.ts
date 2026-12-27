@@ -591,7 +591,7 @@ export class Build {
     const lines: (Node | string)[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
     // Испытание «Туман»: прогноза нет, листок говорит только о дороге.
     if (!this.fog) {
-      if (main) lines.push(gift('b', worth, main, 'plan-gain'))
+      if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'за ход')); lines.push(line) }
       else lines.push(this.idle(p.board!) ? 'Дорога сюда не доходит.' : 'Прибавки не будет.')
       if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
     }

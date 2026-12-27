@@ -4,6 +4,7 @@ import { settings } from '../app/settings.ts'
 import type { GameEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { TERMS } from '../content/index.ts'
 import { faceTip, pieceFace } from './card.ts'
+import { reachOf } from '../scene/reach.ts'
 import { cellsOf, roadCells } from './cells.ts'
 import { countTo } from './count.ts'
 import { h, num, plural } from './dom.ts'
@@ -58,7 +59,7 @@ export class Purse {
 
   /** `won`: игрок только что что-то получил, а не вернул шаг назад: прибавка прилетит на глазах. */
   update(run: RunState, won = false) {
-    const range = this.app.rules().range, way = roadCells(run), long = way > range, own = won && this.seed === run.seed
+    const range = this.app.rules().range, way = roadCells(run), long = reachOf(run).beyond.size > 0, own = won && this.seed === run.seed
     this.seed = run.seed
     if (!this.flying) { this.gain('coins', run.coins, own); this.gain('range', range, own) }
     this.way.textContent = Number.isFinite(way) ? String(way) : '?'

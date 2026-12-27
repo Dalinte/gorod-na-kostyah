@@ -327,15 +327,16 @@ export function roadRow(def: RoadDef): Token[] {
 }
 
 /** Чем занята гильдия. У неё нет эффектов, поэтому её дело названо здесь. */
+/** Гильдия одной мыслью: на чём она стоит и что даёт. Остальное скажут её дома. */
 export const GUILD_ROWS: Record<GuildId, readonly Token[]> = {
-  smith: [mark('die'), { is: 'then' }, mark('points'), mark('forever')],
-  mirror: [mark('die'), { is: 'then' }, mark('copy'), mark('repeat')],
-  cheat: [face(1), { is: 'then' }, mark('mult'), mark('flip'), mark('reroll')],
-  road: [mark('corner'), { is: 'then' }, mark('points'), mark('cells')],
+  smith: [mark('die'), { is: 'then' }, mark('points')],
+  mirror: [mark('die'), { is: 'then' }, mark('copy')],
+  cheat: [face(1), { is: 'then' }, mark('mult')],
+  road: [mark('corner'), { is: 'then' }, mark('points')],
   painter: [mark('dyes'), { is: 'then' }, mark('mult')],
-  monk: [mark('faceUp'), { is: 'then' }, face(6), mark('mult')],
+  monk: [face(6), { is: 'then' }, mark('mult')],
   glass: [mark('glass'), { is: 'then' }, mark('points'), n('×3')],
-  grave: [mark('grave'), { is: 'then' }, mark('forever'), mark('mult')],
+  grave: [mark('grave'), { is: 'then' }, mark('forever')],
 }
 
 /** Улучшение комбинации: «Сет ×2 → 3». Длинные комбинации называет имя, рисунок к ним не помещается. */

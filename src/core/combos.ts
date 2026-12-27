@@ -21,6 +21,17 @@ export function sizeOf({ shape: s }: ComboDef): number {
   return 'same' in s ? s.same : 'run' in s ? s.run : 'house' in s ? 5 : 'all' in s ? s.min : 'kinds' in s ? s.kinds : 0
 }
 
+const inside = new Map<ComboId, readonly ComboId[]>()
+/** Какие комбинации уже есть внутри этой: в Каре лежит Сет, в Большом стрите Малый. */
+export function insideOf(def: ComboDef): readonly ComboId[] {
+  let list = inside.get(def.id)
+  if (!list) {
+    const hand = 'kinds' in def.shape ? [] : def.sample.map((pips, id): Hand => ({ id, pips, kind: 'bone', wild: false, weight: 1 }))
+    inside.set(def.id, (list = combosOf(hand, new Set(COMBOS.map((c) => c.id)), false).map((m) => m.def.id).filter((id) => id !== def.id)))
+  }
+  return list
+}
+
 /** Все собранные комбинации от слабой к сильной. «Нет комбинации» есть всегда. */
 export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean, rowGap = false): Made[] {
   const out: Made[] = []

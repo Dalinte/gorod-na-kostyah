@@ -75,7 +75,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   function lay(run: RunState) {
     const seed = run.seed + (run.lesson ?? ''), opening = laid !== seed || !!away, known = opening ? familiar(run, app.profile) : null
     laid = seed
-    here = onDesk(run)
+    here = onDesk(run, app.profile)
     // Забег открыли с середины: стол уже был разложен, и ничего не едет.
     const fresh = run.stats.launches === 0
     const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, !!known && (!fresh || known.has(item)), label)
@@ -231,7 +231,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   function arrange(run: RunState) {
     lay(run)
     path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })
-    offers.update(run, !here.has('offers') || !!moment, here.has('coins') && !run.lesson)
+    offers.update(run, !here.has('offers') || !!moment, here.has('refuse') && !run.lesson)
     tray.lead(lesson?.about() === 'orderPays' ? bestMove(app) : null)
     posts.update(run)
     // Множители зависят от выпавших кубиков, и вне лотка таблицу не видно.

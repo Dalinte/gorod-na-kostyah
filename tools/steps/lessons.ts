@@ -30,7 +30,7 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
   }
   const listens = process.env.HANDS !== 'off', only = process.env.LESSON, chain = Number(process.env.CHAIN ?? 0), start = Math.max(0, LESSONS.findIndex((l) => l.id === only))
   await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
-  await p.evaluate("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))"); await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
+  await p.evaluate("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, calm: false, hints: true }))"); await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   const title = !!chain && !!process.env.TITLE
   if (title) {
     // Прошлые уроки в профиле уже пройдены, карточка нынешнего ещё не показана: так возвращается игрок.

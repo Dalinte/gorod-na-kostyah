@@ -12,12 +12,11 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const tape = JSON.parse(readFileSync(process.env.REPLAY ?? '.shots/replay-hill.json', 'utf8')) as Replay, t0 = Date.now()
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>
   await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
+  await run("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, hints: false, music: 0, sfx: 0 }))"); await page.reload(); await page.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   await run(`(() => {
-    localStorage.setItem('kosti.settings', JSON.stringify({ speed: 4, hints: false, music: 0, sfx: 0 }))
     window.frames = []; window.mark = (s) => [s.phase, s.round, s.launch, s.gathered, s.coins, s.board.buildings.length, s.dice.length, s.amulets.length].join(' ')
     let last = 0; const tick = (t) => { if (game.busy && last) frames.push(t - last); last = game.busy ? t : 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick)
   })()`)
-  await page.keyboard.press('f'); await page.keyboard.press('f')
   await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)}, seen: ${JSON.stringify(ALL)} }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })}) })()`)
   await page.waitForTimeout(700)
   if (await page.getByRole('button', { name: 'Продолжить' }).count()) await page.getByRole('button', { name: 'Продолжить' }).click()

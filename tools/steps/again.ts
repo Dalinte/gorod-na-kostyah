@@ -1,0 +1,37 @@
+// Проигранный раунд: «Переиграть раунд» возвращает город к его началу, «Закончить» отдаёт свечи.
+//   npm run quick -- npm run shot -- --size 1366x768 --steps tools/steps/again.ts --wait 0
+import type { Page } from 'playwright-core'
+export default async (page: Page, shot: (name: string) => Promise<void>) => {
+  const run = <T = unknown>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms)
+  const ready = () => page.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 }), yes = (ok: boolean, what: string) => console.log(ok ? 'да ' : 'НЕТ', what)
+  /** Всё, что обязано вернуться. Бросок и карты нарочно другие. */
+  const town = () => run<string>('JSON.stringify([game.run.phase, game.run.round, game.run.launchesLeft, game.run.gathered, game.run.coins, game.run.board, game.run.dice, game.run.amulets, game.run.stats])')
+  const idle = async () => { await page.waitForFunction('!game.busy', undefined, { timeout: 25000 }); await pause(120) }
+  /** Три хода без единого дома: столько не соберёт никто. */
+  const lose = async () => {
+    const faces: string[] = []
+    while (await run("game.run.phase !== 'lost'")) {
+      while (await run("!!game.run.offers || game.run.rewards.length > 0")) await run("game.send({ type: 'skipOffer' })")
+      await run("game.send({ type: 'roll' })"); await pause(500); faces.push(await run('game.run.tray.map((t) => game.run.dice.find((d) => d.id === t.die).faces[t.face].pips).join("")'))
+      await run("game.send({ type: 'launch' })"); await pause(120); await page.keyboard.press('Space'); await idle()
+    }
+    return faces.join(' ')
+  }
+  const toEnd = async () => { await pause(500); if (!(await page.locator('.end').isVisible())) await page.keyboard.press('Space'); await page.locator('.end .plate').waitFor({ timeout: 8000 }); await pause(900) }
+
+  await ready()
+  await run("localStorage.clear(); localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, hints: false, calm: false })); localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...game.profile, runs: 1, lessons: ['throw','house','bend','cards','order','copy','shop'], hints: ['news:guilds','news:oldCity'] } }))")
+  await page.reload(); await ready()
+  await run("game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'повтор' })"); await pause(900)
+  const start = await town(), first = await lose()
+  await toEnd(); await shot('повтор-итоги')
+  console.log('итоги:', (await page.locator('.end').innerText()).replace(/\s+/g, ' '))
+  await page.keyboard.press('Space'); await pause(1200)
+  yes((await town()) === start, 'город вернулся к началу раунда'); yes(!(await page.locator('.end').isVisible()), 'итоги закрылись'); await shot('повтор-город')
+  await page.reload(); await ready(); await page.getByRole('button', { name: /Продолжить/ }).click(); await pause(900)
+  yes((await town()) === start, 'перезагрузка этого не портит')
+  const second = await lose(); yes(first !== second, `кубики другие: ${first} и ${second}`)
+  await toEnd(); const candles = await run<number>('game.candles()')
+  await page.getByRole('button', { name: /Закончить/ }).click(); await pause(1500); await shot('повтор-закончил')
+  yes(await run<boolean>('game.run === null'), 'партия закончена'); yes((await run<number>('game.profile.candles')) === candles && candles > 0, `свечи получены: ${candles}`)
+}

@@ -1,5 +1,6 @@
 // Полный забег настоящими нажатиями: клики по картам, клеткам, кубикам и кнопкам, клавиши. Правил не знает, клетку выбирает по прогнозу игры.
 // RUN="river smith road" npm run shot -- --steps tools/steps/full-run.ts --wait 1500       без RUN Предместье; уроки проходит lessons.ts
+// AGAIN=2 проигранный раунд переигрывает, но не больше двух раз за игру
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -9,13 +10,14 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const first = async (name: string) => { if (!seen.has(name)) { seen.add(name); await page.waitForTimeout(450); await shot(`run-${land}-${name}`) } }
   const say = async (what: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}с ${what} | ${await run('game.run ? `${game.run.phase} р${game.run.round} з${game.run.launch} ${game.run.gathered}/${game.run.tribute} мон${game.run.coins} кл${game.rules().range} зд${game.run.board.buildings.length} куб${game.run.dice.length} ам${game.run.amulets.length}` : "вне забега"')}`)
 
+  // В первом раунде первого города кнопки скорости ещё нет: быструю включаем заранее.
+  await run("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, calm: false, hints: true }))"); await page.reload(); await page.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   await run(`game.startRun({ land: '${land}', step: 0, guilds: ['${a}', '${b}'], seed: 'полный-${land}' })`)
   await page.getByRole('button', { name: /Продолжить/ }).click({ timeout: 1500 }).catch(() => {})
   await page.waitForTimeout(900)
-  await page.keyboard.press('f'); await page.keyboard.press('f')
   // Карточка «Новое» приходит через секунду после экрана и может опередить щелчок: сначала закрываем её.
   await page.addLocatorHandler(page.locator('.news.on .plate'), async (ok) => { await say('карточка: ' + (await page.locator('.news.on h2').innerText())); await page.waitForTimeout(700); await ok.click() })
-  let stuck = 0, last = ''
+  let stuck = 0, last = '', again = Number(process.env.AGAIN ?? 0)
   for (let i = 0; i < 260; i++) {
     await idle()
     // Карточка «Новое» закрывает стол, пока её не прочтут.
@@ -32,7 +34,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (!(await page.locator('.end').isVisible())) await page.keyboard.press('Space')
       await page.locator('.end button').first().waitFor({ timeout: 8000 })
       await page.waitForTimeout(900); await say(phase === 'won' ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'); await shot(`run-${land}-${phase}`)
-      await page.locator('.end button').first().click(); await page.waitForTimeout(1200); await shot(`run-${land}-city`); await say('старый город: свечей ' + await run('game.profile.candles'))
+      if (phase === 'lost') console.log('   ', (await page.locator('.end-advice').innerText()).replace(/\s+/g, ' '))
+      if (phase === 'lost' && again-- > 0) { await page.getByRole('button', { name: /Переиграть раунд/ }).click(); await page.waitForTimeout(900); await say('переиграл'); continue }
+      await page.getByRole('button', { name: /Дальше|Закончить/ }).last().click(); await page.waitForTimeout(1200); await shot(`run-${land}-city`); await say('старый город: свечей ' + await run('game.profile.candles'))
       return
     }
     await first(phase)

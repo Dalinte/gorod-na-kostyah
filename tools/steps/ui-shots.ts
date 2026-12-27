@@ -24,6 +24,9 @@ const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   fog: async (_, t) => { await t.open('?state=tray'); await t.patch("{ trials: ['fog'] }"); await t.snap() },
   short: async (_, t) => { await t.open('?fixture=launch-simple'); await t.patch('{ extraRules: { range: -3 } }'); await t.snap() },
   cherries: async (p, t) => { await t.open('?fixture=launch-simple'); await t.patch("{ unlocked: ['lampSquare'], amulets: [{ id: 'cherries', charge: 0 }], comboLevels: { four: 1 }, tray: r.tray.map((x, i) => ({ ...x, face: [5, 5, 5, 2, 1][i] })) }"); await p.locator('.dock .combo-row').first().hover(); await p.waitForTimeout(600); await t.snap() },
+  // Из чего сложилось число над кубиком и над копией; пара, за которую не платят.
+  parts: async (p, t) => { await t.open('?fixture=launch-simple'); await t.patch("{ board: { ...r.board, buildings: [...r.board.buildings, { id: 99, def: 'mirrorshop', cell: [1, 1], level: 1, counters: [] }] } }"); await p.locator('.seat .tag').first().hover(); await p.waitForTimeout(600); await t.snap(); await p.mouse.move(700, 300); await p.locator('.twin.on').hover(); await p.waitForTimeout(600); await t.snap('copy') },
+  pair: async (_, t) => { await t.open('?fixture=launch-simple'); await t.patch('{ tray: r.tray.map((x, i) => ({ ...x, face: [5, 5, 3, 3, 0][i] })) }'); await t.snap() },
   numbers: async (_, t) => { await t.open('?fixture=launch-crowd'); await t.patch("{ land: 'hill', round: 7, tribute: 510000, gathered: 86400, comboLevels: { seven: 2 }, nextTrials: ['auditor'] }"); await t.snap() },
   // ───────── Полоса пути ─────────
   nine: async (_, t) => { await t.open('?state=build'); await t.patch("{ land: 'hill', round: 4, launch: 2, launchesLeft: 2, gathered: 9400, tribute: 22000, offers: null, picksLeft: 0, trials: [] }"); await t.snap() },
@@ -32,6 +35,11 @@ const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   spare: async (_, t) => { await t.open('?state=build'); await t.patch('{ gathered: r.tribute + 40, launch: 1, launchesLeft: 2, picksLeft: 1 }'); await t.snap() },
   round: async (_, t) => { await t.open('?state=build'); await t.patch('{ gathered: 0, launch: 1, launchesLeft: 3, picksLeft: 0 }'); await t.snap() },
   goal: async (p, t) => { await t.open('?state=build'); await t.patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await p.waitForTimeout(430); await t.snap(); await p.waitForTimeout(1500); await t.snap('shop') },
+  // Последний ход, прогноза мало: под целью стоит, сколько не хватает.
+  lack: async (p, t) => { await t.open('?state=tray'); await t.patch('{ launch: 3, launchesLeft: 1, gathered: 700, tribute: g.forecast().total + 1940 }'); await p.locator('.path-goal').hover(); await p.waitForTimeout(500); await t.snap() },
+  // ───────── Карты ─────────
+  // Рядом новый дом, улучшение и обычная карта.
+  grow: async (p, t) => { await t.open('?state=build'); await t.patch("{ offers: [{ kind: 'building', def: 'belfry', level: 1, fresh: true }, { kind: 'building', def: r.board.buildings.find((b) => b.level < 3).def, level: 1 }, { kind: 'building', def: 'bakery', level: 1 }] }"); await p.waitForTimeout(700); await t.snap(); await p.locator('.card').nth(1).hover(); await p.waitForTimeout(1500); await t.snap('tip') },
   // ───────── Уроки и «Новое» ─────────
   first: async (p, t) => { await t.lesson('throw'); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(900); await press(p); await t.snap() },
   bend: async (p, t) => { await t.lesson('bend'); await p.waitForTimeout(1500); await press(p, 'move'); await p.waitForTimeout(500); await t.snap() },
@@ -59,6 +67,14 @@ const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
     for (const name of ['Дом шулеров', 'Ювелир', 'Костерезная', 'Мастерская дорог', 'Дом казначея', 'Кузнечный чердак']) { await p.mouse.move(20, 540); await p.waitForTimeout(250); await p.locator(`.home[aria-label^="${name}"]`).hover(); await p.waitForTimeout(500); await t.snap(name.split(' ').at(-1)!.toLowerCase()) }
     await p.locator('.home[aria-label^="Ювелир"]').click(); await p.waitForTimeout(500); await t.snap('open')
   },
+  // Проигранный раунд: пример перестановки в совете и две двери.
+  again: async (p, t) => {
+    await t.open('?fixture=launch-simple'); await t.patch("{ board: { ...r.board, buildings: [{ id: 99, def: 'twinhouse', cell: [3, 2], level: 3, counters: [] }] } }")
+    await t.patch("{ tray: r.tray.map((x, i) => ({ ...x, face: [5, 2, 5, 0, 5][i] })), launch: 3, launchesLeft: 1, gathered: 460, tribute: 640, start: { ...r, phase: 'build', tray: [], launch: 1, launchesLeft: 3, gathered: 0 } }")
+    await p.keyboard.press('Space'); await p.waitForTimeout(350); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(1900); await p.keyboard.press('Space'); await p.waitForTimeout(1600); await t.snap()
+  },
+  codex: async (p, t) => { await t.open('?state=build'); await p.evaluate(() => { const g = (window as unknown as { game: Game }).game; g.setProfile({ ...g.profile, runs: 1, seen: ['forge', 'furnace', 'hammer', 'mirrorshop', 'twinhouse', 'gallery', 'bakery', 'mill', 'garden', 'school', 'bone', 'gold', 'horseshoe', 'cherries', 'collector', 'ramp'] }) }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Справочник' }).click(); await p.waitForTimeout(1000); await t.snap() },
+  options: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Настройки' }).click(); await p.waitForTimeout(600); await t.snap() },
   end: async (p, t) => { await t.open('?state=won'); await p.waitForTimeout(3300); await t.snap('won'); await t.open('?state=lost'); await p.waitForTimeout(3300); await t.snap('lost') },
   menu: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Tab'); await p.waitForTimeout(500); await t.snap('board'); await p.keyboard.press('Tab'); await p.waitForTimeout(350); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await t.snap('pause') },
 }

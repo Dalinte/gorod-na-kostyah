@@ -12,7 +12,7 @@ import type { Tip } from './tip.ts'
 // Одно лицо у каждого предмета: рисунок, имя, строка значков, короткая фраза. Так он выглядит в коробке с картами,
 // на полке лавки, в награде, в подсказке города и в справочнике. По наведению рядом играет сценка с советом.
 
-export type RibbonTone = 'fresh' | 'level' | 'unique' | 'quiet'
+export type RibbonTone = 'fresh' | 'level' | 'jump' | 'unique' | 'more' | 'quiet'
 export interface Face {
   id: string
   /** Уровень дома: его числа показывает сценка. */
@@ -21,6 +21,8 @@ export interface Face {
   fresh?: boolean
   /** Это улучшение того, что уже есть, а не новая вещь: на карте одна фраза о том, что станет лучше. Описание самой вещи раскрывает подсказка. */
   better?: string
+  /** На сколько уровней поднимет улучшение: столько же стрелок стоит за рисунком. */
+  by?: number
   name: string
   rarity: Rarity
   figure: () => HTMLElement
@@ -55,14 +57,16 @@ export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh =
   const def = building(id), unique = def.rarity !== 'common' && !was && level === 1
   return {
     id, level, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
-    marks: marksOf(id, run), fresh, ...(was ? { better: betterOf(def, was, level) } : {}),
-    ribbons: [...(fresh ? [FRESH] : []), ...(was ? [BETTER] : level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
+    marks: marksOf(id, run), fresh, ...(was ? { better: betterOf(def, was, level), by: level - was } : {}),
+    // Карта второго уровня поднимает здание сразу на два: без слов кажется, что числа врут.
+    ribbons: [...(fresh ? [FRESH] : []), ...(was ? [BETTER, ...(level - was > 1 ? [[`+${level - was} уровня`, 'jump'] as const] : [])] : level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
   }
 }
-/** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. */
-export function dieFace(id: DieKindId, fresh = false, full = false): Face {
-  const def = dieKind(id)
-  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, fresh, ribbons: [...(fresh ? [FRESH] : []), ...(full ? [['Замена', 'quiet'] as const] : def.unique ? [UNIQUE] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
+/** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. false: место есть, кубиков станет больше. В справочнике о лотке молчим. */
+export function dieFace(id: DieKindId, fresh = false, full?: boolean): Face {
+  const def = dieKind(id), room = full === undefined ? [] : [full ? (['Замена', 'quiet'] as const) : (['+1 кубик', 'more'] as const)]
+  // Больше двух лент карта не вмещает: у нового уникального о редкости расскажет подсказка.
+  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, fresh, ribbons: [...(fresh ? [FRESH] : []), ...room, ...(def.unique && !full && !(fresh && room.length) ? [UNIQUE] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
 }
 export function pieceFace(id: PieceId, fresh = false): Face {
   const def = piece(id)
@@ -98,10 +102,14 @@ export function offerFace(offer: Offer, run: RunState | null, trayMax: number): 
 
 export const ribbons = (face: Face): HTMLElement | null => (face.ribbons.length ? h('span', { class: 'ribs' }, face.ribbons.map(([text, tone]) => h('b', { class: `rib ${tone}` }, tone === 'level' && glyph('level'), text))) : null)
 const markRow = (face: Face) => (face.marks?.length ? h('span', { class: 'card-marks' }, face.marks.map((m) => glyph(m))) : null)
-/** Две широкие стрелки вверх за домом, на месте подставки: улучшение его поднимает. Тот же знак горит над самим домом в городе. */
-export const lift = () => { const el = h('i', { class: 'card-lift' }); el.innerHTML = '<svg viewBox="0 0 160 82" stroke="#2a1a10" stroke-width="3.6" stroke-linejoin="round"><path d="M4 62 80 25l76 37v17L80 42 4 79z" fill="#c98622"/><path d="M4 40 80 3l76 37v17L80 20 4 57z" fill="#fcc845"/></svg>'; return el }
+/** Широкие стрелки вверх за домом, на месте подставки: улучшение его поднимает. Сколько стрелок, на столько уровней. */
+export const lift = (by = 1) => {
+  const el = h('i', { class: 'card-lift' }), arrow = (y: number, fill: string) => `<path d="M4 ${40 + y} 80 ${3 + y}l76 37v${by > 1 ? 17 : 24}L80 ${(by > 1 ? 20 : 27) + y} 4 ${(by > 1 ? 57 : 64) + y}z" fill="${fill}"/>`
+  el.innerHTML = `<svg viewBox="0 0 160 82" stroke="#2a1a10" stroke-width="3.6" stroke-linejoin="round">${by > 1 ? arrow(22, '#f2a93a') + arrow(0, '#ffd75e') : arrow(9, '#fcc845')}</svg>`
+  return el
+}
 /** Рисунок на подставке: дерево, серебро или золото говорят о редкости. У улучшения вместо подставки стрелки вверх. */
-export const cardFig = (face: Face): HTMLElement => h('span', { class: 'card-fig' }, face.better ? lift() : stand(face.rarity), face.figure())
+export const cardFig = (face: Face): HTMLElement => h('span', { class: 'card-fig' }, face.better ? lift(face.by) : stand(face.rarity), face.figure())
 /** Чем карта отличается от обычной: впервые она здесь или улучшает то, что уже стоит. */
 export const cardKind = (face: Face): string => `${face.fresh ? ' new' : ''}${face.better ? ' grow' : ''}`
 /** Бумага карты: ленты, имя, строка значков и фраза. */

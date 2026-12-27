@@ -46,12 +46,14 @@ interface Seat {
   /** Входит в комбинацию прогноза. */
   lit: boolean
   /** Чем обведён: настоящая комбинация золотом, Пара и Две пары тонко и бледно. Гаснет рамка тем же цветом, каким горела. */
-  look: keyof typeof RIM
+  look: 'gold' | 'pale'
   /** Комбинация только что собралась, и очередь этого кубика вспыхнуть ещё не дошла. */
   waits: boolean
   /** Насколько рамка разгорелась и насколько кубик в тени: от 0 до 1. */
   glow: number
   dim: number
+  /** Насколько покраснел: его место займёт новый кубик. */
+  doom: number
   /** Подпрыгнул от радости: высота сверх обычной. */
   hop: number
   /** Что сейчас написано на бирке и под кубиком: не меняется, значит и трогать незачем. */
@@ -103,9 +105,9 @@ function haloMap() {
  * Лежит внутри кубика и едет, прыгает и крутится вместе с ним.
  */
 interface Rim { parts: readonly { mesh: THREE.Mesh; size: number }[]; paint: THREE.MeshBasicMaterial }
-const RIM = { gold: { color: '#ffcf4d', wide: 0.15 }, pale: { color: '#a98652', wide: 0.09 } } as const
+const RIM = { gold: { color: '#ffcf4d', wide: 0.15 }, pale: { color: '#a98652', wide: 0.09 }, red: { color: '#ff3b22', wide: 0.15 } } as const
 /** Во сколько раз темнеет кубик, который в комбинацию не вошёл. */
-const SHADOW = new THREE.Color('#a89d96'), LIGHT = new THREE.Color('#ffffff'), mixed = new THREE.Color()
+const SHADOW = new THREE.Color('#a89d96'), LIGHT = new THREE.Color('#ffffff'), LEAVING = new THREE.Color('#ff7a66'), mixed = new THREE.Color()
 function rimOf(view: DieView, paint = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false })): Rim {
   const parts = (view.object.children as THREE.Mesh[]).map((of) => {
     const mesh = new THREE.Mesh(of.geometry, paint)
@@ -127,6 +129,12 @@ const near = (now: number, to: number, speed: number) => (Math.abs(to - now) < 0
 
 const TILT = (63 * Math.PI) / 180
 const DIE_REM = 6
+/** Место нового кубика, которого в лотке ещё нет: пока карту держат над лотком, ряд для него раздвигается. */
+const GUEST = -1
+/** О чём лоток спрашивает, когда в нём нет места. */
+const SWAP = 'Лоток полон. Какой кубик заменить?'
+/** Куда попал новый кубик, если отпустить его здесь: мимо лотка, на свободное место, на кубик с этим номером или между кубиками полного лотка. */
+export type Berth = 'away' | 'room' | 'beside' | number
 
 /** Что лежит в лотке. До броска он пуст в правилах, но кубики игрока никуда не делись: они лежат так, как легли в прошлый раз. */
 export function lying(run: RunState): readonly TrayDie[] {
@@ -173,7 +181,11 @@ export class Tray {
   /** Какая комбинация и на каких кубиках уже отпразднована. */
   private made = ''
   private readonly origins: Origins
-  private asking: { text: string; done: (id: number | null) => void } | null = null
+  private asking: { done: (id: number | null) => void } | null = null
+  /** Новый кубик везут мышью: где он сейчас и что будет, если его отпустить. */
+  private guest: { at: Berth; full: boolean } | null = null
+  /** Где мышь отпустила новый кубик: оттуда он и ляжет на своё место. */
+  private dropped: { x: number; y: number } | null = null
 
   constructor(app: App, origins: Origins) {
     this.app = app
@@ -208,7 +220,7 @@ export class Tray {
     const back = [...this.seats.values()].some((s) => s.away)
     const dice = lying(run)
     this.order = dice.map((t) => t.die)
-    for (const [id, seat] of this.seats) if (!this.order.includes(id)) this.drop(seat)
+    for (const [id, seat] of this.seats) if (!this.order.includes(id)) this.remove(seat)
     for (const t of dice) {
       const die = run.dice.find((d) => d.id === t.die)
       if (!die) continue
@@ -277,11 +289,40 @@ export class Tray {
   }
 
   /** Попросить игрока выбрать кубик: его заменят. null: передумал. */
-  ask(text: string): Promise<number | null> {
+  ask(): Promise<number | null> {
     this.answer(null)
     this.chosen.clear()
-    return new Promise((done) => { this.asking = { text, done }; this.paint(); this.wake() })
+    return new Promise((done) => { this.asking = { done }; this.paint(); this.wake() })
   }
+
+  /**
+   * Новый кубик держат мышью в этой точке окна. Есть место: ряд раздвигается и показывает, куда он ляжет. Лоток полон: краснеет тот, кого он заменит.
+   * null: его отпустили или унесли. Возвращает, куда он попал бы сейчас.
+   */
+  welcome(at: { x: number; y: number } | null, full = false): Berth {
+    const berth = at ? this.berth(at, full) : 'away', was = this.guest
+    this.guest = at ? { at: berth, full } : null
+    if (was?.at === this.guest?.at && !was === !this.guest) return berth
+    this.preview = berth === 'room' ? [...this.order, GUEST] : null
+    this.settle(false); this.paint()
+    return berth
+  }
+  private berth({ x, y }: { x: number; y: number }, full: boolean): Berth {
+    const box = this.el.getBoundingClientRect(), edge = this.rem
+    if (x < box.left - edge || x > box.right + edge || y < box.top - edge * 2 || y > box.bottom + edge) return 'away'
+    if (!full) return 'room'
+    for (const [id, seat] of this.seats) { const r = seat.el.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top - edge * 2) return id }
+    return 'beside'
+  }
+  /** Кубик отпустили здесь: он ляжет на своё место прямо из-под мыши, а не вырастет на нём. */
+  drop(at: { x: number; y: number }, send: () => boolean): boolean {
+    this.dropped = at
+    const ok = send()
+    this.dropped = null
+    return ok
+  }
+  /** Кто сейчас уступает место: над ним держат новый кубик, или на него навели, когда лоток спросил. */
+  private get leaving(): number | null { return typeof this.guest?.at === 'number' ? this.guest.at : this.asking ? this.hovered : null }
   private answer(id: number | null) {
     const ask = this.asking
     if (!ask) return
@@ -302,8 +343,9 @@ export class Tray {
     const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' })
     const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), foot, h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false })), view = this.cast(die)
-    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, hop: 0, note: '', under: '', worth: 0 }
+    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
+    if (this.dropped) { const c = this.canvas.getBoundingClientRect(); Object.assign(seat.at, { x: (this.dropped.x - c.left - c.width / 2) / this.perUnit, y: 0.55, s: this.size * 1.08 }) }
     this.seats.set(die.id, seat)
     this.stage.scene.add(halo, seat.view.object)
     this.row.append(el)
@@ -350,7 +392,7 @@ export class Tray {
     this.stage.invalidate()
   }
 
-  private drop(seat: Seat) { this.forget(seat.id); this.seats.delete(seat.id); seat.view.dispose(); seat.rim.paint.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
+  private remove(seat: Seat) { this.forget(seat.id); this.seats.delete(seat.id); seat.view.dispose(); seat.rim.paint.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
 
   /** Есть чем перебросить эти кубики: переброс в запасе или свой бесплатный, если кубик один. */
   canReroll(dice: readonly number[]): boolean {
@@ -461,9 +503,10 @@ export class Tray {
     seat.halo.material.opacity = shine; seat.halo.visible = shine > 0.01
   }
   /** Рамка кубика и тень на нём. */
-  private shine({ look, rim, glow, dim, view }: Seat) {
-    light(rim, look, glow)
-    if (dim > 0) view.tint(`#${mixed.copy(LIGHT).lerp(SHADOW, dim).getHexString()}`)
+  private shine({ look, rim, glow, dim, doom, view }: Seat) {
+    light(rim, doom > 0 ? 'red' : look, Math.max(glow, doom))
+    if (doom > 0) view.tint(`#${mixed.copy(LIGHT).lerp(LEAVING, doom).getHexString()}`)
+    else if (dim > 0) view.tint(`#${mixed.copy(LIGHT).lerp(SHADOW, dim).getHexString()}`)
     else view.paint([])
   }
   private putShade({ view, at }: Shade) {
@@ -479,11 +522,11 @@ export class Tray {
     this.stage.animate((dt) => {
       const k = settings.calm ? 1 : 1 - Math.exp(-dt * 17)
       let far = 0
-      const gold = !this.app.busy && [...this.seats.values()].some((s) => s.lit && s.look === 'gold')
+      const gold = !this.app.busy && [...this.seats.values()].some((s) => s.lit && s.look === 'gold'), leaving = this.leaving
       for (const seat of this.seats.values()) {
-        const glow = Number(seat.lit && !seat.waits && !this.app.busy), dim = Number(gold && !seat.lit)
-        if (seat.glow !== glow || seat.dim !== dim) {
-          seat.glow = near(seat.glow, glow, k); seat.dim = near(seat.dim, dim, k * 0.6); far = 1
+        const glow = Number(seat.lit && !seat.waits && !this.app.busy), dim = Number(gold && !seat.lit), doom = Number(seat.id === leaving)
+        if (seat.glow !== glow || seat.dim !== dim || seat.doom !== doom) {
+          seat.glow = near(seat.glow, glow, k); seat.dim = near(seat.dim, dim, k * 0.6); seat.doom = near(seat.doom, doom, k); far = 1
           this.shine(seat)
         }
         if (seat.flying) continue
@@ -520,14 +563,15 @@ export class Tray {
       shade?.setProperty('--x', `${Math.round(x + (plan.step + plan.annex) / 2)}px`); shade?.setProperty('--annex', `${Math.round(plan.annex)}px`)
     })
     // Рамка стоит вокруг самого места: где она, туда кубик и ляжет.
-    const move = this.leading
-    this.goalMark.classList.toggle('on', !!move && !this.app.busy)
-    if (move) { this.goalMark.style.setProperty('--x', `${Math.round(plan.at[move.to]!)}px`); this.goalMark.style.width = `${Math.round(plan.step * 0.98)}px` }
+    const to = list.includes(GUEST) ? list.length - 1 : this.leading?.to
+    this.goalMark.classList.toggle('on', to !== undefined && !this.app.busy)
+    if (to !== undefined) { this.goalMark.style.setProperty('--x', `${Math.round(plan.at[to]!)}px`); this.goalMark.style.width = `${Math.round(plan.step * 0.98)}px` }
   }
 
   /**
    * Бросок. Кубики взлетают с закруткой, ударяются о дно чуть в стороне, дважды подскакивают и перекатываются на своё место
    * выпавшей гранью вверх. Все летят в одну сторону, поэтому не проходят друг сквозь друга.
+   * Брошен каждый, даже если грань выпала та же: иначе кажется, что переброс пропал.
    */
   private async toss(rolled: readonly { id: number; face: number }[]) {
     const LAND = 0.44, drift = -(0.4 + Math.random() * 0.14), object = (seat: Seat) => seat.view.object
@@ -537,9 +581,16 @@ export class Tray {
       seat.face = face
       seat.yaw = (Math.random() - 0.5) * 0.3
       const end = faceUp(face, seat.yaw)
-      if (settings.calm) { object(seat).quaternion.copy(end); return tween(this.stage, 0.12, (k) => { seat.at.s = this.size * (0.85 + 0.15 * k); this.put(seat) }) }
       seat.flying = true
+      // Пятно света осталось бы на сукне жёлтой плашкой: пока кубик в воздухе, его нет.
+      seat.halo.visible = false
       const g = this.goal(seat), from = { ...seat.at }, start = object(seat).quaternion.clone()
+      // Спокойный вид: без полёта, но кубик всё равно подпрыгивает и поворачивается.
+      if (settings.calm) return tween(this.stage, 0.36, (k) => {
+        Object.assign(seat.at, g, { y: from.y * (1 - k), z: from.z * (1 - k), s: this.size })
+        seat.hop = Math.sin(Math.PI * k) * 0.2
+        this.put(seat); object(seat).quaternion.copy(faceUp(face, seat.yaw + (1 - k) * 0.9))
+      }, ease.linear).then(() => { seat.flying = false; seat.hop = 0; this.put(seat) })
       const side = (drift + (Math.random() - 0.5) * 0.1) * this.size, deep = (Math.random() - 0.62) * 0.2, high = 0.72 + Math.random() * 0.3
       // В воздухе кубик крутится как попало, на дне катится вправо: ось лежит поперёк пути.
       const wild = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.7, Math.random() - 0.5).normalize(), air = Math.PI * (2.2 + Math.random() * 1.2)
@@ -681,6 +732,7 @@ export class Tray {
     this.made = party
     const marks = tray && !this.app.busy ? orderMarks(this.app, run) : []
     this.el.classList.toggle('asking', !!this.asking)
+    this.el.classList.toggle('hosting', !!this.guest)
     this.el.classList.toggle('live', tray)
     // Самое длинное число ряда задаёт размер всех бирок: одинаковые бирки проще складывать глазами.
     this.el.dataset.digits = String(Math.max(0, ...(guess?.runners ?? []).filter((r) => r.die !== null).map((r) => String(r.pays).length)))
@@ -719,8 +771,9 @@ export class Tray {
       seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
     if (news) this.cheer()
-    if (this.asking) this.sign.replaceChildren(this.asking.text)
-    this.sign.classList.toggle('on', !!this.asking)
+    const full = !!this.asking || !!this.guest?.full
+    if (full) this.sign.textContent = SWAP
+    this.sign.classList.toggle('on', full)
     this.wake()
   }
 

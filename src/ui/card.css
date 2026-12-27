@@ -5,10 +5,10 @@
 .card-row{display:flex;justify-content:center;align-items:center;min-height:2.3rem}
 .card-row .formula,.formula.fit{font-size:min(var(--row,1.62rem),calc(var(--wide,15.6rem)/var(--w,1)))}
 
-/* Ленты: «Новое», «Уровень 2», «Уникальный» */
+/* Ленты: «Новое», «Уровень 2», «+2 уровня», «+1 кубик», «Уникальный» */
 .ribs{position:absolute;left:-.35rem;top:-.95rem;z-index:3;display:flex;gap:.35rem;pointer-events:none;filter:drop-shadow(0 .14rem .16rem #0009)}
 .rib{padding:.2rem 1.05rem .16rem .6rem;font:800 max(13px,1.05rem)/1.12 "Alegreya",serif;color:#fff3da;white-space:nowrap;background:linear-gradient(#d2452f,#a82c1e);clip-path:polygon(0 0,100% 0,calc(100% - .42rem) 50%,100% 100%,0 100%)}
-.rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
+.rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.jump{color:#2a1a10;background:linear-gradient(#ffdc6c,#dd9d2a)}.rib.more{background:linear-gradient(#57a24f,#32702f)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
 
 .card-marks{position:absolute;right:.35rem;top:.3rem;display:flex;gap:.2rem}.card-marks .glyph{width:1.7rem;height:1.7rem;vertical-align:0}
 
@@ -24,11 +24,18 @@
 .card:active .fig{transform:translateY(-.1rem) scale(.98)}
 .card.held .fig{opacity:.14;transform:translateY(-2.4rem) scale(.9)}.card.held .card-tag{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009}
 
+/* Кубик с карты едет под мышью, выше всего на столе. Над кубиком, который он заменит, он приподнимается: видно, кто уходит */
+.carried{position:fixed;left:-4.2rem;top:-4.4rem;z-index:86;width:8.4rem;height:8.4rem;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1.1rem .7rem #000b);animation:carried .16s var(--soft);transition:margin .16s var(--soft)}.carried.over{margin-top:-5.4rem}
+@keyframes carried{0%{scale:.78}}
+.card.held{cursor:grabbing}
+
 /* Вывеска на борту коробки: этим словом подсказки её и зовут. Рядом сказано, сколько карт можно взять */
 .box-sign{position:absolute;left:1.1rem;top:-2.55rem;z-index:4;min-width:9.4rem;height:3.7rem;padding:.12rem .5rem 0;border:.85rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.35rem / 0 stretch;color:#ffe2a0;font:800 max(19px,2rem)/1 "Alegreya",serif;text-align:center;pointer-events:none;filter:drop-shadow(0 .3rem .35rem #000b)}
 /* Кнопки у карт: слово, число и монета. Мышь ловят только они: под рядом лежат нижние клетки города */
 .box-tools{position:absolute;left:9.6rem;right:1.7rem;top:-2.6rem;display:flex;align-items:center;gap:.6rem;z-index:3;pointer-events:none}.box-tools:not(.away)>.patch{pointer-events:auto}
 .box-left{margin-right:auto;padding:.5rem 1.2rem .42rem 1.5rem;border-radius:0 .6rem .6rem 0;background:#1a0f08e0;box-shadow:0 0 0 .08rem #8a663088;color:var(--cream);font-size:max(17px,1.65rem);line-height:1.1;white-space:nowrap}.box-left b{color:#ffd970}.box-left.long{padding-right:.8rem;font-size:max(15px,1.4rem)}
+/* Две строки стоят вровень с вывеской и книзу не наползают на рисунки карт */
+.box-left.two{align-self:flex-end;padding:.42rem .9rem .36rem 1.4rem;font-size:max(14px,1.35rem);line-height:1.14}
 .box-tools.away{opacity:0;pointer-events:none;transition:opacity .15s}
 .box-tools .patch{gap:.45rem}.pays{display:inline-flex;align-items:center;gap:.18em;font:800 1.02em/1 "Alegreya Sans",sans-serif}.pays .glyph{width:1.3em;height:1.3em;vertical-align:0}
 

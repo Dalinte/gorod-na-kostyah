@@ -131,17 +131,17 @@ export class Stage {
     this.slowUntil = Math.max(this.slowUntil, until)
   }
 
-  onResize(hook: (w: number, h: number) => void) { this.resizeHooks.add(hook); hook(this.canvas.clientWidth, this.canvas.clientHeight) }
+  onResize(hook: (w: number, h: number) => void) { this.resizeHooks.add(hook); hook(this.wide, this.tall) }
 
   /** Точка сцены в пикселях окна: сюда ставятся подписи интерфейса. */
   project(point: THREE.Vector3): { x: number; y: number; visible: boolean } {
     const v = probe.copy(point).project(this.camera)
-    return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight, visible: v.z < 1 }
+    return { x: ((v.x + 1) / 2) * this.wide, y: ((1 - v.y) / 2) * this.tall, visible: v.z < 1 }
   }
 
   /** Обратно к project: точка сцены на высоте `height`, которую видно в этих пикселях окна. */
   unproject(x: number, y: number, height: number): THREE.Vector3 {
-    const eye = this.camera.position, way = new THREE.Vector3((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2, 0.5).unproject(this.camera).sub(eye)
+    const eye = this.camera.position, way = new THREE.Vector3((x / this.wide) * 2 - 1, 1 - (y / this.tall) * 2, 0.5).unproject(this.camera).sub(eye)
     return way.multiplyScalar((height - eye.y) / way.y).add(eye)
   }
 
@@ -156,8 +156,11 @@ export class Stage {
   set manual(on: boolean) { this.byHand = on; this.wake() }
   step(dt: number, draw = true) { this.run(dt * this.pace, dt, true); if (draw) this.renderNow() }
 
+  /** Размер холста в пикселях окна. Помним его сами: спросить у страницы посреди кадра значит заставить её заново считать раскладку. */
+  private wide = 1
+  private tall = 1
   private resize() {
-    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
+    const w = (this.wide = this.canvas.clientWidth || innerWidth), h = (this.tall = this.canvas.clientHeight || innerHeight)
     // Новое окно начинаем с полной чёткости.
     this.ratio = Math.min(devicePixelRatio, this.maxPixelRatio)
     this.renderer.setPixelRatio(this.ratio)

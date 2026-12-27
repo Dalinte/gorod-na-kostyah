@@ -38,12 +38,13 @@ export function dragRow(el: HTMLElement, slotOf: () => number, row: DragRow) {
   const stop = (drop: boolean) => {
     if (!held) return
     held = false
-    if (dragging) row.end(from, drop ? to : from)
+    if (dragging) { row.end(from, drop ? to : from); el.blur() }
   }
   el.addEventListener('pointerup', () => stop(true))
   el.addEventListener('pointercancel', () => stop(false))
   // Щелчок приходит и после перетаскивания, и с клавиатуры: первый гасим, второй пропускаем.
-  el.addEventListener('click', () => { if (dragging) dragging = false; else row.click(slotOf()) })
+  // После мыши фокус снимаем: иначе первый же пробел обводит этот предмет рамкой, и он выглядит выбранным.
+  el.addEventListener('click', (e) => { if (dragging) dragging = false; else row.click(slotOf()); if (e.detail > 0) el.blur() })
   el.addEventListener('keydown', (e) => {
     const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
     if (!step || !e.shiftKey || !row.ready()) return

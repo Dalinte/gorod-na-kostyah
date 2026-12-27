@@ -2,6 +2,7 @@
 //   npm run shot -- --steps tools/steps/ui-check.ts --wait 0
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { BUILDINGS } from '../../src/content/index.ts'
 import { core } from '../../src/core/index.ts'
 import { accountOf, type Account } from '../../src/ui/account.ts'
 import { anyRun } from '../../tests/play.ts'
@@ -15,6 +16,8 @@ export default async (first: Page) => {
   const check = (what: string, ok: unknown, more: unknown = '') => { count++; if (!ok) { bad.push(what); console.log('НЕТ', what, more) } }
   const open = async (p: Page, state: string) => { p.setDefaultTimeout(12000); await p.goto(`${base}/?state=${state}`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await p.waitForTimeout(600) }
   const run = <T,>(p: Page, code: string) => p.evaluate(`(() => { const g = window.game, r = g.run; return ${code} })()`) as Promise<T>
+  /** Бесконечная анимация CSS заставляет браузер собирать страницу без остановки и отнимает кадр у сцены. Мерцанием на столе ведает src/ui/pulse.ts. */
+  const endless = (p: Page) => p.evaluate(() => document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).map((a) => (a as CSSAnimation).animationName))
   const free = (p: Page) => p.waitForFunction('!window.game.busy', undefined, { timeout: 9000 })
   const at = async (p: Page, sel: string, n = 0) => { const b = (await p.locator(sel).nth(n).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
   /** Ждём, пока вещи встанут на места: под нагрузкой переход длится дольше. */
@@ -24,6 +27,7 @@ export default async (first: Page) => {
   const tray = async (p: Page) => {
     await open(p, 'tray')
     await still(p, '.seat')
+    { const list = await endless(p); check('на столе нет бесконечных анимаций', !list.length, list) }
     const ids = await run<number[]>(p, 'r.tray.map((t) => t.die)')
     const seat = (id: number) => p.locator(`.seat[data-die="${id}"]`), mid = async (id: number) => { const b = (await seat(id).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
     // Трижды подряд последний кубик едет в начало: порядок каждый раз сдвигается по кругу.
@@ -83,6 +87,10 @@ export default async (first: Page) => {
     await p.mouse.click(house.x, house.y); await p.waitForTimeout(250); check('щелчок по зданию предлагает перенести и снести', (await p.locator('.slip .patch').count()) === 2)
     if (await p.locator('.slip .patch').count()) { await p.locator('.slip .patch').nth(1).click(); await p.waitForTimeout(250); check('здание снесено', !(await run<number[]>(p, 'r.board.buildings.map((b) => b.id)')).includes(house.id)) }
     await p.locator('.box-tools .patch').last().click(); await p.waitForTimeout(500); check('отказ закрывает коробку', !(await p.locator('.box.in').count()))
+    // Начало забега: редкое здание предупреждает, что бывает одно, а могил, которые никто не считает, не видно.
+    await open(p, 'start'); await p.waitForTimeout(500)
+    const cards = await run<{ kind: string; def: string; level: number }[]>(p, 'r.offers'), notes = await p.locator('.card').evaluateAll((l) => l.map((e) => e.textContent!)), lone = cards.map((c, i) => [c, notes[i]!] as const).filter(([c]) => c.kind === 'building' && c.level === 1 && BUILDINGS.find((b) => b.id === c.def)!.rarity !== 'common')
+    check('редкое здание предупреждает, что бывает одно', lone.length > 0 && lone.every(([, text]) => text.includes('В городе бывает одно')), notes); check('могил, которые никто не считает, не видно', !(await p.locator('.res-grave').isVisible()))
   }
   const shop = async (p: Page) => {
     await open(p, 'shop')
@@ -118,6 +126,7 @@ export default async (first: Page) => {
     const can = await p.locator('.home.open:not(.poor)').count(); check('свечей хватает хотя бы на один дом', can > 0)
     if (can) { const lit = await run<number>(p, 'g.profile.lit.length'); await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(700); await p.screenshot({ path: '.shots/ui-lighting.png' }); check('дом зажжён', (await run<number>(p, 'g.profile.lit.length')) === lit + 1) }
     await p.getByRole('button', { name: 'Собраться в забег' }).click(); await p.waitForTimeout(400); check('сборы открыты', await p.locator('.setup.on').isVisible())
+    { const won = await run<boolean>(p, 'Object.keys(g.profile.wins).length > 0'), crests = await p.locator('.crest-pick:not(.shut)').count(), why = (await p.locator('.guild-why').textContent())!; check('ступени видны только после победы', won || !(await p.locator('.stairs').isVisible())); check('сборы говорят, кто откроет третью гильдию', crests > 2 || why.includes('Третью гильдию откроет'), [crests, why]) }
     await p.getByRole('button', { name: 'Начать забег' }).click(); await p.waitForTimeout(700); check('забег начался', (await run(p, 'r && r.round')) === 1 && !(await p.locator('.setup.on').count()))
   }
   /** Первый забег: подсказка обучения не закрывает ни кубики, ни плашку над картами. */
@@ -130,6 +139,7 @@ export default async (first: Page) => {
     const clear = () => p.evaluate(() => { const a = document.querySelector('.hint')!.getBoundingClientRect(); return [...document.querySelectorAll('.seat')].every((el) => { const b = el.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom - 14) - Math.max(a.top, b.top); return w <= 0 || h <= 0 || (w * h) / (b.width * b.height) < 0.03 }) })
     const hint = async (text: string) => { await p.locator('.hint.on', { hasText: text }).waitFor({ timeout: 9000 }); await p.waitForTimeout(260) }
     await hint('Брось кубики'); check('подсказка о броске не закрывает кубики', await clear())
+    { const list = await endless(p), seen = new Set<string>(); for (let i = 0; i < 8; i++) { seen.add(await p.evaluate(() => document.querySelector<HTMLElement>('.spot.on')?.style.getPropertyValue('--pulse') ?? '')); await p.waitForTimeout(120) } check('рамка подсказки мерцает по часам, а не бесконечной анимацией', !list.length && seen.size > 3 && !seen.has(''), [list, ...seen]) }
     await p.keyboard.press('Space'); await free(p); await hint('Выбери остальные'); check('подсказка о перебросе не закрывает кубики и комбинацию', (await clear()) && (await apart('.hint', '.tray-combo')))
     for (const n of [2, 3, 4]) await p.locator('.seat').nth(n).click()
     await p.keyboard.press('KeyR'); await free(p); await hint('Запусти'); check('подсказка о запуске не закрывает кубики', await clear())

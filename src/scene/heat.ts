@@ -128,7 +128,7 @@ export class Heat {
   }
 
   /** Что посчитано. null: ещё считаем или показывать нечего. */
-  get ready(): { key: string; spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
+  get ready(): { spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
 
   hide() { if (!this.now) return; this.now = null; this.mesh.visible = false; this.stage.invalidate() }
 

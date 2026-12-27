@@ -155,7 +155,8 @@ export class Build {
     app.on('hover', (what) => city.glow(what && 'building' in what ? what.building : null))
   }
 
-  enter(ground: Ground | null) { this.ground = ground; this.refresh() }
+  /** Другой город или меню: итог прошлого изгиба уже не о нём. */
+  enter(ground: Ground | null) { this.ground = ground; this.forget(); this.refresh() }
 
   private get open() { return this.looking && this.app.run!.phase === 'build' }
   /** Рассматривать дома можно и в лотке, и в лавке: строить только на стройке. */

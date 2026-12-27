@@ -15,8 +15,11 @@ export interface Stuck { why: 'other' | 'houses' | 'empty' | 'best'; cells: read
 
 /** Сколько миллисекунд подряд можно считать между кадрами. Дорога в это время лежит спокойно, а игрок ждёт ответа. */
 const SLICE = 8, BREATH = 3
-/** Прибавка меньше этой доли хода не стоит подсказки. */
+/** Прибавка меньше этой доли хода не стоит ни подсказки, ни упрёка домам. */
 const WORTHY = 0.03
+/** Дома, что встали на пути, ищем рядом с дорогой: до каждой клетки земли не дальше стольких шагов и от стольких ближних клеток дороги. */
+const NEAR = 4, GRABS = 3
+const steps = (a: Cell, b: Cell) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
 
 /**
  * Изгибы нынешнего города. Одну и ту же дорогу дают многие движения мыши, поэтому каждая линия примеряется один раз.
@@ -35,6 +38,8 @@ export class Bends {
   private top: Bend | null = null
   /** Дорога, для которой сейчас ищем дома, вставшие на пути. */
   private hunt: { street: StreetId; todo: { grab: Cell; to: Cell }[]; tried: Set<string>; houses: readonly Cell[]; gain: number } | null = null
+  /** Прибавка, с которой изгиб стоит разговора. Считается один раз на город: это шесть бросков, а подсказка спрашивает каждый кадр. */
+  private floor: number | null = null
   private timer = 0
   /** Досчитали: причина, о которой спрашивали, готова. */
   onReady: (() => void) | null = null
@@ -47,7 +52,7 @@ export class Bends {
   /** Другой город: всё, что посчитано, уже неправда. */
   private fresh(): RunState | null {
     const run = this.app.run
-    if (run !== this.of) { this.of = run; this.lines.clear(); this.paths.clear(); this.reasons.clear(); this.queue = null; this.top = null; this.hunt = null; clearTimeout(this.timer) }
+    if (run !== this.of) { this.of = run; this.lines.clear(); this.paths.clear(); this.reasons.clear(); this.queue = null; this.top = null; this.hunt = null; this.floor = null; clearTimeout(this.timer) }
     return run
   }
 
@@ -65,7 +70,8 @@ export class Bends {
   }
 
   /** Самый выгодный изгиб города, о котором стоит говорить. null: такого нет или он ещё считается. */
-  best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > this.app.worth() * WORTHY ? this.top : null }
+  best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > this.least ? this.top : null }
+  private get least() { return (this.floor ??= this.app.worth() * WORTHY) }
 
   /** Примерены ли все изгибы города. Первый вопрос запускает счёт. */
   private search(cells: readonly Cell[]): boolean {
@@ -74,9 +80,8 @@ export class Bends {
     if (!this.queue) {
       this.queue = this.grabs(run).flatMap(({ street, grab }) => cells.filter((to) => !same(to, grab)).map((to) => ({ street, grab, to })))
       // Сначала короткие движения: из равных изгибов нужен тот, что проще показать.
-      const far = (x: { grab: Cell; to: Cell }) => Math.abs(x.grab[0] - x.to[0]) + Math.abs(x.grab[1] - x.to[1])
-      this.queue.sort((a, b) => far(b) - far(a))
-      this.count()
+      this.queue.sort((a, b) => steps(b.grab, b.to) - steps(a.grab, a.to))
+      this.timer = window.setTimeout(() => this.count())
     }
     return !this.queue.length
   }
@@ -99,15 +104,16 @@ export class Bends {
     if (!this.search(cells)) return null
     if (this.top) return { why: 'other', cells: [this.top.grab] }
     if (this.hunt?.street !== street) {
-      const todo = this.grabs(run).flatMap((g) => (g.street === street ? cells.filter((to) => !this.paths.has(key(g.grab) + ' ' + key(to))).map((to) => ({ grab: g.grab, to })) : []))
-      this.hunt = { street, todo, tried: new Set(), houses: [], gain: this.app.worth() * WORTHY }
-      this.seek()
+      const own = this.grabs(run).filter((g) => g.street === street).map((g) => g.grab)
+      const todo = cells.flatMap((to) => own.filter((grab) => steps(grab, to) <= NEAR).sort((a, b) => steps(a, to) - steps(b, to)).slice(0, GRABS).filter((grab) => !this.paths.has(key(grab) + ' ' + key(to))).map((grab) => ({ grab, to })))
+      this.hunt = { street, todo, tried: new Set(), houses: [], gain: this.least }
+      clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => this.seek())
     }
-    return this.reasons.get(street) ?? null
+    return null
   }
 
   private seek() {
-    clearTimeout(this.timer)
     const until = performance.now() + SLICE, run = this.of, { hunt } = this
     if (!run || run !== this.app.run || !hunt) return
     const bare: RunState = { ...run, board: { ...run.board, buildings: [] } }

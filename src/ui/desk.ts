@@ -33,8 +33,8 @@ export function onDesk(run: RunState): ReadonlySet<DeskItem> {
   return new Set([...ALL].filter((item) => when[item]))
 }
 
-/** Место мастера за прилавком. */
-const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
+/** У каждого мастера своё место за прилавком. Кто ещё не пришёл, того место пустует: остальные из-за него не сдвигаются. */
+export const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
 /** Лавки первых двух забегов подряд: кто приходит в каждой. */
 const VISITS: readonly (readonly ServiceId[])[] = [['architect'], ['mason', 'engraver'], ['wax'], ['joiner'], ['buyer']]
 /** Столько лавок в обучающем забеге: после третьего раунда сразу победа. */

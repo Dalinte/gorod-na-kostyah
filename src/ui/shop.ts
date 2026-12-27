@@ -3,9 +3,9 @@ import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
 import { SERVICES } from '../content/index.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
-import { mastersOf } from './desk.ts'
+import { COUNTER, mastersOf } from './desk.ts'
 import { dieFigure } from './dieart.ts'
-import { h } from './dom.ts'
+import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { RARITY_HE, amulet, amuletArt, combo, dieKind, icon, master, prop } from './look.ts'
 import { sayNo } from './pop.ts'
@@ -25,6 +25,7 @@ export class Shop {
   private readonly shelf = h('div', { class: 'shelf' })
   private readonly counter = h('div', { class: 'counter' })
   private readonly side = h('div', { class: 'shop-side' })
+  private readonly worth = h('p', { class: 'shop-worth' })
   private stock = ''
   /** Кто уже стоит за прилавком в этой лавке. Новенький выходит на глазах. null: лавку показали не с начала, все стоят. */
   private stood: ReadonlySet<ServiceId> | null = null
@@ -33,7 +34,7 @@ export class Shop {
     this.app = app
     this.screens = screens
     this.spots = spots
-    this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.shelf, this.counter, this.side)
+    this.el = h('section', { class: 'shop place-screen', 'aria-label': 'Лавка' }, h('h1', { class: 'shop-title' }, 'Лавка'), this.worth, this.shelf, this.counter, this.side)
   }
 
   /** Лавка только что открылась: все, о ком игрок уже знает, стоят на местах. */
@@ -48,8 +49,10 @@ export class Shop {
     this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
     const { here } = mastersOf(run, this.app.profile, settings.hints), come = this.stood ? here.filter((id) => !this.stood!.has(id)) : []
     this.stood = new Set(here)
-    this.counter.dataset.n = String(here.length)
-    this.counter.replaceChildren(...here.map((id) => this.service(id, run, come.indexOf(id))))
+    this.counter.replaceChildren(...COUNTER.map((id) => here.includes(id) ? this.service(id, run, come.indexOf(id)) : this.vacancy(id)))
+    // Сколько приносит город прямо сейчас: по этому числу и покупают. В первой лавке обучения его ещё не с чем сравнить.
+    const worth = (run.tutorial && run.round === 1) || this.app.rules().hideForecast ? 0 : this.app.worth()
+    this.worth.replaceChildren(...(worth ? ['Прошлый бросок сейчас принёс бы ', h('b', null, num(worth))] : []))
     if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(
@@ -67,6 +70,9 @@ export class Shop {
     if (!item.sold) tip(el, () => ({ title: face.kind, about: face.about, text: item.kind === 'die' ? `${placeOf(run, this.app.rules().trayMax)}.` : undefined, foot: poor ? 'Не хватает монет.' : `Щёлкни, чтобы купить за ${coinsFor(cost)}.` }), 500)
     return el
   }
+
+  /** Место мастера, который ещё не пришёл: его тень и чистая доска вместо бирки. */
+  private vacancy(id: ServiceId) { return h('div', { class: 'vacancy', 'aria-hidden': 'true' }, master(id), h('span', { class: 'smith-tag plank' })) }
 
   /** `turn`: каким по счёту мастер выходит из-за прилавка, −1 если он уже стоит. */
   private service(id: ServiceId, run: RunState, turn: number) {
@@ -88,7 +94,7 @@ export class Shop {
     if (poor) { sayNo('Не хватает монет.'); return }
     const run = this.app.run!
     if (id === 'architect') {
-      const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднимет Зодчий?', price: (b) => this.app.price({ service: id, building: b.id }) })
+      const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднимет Зодчий?', price: (b) => this.app.price({ service: id, building: b.id }), command: (building) => ({ type: 'service', service: id, building }) })
       if (building !== null) this.app.send({ type: 'service', service: id, building })
     } else if (id === 'engraver') {
       const work = await chooseEngraving(this.app, this.screens, cost)

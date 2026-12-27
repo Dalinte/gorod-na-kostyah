@@ -16,13 +16,14 @@ function art(x: { by: Owner; id: string }): HTMLElement {
     case 'die': return dieFigure(x.id)
     case 'paint': return h('span', { class: 'fig ledger-dot' }, paintDot(x.id as Paint))
     case 'pips': return h('span', { class: 'fig ledger-pips one' }, pip(6))
+    case 'twins': return h('span', { class: 'fig ledger-pips' }, pip(5), pip(5))
     case 'engraved': return h('span', { class: 'fig ledger-cut' }, '+')
     default: return prop('scroll', 'fig')
   }
 }
 const times = (n: number) => `× ${amount(n)}`
-/** «Подкова прибавила 2», «Огарок умножил на 1,5». Справа от фразы стоит множитель, который вышел после неё. */
-const change = (s: Step) => s.how === 'mul' ? `${did(s.name, 'умножил')} на ${amount(s.amount)}` : s.amount < 0 ? `${did(s.name, 'убавил')} ${amount(-s.amount)}` : `${did(s.name, 'прибавил')} ${amount(s.amount)}`
+/** «Подкова прибавила +2», «Огарок умножил ×1,5». Чем множитель стал в итоге, написано один раз, последней строкой. */
+const change = (s: Step): [string, string] => s.how === 'mul' ? [did(s.name, 'умножил'), `× ${amount(s.amount)}`] : s.amount < 0 ? [did(s.name, 'убавил'), `− ${amount(-s.amount)}`] : [did(s.name, 'прибавил'), `+ ${amount(s.amount)}`]
 const line = (pic: Node, text: (Node | string | false)[], value: string, cls = '') => h('li', { class: cls }, pic, h('span', null, text), h('b', null, value))
 
 /** Страница свитка: кубики, множитель, итог, в том же порядке, в каком казна считала. */
@@ -41,12 +42,15 @@ function page(a: Account): HTMLElement {
         a.shares.map((x) => line(art(x), [x.name, x.acts > 0 && h('small', null, `${num(x.acts)} ${plural(x.acts, 'раз', 'раза', 'раз')}`)], num(x.amount))),
         a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'здание', 'здания', 'зданий') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
     h('section', null,
-      h('header', null, h('h3', null, 'Множитель'), h('b', { class: 'mult' }, times(a.mult))),
+      h('header', null, h('h3', null, 'Множитель')),
       h('ul', { class: 'ledger-mult' },
         line(h('span', { class: 'fig ledger-pips' }, first.sample.slice(0, 3).map((p) => pip(p))), [first.name], times(a.combo.mult)),
-        a.steps.map((s) => line(art(s), [change(s)], times(s.to!))))),
+        a.steps.map((s) => { const [what, by] = change(s); return line(art(s), [what], by) }),
+        a.steps.length > 0 && h('li', { class: 'whole' }, h('span', null, 'Множитель вышел'), h('b', null, times(a.mult))))),
     h('footer', null, h('p', null, `${num(a.sum)} × ${amount(a.mult)} =`, h('b', null, num(a.total))),
-      h('p', { class: 'share' }, share >= 100 ? 'Этот запуск принёс больше всей дани.' : `Это ${share}% дани. ${a.gathered >= a.tribute ? 'Дань собрана.' : `Собрать осталось ${num(a.tribute - a.gathered)}.`}`)))
+      h('p', { class: 'share' }, share >= 100 ? 'Этот запуск принёс больше всей дани.' : `Это ${share}% дани. ${a.gathered >= a.tribute ? 'Дань собрана.' : `Собрать осталось ${num(a.tribute - a.gathered)}.`}`)),
+    !!a.aid?.length && h('section', null, h('header', null, h('h3', null, 'Кто помог больше всех')),
+      h('ul', { class: 'ledger-help ledger-aid' }, h('li', { class: 'cap' }, 'На столько меньше принёс бы запуск без них'), a.aid.map((x) => line(art(x), [x.name], num(x.less))))))
 }
 
 /** Бирка на казне после запуска. Наведёшь или щёлкнешь, и рядом развернётся свиток казначея с разбором. */

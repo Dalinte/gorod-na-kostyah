@@ -93,7 +93,8 @@ export default async (first: Page) => {
     await p.locator('.smith').nth(1).click(); await p.waitForTimeout(350); check('Гравёр просит кубик', (await p.locator('.pick-die').count()) === (await run<number>(p, 'r.dice.length')))
     await p.locator('.pick-die').nth(1).click(); await p.locator('.pick-face').nth(0).click(); await p.locator('.chooser .plate').click(); await p.waitForTimeout(400)
     check('грань вырезана', (await run<number>(p, 'r.shop.servicesUsed.length')) > 0, await run(p, 'r.shop.servicesUsed'))
-    await p.locator('.smith').nth(0).click(); await p.waitForTimeout(350); check('Зодчий просит здание', (await p.locator('.pick-house').count()) === (await run<number>(p, 'r.board.buildings.length'))); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+    await p.locator('.smith').nth(0).click(); await p.waitForTimeout(350); { const gains = await p.evaluate(() => [...document.querySelectorAll('.pick-house')].map((e) => { const m = e.querySelector('.pick-gain b')?.textContent?.replace(/\s/g, '').split('→').map(Number); return m ? m[1]! - m[0]! : e.querySelector('.pick-gain') ? 0 : -1 })); check('Зодчий показывает примерку, лучшие первыми', gains.some((g) => g > 0) && gains.every((g, i) => !i || gains[i - 1]! >= g), gains) }
+    check('Зодчий просит здание', (await p.locator('.pick-house').count()) === (await run<number>(p, 'r.board.buildings.length'))); await p.keyboard.press('Escape'); await p.waitForTimeout(350)
     await p.keyboard.press('Space'); await p.waitForTimeout(500); check('пробел уводит из лавки', (await run(p, 'r.phase')) !== 'shop')
     // Второй забег: мастера приходят по одному, с третьего все на месте. Профиль и номер раунда подменяем.
     const counter = async (runs: number, round: number) => {

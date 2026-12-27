@@ -1,8 +1,8 @@
 import type { App } from '../app/contract.ts'
-import type { Building, Die, EngraveChoice, Level, Pips, RunState } from '../core/types.ts'
+import type { Building, Command, Die, EngraveChoice, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
 import { dieFigure } from './dieart.ts'
-import { h } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { building, dieKind, figure, hasFeature, pip, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { coinsFor, describe, points } from './text.ts'
@@ -25,19 +25,29 @@ function ask<T>(screens: Screens, o: Ask<T>): Promise<T | null> {
   })
 }
 
-/** Здание, которое поднимется на уровень. `price` пишет цену под фигуркой, `free` означает награду. */
-export function chooseBuilding(app: App, screens: Screens, o: { title: string; price?: (b: Building) => number }): Promise<number | null> {
-  const run = app.run!
+/** Сколько клеток улицы касается дома: столько раз мимо него проедет каждый кубик. */
+export const passesOf = (run: RunState, b: Building) => new Set(run.board.streets.flatMap((s) => s.cells).filter((c) => Math.abs(c[0] - b.cell[0]) + Math.abs(c[1] - b.cell[1]) === 1).map(String)).size
+
+/**
+ * Здание, которое поднимется на уровень. `price` пишет цену под фигуркой. `command` это сама надстройка: по ней ядро
+ * примеряет прошлый бросок, поэтому здания можно сравнить числом, и лучшие стоят первыми.
+ */
+export function chooseBuilding(app: App, screens: Screens, o: { title: string; price?: (b: Building) => number; command: (building: number) => Command }): Promise<number | null> {
+  const run = app.run!, blind = app.rules().hideForecast > 0
+  const tried = new Map(run.board.buildings.filter((b) => b.level < 3).map((b) => [b.id, app.preview(o.command(b.id))]))
+  const gain = (b: Building) => { const p = tried.get(b.id); return p?.ok ? p.after - p.before : b.level < 3 ? -1 : -2 }
   return ask<number>(screens, {
-    title: o.title, wide: true, build: (done) => {
-      const list = [...run.board.buildings].sort((a, b) => a.level - b.level)
+    title: o.title, text: blind || !tried.size ? undefined : 'На карточке видно, сколько принёс бы прошлый бросок до и после надстройки.', wide: true, build: (done) => {
+      const list = [...run.board.buildings].sort((a, b) => gain(b) - gain(a) || a.level - b.level)
       if (!list.length) return h('p', { class: 'lead' }, 'В городе пока нет ни одного здания.')
       return h('div', { class: 'pick-grid' }, list.map((b) => {
         const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
+        const p = tried.get(b.id), twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b)
+        const fits = p?.ok && !blind ? (p.after === p.before ? h('span', { class: 'pick-gain none' }, 'Прошлому броску не поможет') : h('span', { class: 'pick-gain' }, h('b', null, `${num(p.before)} → ${num(p.after)}`))) : null
         return h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => done(b.id) },
           h('span', { class: 'pick-fig' }, stand(def.rarity), figure(def.id)),
           h('span', { class: 'sheet pick-tag' }, h('b', { class: 'card-name' }, def.name),
-            h('span', { class: 'pick-level' }, top ? 'Третий уровень, выше некуда' : `${b.level}-й уровень → ${next}-й`), h('span', { class: 'card-text' }, describe(def, next, top ? undefined : b.level)),
+            h('span', { class: 'pick-level' }, top ? 'Третий уровень, выше некуда' : `${b.level}-й уровень → ${next}-й`, twin && `, ${passes} ${plural(passes, 'проезд', 'проезда', 'проездов')}`), fits, h('span', { class: 'card-text' }, describe(def, next, top ? undefined : b.level)),
             price > 0 && h('b', { class: poor ? 'poor' : '' }, coinsFor(price))))
       }))
     },

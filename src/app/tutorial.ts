@@ -2,6 +2,7 @@ import { PIECES, TUTORIAL } from '../content/index.ts'
 import type { DeskItem, RunState, TutorialMoment, TutorialStep } from '../core/types.ts'
 import { cardsDone, mastersOf, onDesk } from '../ui/desk.ts'
 import { Guide } from '../ui/guide.ts'
+import { warmestCell } from '../ui/heatspot.ts'
 import { building } from '../ui/look.ts'
 import { bestMove, moveWords } from '../ui/order.ts'
 import type { App, Ui } from './contract.ts'
@@ -38,6 +39,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'orderPays': return tray && !!bestMove(app)
       case 'scored': return build && launches > 0
       case 'offered': return !!run.offers && (!s.scripted || cards === 0)
+      case 'warmHand': return build && !!warmestCell(app)
       case 'taken': return build && cards > 0
       // Новая клетка улицы берёт булыжник: пока запас пуст, учить изгибу рано.
       case 'takenAgain': return build && cards > 1 && run.stones > 0
@@ -137,5 +139,6 @@ export function mountTutorial(app: App, ui: Ui): void {
   let lit = app.profile.lit.length
   app.on('profile', (p) => { if (p.lit.length > lit) { lit = p.lit.length; did('nodeLit') } })
   app.on('busy', (on) => { if (!on) turn() })
+  app.on('hand', () => turn())
   onSettings(() => turn())
 }

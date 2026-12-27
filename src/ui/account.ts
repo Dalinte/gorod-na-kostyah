@@ -1,13 +1,14 @@
 import type { ComboId, DieKindId, GameEvent, LaunchEvent, Paint, Pips, RunState, Source } from '../core/types.ts'
 import { AMULETS, BUILDINGS, COMBOS } from '../content/index.ts'
 import { numAt } from './num.ts'
+import type { Aid } from './aid.ts'
 import { makerOf } from './who.ts'
 
 // Разбор запуска: откуда взялись очки и множитель. Всё берётся из журнала, интерфейс сам ничего не считает заново.
 
 export type Fate = 'stalled' | 'broken' | 'left' | 'gate'
 /** Чья картинка стоит рядом. */
-export type Owner = 'amulet' | 'building' | 'die' | 'paint' | 'decree' | 'piece' | 'pips' | 'engraved' | 'kept' | 'other'
+export type Owner = 'amulet' | 'building' | 'die' | 'paint' | 'decree' | 'piece' | 'pips' | 'engraved' | 'kept' | 'twins' | 'other'
 export interface Step {
   by: Owner
   id: string
@@ -31,6 +32,8 @@ export interface Account {
   shares: readonly Share[]
   /** Мелкие вклады, которым не хватило места: одной строкой. */
   rest: { count: number; amount: number; houses: boolean } | null
+  /** Кто помог больше всех: насколько меньше принёс бы запуск без него. Считает ядро, см. aid.ts. */
+  aid?: readonly Aid[]
   /** Зданию было чем помочь: в обучении свиток появляется только с этого запуска. */
   helped: boolean
   combo: { id: ComboId; mult: number }
@@ -42,7 +45,7 @@ export interface Account {
   tribute: number
 }
 /** Больше строк на свиток не помещается: остальные вклады идут одной строкой. */
-const ROWS = 10
+const ROWS = 6
 
 const isLaunch = (e: GameEvent): e is LaunchEvent => 't' in e
 const near = (n: number) => Math.round(n * 100) / 100
@@ -58,7 +61,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
   const riders = new Map<number, Rider>()
   const names = new Map<string, Omit<Share, 'amount' | 'acts'>>()
   const key = (who: Omit<Share, 'amount' | 'acts'>) => { const k = `${who.by}:${who.id}`; names.set(k, who); return k }
-  const PIPS = key({ by: 'pips', id: '', name: 'Точки на гранях' }), CUT = key({ by: 'engraved', id: '', name: 'Гравировка' }), KEPT = key({ by: 'kept', id: '', name: 'Очки с прошлого запуска' })
+  const PIPS = key({ by: 'pips', id: '', name: 'Точки на гранях' }), CUT = key({ by: 'engraved', id: '', name: 'Гравировка' }), KEPT = key({ by: 'kept', id: '', name: 'Очки с прошлого запуска' }), TWINS = key({ by: 'twins', id: '', name: 'Двойники' })
   const whose = (s: Source): Omit<Share, 'amount' | 'acts'> => makerOf(before, s, (runner) => riders.get(runner)?.kind ?? 'bone')
   /** Во сколько раз этот предмет умножает при подсчёте. null: он прибавляет. Число берём у предмета: итог казна округляет вниз. */
   const factor = (s: Source): number | null => {
@@ -88,8 +91,8 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
         riders.set(e.runner, { die: e.die, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts })
         break
       }
-      // Двойник увозит половину очков: это заслуга того, кто его сделал.
-      case 'twin': riders.set(e.runner, { die: null, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts: new Map([[key(whose(e.source)), e.points]]) }); break
+      // Всё, что привёз двойник, идёт одной строкой: раздели её по зданиям, и мастерская, которая его сделала, выглядела бы бесполезной.
+      case 'twin': riders.set(e.runner, { die: null, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts: new Map() }); break
       case 'twinMerged': give(e.runner, key(whose(e.source)), riders.get(e.runner)!.points + e.points); break
       case 'points': give(e.runner, key(whose(e.source)), e.to); break
       case 'face': give(e.runner, PIPS, e.points); riders.get(e.runner)!.pips = e.to; break
@@ -124,7 +127,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
   const waited = before.tray.filter((t) => !out.has(t.die)).map((t) => { const d = before.dice.find((x) => x.id === t.die)!; return { kind: d.kind, pips: d.faces[t.face]!.pips, fate: 'gate' as const } })
 
   const sums = new Map(gifts)
-  for (const r of home) if (r.pays) for (const [k, n] of r.parts) plus(sums, k, n)
+  for (const r of home) if (r.pays) { if (r.die === null) plus(sums, TWINS, r.pays); else for (const [k, n] of r.parts) plus(sums, k, n) }
   const acts = new Map<string, number>()
   for (const [id, d] of houses) plus(acts, `building:${d}`, (after.stats.byBuilding[id]?.acts ?? 0) - (before.stats.byBuilding[id]?.acts ?? 0))
   const rows = [...sums].filter(([, n]) => n !== 0).map(([k, amount]) => ({ ...names.get(k)!, amount, acts: acts.get(k) ?? 0 })).sort((a, b) => Number(b.by === 'pips') - Number(a.by === 'pips') || b.amount - a.amount)
@@ -135,7 +138,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
     lost: [...mine.filter((r) => r.fate !== 'arrived').map((r) => ({ kind: r.kind, pips: r.pips, fate: (r.fate ?? 'stalled') as Fate })), ...waited],
     direct: [...gifts.values()].reduce((n, x) => n + x, 0),
     shares: rows, rest: tail.length ? { count: tail.length, amount: tail.reduce((n, x) => n + x.amount, 0), houses: tail.every((x) => x.by === 'building') } : null,
-    helped: [...rows, ...tail].some((x) => x.by === 'building'),
+    helped: [...rows, ...tail].some((x) => x.by === 'building' || x.by === 'twins'),
     combo, steps, sum: total.sum, mult: total.mult, total: total.total, gathered: total.gathered, tribute: total.tribute,
   }
 }
@@ -153,5 +156,6 @@ export function kinOf(name: string): Kin {
   const head = (adjective ? words[1]! : words[0]!).toLowerCase()
   return /[ая]$/.test(head) ? 'f' : /[оеё]$/.test(head) ? 'n' : /[ыи]$/.test(head) ? 'pl' : 'm'
 }
-const END: Record<Kin, string> = { m: '', f: 'а', n: 'о', pl: 'и' }
+/** Окончание прошедшего времени: помог, помогла, помогло, помогли. */
+export const END: Record<Kin, string> = { m: '', f: 'а', n: 'о', pl: 'и' }
 export const did = (name: string, verb: string) => `${name} ${verb}${END[kinOf(name)]}`

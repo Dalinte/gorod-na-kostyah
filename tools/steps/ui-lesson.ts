@@ -66,6 +66,9 @@ export default async (p: Page) => {
     check(`${name}: после перезагрузки стол тот же`, (await seen()).join() === was.join(), [was, await seen()])
     check(`${name}: после перезагрузки подсказка та же`, (await hint()) === said, [said, await hint()])
   }
+  /** Имена, цены и товары, которые закрывает подсказка. В лавке таких быть не должно. */
+  const hidden = () => p.evaluate(() => { const b = document.querySelector('.hint.on')?.getBoundingClientRect(); if (!b) return []; return [...document.querySelectorAll('.smith .smith-tag, .ware-tag, .shop-side>*')].filter((e) => { const r = e.getBoundingClientRect(); return b.right > r.left + 3 && b.left < r.right - 3 && b.bottom > r.top + 3 && b.top < r.bottom - 3 }).map((e) => e.textContent!.slice(0, 24)) })
+  const places = () => p.evaluate(() => [...document.querySelectorAll('.counter>*')].map((e) => Math.round(e.getBoundingClientRect().x)).join())
   const spot = (cell: readonly number[]) => p.evaluate((c) => { const r = (window as unknown as { scene: { place(w: object): { x: number; y: number; w: number; h: number } } }).scene.place({ cell: c }); return { x: r.x + r.w / 2, y: r.y + r.h - 3 } }, cell)
   /** Взять карту i: здание встаёт туда, где прогноз лучше. */
   const take = async (i: number, at?: readonly number[]) => {
@@ -146,7 +149,7 @@ export default async (p: Page) => {
     const total = await game((g) => g.run.stats.bestLaunch), text = ((await p.locator('.ledger').textContent()) ?? '').replace(/\s/g, '')
     check('наведение на казну разворачивает свиток', await p.locator('.ledger.open').isVisible())
     check('в свитке итог запуска, Кузница и комбинация', text.includes(String(total)) && text.includes('Кузница') && text.includes('Множитель'), [total, text.slice(0, 160)])
-    check('строки свитка складываются в сумму кубиков', await p.evaluate(() => { const n = (e: Element) => Number(e.textContent!.replace(/\D/g, '')); return [...document.querySelectorAll('.ledger-help li:not(.cap)>b')].reduce((s, e) => s + n(e), 0) === n(document.querySelector('.ledger header b')!) }))
+    check('строки свитка складываются в сумму кубиков', await p.evaluate(() => { const n = (e: Element) => Number(e.textContent!.replace(/\D/g, '')); return [...document.querySelectorAll('.ledger-help:not(.ledger-aid) li:not(.cap)>b')].reduce((s, e) => s + n(e), 0) === n(document.querySelector('.ledger header b')!) }))
     check('подсказка о свитке ушла', !(await hint())?.includes('Наведи курсор')); await frame('08-разбор')
     await p.mouse.move(width * 0.3, p.viewportSize()!.height * 0.62, { steps: 4 }); await p.waitForTimeout(700); check('свиток свернулся, когда мышь ушла', !(await p.locator('.ledger.open').count()))
     await p.keyboard.press('KeyE'); await p.waitForTimeout(700); check('E разворачивает свиток', await p.locator('.ledger.open').isVisible())
@@ -174,7 +177,7 @@ export default async (p: Page) => {
         const who = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id).join())
         check('правило испытания видно без наведения', (await p.locator('.trial-note p').textContent())!.includes('Запас хода'))
         check('пока вышел один Каменотёс', (await who()) === 'architect,mason', await who())
-        await ok(); check('он говорит о себе', await wait('Каменотёс')); await frame('13-каменотёс'); await ok(); check('второй мастер ждал первого', await wait('Гравёр')); check('и вышел после него', (await who()) === 'architect,engraver,mason', await who()); await frame('13-гравёр'); await ok()
+        await ok(); check('он говорит о себе', await wait('Каменотёс')); check('совет о нём не закрывает имён, цен и товаров', !(await hidden()).length, await hidden()); const stood = await places(); check('мест за прилавком шесть', stood.split(',').length === 6, stood); await frame('13-каменотёс'); await ok(); check('второй мастер ждал первого', await wait('Гравёр')); check('и вышел после него', (await who()) === 'architect,engraver,mason', await who()); check('никто не сдвинулся', (await places()) === stood, [stood, await places()]); check('совет о втором тоже ничего не закрывает', !(await hidden()).length, await hidden()); await frame('13-гравёр'); await ok()
         await p.keyboard.press('Space'); await p.waitForTimeout(700)
         await step('14-испытание', null, ['доска', 'раунды', ...((await game((g) => !!g.run.offers)) ? ['коробка', 'отказ'] : []), 'булыжники', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки', 'испытание'])
       }
@@ -193,7 +196,7 @@ export default async (p: Page) => {
         g.setProfile({ ...g.profile, tutorial: 'done', runs: 1, hints }); g.run = run; g.emit('state', { run, events: [{ e: 'shopOpened' }] })
       }, [{ ...shop, round, tutorial: false }, [...told, 'offRoad', ...(round > 1 ? ['wax'] : []), ...(round > 2 ? ['joiner'] : [])]] as [object, string[]])
       check(`второй забег, лавка ${round}: подсказка о новом мастере`, await wait(says), await hint())
-      const here = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id)); check(`второй забег, лавка ${round}: пришёл только ${says}`, here.length === round + 3 && here.includes(id), here)
+      const here = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id)); check(`второй забег, лавка ${round}: пришёл только ${says}`, here.length === round + 3 && here.includes(id), here); await p.waitForTimeout(500); check(`второй забег, лавка ${round}: совет не на имени и цене`, !(await hidden()).length, await hidden())
       await frame(`${14 + round}-${says.split(' ').at(-1)!.toLowerCase()}`)
   }
   // Дальше состояния подставляем сами: редкие случаи, которых в уроке может не выпасть.
@@ -204,6 +207,10 @@ export default async (p: Page) => {
   await put({ ...mid, stones: 0 }, ['bend'], { tutorial: 'new', runs: 0 }); await p.waitForTimeout(900); check('булыжников нет: об изгибе молчим', !(await hint())?.includes('Потяни улицу'), await hint())
   await put({ ...mid, stones: 1 }, ['bend'], { tutorial: 'new', runs: 0 }); check('есть один: подсказка об изгибе пришла', await wait('Потяни улицу'))
   await put({ ...shop, amulets: shop.amulets.slice(0, 2), tutorial: false }, ['hooks'], { tutorial: 'done', runs: 4 }); check('при двух амулетах говорим о порядке и зачем он', await wait('Ставь левее те, что прибавляют'))
+    // Опасный щелчок: мышь идёт к «Понятно», дом под подсказкой открывает своё пояснение, а подсказка стоит на месте. Щелчок закрывает её и дома не касается.
+    await put({ ...mid, stones: 3, offers: null, amulets: shop.amulets.slice(0, 2) }, ['hooks'], { tutorial: 'done', runs: 4 }); await wait('Ставь левее'); await p.waitForTimeout(500)
+    const button = (await p.locator('.hint-ok').boundingBox())!, was = (await p.locator('.hint.on').boundingBox())!; await p.mouse.move(button.x - 90, button.y + 40); await p.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 8 }); await p.waitForTimeout(900)
+    const still = (await p.locator('.hint.on').boundingBox())!; check('подсказка не уходит из-под мыши', Math.hypot(still.x - was.x, still.y - was.y) < 3, [was, still]); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); check('щелчок закрыл её и не открыл окно дома', !(await hint())?.includes('Ставь левее') && !(await p.locator('.slip').count()))
   // Порядок кубиков: подсказка называет ход, перетаскивание его делает и поднимает запуск хотя бы на четверть.
   await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, ['order'], { tutorial: 'done', runs: 4 }); check('подсказка называет перенос', await wait('Порядок решает. Перетащи'), await hint()); await p.waitForTimeout(1500); await frame('18-порядок')
   check('перенос поднял запуск на четверть', (await reorder()) >= 1.25, ordered); check('подсказка о порядке ушла насовсем', !(await hint())?.includes('Порядок') && (await p.evaluate(() => (window as unknown as { game: { profile: { hints: string[] } } }).game.profile.hints.includes('order'))))
@@ -222,8 +229,8 @@ export default async (p: Page) => {
   // Свиток с амулетами, гравировкой и особыми кубиками: строки сходятся с суммой.
   await p.mouse.move(width * 0.36, width * 0.073); await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, []); await p.waitForTimeout(700); await launch()
   await p.waitForFunction(() => !document.querySelector('.scales:not([data-mode=off])'), undefined, { timeout: 9000 }); await p.keyboard.press('KeyE'); await p.waitForTimeout(800)
-  check('большой свиток тоже сходится', await p.evaluate(() => { const n = (e: Element) => Number(e.textContent!.replace(/\D/g, '')); return [...document.querySelectorAll('.ledger-help li:not(.cap)>b')].reduce((s, e) => s + n(e), 0) === n(document.querySelector('.ledger header b')!) })); await frame('20-свиток')
+  check('большой свиток тоже сходится', await p.evaluate(() => { const n = (e: Element) => Number(e.textContent!.replace(/\D/g, '')); return [...document.querySelectorAll('.ledger-help:not(.ledger-aid) li:not(.cap)>b')].reduce((s, e) => s + n(e), 0) === n(document.querySelector('.ledger header b')!) })); await frame('20-свиток')
   // Развилка: на каждой вывеске сама дань.
-  await put(JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')).roads, []); await p.waitForTimeout(1300); check('вывески называют дань числом', (await p.locator('.sign-tribute b').allTextContents()).every((t) => /\d/.test(t)) && (await p.locator('.sign-tribute').count()) > 1); await frame('21-развилка')
+  await put(JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')).roads, []); await p.waitForTimeout(1300); check('вывески называют дань числом', (await p.locator('.sign-tribute b').allTextContents()).every((t) => /\d/.test(t)) && (await p.locator('.sign-tribute').count()) > 1); check('развилка называет силу города и сколько нужно запусков', /принёс бы \d/.test((await p.locator('.roads .lead').textContent())!) && (await p.locator('.sign-need').count()) === (await p.locator('.sign').count())); await frame('21-развилка')
   }
 }

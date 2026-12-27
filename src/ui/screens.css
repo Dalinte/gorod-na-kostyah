@@ -26,17 +26,15 @@
 .ware:hover:not(:disabled) .ware-tag{filter:brightness(1.06)}
 .ware.sold{cursor:default}.ware.sold .ware-art{opacity:0;transform:translateY(-1rem) scale(.8);transition:opacity .25s,transform .3s}.ware.sold .ware-tag{filter:brightness(.72)}
 .counter{position:absolute;left:2.2rem;right:17.6rem;bottom:1rem;display:flex;justify-content:center;gap:.8rem;--card:16rem;--face:12.4rem}
-/* Пока мастеров мало, они стоят по середине под полкой и крупнее: пустое место за прилавком не бросается в глаза. */
-.counter[data-n="1"],.counter[data-n="2"],.counter[data-n="3"]{left:17.6rem;gap:1.6rem}
-.counter[data-n="1"]{--card:27rem;--face:14.8rem}.counter[data-n="2"]{--card:24rem;--face:14.2rem}.counter[data-n="3"]{--card:22rem;--face:13.8rem}.counter[data-n="4"]{--card:20rem;--face:13.4rem}.counter[data-n="5"]{--card:18rem;--face:13rem}
-.smith{position:relative;flex:0 1 var(--card);min-width:0;display:grid;justify-items:center;align-content:end;text-align:center}
-.smith>.sp{width:var(--face);margin-bottom:-.5rem;transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .4rem .4rem #000a)}
+.smith,.vacancy{position:relative;flex:0 1 var(--card);min-width:0;display:grid;justify-items:center;align-content:end;text-align:center}
+.smith>.sp,.vacancy>.sp{width:var(--face);margin-bottom:-.5rem;transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .4rem .4rem #000a)}
 .smith:hover:not(:disabled)>.sp{transform:scale(1.06)}.smith:active:not(:disabled)>.sp{transform:scale(.98)}
 /* Новый мастер поднимается из-за своей бирки */
 .smith.comes>.smith-tag{position:relative;z-index:1}.smith.comes>.sp{animation:come .62s calc(var(--turn)*.18s + .3s) both}
 @keyframes come{0%{transform:translateY(12.5rem)}66%{transform:translateY(-.7rem)}100%{transform:none}}
-.counter[data-n="1"] .smith-tag,.counter[data-n="2"] .smith-tag,.counter[data-n="3"] .smith-tag{font-size:max(16px,1.45rem);padding-inline:1.3rem}.counter[data-n="1"] .card-name{font-size:max(20px,2rem)}
 .smith-tag{width:100%;min-height:11.4rem;padding:1.05rem .7rem .55rem;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:.12rem;line-height:1.15}
+.vacancy>.sp{filter:brightness(0) invert(.42) sepia(1) saturate(1.6) hue-rotate(-14deg);opacity:.34}.plank{background:linear-gradient(#4a2c1a,#301b0f);border-radius:.4rem;box-shadow:inset 0 0 0 .14rem #6b4427,inset 0 .3rem 1rem #0007;opacity:.75}
+.shop-worth{position:absolute;left:0;right:0;top:4.5rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}
 .smith-tag small{display:block;margin-top:.2rem;color:var(--ink-2);font-size:var(--f-small);line-height:1.1}
 .smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}
 .shop-side{position:absolute;right:1.4rem;bottom:1.2rem;width:14.6rem;display:grid;gap:1rem;justify-items:stretch}
@@ -50,9 +48,9 @@
 .roads.on .sign{animation:swing-in .9s var(--spring) calc(var(--i)*110ms) backwards}
 .sign>.sp{width:35rem;filter:drop-shadow(0 .8rem .8rem #000c)}
 .sign:hover{transform:rotate(-1.2deg) scale(1.025)}.sign:hover>.sp{filter:drop-shadow(0 .8rem .8rem #000c) brightness(1.13)}.sign:active{transform:scale(.99)}
-.sign-tag{width:28rem;min-height:14rem;align-content:start;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.3rem;z-index:1}
+.sign-tag{width:28rem;min-height:16.4rem;align-content:start;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.3rem;z-index:1}
 .sign-tag .card-name{font-size:max(21px,2.1rem)}.sign-tag .card-text{font-size:max(16px,1.45rem);line-height:1.22}
-.sign-tribute{font-size:max(17px,1.6rem);line-height:1.1}.sign-tribute b{font-size:max(28px,3.1rem);color:#a3341a}.sign-was{color:var(--ink-2);font-size:var(--f-small);line-height:1.1;margin-bottom:.35rem}
+.sign-tribute{font-size:max(17px,1.6rem);line-height:1.1}.sign-tribute b{font-size:max(28px,3.1rem);color:#a3341a}.sign-need{color:#1f6d34;font-weight:800;line-height:1.12}.sign-need.hard{color:#a3341a}.sign-was{color:var(--ink-2);font-size:var(--f-small);line-height:1.1;margin-bottom:.35rem}
 .sign kbd,.gift kbd{position:absolute;z-index:2;width:2.3rem;height:2.3rem;display:grid;place-items:center;border-radius:50%;font:800 max(14px,1.2rem)/1 "Alegreya Sans",sans-serif;color:var(--ink);background:radial-gradient(circle at 35% 30%,#ffe9a8,#b98c37 75%);box-shadow:0 .15rem .3rem #000a}
 .sign kbd{right:2.6rem;bottom:-.6rem}
 @keyframes swing-in{0%{transform:rotate(9deg) translateY(-3rem);opacity:0}}
@@ -185,13 +183,13 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
 .coin-pick:hover{filter:brightness(1.5)}.coin-pick:active{transform:scale(.96)}.coin-pick[aria-pressed=true]{color:var(--ink);background:linear-gradient(#ffe09a,#c9a24b);box-shadow:0 .2rem .3rem #0008}
 .chooser{display:grid;gap:.9rem;justify-items:center;max-width:106rem;padding:.6rem 1.4rem .8rem;text-align:center;filter:drop-shadow(0 1rem 2rem #000d);transform:translateY(.8rem);transition:transform .3s var(--spring)}
 .chooser.wide{min-width:66rem}
-.pick-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem .9rem;max-height:43rem;overflow:auto;padding:.6rem .4rem .8rem;scrollbar-color:#8a6526 #0000}
+.pick-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem .9rem;max-height:48rem;overflow:auto;padding:.6rem .4rem .8rem;scrollbar-color:#8a6526 #0000}
 .pick-house{width:18.6rem;display:grid;grid-template-rows:7.4rem auto;justify-items:center;text-align:center;transition:filter .2s}
 .pick-fig{position:relative;display:block;width:8.4rem;height:8.4rem;flex:none}.pick-fig .stand{position:absolute;left:0;bottom:-1rem;width:100%}
 .pick-fig .fig{position:absolute;left:50%;bottom:2.1rem;width:6.8rem;height:6.8rem;margin-left:-3.4rem;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #000a);transition:transform .2s var(--spring)}
 .pick-house:hover:not(:disabled) .fig{transform:translateY(-.5rem) scale(1.08)}.pick-house:disabled{filter:grayscale(.6) brightness(.62)}
 .pick-tag{position:relative;width:100%;min-height:8.6rem;padding:.55rem .8rem .6rem;display:grid;gap:.12rem;align-content:start;line-height:1.15}.pick-level{color:var(--ink-2);font-weight:800}
-.pick-tag .poor{color:#a3210f}
+.pick-tag .poor{color:#a3210f}.pick-gain{margin:.1rem -.3rem .15rem;padding:.3rem .3rem .25rem;border-radius:.4rem;background:#8a5a2a26;line-height:1.12}.pick-gain b{font-size:max(17px,1.5rem);color:#1f6d34;white-space:nowrap}.pick-gain.none{color:var(--ink-2)}
 .pick-dice{display:flex;flex-wrap:wrap;justify-content:center;gap:.7rem}
 .pick-die{width:9.6rem;padding:.3rem .3rem .5rem;display:grid;justify-items:center;border-radius:.7rem;transition:transform .15s var(--spring),background .15s}.pick-die .fig{width:6.4rem;height:6.4rem}
 .pick-die:hover{transform:translateY(-.3rem);background:#ffffff12}.pick-die.on{background:#ffc7662e;box-shadow:inset 0 0 0 .14rem #ffc766}.mini{display:flex;gap:.1rem;margin-top:.25rem}.mini .pip{width:1.2rem;height:1.2rem}

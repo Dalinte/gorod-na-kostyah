@@ -517,12 +517,12 @@ export interface TutorialStep {
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
 export type DeskItem = 'board' | 'rounds' | 'offers' | 'stones' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
 export type TutorialMoment =
-  | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'taken' | 'takenAgain' | 'bent'
+  | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'scales' | 'comboTable' | 'offers' | 'abacus'
-  | 'queue' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
+  | 'queue' | 'warm' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────
 // 4. Состояние забега

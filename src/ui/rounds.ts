@@ -56,7 +56,9 @@ export class TrialSeal {
   private key = ''
 
   update(run: RunState) {
-    const now = run.trials.length > 0, list = now ? run.trials : run.nextTrials, at = Math.ceil(run.round / 3) * 3
+    // Испытание пройдено: карточка уходит, в лавке красная бумага пугала бы зря.
+    const past = run.trials.length > 0 && run.gathered >= run.tribute
+    const now = run.trials.length > 0, list = past ? [] : now ? run.trials : run.nextTrials, at = Math.ceil(run.round / 3) * 3, prize = at < land(run.land).tributes.length
     const key = `${now}${at}${list}`
     this.el.classList.toggle('hide', !list.length)
     if (key === this.key) return
@@ -64,7 +66,7 @@ export class TrialSeal {
     this.el.classList.toggle('now', now)
     this.el.replaceChildren(...list.map((id) => {
       const def = trial(id)
-      return h('div', { class: 'trial-card' }, seal(id), h('div', { class: 'sheet trial-note' }, h('h3', null, def.name), h('p', null, def.text), !now && h('small', null, `Ждёт в ${at}-м раунде`)))
+      return h('div', { class: 'trial-card' }, seal(id), h('div', { class: 'sheet trial-note' }, h('h3', null, def.name), h('p', null, def.text), !now && h('small', null, `Ждёт в ${at}-м раунде`), prize && h('small', { class: 'prize' }, 'Награда: амулет на выбор')))
     }))
   }
 }

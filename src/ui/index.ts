@@ -7,6 +7,7 @@ import { slot } from '../app/save.ts'
 import { onSettings } from '../app/settings.ts'
 import { REFUSALS } from '../content/index.ts'
 import { Abacus } from './abacus.ts'
+import { aidOf } from './aid.ts'
 import { accountOf, type Account } from './account.ts'
 import { mainAction } from './action.ts'
 import { Arrivals } from './arrive.ts'
@@ -18,6 +19,7 @@ import { ComboBoard } from './combos.ts'
 import { h, plural } from './dom.ts'
 import { End } from './end.ts'
 import type { Spots } from './fly.ts'
+import { warmestCell } from './heatspot.ts'
 import { Hooks } from './hooks.ts'
 import { Ledger } from './ledger.ts'
 import { icon } from './look.ts'
@@ -118,7 +120,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next === setup.el) { if (place !== next) setup.open(); else setup.update() }
     if (next === city.el) city.update(app.profile, place !== next)
     if (run) {
-      if (next === end.el) end.update(run)
+      if (next === end.el) end.update(run, lifelong(run))
       if (next === shop.el) shop.update(run)
       if (next === roads.el) roads.update(run)
       if (next === reward.el) reward.update(run)
@@ -200,13 +202,20 @@ export const mountUi: MountUi = (app, root, scene) => {
   }
   /** Забег, каким он был до последней перемены: с ним сверяется разбор запуска. */
   let past: RunState | null = null
+  /** Сколько очков за весь забег принесло каждое здание: столько было бы меньше без него. */
+  const lifelong = (run: RunState): Record<string, number> => { const was = kept.load(); return was?.seed === run.seed ? { ...was.helped } : {} }
   /** Последний разбор лежит рядом с забегом: перезагрузка его не теряет. */
-  const kept = slot<{ seed: string; launches: number; account: Account }>('ledger', 2)
+  const kept = slot<{ seed: string; launches: number; account: Account; helped: Record<string, number> }>('ledger', 3)
   // Разбор живёт до следующего броска. В обучении свиток появляется, когда уже есть что разбирать: сработало здание.
   function explain(run: RunState | null, events: readonly GameEvent[]) {
     const show = (account: Account | null) => ledger.show(account, !!run?.tutorial && !account?.helped)
     const fresh = past && run && events.some((e) => e.e === 'total') ? accountOf(past, events, run) : null
-    if (run && fresh) { kept.save({ seed: run.seed, launches: run.stats.launches, account: fresh }); show(fresh) }
+    if (run && fresh) {
+      const aid = aidOf(app, past!), account = { ...fresh, aid: aid.slice(0, 5) }, helped = lifelong(run)
+      for (const x of aid) if (x.by === 'building') helped[x.key] = (helped[x.key] ?? 0) + x.less
+      kept.save({ seed: run.seed, launches: run.stats.launches, account, helped })
+      show(account)
+    }
     else if (!run || run.phase === 'tray') show(null)
     else if (run.seed !== past?.seed) { const was = kept.load(); show(was?.seed === run.seed && was.launches === run.stats.launches ? was.account : null) }
     else ledger.close()
@@ -298,10 +307,10 @@ export const mountUi: MountUi = (app, root, scene) => {
     const cells = run.board.streets[0]!.cells, [x, y] = cells[Math.floor(cells.length / 2)]!
     return run.board.buildings.some((b) => b.cell[0] === x && b.cell[1] === y + 1) ? p : { ...p, side: 'bottom' }
   }
-  // Подсказка о мастере встаёт справа от него, а если там товары и соседи, ложится на его же карточку.
-  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), on = rect(el?.querySelector('.smith-tag')); return r && { ...r, side: 'right', ...(on && { on }) } }
+  // Подсказка о мастере встаёт на пустое место рядом с ним. Нет такого места, тогда поверх портрета: имя и цена остаются видны.
+  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), face = rect(el?.querySelector('.sp')); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w * 0.06, y: face.y, w: r.w * 1.12, h: face.h - 6 } }) } }
   const places: Record<TutorialAnchor, () => Place | null> = {
-    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
+    tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) }, queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => { const r = rect(seal.el); return r && { ...r, side: 'left' } }, roads: () => around(...document.querySelectorAll('.sign')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),

@@ -1,14 +1,22 @@
 import type { App } from '../app/contract.ts'
 import type { Reward, RunState } from '../core/types.ts'
+import { BASE_RULES } from '../content/index.ts'
 import { chooseBuilding } from './choose.ts'
 import { dieFigure } from './dieart.ts'
-import { h, num } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { RARITY_HE, amulet, amuletArt, dieKind, land, road, roadSign, stand } from './look.ts'
 import { placeOf } from './offers.ts'
 import type { Screens } from './screens.ts'
 import { describe } from './text.ts'
 import { tip } from './tip.ts'
+
+const COUNT = ['', 'одного такого запуска', 'двух таких запусков', 'трёх таких запусков'] as const
+/** Сколько таких запусков уйдёт на эту дань. Больше трёх: город надо успеть усилить. */
+function need(tribute: number, worth: number): HTMLElement {
+  const n = Math.max(1, Math.ceil(tribute / worth)), hard = n > BASE_RULES.launches
+  return h('span', { class: `sign-need${hard ? ' hard' : ''}` }, hard ? `Нужно ${n} ${plural(n, 'такой запуск', 'таких запуска', 'таких запусков')}, а будет три` : `Хватит ${COUNT[n]}`)
+}
 
 /** Развилка: вывески висят на балке, под каждой бирка с данью и наградой. */
 export class Roads {
@@ -24,13 +32,15 @@ export class Roads {
 
   update(run: RunState) {
     const next = Math.min(run.round + 1, land(run.land).tributes.length)
-    this.lead.textContent = `Впереди раунд ${next}. Чем больше дань, тем лучше награда.`
+    // Без этого числа дань не с чем сравнить, и смелая дорога похожа на лотерею.
+    const worth = this.app.rules().hideForecast ? 0 : this.app.worth()
+    this.lead.replaceChildren(`Впереди раунд ${next}.`, ...(worth ? [' Прошлый бросок сейчас принёс бы ', h('b', null, num(worth)), '.'] : []))
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
       const def = road(id)
       return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
         roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, def.name),
           // Сама дань крупно: проценты ничего не говорят, пока не знаешь, от чего их считать.
-          h('span', { class: 'sign-tribute' }, 'Дань ', h('b', null, num(this.app.tribute(next, id)))), h('span', { class: 'sign-was' }, `В этом раунде была ${num(run.tribute)}`),
+          h('span', { class: 'sign-tribute' }, 'Дань ', h('b', null, num(this.app.tribute(next, id)))), worth > 0 && need(this.app.tribute(next, id), worth), h('span', { class: 'sign-was' }, `В этом раунде была ${num(run.tribute)}`),
           h('span', { class: 'card-text' }, def.text.match(/В награду.*/)?.[0] ?? 'Награды не будет.')), h('kbd', null, String(i + 1)))
     }))
   }
@@ -83,7 +93,7 @@ export class RewardBox {
     if (this.app.send({ type: 'takeReward', option: i }) && r.kind === 'amulet') fly(art, from, this.spots.hooks())
   }
   private async upgrade() {
-    const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднять на уровень?' })
+    const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднять на уровень?', command: (building) => ({ type: 'takeReward', building }) })
     if (building !== null) this.app.send({ type: 'takeReward', building })
   }
 }

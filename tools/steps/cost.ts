@@ -8,6 +8,8 @@ export default async (page: Page) => {
     await page.evaluate('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "first-dice" })')
     await page.getByRole('button', { name: 'Продолжить' }).click().catch(() => {})
   }
+  // STARS=1 кладёт две звезды: одну в траву, другую в дорогу. Рядом со строкой «без звёзд» видно, чего они стоят.
+  if (process.env.STARS) await page.evaluate('(() => { const run = game.run, street = run.board.streets[0].cells, taken = new Set([...street, ...run.board.buildings.map((b) => b.cell)].map(String)), star = (cell) => ({ def: "star", cell, fixed: true, worth: 8 }), size = scene.parts.world.ground.land.size, map = scene.parts.world.ground.land.map; let grass = null; for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) if (map[y][x] === "." && !taken.has([x, y].join())) grass = [x, y]; const free = street.find((c) => !run.board.pieces.some((p) => String(p.cell) === String(c))); game.start(scene, { ...run, board: { ...run.board, pieces: [...run.board.pieces, star(free), star(grass)] } }) })()')
   await page.waitForTimeout(2500)
   const rows = await page.evaluate(async (only: string[]) => {
     const w = window as any, stage = w.scene.stage, parts = w.scene.parts, r = stage.renderer, world = parts.world, out: [string, number, number][] = [], px = new Uint8Array(4)
@@ -46,6 +48,7 @@ export default async (page: Page) => {
     test('без окружения', () => { const e = stage.scene.environment; stage.scene.environment = null; return () => { stage.scene.environment = e } })
     test('без затемнения и ореолов', hideAll(find((o) => o.renderOrder >= 8)))
     test('без города', hide(parts.city.group))
+    test('без звёзд', hide(parts.city.stars.mesh))
     for (const ratio of [0.85, 0.7]) test('чёткость ' + ratio, () => { r.setPixelRatio(ratio); return () => r.setPixelRatio(1) })
     test('пустой кадр', () => { const was = stage.scene.children.map((o: any) => o.visible); stage.scene.children.forEach((o: any) => { o.visible = false }); return () => stage.scene.children.forEach((o: any, i: number) => { o.visible = was[i] }) })
     // Второй холст без сглаживания краёв: его на ходу не выключить.

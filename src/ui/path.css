@@ -34,7 +34,7 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-tick{width:1rem;height:.55rem;border:solid #5a3d10;border-width:0 0 .22rem .22rem;rotate:-45deg}
 
 /* Цель: флаг. Хватает: он загорается. Собрана: флаг упал, на его месте отметка */
-.path-goal{position:relative;display:flex;align-items:center;gap:.15rem}
+.path-goal{position:relative;display:flex;align-items:center;gap:.15rem;padding-bottom:1.5rem;margin-bottom:-1.5rem}
 .path-goal>.sp,.path-check{width:2.7rem;height:2.7rem;margin:-.35rem -.1rem -.15rem}
 .path-goal>.gold{position:absolute;left:0;top:50%;margin-top:-1.45rem;opacity:0;transition:opacity .25s}
 .path-goal>.red{transition:opacity .25s}
@@ -53,6 +53,11 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-gold{background:linear-gradient(#fff0b0,#efbd4e 45%,#b07c22);box-shadow:0 0 .4rem #ffb84a77}
 .path-pale{background:repeating-linear-gradient(112deg,#f5e3aa 0 .42rem,#cdb273 .42rem .84rem);opacity:.5}
 .path.enough .path-pale{opacity:.75}
+
+/* Последний ход, а прогноза мало: пустой конец жёлоба краснеет, и на нём красная табличка под самой целью */
+.path-short{position:absolute;right:.45rem;bottom:.08rem;padding:.2rem .6rem .16rem;border-radius:.4rem;background:linear-gradient(#d5472f,#97271a);box-shadow:0 0 0 .1rem #ffb39a88,0 .15rem .3rem #000a;color:#fff3da;font:800 max(14px,1.3rem)/1 "Alegreya Sans",sans-serif;opacity:0;visibility:hidden;transform:translateY(-.3rem);transition:opacity .18s,visibility .18s,transform .25s var(--spring);pointer-events:none}
+.path.short .path-short{opacity:1;visibility:visible;transform:none}
+.path.short .path-trough{background:repeating-linear-gradient(118deg,#7c2015 0 .5rem,#5c1509 .5rem 1rem)}.path.short .path-sum{color:#ffb39a}
 
 /* Раунды вокруг: монета прошлых, палатка лавки, узлы с целью */
 .path-link{flex:none;width:.42rem;height:.2rem;border-radius:1rem;background:linear-gradient(#e6c877,#8a6526);box-shadow:0 .08rem .12rem #000a}.path-link.long{width:.95rem}

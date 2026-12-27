@@ -28,6 +28,17 @@ interface Spare { coins: number; card: 'due' | 'taken' | null }
 /** Длинное число пишется мельче: места у пластин одинаковые. */
 const digits = (n: number) => String(Math.round(n)).length
 
+/** Что сделать с целью и чем грозит провал. `soon`: сколько принесёт нынешний бросок, если это уже известно. */
+function threat(run: RunState, soon?: number): string {
+  const left = run.tribute - run.gathered, n = run.launchesLeft
+  if (left <= 0) return 'Цель собрана.'
+  if (run.phase === 'lost') return `Не хватило ${num(left)}.`
+  if (soon !== undefined && soon >= left) return 'Этого броска хватит.'
+  // На последнем ходу рядом стоит табличка с тем же числом.
+  const todo = n > 1 ? `Собери ${run.gathered ? 'ещё ' : ''}${num(left)} за ${n} ${plural(n, 'ход', 'хода', 'ходов')}.` : soon === undefined ? `Собери ${run.gathered ? 'ещё ' : ''}${num(left)} за этот ход.` : `Этому броску не хватает ${num(left - soon)}.`
+  return `${todo}\nНе соберёшь: ${run.lesson ? 'урок начнётся сначала' : 'раунд проигран'}.`
+}
+
 /**
  * Полоса пути: ходы нынешнего раунда, цель, лавка и раунды впереди.
  * Здесь и только здесь видно, сколько собрано и сколько ходов осталось.
@@ -41,6 +52,8 @@ export class Path {
   private readonly pale = h('i', { class: 'path-pale' })
   private readonly goal = h('b', { class: 'path-sum' })
   private readonly flag = h('div', { class: 'path-goal' })
+  /** Последний ход, а прогноза мало: сколько ещё не хватает. */
+  private readonly short = h('span', { class: 'path-short', role: 'status' })
   private turns: HTMLElement[] = []
   private key = ''
   private round = ''
@@ -54,9 +67,9 @@ export class Path {
     this.ledger = ledger
     this.el = h('section', { class: 'path', 'aria-label': 'Путь' }, this.line)
     tip(this.flag, () => {
-      const run = this.app.run, left = run ? run.tribute - run.gathered : 0
+      const run = this.app.run
       if (run && this.el.classList.contains('between')) return { title: `Раунд ${run.round + 1}`, body: () => this.about(run, run.round + 1, (run.round + 1) % 3 === 0 && !run.lesson) }
-      return run && { title: 'Цель раунда', text: left > 0 ? `Осталось собрать ${num(left)}.` : 'Цель собрана.' }
+      return run && { title: 'Цель раунда', text: threat(run, run.phase === 'tray' && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast()?.total : undefined) }
     })
     onReflow(() => this.trim())
   }
@@ -81,10 +94,14 @@ export class Path {
 
   /** Прогноз броска: бледное число на месте нынешнего хода и бледная полоса в жёлобе. */
   guess(run: RunState, hidden = false) {
-    if (this.el.classList.contains('between')) { this.fill(0, 0, 1); this.el.classList.remove('enough'); return }
-    const now = this.turns[playedOf(run)], f = run.phase === 'tray' && !hidden && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast() : null
+    if (this.el.classList.contains('between')) { this.fill(0, 0, 1); this.el.classList.remove('enough', 'short'); return }
+    const fog = this.app.rules().hideForecast > 0, now = this.turns[playedOf(run)], f = run.phase === 'tray' && !hidden && !this.app.busy && !fog ? this.app.forecast() : null
     this.fill(run.gathered, run.gathered + (f?.total ?? 0), run.tribute)
     this.el.classList.toggle('enough', !!f?.enough || run.gathered >= run.tribute)
+    // Последний ход: до броска видно, сколько он должен принести, после броска сколько ещё не хватает. Кубики едут: считает казна. В тумане прогноза нет, и молчим.
+    const miss = run.tribute - run.gathered - (f?.total ?? 0), open = run.phase === 'build' || (run.phase === 'tray' && (hidden || !this.app.busy))
+    this.el.classList.toggle('short', run.launchesLeft === 1 && open && !fog && miss > 0)
+    if (miss > 0) this.short.textContent = `ещё ${num(miss)}`
     if (!now?.classList.contains('now')) return
     now.classList.toggle('guess', !!f)
     now.replaceChildren(f ? h('b', { class: `d${digits(f.total)}` }, num(f.total)) : token('die'))
@@ -144,7 +161,7 @@ export class Path {
     const now = h('div', { class: 'path-now' },
       at.all > 1 && h('span', { class: 'path-name' }, `Раунд ${round}`),
       h('div', { class: 'path-turns' }, this.turns.flatMap((t, i) => (i ? [h('i', { class: `path-plus${at.won && !between && i >= at.done ? ' off' : ''}` }, '+'), t] : [t])), h('i', { class: 'path-then' }), this.flag),
-      h('div', { class: 'path-trough' }, this.pale, this.gold))
+      h('div', { class: 'path-trough' }, this.pale, this.gold), this.short)
     const links = (near: boolean) => shops && near ? [h('i', { class: 'path-link' }), this.shop(false), h('i', { class: 'path-link' })] : [h('i', { class: 'path-link long' })]
     const paint = (list: readonly number[], tents: number) => this.line.replaceChildren(
       ...(lesson >= 0 ? [h('span', { class: 'path-lesson' }, `Урок ${lesson + 1}`)] : []),

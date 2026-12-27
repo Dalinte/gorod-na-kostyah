@@ -340,9 +340,9 @@ export const GUILD_ROWS: Record<GuildId, readonly Token[]> = {
   grave: [mark('grave'), { is: 'then' }, mark('forever')],
 }
 
-/** Улучшение комбинации: «Сет ×2 → 3». Длинные комбинации называет имя, рисунок к ним не помещается. */
+/** Улучшение комбинации: «Сет ×2 → 3». Рисунков в строке бывает пять, комбинацию длиннее называет только имя. */
 export const comboRow = (def: ComboDef, was: number, now: number): Token[] =>
-  [...(def.sample.length <= 4 ? [...def.sample.map(face), { is: 'then' } as Token] : []), { is: 'n', text: `×${spell(now)}`, was: `×${spell(was)}` }]
+  [...(def.sample.length <= 5 ? [...def.sample.map(face), { is: 'then' } as Token] : []), { is: 'n', text: `×${spell(now)}`, was: `×${spell(was)}` }]
 
 /** Работа мастера в лавке. */
 export function serviceRow(id: ServiceId, amount = 0): Token[] {

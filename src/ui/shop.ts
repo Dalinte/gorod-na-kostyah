@@ -54,7 +54,7 @@ export class Shop {
     this.shelf.style.setProperty('--n', String(shop.items.length))
     this.shelf.classList.toggle('crowd', shop.items.length > 4)
     this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
-    const { here, fresh: strangers } = mastersOf(run, this.app.profile), come = this.opening ? strangers : []
+    const { here, fresh: strangers } = mastersOf(run, this.app.profile), come = this.opening ? strangers.filter((id) => !this.here.includes(id)) : []
     this.here = here
     this.opening = false
     this.counter.classList.toggle('crowd', here.length > 2)

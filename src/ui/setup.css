@@ -12,6 +12,8 @@
 button.land:not(.on) .land-frame{filter:drop-shadow(0 .6rem .6rem #000b) brightness(.56) saturate(.8)}
 button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-shadow(0 .8rem .7rem #000b) brightness(.92)}button.land:active .land-frame{transform:translateY(-.05rem)}
 .land.on{--w:var(--big);z-index:1}.land.on .land-frame{filter:drop-shadow(0 0 1.5rem #ffc46699) drop-shadow(0 .9rem .9rem #000c) brightness(1.06)}
+/* Рваный край открытки прячется под раму */
+.land.on .land-pic{scale:1.03}
 .land.on .land-frame::after{content:"";position:absolute;inset:-.7rem;border:1.35rem solid transparent;border-image:url("/ui/panel-brass.webp") 34 / 1.35rem / 0 stretch;filter:brightness(1.12) saturate(1.1)}
 .land.shut{cursor:default}.land.shut .land-pic{filter:grayscale(1) brightness(.2) blur(.15rem)}.land-lock{position:absolute!important;left:50%;top:44%;width:4.8rem;margin:-2.4rem 0 0 -2.4rem;filter:drop-shadow(0 .4rem .4rem #000a)}
 .card-back{display:block;background:url("/ui/paper.webp") center/100% 100%}

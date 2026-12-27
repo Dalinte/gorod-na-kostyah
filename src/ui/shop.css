@@ -3,7 +3,7 @@
 .shop::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a0503b0,#0a050300 14%,#0a050300 62%,#0a050366);pointer-events:none}
 .shop>*{z-index:1}
 /* Полоса пути видна и в лавке: заголовок и строка о прошлом броске стоят под ней */
-.shop-title{position:absolute;left:0;right:0;top:8.3rem;text-align:center}
+.shop>.shop-title{position:absolute;left:0;right:0;top:8.35rem;text-align:center;font-size:max(24px,2.7rem);line-height:1.1}
 /* На полке три вещи, поэтому они крупные. С Большой лавкой их четыре, и они чуть меньше */
 .shelf{--gap:2.6rem;--ware:min(23rem,(90rem - (var(--n,3) - 1)*var(--gap))/var(--n,3));--art:calc(var(--ware)*.6);position:absolute;left:50%;top:calc(50vh - 6.15*var(--u) - var(--art));transform:translateX(-50%);display:flex;justify-content:center;gap:var(--gap)}
 .ware{position:relative;width:var(--ware);display:grid;grid-template-rows:var(--art) auto;justify-items:center;text-align:center}
@@ -33,7 +33,7 @@
 .counter.crowd{left:2.2rem;right:17.6rem;bottom:1rem;gap:.8rem;--face:11rem}.crowd .smith{flex:0 1 16rem;min-width:0;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:end}.crowd .smith>.sp{margin-bottom:-.5rem}
 .crowd .smith-tag{min-height:11.3rem;margin-left:0;padding:1rem .7rem .55rem;gap:.22rem;--wide:14.2rem;--row:1.62rem}.crowd .card-name{font-size:var(--f-name)!important}.crowd .card-text{font-size:var(--f-body)!important}
 
-.shop-worth{position:absolute;left:0;right:0;top:12rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
+.shop-worth{position:absolute;left:0;right:0;top:11.25rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
 .price .glyph{width:1.35em;height:1.35em;vertical-align:0}
 .smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}
 .shop-side{position:absolute;right:1.4rem;bottom:1.2rem;width:14.6rem;display:grid;gap:1rem;justify-items:stretch}

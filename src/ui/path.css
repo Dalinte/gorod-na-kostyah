@@ -70,9 +70,6 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-node .path-crown{position:absolute;left:50%;top:-.82rem;width:1.7rem;margin-left:-.85rem}
 .path-lesson{flex:none;margin-right:.2rem;padding:0 .3rem 0 .25rem;color:#f4dfae;font:800 max(16px,1.5rem)/1 "Alegreya",serif}
 
-/* В лавке полоса стоит вместо вывески: палатка горит, раскрыт следующий раунд */
-.desk[data-over=shop]~.shop .shop-title{display:none}.desk[data-over=shop]~.shop .shop-worth{top:8.9rem}
-
 /* Раунд сменился: полоса подъезжает на один узел */
 .path.fold .path-line{animation:fold .5s var(--soft)}
 @keyframes fold{0%{transform:translateX(5rem);opacity:0}}

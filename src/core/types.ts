@@ -596,6 +596,8 @@ export type DeskItem = 'board' | 'rounds' | 'offers' | 'undo' | 'pace' | 'range'
 export type TutorialMoment =
   /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. Раунд пройден, начался следующий. */
   | 'chosen' | 'bendPays' | 'sameCard' | 'nextRound'
+  /** Мост лежит в ящике. Мост стоит, а дорога через него не идёт. Дорога прошла через мост. */
+  | 'bridgeTaken' | 'bridgeIdle' | 'bridged'
   /** Другой порядок кубиков даёт вдвое больше, а игрок ещё новичок. */
   | 'orderDoubles'
   | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
@@ -607,6 +609,8 @@ export type TutorialAnchor =
   | 'spare' | 'card' | 'bendTo' | 'queueTo' | 'rerollButton' | 'shopItem'
   /** Карта, которая улучшит здание, и само это здание. */
   | 'sameCard' | 'sameHouse'
+  /** Лучшая вода для моста. Мост, через который дорога не идёт, и клетка дороги, за которую её к нему тянуть. */
+  | 'bridgeTo' | 'bridge' | 'bridgePull'
   | 'queue' | 'warm' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────

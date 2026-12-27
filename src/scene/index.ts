@@ -5,6 +5,7 @@ import { LANDS } from '../content/index.ts'
 import { onSettings, paceOf, settings } from '../app/settings.ts'
 import { Build } from './build.ts'
 import { City } from './city.ts'
+import { furnishDecks } from './deck.ts'
 import { Fx } from './fx.ts'
 import { Grade } from './grade.ts'
 import { Halos } from './halo.ts'
@@ -159,7 +160,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
           wake = null
         }
       }
-      world.furnish(); scales.furnish()
+      world.furnish(); scales.furnish(); furnishDecks(models)
       arrive()
     },
     show(run) {

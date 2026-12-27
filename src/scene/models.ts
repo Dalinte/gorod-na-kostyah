@@ -73,6 +73,8 @@ export class Models {
   }
 
   has(name: string) { return this.nodes.has(name) }
+  /** Модель, собранная кодом: дальше она ничем не отличается от остальных. */
+  put(name: string, object: THREE.Object3D) { this.nodes.set(name, object) }
   names() { return [...this.nodes.keys()] }
 
   /** Копия модели. Геометрия и материалы общие, поэтому копии дешёвые. */

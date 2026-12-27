@@ -1,15 +1,24 @@
 import * as THREE from 'three'
 import type { Cell, RunState } from '../core/types.ts'
+import { banks } from './bridge.ts'
 import type { Models } from './models.ts'
-import { flip, higher, key, NORTH, quarter, same, STEP, tileModel, tilesOf, yawTo, type Dir, type Ground, type Tile } from './path.ts'
+import { flip, higher, key, NORTH, quarter, same, STEP, tileModel, tilesOf, WEST, yawTo, type Dir, type Ground, type Tile } from './path.ts'
 
 /** Кусок мостовой: модель, клетка и поворот. */
 export interface Slab { id: string; name: string; cell: Cell; at: THREE.Vector3; yaw: number; long: number }
 
+/** Дорога идёт через клетку прямо. */
+const straight = (tile: Tile | undefined) => !!tile && tile.arms.length === 2 && same(tile.arms[0]!, flip(tile.arms[1]!))
+/** Мосты с горбом: дорога переезжает их прямо. Где она поворачивает, вместо моста лежит плоская площадка. */
+export function archesOf(board: Pick<RunState['board'], 'streets' | 'pieces'>): Set<string> {
+  const { tiles, over } = tilesOf(board)
+  return new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)).filter((k) => over.has(k) || straight(tiles.get(k))))
+}
+
 /** Мостовая из готовых кусков. Нужна и городу, и призраку новой дороги под мышью. */
 export function slabsOf(board: Pick<RunState['board'], 'streets' | 'pieces'>, ground: Ground): Slab[] {
   const { tiles, over } = tilesOf(board), out: Slab[] = []
-  const bridges = new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
+  const arches = archesOf(board), corners = new Set(board.pieces.filter((p) => p.def === 'bridge' && !arches.has(key(p.cell)) && tiles.has(key(p.cell))).map((p) => key(p.cell)))
   const put = (name: string, cell: Cell, yaw: number, offset?: Dir, long = 1) => {
     const at = ground.at(cell)
     if (offset) { at.x += offset[0] * 0.25; at.z += offset[1] * 0.25 }
@@ -33,10 +42,14 @@ export function slabsOf(board: Pick<RunState['board'], 'streets' | 'pieces'>, gr
     }
   }
   for (const tile of tiles.values()) {
-    if (bridges.has(key(tile.cell)) && !over.has(key(tile.cell))) put('bridge', tile.cell, yawTo(tile.arms[0]!))
-    else flat(tile)
+    if (arches.has(key(tile.cell)) && !over.has(key(tile.cell))) { put('bridge', tile.cell, yawTo(tile.arms[0]!)); continue }
+    flat(tile)
+    // Дорога поворачивает прямо на мосту: под мостовой лежит настил во всю клетку, перила у него только с закрытых сторон.
+    if (corners.has(key(tile.cell))) { const m = tileModel(tile.arms); put(m.name.replace('road', 'deck'), tile.cell, m.yaw) }
   }
   for (const tile of over.values()) put('bridge', tile.cell, yawTo(tile.arms[0]!))
+  // Дорога через мост ещё не идёт: он всё равно виден и стоит поперёк реки.
+  for (const p of board.pieces) if (p.def === 'bridge' && !tiles.has(key(p.cell))) put('bridge', p.cell, yawTo(banks(ground.land, p.cell) ?? WEST))
   return out
 }
 
@@ -125,7 +138,7 @@ export class Paving {
         const mesh = new THREE.InstancedMesh(m.geometry, this.material ?? m.material, ROOM)
         mesh.receiveShadow = true
         mesh.renderOrder = 1
-        mesh.castShadow = name === 'bridge' || name.includes('slope') || name.includes('up') || name.includes('down')
+        mesh.castShadow = name === 'bridge' || name.startsWith('deck') || name.includes('slope') || name.includes('up') || name.includes('down')
         mesh.frustumCulled = false
         // Краска камней есть с самого начала: иначе первая красная клетка пересобрала бы программу видеокарты.
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3).fill(1), 3)

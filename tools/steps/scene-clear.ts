@@ -1,6 +1,6 @@
 // Город читается без слов: таблички над домами, прибавки на клетках, предел дороги, казна и копии. Судит сам, кончается ошибкой, если что-то не сошлось.
 //   npm run quick -- --query "?fixture=launch-simple" --steps tools/steps/scene-clear.ts --wait 0        и ещё раз с --size 1366x768
-//   PART=city,place,may,peek,hand,grow,dense,column,side,road,why,tip,lesson,ride,combo выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
+//   PART=city,place,may,peek,hand,grow,dense,column,bridge,side,road,why,tip,lesson,ride,combo выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
@@ -31,6 +31,9 @@ const column: RunState = { ...(JSON.parse(readFileSync('tests/fixtures/states.js
   streets: [{ id: 'main', cells: [[0, 1], [1, 1], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4]] }], pieces: [{ def: 'bridge', cell: [4, 1], fixed: true }],
   buildings: [house(1, 'garden', [1, 2]), house(2, 'cardtable', [2, 1], 2), house(3, 'engraver', [3, 2]), house(4, 'mill', [5, 2], 2), house(5, 'coalyard', [5, 3], 2), house(6, 'cardtable', [5, 4], 2), house(7, 'quench', [7, 3], 2)],
 } }
+/** Река: мост игрока ещё в ящике. И снимок игрока: здание встало сразу за рекой, и дорога поворачивает на двух мостах подряд. */
+const river: RunState = { ...column, board: { streets: [{ id: 'main', cells: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [7, 2], [7, 3], [7, 4]] }], pieces: [{ def: 'bridge', cell: [4, 1], fixed: true }], buildings: [house(1, 'forge', [3, 2])] }, pieceBox: ['bridge'] }
+const bent: RunState = { ...river, pieceBox: [], board: { streets: [{ id: 'main', cells: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2], [7, 2], [7, 3], [7, 4]] }], pieces: [...river.board.pieces, { def: 'bridge', cell: [4, 2] }], buildings: [house(1, 'forge', [5, 1])] } }
 const ride: RunState = { ...simple.before, launch: 2, launchesLeft: 2, gathered: 160, stats: { ...simple.before.stats, launches: 1 }, board: build.board }
 
 interface Rect { x: number; y: number; w: number; h: number }
@@ -39,7 +42,7 @@ interface Mark { cell: string; text: string; size: number; best: boolean; rect: 
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), wide = page.viewportSize()!.width
-  const parts = (process.env.PART ?? 'city,place,may,peek,hand,grow,dense,column,side,road,why,tip,lesson,ride,combo').split(',')
+  const parts = (process.env.PART ?? 'city,place,may,peek,hand,grow,dense,column,bridge,side,road,why,tip,lesson,ride,combo').split(',')
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log(`${good ? 'да ' : 'НЕТ'} ${what.padEnd(58)}`, value) }
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -262,6 +265,27 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     check('5. прибавки не ложатся друг на друга', `накладка ${lap.worst.toFixed(1)}, разом до ${lap.crowd}`, lap.worst <= 4 && lap.crowd > 2)
     check('5. одно здание отвечает кубикам по очереди', `${gaps.length} раз, от ${Math.min(...gaps).toFixed(3)} с`, gaps.length > 3 && Math.min(...gaps) > 0.015)
     await page.waitForTimeout(50); await run('scene.stage.manual = false')
+  }
+
+  if (parts.includes('bridge')) {
+    /** Куски моста на поле: модель, клетка и вдоль какой оси он стоит. */
+    const spans = () => run<string[]>("scene.parts.city.paving.slabs.filter((s) => /bridge|deck/.test(s.name)).map((s) => s.name + ' ' + s.cell.join() + ' ' + (Math.abs(Math.sin(s.yaw)) > 0.7 ? 'поперёк' : 'вдоль')).sort()"), said = () => run<string>('document.querySelector(".oops.on")?.innerText ?? "молчит"')
+    const under = (what: string) => run<string>(`(() => { const r = ui.place('${what}'); if (!r) return 'места нет'; const B = scene.parts.build, a = B.under.call(B, (B.at({ clientX: r.x + r.w / 2, clientY: r.y + r.h - 6 }), B.ground)); return a ? a.join() : 'мимо' })()`)
+    await put(river, 600); await away(); await run("game.hold({ kind: 'piece', piece: 'bridge' })"); await counted(); await pause(250)
+    const cells = await run<string[]>('scene.parts.build.heat.ready.spots.map((s) => s.cell.join())'), wet = ['4,0', '3,4', '3,5']
+    check('17. мост в руке: светится вода с берегами и своя прямая дорога', cells.join(' '), wet.every((c) => cells.includes(c)) && !['4,1', '4,2', '3,3', '4,3', '7,1', '0,1', '7,4'].some((c) => cells.includes(c))); await shot(`clear-bridge-hand-${wide}`)
+    const goal = await under('bridgeTo'); check('17. рука подсказки ведёт на свободную воду', goal, wet.includes(goal))
+    await move(goal.split(',').map(Number) as unknown as Cell); check('17. листок говорит, что будет дальше', await leaf(), (await leaf()).endsWith('Потом протяни через него дорогу.')); await page.mouse.down(); await page.mouse.up(); await away(); await pause(700)
+    check('17. мост на воде без дороги виден и стоит поперёк', (await spans()).join(', '), (await spans()).includes(`bridge ${goal} поперёк`)); await shot(`clear-bridge-idle-${wide}`)
+    // Дорога через мост ещё не идёт: подсказка зовёт протянуть её, и к мосту лежит пунктир.
+    await run('(() => { window.asking = true; const ask = () => { window.pull = ui.place("bridgePull"); if (asking) requestAnimationFrame(ask) }; ask() })()'); await page.waitForFunction('!!window.pull && !!scene.parts.build.bent', undefined, { timeout: 9000 }); await pause(250)
+    check('17. пунктир ведёт к мосту', `${await run('scene.parts.build.bent.to.join()')}, мост на ${await under('bridge')}`, await run('scene.parts.build.bent.to.join()') === goal && await run<boolean>('scene.parts.build.dashes.mesh.visible')); await shot(`clear-bridge-call-${wide}`); await run('window.asking = false'); await pause(400)
+    // Щелчок по нему берёт его обратно. Отпустил где нельзя: мост в ящике, причина словами.
+    for (const [cell, want] of [[[4, 1], 'Здесь уже стоит мост.'], [[1, 3], 'Поставь мост на воду или на дорогу.'], [[3, 3], 'Мосту нужна трава с двух сторон.'], [[3, 2], 'Эта клетка занята.']] as const) {
+      await put(river, 350); await run("game.hold({ kind: 'piece', piece: 'bridge' })"); await move(cell as unknown as Cell); await page.mouse.down(); await page.mouse.up(); await pause(200)
+      const word = await said(); check(`17. отпустил мост на ${cell}`, `${word} | в руке ${await run('game.hand.kind')}, в ящике ${await run('game.run.pieceBox.join()')}`, word === want && await run('game.hand.kind') === 'empty' && await run('game.run.pieceBox.join()') === 'bridge')
+    }
+    await put(bent, 700); await away(); await pause(200); const corner = await spans(); check('17. поворот на мосту: площадка, а не кривой мост', corner.join(', '), corner.filter((s) => s.startsWith('deck_turn')).length === 2 && !corner.some((s) => s.startsWith('bridge'))); await shot(`clear-bridge-turn-${wide}`)
   }
 
   if (parts.includes('side')) {

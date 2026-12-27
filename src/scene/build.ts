@@ -20,8 +20,9 @@ import { pic, type Label, type Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
 import { Bends, gainer, type Bend } from './bends.ts'
-import { Paving, slabsOf } from './paving.ts'
-import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, type Dir, type Ground } from './path.ts'
+import { archesOf, Paving, slabsOf } from './paving.ts'
+import { banks, BRIDGE, bridgeCells, bridgeNo, calls, idleBridge, onWater, through } from './bridge.ts'
+import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, yawTo, type Dir, type Ground } from './path.ts'
 import { EVERYWHERE, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
@@ -161,6 +162,7 @@ export class Build {
     this.bends = new Bends(app)
     this.bends.onReady = () => this.tell()
     this.bends.onAimed = () => this.refresh()
+    calls.show = (bend) => { this.asked = performance.now(); if (this.shown !== bend && this.open && app.hand.kind === 'empty') { this.shown = bend; this.refresh() } }
     this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
     this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
@@ -270,7 +272,9 @@ export class Build {
       return
     }
     const hand = this.app.hand
-    if (hand.kind === 'empty') { if (this.aim?.building != null) this.app.pick(this.aim.building); return }
+    if (hand.kind === 'empty') { if (this.aim?.building != null) this.app.pick(this.aim.building); else if (this.aim && this.idles(this.aim.cell)) this.lift(this.aim.cell); return }
+    // Мосту здесь не место: он возвращается в ящик, а причина остаётся у мыши.
+    if (hand.kind === 'piece' && hand.piece === BRIDGE) { const no = this.aim ? bridgeNo(this.app.run!, this.aim.cell) : 'Поставь мост на воду или на дорогу.'; if (no) { this.app.hold({ kind: 'empty' }); sayNo(no); return } }
     if (hand.kind === 'piece' && this.isSign(hand.piece) && !this.sign) {
       if (!this.aim) return
       if (this.streetAt(this.aim.cell) && this.app.preview({ type: 'layPiece', piece: hand.piece, at: this.aim.cell }).ok) {
@@ -326,6 +330,8 @@ export class Build {
   /** Урок ещё не дошёл до дороги: она лежит как есть и на мышь не отвечает. */
   private get fixed() { return LESSONS.find((l) => l.id === this.app.run?.lesson)?.bend === false }
   private isSign = (piece: string) => !!PIECES.find((p) => p.id === piece)?.sign
+  /** Здесь стоит мост игрока, а дорога через него не идёт. */
+  private idles(cell: Cell) { const at = this.app.run && idleBridge(this.app.run); return !!at && same(at, cell) }
   private pieceAt(cell: Cell): PlacedPiece | undefined { return this.app.run?.board.pieces.find((p) => same(p.cell, cell)) }
 
   // ───────── Что под мышью ─────────
@@ -579,7 +585,7 @@ export class Build {
   /** Звезда под мышью: лучший изгиб к ней. undefined: он ещё считается, null: дороге туда не дойти или мышь не на звезде. */
   private starry(): Bend | null | undefined {
     const a = this.aim
-    return this.open && !this.drag && !this.fixed && this.app.hand.kind === 'empty' && a && a.building === null && this.city.stars.has(a.cell) && !this.streetAt(a.cell) ? this.bends.toward(a.cell) : null
+    return this.open && !this.drag && !this.fixed && this.app.hand.kind === 'empty' && a && a.building === null && (this.city.stars.has(a.cell) || this.idles(a.cell)) && !this.streetAt(a.cell) ? this.bends.toward(a.cell) : null
   }
   /**
    * Пунктир новой дороги от клетки, за которую её тянут, до цели, и число на самой цели. Пока подсказка об изгибе на экране, он лежит всё время, где бы ни была мышь.
@@ -667,6 +673,11 @@ export class Build {
       const road = tiles.get(key(cell)), up = road?.arms.filter((d) => higher(g, cell, d)) ?? []
       out.push({ cell, at: g.at(cell, road ? 0.1 : 0.035), rise: up.length === 1 ? up[0] : undefined, house, sure, tries })
     }
+    if (hand.kind === 'piece' && hand.piece === BRIDGE) {
+      // Мост сам по себе ничего не меняет: клетка воды стоит столько, сколько лучшая дорога через неё.
+      for (const cell of bridgeCells(run)) add(cell, true, [() => (onWater(run, cell) && weigh && through(run, cell)?.gain) || { stars: 0, coins: 0, forever: 0 }])
+      return out
+    }
     const joints = new Set(board.streets.flatMap((s) => [s.from, s.into]).filter((c) => !!c).map((c) => key(c)))
     const offer = hand.kind === 'offer' ? run.offers?.[hand.offer] : undefined
     for (let y = 0; y < g.land.size[1]; y++) for (let x = 0; x < g.land.size[0]; x++) {
@@ -703,6 +714,12 @@ export class Build {
     if (!a) return
     if (a.building === null && this.city.stars.has(a.cell)) this.introduce(a.cell)
     if (a.building !== null) { const b = run.board.buildings.find((x) => x.id === a.building); if (b) this.touch(touching(run, run.board, b).map((cell) => ({ cell, at: a.cell })), true); return }
+    if (this.open && this.idles(a.cell)) {
+      const p = this.stage.project(g.at(a.cell, 0.5)), def = PIECES.find((x) => x.id === BRIDGE)!
+      canvas.style.cursor = 'pointer'
+      showTip({ title: def.name, text: def.text, foot: 'Щёлкни, чтобы взять.' }, { x: p.x, y: p.y }, this)
+      return
+    }
     if (!road || !this.open) return
     const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
     if (def) {
@@ -738,6 +755,7 @@ export class Build {
       else this.foresee()
       return
     }
+    if (hand.kind === 'piece' && hand.piece === BRIDGE) { this.span(run, a.cell); return }
     const command = this.command, p = command && this.app.preview(command), ok = !!p?.ok
     if (command && !ok) canvas.style.cursor = 'not-allowed'
     if (p?.board && JSON.stringify(p.board.streets) !== JSON.stringify(run.board.streets)) this.streets(run, p.board)
@@ -768,6 +786,17 @@ export class Build {
     if (def) this.touch(own ? touching(run, p.board, own).map((cell) => ({ cell, at: a.cell })) : [], true)
     // Касаний у дома больше не стало, только сменилась клетка: хвалить дорогу не за что.
     else this.touch(p.board.buildings.flatMap((b) => { const was = touching(run, run.board, b), now = touching(run, p.board!, b); return now.length > was.length ? now.filter((c) => !was.some((w) => same(w, c))).map((cell) => ({ cell, at: b.cell })) : [] }), true)
+  }
+
+  /** Мост в руке: стоит поперёк реки, а листок говорит, что даст дорога через него, или почему ему здесь не место. */
+  private span(run: RunState, cell: Cell) {
+    const no = bridgeNo(run, cell), water = onWater(run, cell), way = water ? banks(this.ground!.land, cell) : tilesOf(run.board).tiles.get(key(cell))?.arms[0], bend = no || !water ? null : through(run, cell), [main] = bend && !this.fog ? giftsOf(bend.gain) : []
+    if (no) this.stage.canvas.style.cursor = 'not-allowed'
+    this.haunt(BRIDGE, cell, !no, way ? yawTo(way) : 0)
+    this.frames.add(this.ground!.at(cell, 0.1), no ? NO : YES, no ? 1.4 : 0.8)
+    const lines: (Node | string)[] = []
+    if (bend && main) { const line = gift('b', bend.gain, main, 'plan-gain'); line.append(h('small', null, 'в среднем', h('br'), 'за ход')); lines.push(line) }
+    this.note(!no, no ? [no] : [...lines, water ? 'Потом протяни через него дорогу.' : 'Дорога пересечёт здесь саму себя.'])
   }
 
   /** Карта в руке, а мышь ещё не на поле. Поднять можно только одно здание: призрак уже стоит на нём, и видно, чем всё кончится. */
@@ -906,7 +935,7 @@ export class Build {
     this.stage.invalidate()
   }
 
-  private bridges(board: Pick<Board, 'pieces'>) { return new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell))) }
+  private bridges(board: Board) { return archesOf(board) }
 
   // ───────── Докуда доедут ─────────
 
@@ -941,7 +970,7 @@ export class Build {
   }
 
   /** Поставить призрак над клеткой: он долетит до неё сам. */
-  private haunt(name: string, cell: Cell, ok: boolean) {
+  private haunt(name: string, cell: Cell, ok: boolean, yaw = 0) {
     const p = this.phantom, fresh = p.name !== name || !p.group.visible
     if (p.name !== name) {
       p.name = name
@@ -953,6 +982,7 @@ export class Build {
     }
     p.paint.color.set(ok ? YES : NO); p.paint.emissive.set(ok ? YES : NO); p.paint.opacity = ok ? 0.72 : 0.6
     p.to.copy(this.ground!.at(cell, 0.04))
+    p.group.rotation.y = yaw
     if (fresh) p.group.position.copy(p.to)
     p.group.visible = true
   }

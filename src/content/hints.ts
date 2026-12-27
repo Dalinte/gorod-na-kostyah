@@ -11,6 +11,8 @@ export const HINTS: readonly TutorialStep[] = [
   // Первые города намекает и дальше, но без руки: найти порядок самому это лучший миг игры, а проиграть, не узнав о нём, обидно.
   { id: 'hint.orderDoubles', when: 'orderDoubles', at: 'queue', insists: true, text: 'Попробуй другой порядок: выйдет вдвое больше.', until: 'ordered' },
   { id: 'hint.amulets', when: 'hung', at: 'hooks', text: 'Поменяй амулеты местами: выйдет больше.', until: 'closed' },
+  { id: 'hint.bridge', when: 'bridgeTaken', at: 'pieceBox', hand: { drag: 'pieceBox', to: 'bridgeTo' }, text: 'Поставь мост на воду: дорога пройдёт над ней.', until: 'pieceLaid' },
+  { id: 'hint.overBridge', when: 'bridgeIdle', at: 'bridgePull', hand: { drag: 'bridgePull', to: 'bridge' }, text: 'Протяни дорогу через мост.', until: 'bridged' },
   { id: 'hint.piece', when: 'pieceTaken', at: 'pieceBox', hand: { drag: 'pieceBox', to: 'street' }, text: 'Положи деталь на дорогу.', until: 'pieceLaid' },
   { id: 'hint.sign', when: 'signLaid', at: 'street', text: 'Протяни от указателя вторую дорогу.', until: 'closed' },
 ]

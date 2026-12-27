@@ -1,6 +1,7 @@
 import { HINTS, LANDS, LESSONS, PIECES, WEAK_COMBOS } from '../content/index.ts'
 import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
+import { BRIDGE, bridgeSpot, idleBridge, through } from '../scene/bridge.ts'
 import { bestMove, spareDice } from '../ui/order.ts'
 import type { App, Ui } from './contract.ts'
 import { newsMark } from './news.ts'
@@ -72,7 +73,9 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length && app.profile.hints.includes(newsMark('shop'))
       case 'roadsShown': return run.phase === 'roads'
       case 'hung': return !!run.sample.length && swapPays(app, run)
-      case 'pieceTaken': return build && !run.offers && run.pieceBox.length > 0
+      case 'bridgeTaken': return build && !run.offers && run.pieceBox.includes(BRIDGE) && !!bridgeSpot(run)
+      case 'bridgeIdle': { const at = build && !run.offers ? idleBridge(run) : null; return !!at && !!through(run, at) }
+      case 'pieceTaken': return build && !run.offers && run.pieceBox.some((id) => id !== BRIDGE)
       case 'signLaid': return build && run.board.pieces.some((p) => isSign(p.def) && !p.street)
       default: return lately.has(s.when) && build
     }

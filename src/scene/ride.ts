@@ -13,6 +13,7 @@ import { pic, type Label, type Labels } from './labels.ts'
 import { ghostPaint } from './models.ts'
 import { ease, tween } from './motion.ts'
 import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Ground } from './path.ts'
+import { archesOf } from './paving.ts'
 import { Rider } from './rider.ts'
 import { isCount, score, TRIFLE, type Cue } from './score.ts'
 import type { Signs } from './signs.ts'
@@ -138,7 +139,7 @@ export class Ride {
     const events = all.filter((e): e is LaunchEvent => 't' in e), stars = before.board.pieces.filter(isStar).map((p) => p.cell), plan = score(events, stars), { starts, leaves, last } = plan, winner = winnerOf(events)
     this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.leaves = leaves; this.sent = new Set(); this.trifles.clear()
     this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear(); this.sparked.clear()
-    this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
+    this.bridges = archesOf(before.board)
     this.plates = new Set(stars.map(key))
     this.goal = winner === null ? null : { runner: winner, big: !before.lesson && before.round === LANDS.find((l) => l.id === before.land)!.tributes.length, done: false }
     this.stage.scene.add(this.group)

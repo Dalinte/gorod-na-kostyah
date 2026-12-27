@@ -1,5 +1,6 @@
 import type { App, Scene } from '../app/contract.ts'
 import type { RunState, ServiceId, TutorialAnchor } from '../core/types.ts'
+import { bridgeSpot, idleBridge, pullOver } from '../scene/bridge.ts'
 import type { Hooks } from './hooks.ts'
 import { warmestCell } from './heatspot.ts'
 import type { Offers } from './offers.ts'
@@ -70,6 +71,9 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     spare: () => { const id = app.run?.phase === 'tray' ? spareDice(app.run).find((die) => !tray.chosen.has(die)) : undefined; return id === undefined ? null : rect(tray.seat(id)) },
     // Кубики над кнопкой закрывать нельзя, поэтому подсказка о броске стоит справа от неё.
     rollButton: () => side(o.go, 'right'), launchButton: () => rect(o.go), rerollButton: () => side(o.again, 'right'),
+    bridgeTo: () => { const cell = app.run && bridgeSpot(app.run); return cell && scene.place({ cell }) }, bridge: () => { const cell = app.run && idleBridge(app.run); return cell && scene.place({ cell }) },
+    // Подсказка встаёт с другой стороны от моста: пунктир к нему остаётся виден.
+    bridgePull: () => { const pull = app.run && app.hand.kind === 'empty' ? pullOver(app.run) : null, p = pull && scene.place({ cell: pull.grab }); return p && (pull.to[1] < pull.grab[1] ? { ...p, side: 'bottom' } : p) },
     // Карту уже взяли: рука показывает только место, куда её нести.
     card: () => (app.hand.kind === 'empty' ? grab(offers.el.querySelector('.card .card-fig')) : null),
     sameCard: () => { const t = twin(); return t && app.hand.kind === 'empty' ? grab(offers.el.querySelectorAll('.card')[t.i]) : null }, sameHouse: () => { const t = twin(); return t && scene.place({ building: t.building }) }, offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),

@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, combos, copies, build, cards, path, goal, feast, lesson, shop, roads, again, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, toss, combos, copies, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
@@ -77,6 +77,22 @@ export default async (p: Page) => {
     }, { shot, left: box.x, top: box.y })
   }
   const innerWidthOf = (page: Page) => page.viewportSize()!.width
+  /** Сколько точек вещь заняла бы на экране 1920×1080: предел игрок назвал для него, а на других окнах та же доля. Анимации доигрываем, иначе меряли бы вещь в полёте. */
+  const share = (sel: string) => p.evaluate((q) => {
+    for (const a of document.getAnimations()) try { a.finish() } catch { /* бесконечную не закончить */ }
+    const all = [...document.querySelectorAll(`${q}, ${q} *`)].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.height), side = (k: 'left' | 'right' | 'top' | 'bottom', of: typeof Math.max) => of(...all.map((b) => b[k]))
+    return all.length ? { w: Math.round(((side('right', Math.max) - side('left', Math.min)) / innerWidth) * 1920), h: Math.round(((side('bottom', Math.max) - side('top', Math.min)) / innerHeight) * 1080) } : { w: 0, h: 0 }
+  }, sel)
+  /** Сколько точек такого цвета в месте каждого кубика: рамку рисует холст. */
+  const inked = async ([r, g, b]: readonly [number, number, number]) => {
+    const box = (await p.locator('.seats').boundingBox())!, shot = (await p.screenshot({ clip: box })).toString('base64')
+    return p.evaluate(async ({ shot, box, r, g, b }) => {
+      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d', { willReadFrequently: true })!
+      c.drawImage(img, 0, 0)
+      return Object.fromEntries([...document.querySelectorAll<HTMLElement>('.seat')].map((el) => { const q = el.getBoundingClientRect(), d = c.getImageData(q.left - box.x, q.top - box.y, q.width, q.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]! - r) < 16 && Math.abs(d[i + 1]! - g) < 24 && Math.abs(d[i + 2]! - b) < 30) n++; return [el.dataset.die!, n] })) as Record<string, number>
+    }, { shot, box, r, g, b })
+  }
   /** Показать карточку «Новое» поверх стола. */
   const announce = (id: string) => p.evaluate((n) => { void (window as unknown as { ui: { announce(n: unknown): Promise<void> } }).ui.announce(n) }, CARDS.find((n) => n.id === id)!)
 
@@ -160,6 +176,11 @@ export default async (p: Page) => {
       { const parts = async (tag: string) => { await p.locator(tag).first().hover(); await pause(450); return p.evaluate((q) => ({ row: [...document.querySelectorAll('.tips.on .part b')].map((e) => Number(e.textContent!.replace('−', '-').replace(/[^\d-]/g, ''))), says: document.querySelector('.tips.on .tip-title')?.textContent ?? '', tag: Number(document.querySelector(q)!.querySelector('b')!.textContent!.replace(/\D/g, '')), pics: document.querySelectorAll('.tips.on .part .fig, .tips.on .part .pip').length }), tag) }
         const a = await parts('.seat .tag'); check('число над кубиком раскладывается: точки и каждый дом', a.row.length === 4 && a.row.reduce((x, y) => x + y, 0) === a.tag && a.pics === 4 && a.says.startsWith('Кубик привезёт'), a) }
 
+      // Звезда на дороге: у неё своё имя и свой рисунок и над кубиком, и в разборе хода.
+      await open('?fixture=launch-simple'); await patch("{ board: { ...r.board, pieces: [...r.board.pieces, { def: 'star', cell: r.board.streets[0].cells[2], fixed: true, worth: 15 }] } }")
+      await p.locator('.seat .tag').first().hover(); await pause(450); check('в числе над кубиком видна звезда', (await many('.tips.on .part[aria-label="Звезда: 15"] .fig-star>svg')) === 1, await p.evaluate(() => [...document.querySelectorAll('.tips.on .part')].map((e) => e.getAttribute('aria-label'))))
+      { const n = await run<number>('r.tray.length'); await p.mouse.move(700, 300); await p.keyboard.press('Space'); await pause(300); await p.keyboard.press('Space'); await free(); await pause(900); await p.locator('button.path-turn').last().hover(); await pause(700); const row = p.locator('.ledger.open li', { hasText: 'Звезда' }); check('в разборе хода она зовётся «Звезда» и названо, сколько кубиков через неё проехало', (await row.count()) === 1 && (await row.locator('.fig-star').count()) === 1 && (await row.textContent())!.replace(/\s+/g, ' ') === `Звезда${n} раз${15 * n}` && !(await text('.ledger.open')).includes('Деталь'), await text('.ledger.open')) }
+
       // Метки очереди, постоянная прибавка и дорога длиннее предела.
       await open('?fixture=launch-crowd'); check('восемь кубиков и длинное имя: ничего не вылезает из доски', await p.evaluate(() => { const box = document.querySelector('.score')!.getBoundingClientRect(); return [...document.querySelectorAll('.score-combo, .score-row, .score-help')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right }) }))
       check('восемь кубиков: бирки не вылезают из своих мест', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tag')].every((e) => e.scrollWidth <= e.clientWidth + 1))); await formula('восемь кубиков')
@@ -172,6 +193,29 @@ export default async (p: Page) => {
       await patch('{ extraRules: { range: -8 } }'); await pause(300)
       check('дорога длиннее: число красное, сапог перечёркнут', await seen('.res-boot.long')); check('кубик не доедет: на бирке перечёркнутый сапог без слов', (await many('.tag.lost .cross')) > 0 && !(await text('.tag.lost')).trim())
       await patch("{ trials: ['fog'] }"); await pause(300); check('в тумане доска молчит', (await seen('.score.fog')) && !(await many('.path-turn.guess')) && !/\d/.test(await text('.score-row')))
+    },
+
+    /** Переброшенный кубик взлетает всегда: и когда выпала та же грань, и когда система просит меньше движения. */
+    async toss() {
+      /** Какая доля места под каждым кубиком изменилась, пока он в воздухе. Самый заметный из трёх кадров. */
+      const flight = async (thrown: number) => {
+        const box = (await p.locator('.seats').boundingBox())!, clip = { x: box.x, y: box.y + box.height * 0.34, width: box.width, height: box.height * 0.5 }, look = async () => (await p.screenshot({ clip })).toString('base64')
+        await p.mouse.move(700, 200); await pause(500); const was = await look()
+        await p.evaluate((die) => { const g = (window as unknown as { game: { run: { tray: object[] }; emit(e: string, v: unknown): void } }).game; g.emit('state', { run: g.run, events: [{ e: 'rolled', dice: g.run.tray, rerolled: [die] }] }) }, thrown)
+        const shots: string[] = []; for (let i = 0; i < 3; i++) { await pause(70); shots.push(await look()) }
+        await free(); await pause(500)
+        return p.evaluate(async ({ was, shots, left }) => {
+          const read = async (src: string) => { const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode(); const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d', { willReadFrequently: true })!; c.drawImage(img, 0, 0); return c }, a = await read(was), all = await Promise.all(shots.map(read))
+          return Object.fromEntries([...document.querySelectorAll<HTMLElement>('.seat')].map((el) => { const q = el.getBoundingClientRect(), of = (c: CanvasRenderingContext2D) => c.getImageData(q.left - left, 0, q.width, c.canvas.height).data, x = of(a); return [el.dataset.die!, Math.max(...all.map((c) => { const y = of(c); let n = 0; for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i]! - y[i]!) + Math.abs(x[i + 1]! - y[i + 1]!) + Math.abs(x[i + 2]! - y[i + 2]!) > 60) n++; return Math.round((n / (x.length / 4)) * 100) }))] })) as Record<string, number>
+        }, { was, shots, left: box.x })
+      }
+      try {
+        for (const calm of [false, true]) {
+          await p.emulateMedia({ reducedMotion: calm ? 'reduce' : 'no-preference' }); await open('?fixture=launch-simple'); await patch('{ tray: r.tray.map((x, i) => ({ ...x, face: [5, 4, 2, 1, 0][i] })) }')
+          const faces = () => run<string>('r.tray.map((t) => t.face).join()'), was = await faces(), last = await run<number>('r.tray.at(-1).die'), first = await run<number>('r.tray[0].die'), moved = await flight(last)
+          check(`${calm ? 'спокойный вид' : 'обычный вид'}: грань та же, а кубик взлетел, остальные лежат`, (await faces()) === was && moved[last]! > 25 && moved[first]! < 12, moved)
+        }
+      } finally { await p.emulateMedia({ reducedMotion: 'no-preference' }) }
     },
 
     /** Комбинация: рамка у каждого её кубика, строка в таблице и большое окно, где видно и то, что ещё закрыто. */
@@ -242,15 +286,43 @@ export default async (p: Page) => {
       await patch('{ offers: null, picksLeft: 0, gathered: 0, launchesLeft: 2 }'); await pause(300); check('карты разобраны: «Бросить» стоит на лотке', (await seen('.tray .go')) && (await text('.go')).startsWith('Бросить'))
       await open('?state=start'); check('могил, которые никто не считает, не видно', !(await seen('.res-grave')))
       // Вывеска, на которую ссылаются подсказки, и слова о том, сколько карт можно взять. В начале забега их две.
-      const says = () => text('.box-left'); check('на коробке вывеска «Карты», и сказано, что карт две', (await seen('.box-sign')) && (await text('.box-sign')) === 'Карты' && (await says()) === 'Можно взять 2 карты', await says())
+      const says = () => text('.box-left'); check('на коробке вывеска «Карты», и сказано, что карт две', (await seen('.box-sign')) && (await text('.box-sign')) === 'Карты' && (await says()) === 'Можно взять 2 карты, по одной из трёх', await says())
       await p.evaluate(() => (window as unknown as { game: { send(c: object): boolean } }).game.send({ type: 'skipOffer' })); await pause(350); check('взял одну: можно взять ещё 1', (await says()) === 'Можно взять ещё 1', await says())
       await patch('{ round: 2, launch: 2, gathered: 0, picksLeft: 0, stats: { ...r.stats, launches: 4 } }'); check('обычный ход: выбери одну карту', (await says()) === 'Выбери одну карту', await says())
-      await patch('{ gathered: r.tribute + 5, launchesLeft: 3, picksLeft: 2, coins: 9 }'); const row = await p.evaluate(() => [...document.querySelectorAll('.box-sign, .box-left, .box-tools .patch')].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)] as const)); check('самая длинная фраза не упирается ни в вывеску, ни в кнопки', (await says()) === 'За лишние ходы можно взять 3 карты' && row.length === 4 && row.every((r, i) => !i || r[0] >= row[i - 1]![1] - (i === 1 ? home.width / 120 : 0)) && row.at(-1)![1] <= home.width, [await says(), row])
+      await patch('{ gathered: r.tribute + 5, launchesLeft: 3, picksLeft: 2, coins: 9 }'); const row = await p.evaluate(() => [...document.querySelectorAll('.box-sign, .box-left, .box-tools .patch')].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)] as const)); check('самая длинная фраза не упирается ни в вывеску, ни в кнопки', (await says()) === 'За лишние ходы можно взять 3 карты, по одной из трёх' && row.length === 4 && row.every((r, i) => !i || r[0] >= row[i - 1]![1] - (i === 1 ? home.width / 120 : 0)) && row.at(-1)![1] <= home.width, [await says(), row])
       check('между надписью и кнопками мышь достаётся городу, а не коробке', await p.evaluate(() => { const a = document.querySelector('.box-left')!.getBoundingClientRect(), b = document.querySelector('.box-tools .patch')!.getBoundingClientRect(); return !document.elementFromPoint((a.right + b.left) / 2, b.top + b.height / 2)?.closest('.box') }))
       // Карта улучшения зовёт к зданию, обычная на клетку.
       const call = async (n: number) => { await p.keyboard.press(`Digit${n}`); await pause(250); const t = await text('.aim-note.on'); await p.keyboard.press('Escape'); await pause(150); return t }
       await patch("{ gathered: 0, board: { ...r.board, buildings: [{ id: 77, def: 'forge', cell: [1, 3], level: 1, counters: [] }] }, offers: [{ kind: 'building', def: 'forge', level: 1 }, { kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'mill', level: 1 }] }")
       { const [up, plain] = [await call(1), await call(2)]; check('карта улучшения просит улучшить здание, обычная выбрать клетку', up.startsWith('Улучши здание.') && plain.startsWith('Выбери клетку.'), [up, plain]) }
+    },
+
+    /** Карту кубика везут мышью: на свободное место он ложится сразу, в полном лотке заменяет того, над кем отпустили. */
+    async swap() {
+      const RED = [255, 59, 34] as const, deck = "offers: [{ kind: 'building', def: 'bakery', level: 1 }, { kind: 'piece', def: 'ramp' }, { kind: 'die', def: 'jade' }], picksLeft: 1", few = 'dice: r.dice.slice(0, 5), sample: r.sample.filter((t) => r.dice.slice(0, 5).some((d) => d.id === t.die))'
+      const kinds = () => run<string[]>('r.sample.map((t) => r.dice.find((d) => d.id === t.die).kind).concat(r.dice.filter((d) => !r.sample.some((t) => t.die === d.id)).map((d) => d.kind))'), ribbon = () => p.locator('.card').nth(2).locator('.ribs').textContent(), order = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.seat')].map((e) => [e.getBoundingClientRect().x, Number(e.dataset.die)] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]))
+      /** Взять кубик с карты и довести до этого места, не отпуская. */
+      const carry = async (to: { x: number; y: number }) => { const c = await at('.card .fig-die'); await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x - 30, c.y - 24, { steps: 3 }); await p.mouse.move(to.x, to.y, { steps: 5 }); await pause(420) }
+      const under = async (to: { x: number; y: number }) => { const b = (await p.locator('.carried').boundingBox())!; return Math.abs(b.x + b.width / 2 - to.x) < 20 && b.y < to.y && b.y + b.height > to.y - b.height * 0.6 }
+
+      await open('?state=build'); await patch(`{ ${deck}, ${few} }`); check('место есть: на карте «+1 кубик»', (await ribbon()) === '+1 кубик', await ribbon())
+      { const was = await kinds(), tray = await at('.tray-body'), row = await order(), x = (await seat(row[0]!).boundingBox())!.x; await carry(tray)
+        check('кубик едет под мышью, а на карте его нет', (await under(tray)) && (await many('.card.held')) === 1); check('ряд раздвинулся, и место для него очерчено', (await many('.tray-goal.on')) === 1 && (await seat(row[0]!).boundingBox())!.x < x - 4 && !(await many('.tray-ask.on')))
+        await p.mouse.up(); await pause(400); const now = await kinds(); check('отпустил над лотком: кубик лёг последним, рука пуста', now.join() === [...was, 'jade'].join() && !(await many('.carried')) && !(await many('.tray-goal.on')) && (await order()).length === 6, [was, now]); check('взял одну: можно взять ещё 1', (await text('.box-left')) === 'Можно взять ещё 1', await text('.box-left')) }
+
+      await open('?state=build'); await patch(`{ ${deck} }`); check('лоток полон: на карте «Замена»', (await ribbon()) === 'Замена', await ribbon())
+      { const was = await kinds(), row = await order(), third = await mid(row[2]!); await carry(third); const red = await inked(RED), n = red[row[2]!]!
+        check('краснеет только тот, кто уступит место, и лоток об этом спрашивает', n > 250 && row.every((id, i) => i === 2 || red[id]! < n * 0.1) && (await text('.tray-ask.on')) === 'Лоток полон. Какой кубик заменить?', red); check('новый кубик приподнят и не закрывает того, кого заменит', await p.evaluate((id) => document.querySelector('.carried')!.getBoundingClientRect().bottom < document.querySelector(`.seat[data-die="${id}"]`)!.getBoundingClientRect().bottom - 30, row[2]!))
+        await p.mouse.up(); await pause(400); const now = await kinds(); check('отпустил над третьим: новый лёг на его место', now.join() === was.map((k, i) => (i === 2 ? 'jade' : k)).join() && !(await many('.carried')) && !(await many('.tray-ask.on')), [was, now]) }
+
+      await open('?state=build'); await patch(`{ ${deck} }`)
+      { const was = await kinds(), away = { x: home.width * 0.45, y: home.height * 0.3 }; await carry(away); await p.mouse.up(); await pause(450); check('отпустил в стороне: кубик вернулся на карту, ничего не изменилось', (await kinds()).join() === was.join() && !(await many('.carried')) && !(await many('.card.held')) && (await many('.card')) === 3 && !(await many('.tray-ask.on')))
+        await carry(await at('.tray-body')); await p.keyboard.press('Escape'); await pause(300); check('Esc отпускает кубик, а не открывает меню', !(await many('.carried')) && !(await many('.menu')) && (await kinds()).join() === was.join()); await p.mouse.up(); await pause(300); check('после Esc отпущенная кнопка ничего не берёт', (await kinds()).join() === was.join() && !(await many('.tray-ask.on')))
+        const gate = await at('.tray-gate'); await carry(gate); check('между кубиками никто не краснеет', Object.values(await inked(RED)).every((n) => n < 40)); await p.mouse.up(); await pause(450); check('отпустил мимо кубика: лоток спрашивает, кого заменить', (await many('.tray.asking')) === 1 && (await text('.tray-ask.on')) === 'Лоток полон. Какой кубик заменить?' && (await kinds()).join() === was.join())
+        const row = await order(), spot = await mid(row[4]!); await p.mouse.move(spot.x, spot.y, { steps: 4 }); await pause(450); const red = await inked(RED); check('навёл на кубик: он краснеет', red[row[4]!]! > 250 && red[row[0]!]! < 40, red); await p.mouse.click(spot.x, spot.y); await pause(700); const now = await kinds(); check('щелчок по нему заменяет', now.join() === was.map((k, i) => (i === 4 ? 'jade' : k)).join() && !(await many('.tray.asking')), [was, now]) }
+
+      // Карту здания потянули и передумали: следующий щелчок по другой карте настоящий.
+      await open('?state=build'); await patch(`{ ${deck} }`); { const c = await at('.card .fig'); await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(home.width * 0.4, home.height * 0.12, { steps: 4 }); await p.keyboard.press('Escape'); await p.mouse.up(); await pause(250); const had = await run<number>('r.pieceBox.length'); await p.locator('.card').nth(1).click(); await pause(400); check('после отменённого переноса карта берётся с первого щелчка', (await run<number>('r.pieceBox.length')) === had + 1) }
     },
 
     /** Новый дом и улучшение не спутать с обычной картой, и узнать об этом можно без слов. */
@@ -260,6 +332,9 @@ export default async (p: Page) => {
       check('новая сияет, у улучшения вместо подставки стрелки, обычная стоит как прежде', kinds.join() === '1001,0110,0001', kinds)
       { const ground = await p.evaluate(() => [...document.querySelectorAll('.card .sheet')].map((e) => getComputedStyle(e).color)); check('улучшение лежит не на бумаге: буквы светлые', ground[1] !== ground[2] && ground[0] === ground[2], ground) }
       check('на улучшении лента, было и стало, и что станет лучше', (await text('.card.grow .ribs')) === 'Улучшение' && (await many('.card.grow .g-was')) === 1 && (await text('.card.grow .card-text')) === 'Сделает больше копий.', await text('.card.grow'))
+      // Карта второго уровня поднимает здание сразу на два: об этом говорят лента и вторая стрелка. Зданию второго уровня до предела остаётся один.
+      { const up = async (stands: number) => { await patch(`{ board: { ...r.board, buildings: [{ id: 71, def: 'forge', cell: [1, 3], level: ${stands}, counters: [] }] }, offers: [{ kind: 'building', def: 'forge', level: 2 }, { kind: 'building', def: 'forge', level: 1 }, { kind: 'building', def: 'bakery', level: 1 }] }`); return p.evaluate(() => [...document.querySelectorAll('.card')].map((e) => { const r = e.getBoundingClientRect(); return [[...e.querySelectorAll('.rib')].map((x) => x.textContent).join('|'), e.querySelectorAll('.card-lift path').length, [...e.querySelectorAll('.rib')].every((x) => x.getBoundingClientRect().right <= r.right)].join() })) }, low = await up(1), high = await up(2)
+        check('на два уровня: лента «+2 уровня» и две стрелки, на один одна', low.join(' ') === 'Улучшение|+2 уровня,2,true Улучшение,1,true ,0,true' && high.join(' ') === 'Улучшение,1,true Улучшение,1,true ,0,true', [low, high]); await open('?state=build'); await patch("{ offers: [{ kind: 'building', def: 'belfry', level: 1, fresh: true }, { kind: 'building', def: r.board.buildings.find((b) => b.def === 'mirrorshop' && b.level < 3).def, level: 1 }, { kind: 'building', def: 'bakery', level: 1 }] }") }
       /** Открыта ли подсказка через столько миллисекунд после наведения. */
       const after = async (n: number, ms: number) => { await p.mouse.move(400, 300); await pause(500); const b = (await card(n).boundingBox())!; await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.7, { steps: 3 }); await pause(ms); return seen('.tips.on') }
       { const fresh = await after(0, 520), known = await after(2, 520); await pause(700); check('о новом доме сценка приходит быстро, о знакомом ждёт', fresh && !known && (await seen('.tips.on')), [fresh, known]) }
@@ -272,8 +347,8 @@ export default async (p: Page) => {
 
       // Сценка сравнивает плохое с хорошим. Кто сейчас играет, видно трижды: рамка на его половине, вторая притушена, подпись на самом поле.
       { await patch("{ offers: [{ kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'mill', level: 1 }, { kind: 'building', def: 'forge', level: 1 }] }"); await after(0, 1500); await p.locator('.tips.on .demo').waitFor()
-        const film = () => p.evaluate(() => { const d = document.querySelector<HTMLElement>('.tips.on .demo')!, el = (q: string) => d.querySelector<HTMLElement>(q)!, shows = (q: string) => Number(getComputedStyle(el(q)).opacity) > 0.9, x = (q: string) => el(q).getBoundingClientRect().left; return { frame: Math.abs(x('.demo-frame') - x('.demo-try.bad')) < 3 ? 'bad' : Math.abs(x('.demo-frame') - x('.demo-try.good')) < 3 ? 'good' : 'летит', bright: ['bad', 'good'].filter((k) => shows(`.demo-try.${k}`)).join(), said: ['bad', 'good'].filter((k) => shows(`.demo-now.${k}`)).join(), words: [el('.demo-now.bad').textContent, el('.demo-try.bad .demo-say').textContent, el('.demo-now.good').textContent, el('.demo-try.good .demo-say').textContent], tint: ['bad', 'good'].map((k) => getComputedStyle(el(`.demo-try.${k} .demo-worth`)).color.match(/\d+/g)!.map(Number)) } })
-        const a = await film(); check('играет плохой вариант: он обведён, ярче, и на поле его подпись', [a.frame, a.bright, a.said].join() === 'bad,bad,bad' && a.words.join() === 'Нечётные грани,Нечётные грани,Чётные грани,Чётные грани', a); check('число плохого красное, хорошего зелёное', a.tint[0]![0]! > a.tint[0]![1]! * 1.8 && a.tint[1]![1]! > a.tint[1]![0]! * 1.8, a.tint)
+        const film = () => p.evaluate(() => { const d = document.querySelector<HTMLElement>('.tips.on .demo')!, el = (q: string) => d.querySelector<HTMLElement>(q)!, shows = (q: string) => Number(getComputedStyle(el(q)).opacity) > 0.9, y = (q: string) => el(q).getBoundingClientRect().top; return { frame: Math.abs(y('.demo-frame') - y('.demo-try.bad')) < 3 ? 'bad' : Math.abs(y('.demo-frame') - y('.demo-try.good')) < 3 ? 'good' : 'летит', rows: el('.demo-try.good').getBoundingClientRect().top >= el('.demo-try.bad').getBoundingClientRect().bottom, bright: ['bad', 'good'].filter((k) => shows(`.demo-try.${k}`)).join(), said: ['bad', 'good'].filter((k) => shows(`.demo-now.${k}`)).join(), words: [el('.demo-now.bad').textContent, el('.demo-try.bad .demo-say').textContent, el('.demo-now.good').textContent, el('.demo-try.good .demo-say').textContent], tint: ['bad', 'good'].map((k) => getComputedStyle(el(`.demo-try.${k} .demo-worth`)).color.match(/\d+/g)!.map(Number)) } })
+        const a = await film(); check('варианты стоят строками, играет плохой: он обведён, ярче, и на поле его подпись', a.rows && [a.frame, a.bright, a.said].join() === 'bad,bad,bad' && a.words.join() === 'Нечётные грани,Нечётные грани,Чётные грани,Чётные грани', a); check('число плохого красное, хорошего зелёное', a.tint[0]![0]! > a.tint[0]![1]! * 1.8 && a.tint[1]![1]! > a.tint[1]![0]! * 1.8, a.tint)
         await p.waitForFunction(() => document.querySelector<HTMLElement>('.tips.on .demo')?.dataset.turn === '1', undefined, { timeout: 9000 }); await pause(900); const b = await film(); check('сменился вариант: рамка перелетела на хороший', [b.frame, b.bright, b.said].join() === 'good,good,good', b)
         // Подпись любой сценки помещается в половину подсказки: она самое узкое место, где сценку показывают.
         const list = [...new Set([...BUILDINGS, ...DICE, ...PIECES, ...AMULETS].flatMap((x) => { const d = demoOf(x.id); return d ? [d.plain.say, d.smart.say] : [] }))]
@@ -284,6 +359,41 @@ export default async (p: Page) => {
         const cards = await card('cards'); check('карточка «Карты»: три карты, рука поднимает одну, сценки нет', cards.cards === 3 && cards.up === 1 && cards.hand === 1 && !cards.demo, cards)
         const copy = await card('copy'); check('Зеркальная мастерская: первый кубик, здание, тот же кубик и копия', copy.dice === 3 && copy.twin === 1 && copy.shop === 1 && !copy.demo && copy.figure === 1 && !copy.glyph, copy); check('лента «Новое здание» в одну строку', copy.ribbon === 'Новое здание' && copy.lines === 1, copy)
         const order = await card('order'); check('Дом близнецов: рисунок у имени и сценка', order.figure === 1 && !order.glyph && order.demo === 1, order) }
+    },
+
+    /** Карточка «Новое» лежит на боку и вместе с лентой не больше 800×540, что бы она ни показывала. Имя крупное, ничего не срезано. */
+    async news() {
+      const plain = (t: string | readonly string[]) => String(t).replace(/\{[abc](?::[^|}]*\|[^|}]*\|([^}]*))?\}/g, '10 $1').replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a: string, b: string) => b || a), by = (id: string) => CARDS.find((n) => n.id === id)!, as = (id: string, x: { id: string; name: string; text: string | readonly string[] }, more = {}) => ({ ...by(id), title: x.name, demo: x.id, text: plain(x.text), ...more })
+      const list = [...CARDS.filter((n) => !['die', 'piece', 'trial', 'gifts'].includes(n.id)), ...DICE.map((d) => as('die', d)), ...PIECES.map((d) => as('piece', d)), ...TRIALS.map((d) => as('trial', d, { ribbon: 'Испытание', demo: undefined })), { ...by('gifts'), guilds: ['smith', 'cheat'] }, { ...by('gifts'), guilds: ['road', 'glass'] }]
+      await open('?state=tray'); const large: unknown[] = [], cut: unknown[] = [], tangled: unknown[] = []; let most = { w: 0, h: 0 }, name = 99
+      for (const n of list) {
+        await p.evaluate((x) => { void (window as unknown as { ui: { announce(n: unknown): Promise<void> } }).ui.announce(x) }, n); await p.locator('.news.on .news-card').waitFor(); await pause(40); const s = await share('.news.on .news-card'); most = { w: Math.max(most.w, s.w), h: Math.max(most.h, s.h) }
+        if (s.w > 800 || s.h > 540) large.push([n.title, s])
+        const q = await p.evaluate(() => { const card = document.querySelector('.news.on .news-card')!, box = (sel: string) => card.querySelector(sel)!.getBoundingClientRect(), out = card.getBoundingClientRect(), show = card.firstElementChild!.getBoundingClientRect(), side = [...card.querySelectorAll('.news-side>:not(.news-ribbon)')].map((e) => e.getBoundingClientRect())
+          const r = { cut: [...card.querySelectorAll<HTMLElement>('.demo-say, .demo-worth, .news-side .plate, .news-side p, h2 span, .banner-name, .gift-say, .copying-die small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > out.right - 12 || e.getBoundingClientRect().left < out.left + 12).map((e) => e.textContent), apart: side.every((r, i) => r.left > show.right && (!i || r.top >= side[i - 1]!.bottom - 1)) && box('.news-ribbon').bottom <= side[0]!.top + 14 && show.bottom < out.bottom && show.top > out.top, name: parseFloat(getComputedStyle(card.querySelector('h2 span')!).fontSize) / parseFloat(getComputedStyle(card.querySelector('.news-side p')!).fontSize) }
+          for (const e of document.querySelectorAll<HTMLElement>('.news.on')) { e.classList.remove('on', 'news'); e.style.display = 'none' }
+          return r })
+        if (q.cut.length) cut.push([n.title, q.cut]); if (!q.apart) tangled.push(n.title); name = Math.min(name, q.name)
+      }
+      check(`карточка не шире 800 и не выше 540, их ${list.length}`, list.length > 45 && !large.length, [large, most]); check('слова на карточках не срезаны', !cut.length, cut); check('картинка слева, лента, рисунок, фраза и кнопка справа друг под другом', !tangled.length, tangled); check('имя в полтора раза крупнее фразы', name > 1.35, name)
+      // Карточка звёзд: сценка с двумя противоположными условиями, рядом с именем та же плита, что лежит на поле.
+      await announce('star'); await pause(500); check('звёзды: живая сценка и сама звезда у имени', (await many('.news.on .demo')) === 1 && (await many('.news.on h2 .fig-star>svg')) === 1 && (await text('.news.on .demo-try.bad .demo-say')) === 'Мимо звезды' && (await text('.news.on .demo-try.good .demo-say')) === 'Через звезду', await text('.news.on .demo'))
+      { const [bad, good] = [demoOf('star')!.plain, demoOf('star')!.smart], through = (t: typeof bad) => (t.street ?? []).some((c) => t.stars!.some((s) => s[0] === c[0] && s[1] === c[1])); check('звезда в обеих попытках на одном месте, дорога приходит к ней во второй', JSON.stringify(bad.stars) === JSON.stringify(good.stars) && !through(bad) && through(good)) }
+    },
+
+    /** Подсказка при наведении не шире 430 точек, чья бы она ни была: у карт, амулета, здания, бирки, вещи в лавке и дома старого города. */
+    async tips() {
+      const wide: unknown[] = []; let count = 0
+      const look = async (what: string, n = 1) => { await p.waitForFunction(() => !!document.querySelector('.tips.on'), undefined, { timeout: 4000 }).catch(() => {}); await pause(120); const s = await share('.tips.on'), torn = await p.evaluate(() => { const l = [...document.querySelectorAll('.tips.on>*')].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top); return l.some((r, i) => Math.abs(r.width - l[0]!.width) > 1 || (i > 0 && (r.top < l[i - 1]!.bottom || r.top - l[i - 1]!.bottom > 12))) || l.some((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) }), sheets = await many('.tips.on>*'); count++; if (!s.w || s.w > 430 || torn || sheets < n) wide.push([what, s, torn, sheets]) }, rest = async () => { await p.mouse.move(home.width * 0.36, home.height * 0.06); await pause(220) }
+      await open('?state=build'); await patch("{ offers: [{ kind: 'building', def: r.board.buildings.find((b) => b.def === 'mirrorshop' && b.level < 3).def, level: 1 }, { kind: 'building', def: 'belfry', level: 1, fresh: true }, { kind: 'die', def: 'mirror' }] }")
+      for (const [i, sheets] of [[0, 2], [1, 1], [2, 2]] as const) { await rest(); const b = (await p.locator('.card').nth(i).boundingBox())!; await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.7, { steps: 3 }); await pause(900); await look(`карта ${i}`, sheets) }
+      await rest(); await p.locator('.charm').first().hover(); await look('амулет')
+      { await rest(); const h = await run<{ x: number; y: number }>('(() => { const b = r.board.buildings.find((x) => x.def === "mirrorshop"), q = window.scene.place({ building: b.id }); return { x: q.x + (q.w ?? 0) / 2, y: q.y + (q.h ?? 0) * 0.6 } })()'); await p.mouse.move(h.x - 6, h.y); await p.mouse.move(h.x, h.y, { steps: 3 }); await pause(1300); await look('здание', 3) }
+      await open('?fixture=launch-rich'); for (const n of [0, 1, 5]) { await rest(); await p.locator('.seat .tag').nth(n).hover(); await look(`бирка ${n}`) }
+      await open('?state=shop'); for (const n of [0, 1, 2]) { await rest(); await p.locator('.ware').nth(n).hover(); await pause(350); await look(`вещь ${n}`) }
+      await open(''); await profile({ candles: 9, wins: { suburb: 0, river: 1, hill: 1 }, lit: OLD_CITY.slice(0, 20).map((n) => n.id) }); await pause(200); await p.getByRole('button', { name: 'Старый город' }).click(); await pause(600)
+      for (let n = 0, all = await many('.home.open, .home.lit'); n < all; n++) { await rest(); await p.locator('.home.open, .home.lit').nth(n).hover(); await look(`дом старого города ${n}`) }
+      check(`подсказки не шире 430, листки одной ширины и без дыр, их ${count}`, count > 30 && !wide.length, wide)
     },
 
     /** Цель говорит, чем грозит провал, а на последнем ходу видно, хватает ли. */
@@ -379,17 +489,17 @@ export default async (p: Page) => {
       check('она открывает первый урок', (await run('r.lesson')) === 'throw'); check('на полосе написан урок', (await text('.path-lesson')) === 'Урок 1')
       check('на столе только нужное уроку', !(await seen('.res')) && !(await seen('.hooks')) && !(await seen('.trial')) && !(await seen('.knob[aria-label=Отменить]')))
       const clear = () => p.evaluate(() => { const a = document.querySelector('.hint.on')?.getBoundingClientRect(); return !!a && [...document.querySelectorAll('.seat')].every((el) => { const b = el.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom - 14) - Math.max(a.top, b.top); return w <= 0 || h <= 0 || (w * h) / (b.width * b.height) < 0.03 }) })
-      const hint = async (words: string) => { await p.locator('.hint.on', { hasText: words }).waitFor({ timeout: 6000 }); await pause(260) }, hand = () => p.waitForFunction(() => document.querySelector<HTMLElement>('.guide-hand')?.dataset.step === 'press', undefined, { timeout: 5000 }).then(() => true, () => false)
+      let hints = 0; const hint = async (words: string) => { await p.locator('.hint.on', { hasText: words }).waitFor({ timeout: 6000 }); await pause(260); hints = Math.max(hints, (await share('.hint.on')).w) }, fits = async (what: string) => { const s = await share('.lesson-end.on .news-card'); check(`${what}: карточка не больше 800×540`, s.w > 600 && s.w <= 800 && s.h <= 540, s) }, hand = () => p.waitForFunction(() => document.querySelector<HTMLElement>('.guide-hand')?.dataset.step === 'press', undefined, { timeout: 5000 }).then(() => true, () => false)
       await hint('Брось'); check('подсказка о броске не закрывает кубики', await clear()); check('рука нажимает на кнопку', await hand())
       { const list = await endless(), pulse = new Set<string>(); for (let i = 0; i < 7; i++) { pulse.add(await p.evaluate(() => document.querySelector<HTMLElement>('.spot.on')?.style.getPropertyValue('--pulse') ?? '')); await pause(110) } check('рамка подсказки мерцает по часам, а не бесконечной анимацией', !list.length && pulse.size > 3 && !pulse.has(''), [list, ...pulse]) }
       await p.keyboard.press('Space'); await free(); await hint('Выбери'); check('подсказка о перебросе не закрывает кубики', await clear()); check('рука щёлкает по лишнему кубику', await hand())
       // Цель занижена: проверяем конец урока, а не удачу.
       await patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await pause(300); await p.keyboard.press('Space'); await free()
-      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(800); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Кузница') && (await text('.lesson-end .news-ribbon')) === 'Новое здание' && (await many('.lesson-end h2 .fig')) === 1 && (await text('.lesson-end .plate')).startsWith('Дальше'))
+      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(800); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Кузница') && (await text('.lesson-end .news-ribbon')) === 'Новое здание' && (await many('.lesson-end h2 .fig')) === 1 && (await text('.lesson-end .plate')).startsWith('Дальше')); await fits('конец урока')
       await p.keyboard.press('Space'); await pause(700); check('пробел начинает следующий урок', (await run('r.lesson')) === 'house' && !(await many('.lesson-end.on'))); check('карточка не повторилась', !(await many('.news.on')))
       check('урок записан в профиль', (await run<string[]>('g.profile.lessons')).join() === 'throw')
       await patch('{ offers: null, launch: 3, launchesLeft: 1 }'); await p.keyboard.press('Space'); await free(); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free()
-      await p.locator('.lesson-end.on:not(.won)').waitFor({ timeout: 4000 }); await pause(800); check('не пройден: одна фраза и «Ещё раз»', (await text('.lesson-end .plate')).startsWith('Ещё раз') && (await text('.news-card p')) === LESSONS[1]!.retry)
+      await p.locator('.lesson-end.on:not(.won)').waitFor({ timeout: 4000 }); await pause(800); check('не пройден: одна фраза и «Ещё раз»', (await text('.lesson-end .plate')).startsWith('Ещё раз') && (await text('.news-card p')) === LESSONS[1]!.retry); await fits('не хватило')
       await p.locator('.lesson-end .plate').click(); await pause(700); check('тот же урок начинается сразу', (await run('r.lesson')) === 'house' && (await run<number>('r.stats.launches')) === 0)
       await p.keyboard.press('Escape'); await pause(300); await p.getByRole('button', { name: 'Пропустить уроки' }).click(); await pause(300); await p.getByRole('button', { name: 'Пропустить', exact: true }).click(); await pause(900)
       check('пропуск уроков сразу начинает Предместье', (await run('r.land')) === 'suburb' && !(await run('r.lesson')) && !(await many('.setup.on')))
@@ -404,7 +514,7 @@ export default async (p: Page) => {
       /** Рука нажимает на рисунок, а имя, значки и фраза карты остаются на виду. */
       // Ладонь лежит вправо от пальца и не толще четырёх rem, остальное в её рамке прозрачно.
       const grips = async (card: string) => (await hand()) && p.evaluate((q) => { const el = document.querySelector<HTMLElement>('.guide-hand')!, y = parseFloat(el.style.getPropertyValue('--hy')), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); return el.classList.contains('grip') && y + rem * 2.1 <= document.querySelector(q)!.getBoundingClientRect().top }, card)
-      check('рука берёт амулет за рисунок и не закрывает слов', await grips('.ware .ware-tag')); await learn('house'); await hint('Кузницу'); check('рука берёт карту за рисунок и не закрывает слов', await grips('.card .card-tag'))
+      check('рука берёт амулет за рисунок и не закрывает слов', await grips('.ware .ware-tag')); await learn('house'); await hint('Кузницу'); check('рука берёт карту за рисунок и не закрывает слов', await grips('.card .card-tag')); check('подсказки урока не шире 430', hints > 200 && hints <= 430, hints)
     },
 
     async shop() {

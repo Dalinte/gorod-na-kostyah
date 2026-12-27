@@ -21,7 +21,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const toEnd = async () => { for (let i = 0; i < 6 && !(await page.locator('.end .plate').isVisible()); i++) { await pause(900); await page.keyboard.press('Space'); await pause(300) } await page.locator('.end .plate').waitFor({ timeout: 4000 }); await pause(900) }
 
   await ready()
-  await run("localStorage.clear(); localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, hints: false, calm: false })); localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...game.profile, runs: 0, lessons: ['throw','house','bend','cards','order','copy','shop'], hints: ['news:guilds','news:oldCity'] } }))")
+  await run("localStorage.clear(); localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, hints: false, calm: false })); localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...game.profile, runs: 0, lessons: ['throw','house','bend','cards','order','copy','shop'], hints: ['news:town','news:guilds','news:oldCity'] } }))")
   await page.reload(); await ready()
   await run("game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'повтор' })"); await pause(900)
   const start = await town(), first = await lose()

@@ -21,8 +21,8 @@ const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.so
  * Новые вещи обычного забега по порядку важности и миг, когда каждая понадобилась.
  * Карточка урока показывается перед ним, если игрок не видел её в конце прошлого.
  */
-const FIRST: readonly { id: NewsId; now: (run: RunState) => boolean }[] = [
-  { id: 'guilds', now: (r) => r.land === 'suburb' && r.stats.launches === 0 },
+const FIRST: readonly { id: NewsId; now: (run: RunState, profile: App['profile']) => boolean }[] = [
+  { id: 'town', now: (r, p) => !p.runs && r.stats.launches === 0 },
   // В лавке перед своим раундом: там к испытанию ещё можно подготовиться. Дальше о нём напоминает печать.
   { id: 'trial', now: (r) => (r.phase === 'shop' ? r.nextTrials.length > 0 && (r.round + 1) % 3 === 0 : r.phase === 'build' && r.trials.length > 0 && r.launch === 1) },
   // До выбора, а не после: иначе игрок берёт такую карту вслепую.
@@ -95,7 +95,7 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     // Подарок лежит на столе с первой минуты: пока не скажешь, откуда «+12» на шестёрках, его не поймут.
     const gifts = run.stats.launches || run.land === LANDS[0]!.id ? [] : run.guilds.filter((g) => !app.profile.hints.includes(giftMark(g)))
     if (gifts.length) { if (seated() && rested()) { shown = here; void tell('gifts', gifts) } return }
-    const next = FIRST.find((x) => !seen(x.id) && x.now(run))
+    const next = FIRST.find((x) => !seen(x.id) && x.now(run, app.profile))
     if (next && seated() && rested()) { shown = here; void tell(next.id) }
   }
   app.on('state', ({ run }) => { const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`; if (now !== screen) { screen = now; since = performance.now() } look() })

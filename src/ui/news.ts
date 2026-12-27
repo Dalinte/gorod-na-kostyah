@@ -1,10 +1,10 @@
 import './news.css'
 import type { App } from '../app/contract.ts'
-import { BASE_RULES } from '../content/index.ts'
+import { BASE_RULES, LANDS } from '../content/index.ts'
 import type { GlyphId, NewsDef } from '../core/types.ts'
 import { banners, giftBanners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
-import { h } from './dom.ts'
+import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { combo, house, icon, pip, seal, token } from './look.ts'
 import type { Screens } from './screens.ts'
@@ -24,11 +24,16 @@ const spared = () => h('div', { class: 'news-stage plain spared' },
   h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon'),
   [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin'))))
 
+/** Первый город целиком: цель каждого раунда, у последнего корона. */
+const journey = (goals: readonly number[]) => h('div', { class: 'news-stage plain spared journey' }, goals.flatMap((goal, i) => [
+  ...(i ? [h('i', { class: 'g-then' })] : []), h('span', { class: 'journey-goal', style: { '--i': i } }, token(i < goals.length - 1 ? 'flag' : 'crown'), h('b', null, num(goal)))]))
+
 /** Свеча зажигает дом, и он что-то открывает. */
 const lights = () => h('div', { class: 'news-stage plain spared lights' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))
 
-/** Картинка карточки: у гильдий их знамёна, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
+/** Картинка карточки: у своего города его раунды, у гильдий их знамёна, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
 export function stageOf(app: App, news: NewsDef): HTMLElement {
+  if (news.id === 'town') return journey(LANDS[0]!.tributes)
   if (news.id === 'guilds') return h('div', { class: 'news-stage guilds' }, banners(app.run?.guilds ?? ['smith', 'mirror']))
   if (news.id === 'gifts') return h('div', { class: 'news-stage guilds' }, giftBanners(news.guilds ?? []))
   if (news.id === 'coins') return spared()

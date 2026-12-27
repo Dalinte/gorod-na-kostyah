@@ -29,7 +29,7 @@ test('перед уроком одна карточка, второй раз е�
 test('в забеге не больше одной карточки между двумя ходами', async () => {
   const { game, shown } = sit()
   game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'карточки' }); await settle()
-  assert.deepEqual(shown.map((n) => n.id), ['guilds'])
+  assert.deepEqual(shown.map((n) => n.id), ['town'])
   // Горка среди карт ждёт следующего хода.
   game.run = { ...game.run!, offers: [{ kind: 'piece', def: 'ramp' }, { kind: 'building', def: 'forge', level: 1 }] }
   game.lock(Promise.resolve()); await settle()
@@ -60,7 +60,7 @@ test('на заставке и в меню карточка не появляе�
   assert.equal(shown.length, 0)
   table.free = true
   await new Promise((ok) => setTimeout(ok, 400))
-  assert.deepEqual(shown.map((n) => n.id), ['guilds'])
+  assert.deepEqual(shown.map((n) => n.id), ['town'])
 })
 
 test('испытание рассказывает своё правило', async () => {

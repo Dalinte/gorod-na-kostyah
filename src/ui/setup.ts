@@ -66,6 +66,8 @@ export class Setup {
   open() {
     this.aim()
     this.update()
+    // Знамёна игрок видит здесь впервые: в первом городе гильдии сами не выбирают, и о них молчим.
+    this.app.news('guilds')
     if (this.topStep > 0) this.app.news('difficulty')
   }
 

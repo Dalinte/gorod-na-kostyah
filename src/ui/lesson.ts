@@ -26,8 +26,8 @@ export class LessonEnd {
     this.shown = run
     this.off()
     const at = LESSONS.findIndex((l) => l.id === run.lesson), lesson = LESSONS[at]!, won = run.phase === 'won', later = LESSONS[at + 1], since = performance.now()
-    // После последнего урока начинается свой город, и первая новая вещь в нём это гильдии.
-    const news = NEWS.find((n) => n.id === (won ? (later ? later.news : 'guilds') : lesson.news))
+    // После последнего урока начинается свой город: карточка говорит, сколько в нём раундов.
+    const news = NEWS.find((n) => n.id === (won ? (later ? later.news : 'town') : lesson.news))
     const go = () => {
       if (performance.now() - since < DEAF) return
       this.leave()

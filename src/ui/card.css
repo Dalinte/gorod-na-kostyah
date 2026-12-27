@@ -1,0 +1,30 @@
+/* Карта: рисунок дома, имя, строка значков крупно и короткая фраза. Одна и та же у предложения, лавки, награды и подсказки */
+.card-name{font:800 var(--f-name)/1.1 "Alegreya",serif}
+.card-text{font-size:var(--f-body);line-height:1.16;text-wrap:balance}.card-text .term{color:var(--term)}
+/* Строка ужимается, если не помещается по ширине карты: --wide задаёт место, --w считает glyph.ts */
+.card-row{display:flex;justify-content:center;align-items:center;min-height:2.3rem}
+.card-row .formula,.formula.fit{font-size:min(var(--row,1.62rem),calc(var(--wide,15.6rem)/var(--w,1)))}
+
+/* Ленты: «Новое», «Уровень 2», «Уникальный» */
+.ribs{position:absolute;left:-.35rem;top:-.95rem;z-index:3;display:flex;gap:.35rem;pointer-events:none;filter:drop-shadow(0 .14rem .16rem #0009)}
+.rib{padding:.2rem 1.05rem .16rem .6rem;font:800 max(13px,1.05rem)/1.12 "Alegreya",serif;color:#fff3da;white-space:nowrap;background:linear-gradient(#d2452f,#a82c1e);clip-path:polygon(0 0,100% 0,calc(100% - .42rem) 50%,100% 100%,0 100%)}
+.rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
+
+/* Коробка с картами */
+.card{position:relative;flex:0 1 17.8rem;min-width:0;display:grid;grid-template-rows:6.1rem 1fr;justify-items:center;text-align:center;transition:transform .2s var(--spring)}
+.cards.fresh .card{animation:rise .45s var(--soft) calc(var(--i)*80ms + .12s) backwards}
+.card-fig{position:relative;width:8.4rem;height:7.9rem;transition:transform .22s var(--spring)}
+.card-fig .stand{position:absolute;left:0;bottom:-1.1rem;width:100%;filter:drop-shadow(0 .5rem .4rem #0009)}
+.card-fig .fig{position:absolute;left:50%;bottom:2.05rem;width:6.9rem;height:6.9rem;margin-left:-3.45rem;object-fit:contain;filter:drop-shadow(0 .35rem .3rem #000a);transition:transform .22s var(--spring),opacity .15s}
+.card-tag{position:relative;z-index:1;width:100%;min-height:8.7rem;padding:.75rem .7rem .55rem;display:grid;align-content:start;justify-items:center;gap:.28rem;line-height:1.16;transition:box-shadow .15s,filter .15s}
+.card:hover .fig{transform:translateY(-.8rem) scale(1.1)}
+.card:hover .card-tag,.gift:hover .card-tag{filter:brightness(1.05);box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 1.4rem #a06a2a33}
+.card:active .fig{transform:translateY(-.1rem) scale(.98)}
+.card.held .fig{opacity:.14;transform:translateY(-2.4rem) scale(.9)}.card.held .card-tag{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009}
+.card kbd{position:absolute;right:.4rem;bottom:.35rem;z-index:2;min-width:1.5rem;padding:.16em .4em .2em;border-radius:.3em;font:800 max(11px,.9rem)/1 "Alegreya Sans",sans-serif;color:var(--ink-2);background:#2a1a1018;box-shadow:inset 0 0 0 1px #2a1a1044}
+
+/* Кнопки у карт: слово, число и монета */
+.box-tools{position:absolute;right:5.4rem;top:-2.5rem;display:flex;align-items:center;gap:.7rem;z-index:3}
+.box-left{padding:.35rem .9rem .3rem;border-radius:.5rem;background:#1a0f08d9;color:var(--cream);white-space:nowrap}
+.box-tools.away{opacity:0;pointer-events:none;transition:opacity .15s}
+.box-tools .patch{gap:.45rem}.pays{display:inline-flex;align-items:center;gap:.18em;font:800 1.02em/1 "Alegreya Sans",sans-serif}.pays .glyph{width:1.3em;height:1.3em;vertical-align:0}

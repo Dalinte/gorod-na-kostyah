@@ -1,5 +1,5 @@
 import type {
-  Action, AmuletDef, Amount, BuildingDef, Condition, Counter, DieKindDef, Effect, GuildId, Level, Num, NumTable, PieceDef, Pips, RoadDef, RuleId, StepDef, Trigger, TrialDef,
+  Action, AmuletDef, Amount, BuildingDef, ComboDef, Condition, Counter, DieKindDef, Effect, GuildId, Level, Num, NumTable, PieceDef, Pips, RoadDef, RuleId, ServiceId, StepDef, Trigger, TrialDef,
 } from '../core/types.ts'
 import { COMBOS } from '../content/combos.ts'
 import type { MarkId } from './glyphart.ts'
@@ -329,3 +329,30 @@ export const GUILD_ROWS: Record<GuildId, readonly Token[]> = {
   glass: [mark('glass'), { is: 'then' }, mark('points'), n('×3')],
   grave: [mark('grave'), { is: 'then' }, mark('forever'), mark('mult')],
 }
+
+/** Улучшение комбинации: «Сет ×2 → 3». Длинные комбинации называет имя, рисунок к ним не помещается. */
+export const comboRow = (def: ComboDef, mult: number): Token[] =>
+  [...(def.sample.length <= 4 ? [...def.sample.map(face), { is: 'then' } as Token] : []), { is: 'n', text: `×${mult + def.up}`, was: `×${mult}` }]
+
+/** Работа мастера в лавке. */
+export function serviceRow(id: ServiceId, amount = 0): Token[] {
+  switch (id) {
+    case 'architect': return [mark('house'), { is: 'then' }, mark('level')]
+    case 'engraver': return [mark('die'), { is: 'then' }, signed(amount), mark('points'), mark('forever')]
+    case 'mason': return [signed(amount), mark('cells')]
+    case 'joiner': return [signed(amount), mark('die')]
+    case 'buyer': return [mark('die'), { is: 'then' }, signed(amount), mark('coin')]
+  }
+}
+
+/** Ширина строки в размерах шрифта: по ней строка ужимается под свою карту. */
+export const widthOf = (row: readonly Token[]): number => row.reduce((w, t) => {
+  switch (t.is) {
+    case 'mark': return w + 1.35
+    case 'face': return w + 1.23
+    case 'pair': return w + 2.55
+    case 'n': return w + t.text.length * 0.54 + (t.was ? t.was.length * 0.54 + 0.9 : 0)
+    case 'then': return w + 0.7
+    case 'gap': return w + 0.4
+  }
+}, Math.max(0, row.length - 1) * 0.22)

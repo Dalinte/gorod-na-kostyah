@@ -54,25 +54,9 @@
 .box{right:1rem;bottom:.35rem;width:60.5rem;height:17rem;transform:translateY(21rem);transition:transform .45s var(--soft);visibility:hidden}
 .box.in{transform:none;visibility:visible}
 .box-body{position:absolute;inset:0;border:solid transparent;border-width:0 5.7rem;border-image:url("/ui/offerbox.webp") 0 175 fill / 0 5.7rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000c)}
-.box-tools{position:absolute;right:5.4rem;top:-2.5rem;display:flex;align-items:center;gap:.7rem;z-index:3}
-.box-left{padding:.35rem .9rem .3rem;border-radius:.5rem;background:#1a0f08d9;color:var(--cream);white-space:nowrap}
-.box-tools.away{opacity:0;pointer-events:none;transition:opacity .15s}
 .aim-note{left:50%;top:7.9rem;padding:.45rem 1.5rem .4rem;border-radius:.5rem;color:#0d2f2a;background:var(--good);font-weight:800;white-space:nowrap;box-shadow:0 .25rem .7rem #000a;opacity:0;pointer-events:none!important;transform:translate(-50%,-.8rem);transition:opacity .15s,transform .2s var(--soft)}.aim-note.on{opacity:1;transform:translate(-50%,0)}
 .cards{position:absolute;left:3.4rem;right:3.4rem;top:.9rem;bottom:-.1rem;display:flex;justify-content:center;gap:.7rem}
-.card{position:relative;flex:0 1 17.6rem;min-width:0;display:grid;grid-template-rows:7.1rem auto;justify-items:center;align-content:start;text-align:center;transition:transform .2s var(--spring)}
-.cards.fresh .card{animation:rise .45s var(--soft) calc(var(--i)*80ms + .12s) backwards}
-.card-fig{position:relative;width:9rem;height:8.6rem;transition:transform .22s var(--spring)}
-.card-fig .stand{position:absolute;left:0;bottom:-1.1rem;width:100%;filter:drop-shadow(0 .5rem .4rem #0009)}
-.card-fig .fig{position:absolute;left:50%;bottom:2.3rem;width:7.2rem;height:7.2rem;margin-left:-3.6rem;object-fit:contain;filter:drop-shadow(0 .35rem .3rem #000a);transition:transform .22s var(--spring),opacity .15s}
-.card:hover .fig{transform:translateY(-.7rem) scale(1.09)}.card:hover .card-tag{filter:brightness(1.06)}
-.card:active .fig{transform:translateY(-.1rem) scale(.98)}.charm:active{transform:scale(.95)}.piece:active:not(:disabled){transform:scale(.96)}
-.card.held .fig{opacity:.14;transform:translateY(-2.4rem) scale(.9)}.card.held .card-tag{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009}
-.rank{position:absolute;left:50%;bottom:.15rem;transform:translateX(-50%);padding:.12rem .6rem .08rem;border-radius:.25rem;font-size:max(13px,1rem);line-height:1.1;white-space:nowrap;color:#3a2410;background:#c79a66;box-shadow:0 .08rem .15rem #0008}
-.uncommon .rank{background:#dfe3ea;color:#262b36}.rare .rank{background:#ffd767;color:#4a2a00}
-.note{position:absolute;left:50%;top:-.2rem;transform:translateX(-50%);padding:.18rem .6rem .12rem;border-radius:.3rem;font-size:max(13px,1.05rem);font-weight:800;line-height:1.1;white-space:nowrap;color:#0d2f2a;background:var(--good);box-shadow:0 .15rem .3rem #0009;z-index:2}
-.card-tag{position:relative;z-index:1;width:100%;min-height:8.7rem;padding:.5rem .8rem .55rem;display:grid;align-content:start;gap:.12rem;line-height:1.17}
-.card-name{font:800 var(--f-name)/1.1 "Alegreya",serif}.card-text .term{color:var(--term)}
-.card kbd{position:absolute;left:-.5rem;top:6.15rem;z-index:2;width:1.9rem;height:1.9rem;display:grid;place-items:center;border-radius:50%;font:800 max(13px,1.05rem)/1 "Alegreya Sans",sans-serif;color:var(--ink);background:radial-gradient(circle at 35% 30%,#ffe9a8,#b98c37 75%);box-shadow:0 .15rem .25rem #0009}
+.charm:active{transform:scale(.95)}.piece:active:not(:disabled){transform:scale(.96)}
 .box.nudge .cards{animation:oops .35s var(--soft)}
 
 .veil{display:grid;place-items:center;background:radial-gradient(#0009,#000c)}

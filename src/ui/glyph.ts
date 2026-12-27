@@ -1,8 +1,8 @@
 import './glyph.css'
-import type { GlyphId, GuildId, Level, RoadDef } from '../core/types.ts'
+import type { ComboDef, GlyphId, GuildId, Level, RoadDef, ServiceId } from '../core/types.ts'
 import { h } from './dom.ts'
 import { GLYPH_NAMES, glyphSvg, rowHtml, rowWords } from './glyphart.ts'
-import { GUILD_ROWS, badgeOf, roadRow, rowOf, type Rowed, type Token } from './glyphrow.ts'
+import { GUILD_ROWS, badgeOf, comboRow, roadRow, rowOf, serviceRow, widthOf, type Rowed, type Token } from './glyphrow.ts'
 
 const drawn = new Map<GlyphId, SVGElement>()
 
@@ -24,7 +24,8 @@ export function glyph(id: GlyphId, cls = ''): HTMLElement {
 }
 
 function row(tokens: readonly Token[], cls: string): HTMLElement {
-  const el = h('span', { class: cls, role: 'img', 'aria-label': rowWords(tokens) })
+  // `--w` это ширина строки в буквах: карта берёт шрифт помельче, если строка длинная.
+  const el = h('span', { class: cls, role: 'img', 'aria-label': rowWords(tokens), style: { '--w': widthOf(tokens).toFixed(2) } })
   el.innerHTML = rowHtml(tokens)
   return el
 }
@@ -37,3 +38,7 @@ export const badge = (def: Rowed, level: Level = 1): HTMLElement => row(badgeOf(
 export const roadFormula = (def: RoadDef): HTMLElement => row(roadRow(def), 'formula')
 /** Чем занята гильдия. */
 export const guildFormula = (id: GuildId): HTMLElement => row(GUILD_ROWS[id], 'formula')
+/** Улучшение комбинации: «×2 → 3». `mult`: каким множитель стал бы без него. */
+export const comboFormula = (def: ComboDef, mult: number): HTMLElement => row(comboRow(def, mult), 'formula')
+/** Работа мастера в лавке. */
+export const serviceFormula = (id: ServiceId, amount?: number): HTMLElement => row(serviceRow(id, amount), 'formula')

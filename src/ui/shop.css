@@ -1,0 +1,29 @@
+/* Лавка */
+.shop{background-image:url("/ui/shop.webp")}
+.shop::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a0503b0,#0a050300 14%,#0a050300 62%,#0a050366);pointer-events:none}
+.shop>*{z-index:1}
+.shop-title{position:absolute;left:0;right:0;top:1.1rem;text-align:center}
+.shelf{position:absolute;left:50%;top:calc(50vh - 6.15*var(--u) - 9.6rem);transform:translateX(-50%);display:flex;justify-content:center;gap:1rem}
+.ware{position:relative;width:17.2rem;display:grid;grid-template-rows:9.6rem auto;justify-items:center;text-align:center}
+.shelf.fresh .ware{animation:rise .45s var(--soft) calc(var(--i)*70ms) backwards}
+.ware-art{width:9.4rem;height:9.6rem;display:grid;align-items:end;transition:transform .2s var(--spring);transform-origin:50% 100%;filter:drop-shadow(0 .5rem .35rem #000b)}
+.ware-art>.fig{width:9rem;height:9rem;object-fit:contain;justify-self:center}.ware-art>.sp{width:8.8rem;justify-self:center}
+.ware:hover:not(:disabled) .ware-art{transform:scale(1.08) translateY(-.3rem)}.ware:active:not(:disabled) .ware-art{transform:scale(.97)}
+.ware-tag{position:relative;width:100%;min-height:calc(10.4*var(--u) - 2.2rem);margin-top:2.6rem;padding:.7rem .7rem .55rem;display:grid;gap:.25rem;align-content:start;grid-template-rows:auto auto 1fr auto;justify-items:center;line-height:1.16;--wide:15.4rem}
+.ware-tag .ribs{top:-1.05rem}
+.ware-tag::before,.ware-tag::after{content:"";position:absolute;top:-2rem;width:.16rem;height:2.1rem;background:#d8bf8c;box-shadow:.05rem 0 .1rem #000a}.ware-tag::before{left:22%}.ware-tag::after{right:22%}
+.ware:hover:not(:disabled) .ware-tag{filter:brightness(1.05);box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 1.4rem #a06a2a33}
+.ware.sold{cursor:default}.ware.sold .ware-art{opacity:0;transform:translateY(-1rem) scale(.8);transition:opacity .25s,transform .3s}.ware.sold .ware-tag{filter:brightness(.72)}
+.counter{position:absolute;left:2.2rem;right:17.6rem;bottom:1rem;display:flex;justify-content:center;gap:.8rem;--card:16rem;--face:11rem}
+.smith{position:relative;flex:0 1 var(--card);min-width:0;display:grid;justify-items:center;align-content:end;text-align:center}
+.smith>.sp{width:var(--face);margin-bottom:-.5rem;transition:transform .22s var(--spring),filter .2s;transform-origin:50% 100%;filter:drop-shadow(0 .4rem .4rem #000a)}
+.smith:hover:not(:disabled)>.sp{transform:scale(1.06)}.smith:active:not(:disabled)>.sp{transform:scale(.98)}
+/* Новый мастер поднимается из-за своей бирки */
+.smith.comes>.smith-tag{position:relative;z-index:1}.smith.comes>.sp{animation:come .62s calc(var(--turn)*.18s + .3s) both}
+@keyframes come{0%{transform:translateY(12.5rem)}66%{transform:translateY(-.7rem)}100%{transform:none}}
+.smith-tag{width:100%;min-height:10.2rem;padding:1rem .7rem .55rem;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;gap:.22rem;line-height:1.15;--wide:14.2rem}
+.shop-worth{position:absolute;left:0;right:0;top:4.5rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
+.price .glyph{width:1.35em;height:1.35em;vertical-align:0}
+.smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}
+.shop-side{position:absolute;right:1.4rem;bottom:1.2rem;width:14.6rem;display:grid;gap:1rem;justify-items:stretch}
+.shop-side .patch{min-height:3.4rem;font-size:max(15px,1.35rem)}.shop-side .plate{min-height:4rem;font-size:max(20px,1.9rem)}

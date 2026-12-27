@@ -1,51 +1,61 @@
+import './codex.css'
 import type { App } from '../app/contract.ts'
-import type { Level, Rarity } from '../core/types.ts'
+import type { Level } from '../core/types.ts'
 import { AMULETS, BUILDINGS, DICE, GUILDS, PIECES, TERMS, TRIALS } from '../content/index.ts'
-import { dieFigure } from './dieart.ts'
+import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
+import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
-import { RARITY, RARITY_HE, amuletArt, figure, guild, pip, seal, stand } from './look.ts'
+import { formula, glyph } from './glyph.ts'
+import { dieKind, guild, pip, seal, stand } from './look.ts'
 import type { Screens } from './screens.ts'
-import { describe, plain } from './text.ts'
+import { plain } from './text.ts'
 
-interface Entry { id: string; name: string; art: (() => HTMLElement) | null; rarity: Rarity; kind: string; body: () => Node[]; tip?: string; group?: string }
-interface Chapter { name: string; entries: Entry[]; open?: true }
+/** Страница книги: рисунок в списке и рассказ о предмете. */
+interface Entry { id: string; name: string; art: () => HTMLElement; group?: string; story: () => (Node | null)[] }
+interface Chapter { name: string; entries: Entry[] }
 
 const LEVELS: readonly Level[] = [1, 2, 3]
-const line = (...kids: (Node | string)[]) => h('p', null, kids)
+const advice = (best?: string) => (best ? h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), best[0]!.toLowerCase() + best.slice(1)) : null)
+const live = (id: string) => (hasDemo(id) ? h('div', { class: 'codex-demo' }, demo(id)) : null)
+const big = (face: Face) => h('div', { class: 'codex-big' }, stand(face.rarity), face.figure())
+/** Карта предмета, живая сценка и совет. */
+const story = (face: Face, rows: (Node | null)[], extra?: Node) => [big(face), h('h2', null, face.name), ...rows, h('p', { class: 'card-text' }, face.text()), extra ?? null, live(face.id), advice(face.best)]
+const row = (face: Face) => h('span', { class: 'card-row' }, face.row())
 
 const CHAPTERS: readonly Chapter[] = [
-  { name: 'Здания', entries: [null, ...GUILDS.map((g) => g.id)].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => ({
-    id: b.id, name: b.name, art: () => figure(b.id), rarity: b.rarity, kind: `${b.guild ? guild(b.guild).name : 'Общее здание'}. ${RARITY[b.rarity]}`, group: b.guild ? guild(b.guild).name : 'Общие здания',
-    body: () => LEVELS.map((l) => h('div', { class: 'codex-level' }, h('b', null, `${l}-й уровень`), h('p', null, describe(b, l)))), tip: b.tip,
-  }))) },
-  { name: 'Кубики', entries: DICE.map((d): Entry => ({ id: d.id, name: d.name, art: () => dieFigure(d.id), rarity: d.rarity, kind: RARITY_HE[d.rarity], tip: d.tip, body: () => [line(...describe(d)), h('p', { class: 'codex-faces' }, (d.faces ?? [1, 2, 3, 4, 5, 6]).map((p) => pip(p as 1)))] })) },
-  { name: 'Амулеты', entries: AMULETS.map((a): Entry => ({ id: a.id, name: a.name, art: () => amuletArt(a.id, 'fig'), rarity: a.rarity, kind: RARITY_HE[a.rarity], body: () => [line(...describe(a))] })) },
-  { name: 'Детали', entries: PIECES.map((p): Entry => ({ id: p.id, name: p.name, art: () => figure(p.id), rarity: p.rarity, kind: 'Деталь улицы', tip: p.tip, body: () => [line(...describe(p))] })) },
-  { name: 'Испытания', open: true, entries: TRIALS.map((t): Entry => ({ id: t.id, name: t.name, art: () => seal(t.id, 'fig'), rarity: 'common', kind: 'Правило каждого третьего раунда', body: () => [line(t.text)] })) },
-  { name: 'Слова', open: true, entries: TERMS.map((t): Entry => ({ id: `term:${t.id}`, name: t.name, art: null, rarity: 'common', kind: 'Слово из описаний', body: () => [line(plain(t.text))] })) },
+  { name: 'Дома', entries: [null, ...GUILDS.map((g) => g.id)].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => {
+    const face = houseFace(b.id)
+    return { id: b.id, name: b.name, art: face.figure, group: b.guild ? guild(b.guild).name : 'Общие', story: () => story(face, LEVELS.map((l) => h('div', { class: 'codex-level' }, h('span', { role: 'img', 'aria-label': `Уровень ${l}` }, LEVELS.slice(0, l).map(() => glyph('level'))), formula(b, l)))) }
+  })) },
+  { name: 'Кубики', entries: DICE.map((d): Entry => { const face = dieFace(d.id); return { id: d.id, name: d.name, art: face.figure, story: () => story(face, [row(face)], h('p', { class: 'codex-faces' }, (dieKind(d.id).faces ?? [1, 2, 3, 4, 5, 6]).map((p) => pip(p as 1)))) } }) },
+  { name: 'Амулеты', entries: AMULETS.map((a): Entry => { const face = amuletFace(a.id); return { id: a.id, name: a.name, art: face.figure, story: () => story(face, [row(face)]) } }) },
+  { name: 'Детали', entries: PIECES.map((p): Entry => { const face = pieceFace(p.id); return { id: p.id, name: p.name, art: face.figure, story: () => story(face, [row(face)]) } }) },
+  { name: 'Испытания', entries: TRIALS.map((t): Entry => ({ id: t.id, name: t.name, art: () => seal(t.id, 'fig'), story: () => [h('div', { class: 'codex-big seal' }, seal(t.id, 'fig')), h('h2', null, t.name), h('span', { class: 'card-row' }, formula(t)), h('p', { class: 'card-text' }, t.text)] })) },
+  { name: 'Слова', entries: TERMS.map((t): Entry => ({ id: `term:${t.id}`, name: t.name, art: () => (t.glyph ? glyph(t.glyph) : h('span')), story: () => [h('div', { class: 'codex-sign' }, t.glyph && glyph(t.glyph)), h('h2', null, t.name), h('p', { class: 'card-text' }, plain(t.text))] })) },
 ]
 
-/** Справочник это раскрытая книга: слева страница с фигурками, справа рассказ о выбранной. Чего игрок не встречал, то видно силуэтом. */
+/** Слово из описаний открыто, если его уже видели в тексте знакомого предмета. */
+function wordsOf(met: ReadonlySet<string>): Set<string> {
+  const said = [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES].filter((x) => met.has(x.id)).flatMap((x) => x.text).join(' ')
+  return new Set([...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => `term:${m[1]}`))
+}
+
+/** Справочник это раскрытая книга: слева страница с рисунками, справа рассказ о выбранном. В ней только то, что игрок уже встречал. */
 export function openCodex(app: App, screens: Screens) {
-  const run = app.run, met = new Set<string>([...app.profile.seen, ...(run ? [...run.board.buildings.map((b) => b.def), ...run.dice.map((d) => d.kind), ...run.amulets.map((a) => a.id), ...run.pieceBox, ...run.board.pieces.map((p) => p.def), ...(run.offers ?? []).flatMap((o) => ('def' in o ? [o.def] : []))] : [])])
-  let chapter = CHAPTERS[0]!, chosen: Entry | null = null
-  const knows = (e: Entry) => !!chapter.open || met.has(e.id)
+  const run = app.run, met = new Set<string>([...app.profile.seen, ...(run ? [...run.board.buildings.map((b) => b.def), ...run.dice.map((d) => d.kind), ...run.amulets.map((a) => a.id), ...run.pieceBox, ...run.board.pieces.map((p) => p.def), ...run.trials, ...(run.offers ?? []).map((o) => o.def)] : [])])
+  for (const w of wordsOf(met)) met.add(w)
+  const book = CHAPTERS.map((c) => ({ ...c, entries: c.entries.filter((e) => met.has(e.id)) })).filter((c) => c.entries.length)
+  let chapter = book[0], chosen = chapter?.entries[0]
   const tabs = h('div', { class: 'codex-tabs', role: 'tablist' }), left = h('div', { class: 'sheet page page-left' }), right = h('div', { class: 'sheet page page-right' })
-  const story = () => {
-    if (!chosen) { right.replaceChildren(h('p', { class: 'codex-empty' }, 'Здесь появится всё, что ты встретишь в забегах.')); return }
-    const e = chosen, known = knows(e)
-    right.replaceChildren(...(e.art ? [h('div', { class: `codex-big${known ? '' : ' unseen'}` }, stand(e.rarity), e.art())] : []), h('h2', null, known ? e.name : 'Ещё не встречалось'), h('p', { class: 'kind' }, known ? e.kind : 'Рассказ появится, когда ты увидишь эту вещь в забеге.'),
-      ...(known ? [...e.body(), ...(e.tip ? [h('p', { class: 'codex-tip' }, h('b', null, 'Совет. '), e.tip)] : [])] : []))
-  }
+  const tell = () => right.replaceChildren(...(chosen ? chosen.story().filter((x): x is Node => !!x) : [h('p', { class: 'codex-empty' }, 'Здесь появится всё, что ты встретишь.')]))
   const paint = () => {
-    tabs.replaceChildren(...CHAPTERS.map((c) => h('button', { class: `codex-tab${c === chapter ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': c === chapter, onclick: () => { chapter = c; chosen = c.entries.find((e) => c.open || met.has(e.id)) ?? null; paint() } }, c.name)))
-    const found = chapter.entries.filter(knows).length, groups = [...new Set(chapter.entries.map((e) => e.group ?? ''))]
-    left.replaceChildren(h('div', { class: 'codex-head' }, h('h2', null, chapter.name), !chapter.open && h('span', null, `Открыто ${found} из ${chapter.entries.length}`)), h('div', { class: 'codex-scroll' }, groups.map((g) => [g && h('h3', null, g),
-      h('div', { class: `codex-grid${chapter.entries[0]!.art ? '' : ' words'}` }, chapter.entries.filter((e) => (e.group ?? '') === g).map((e) => h('button', { class: `codex-item${knows(e) ? '' : ' unseen'}${e === chosen ? ' on' : ''}`, type: 'button', 'aria-label': knows(e) ? e.name : 'Ещё не встречалось', onclick: (ev: Event) => { chosen = e; left.querySelector('.codex-item.on')?.classList.remove('on'); (ev.currentTarget as HTMLElement).classList.add('on'); story() } }, e.art ? e.art() : e.name)))])))
-    story()
+    tabs.replaceChildren(...book.map((c) => h('button', { class: `codex-tab${c === chapter ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': c === chapter, onclick: () => { chapter = c; chosen = c.entries[0]; paint() } }, c.name)))
+    const groups = [...new Set((chapter?.entries ?? []).map((e) => e.group ?? ''))], words = chapter?.name === 'Слова'
+    left.replaceChildren(h('div', { class: 'codex-scroll' }, groups.map((g) => [g && h('h3', null, g),
+      h('div', { class: `codex-grid${words ? ' words' : ''}` }, chapter!.entries.filter((e) => (e.group ?? '') === g).map((e) => h('button', { class: `codex-item${e === chosen ? ' on' : ''}`, type: 'button', 'aria-label': e.name, onclick: (ev: Event) => { chosen = e; left.querySelector('.codex-item.on')?.classList.remove('on'); (ev.currentTarget as HTMLElement).classList.add('on'); tell() } }, e.art(), words && h('span', null, e.name))))])))
+    tell()
   }
-  chosen = chapter.entries.find(knows) ?? null
   paint()
-  const el = h('div', { class: 'veil' }, h('div', { class: 'codex' }, tabs, h('div', { class: 'book' }, left, right), h('button', { class: 'patch codex-close', type: 'button', onclick: () => screens.close(el) }, 'Закрыть книгу')))
+  const el = h('div', { class: 'veil' }, h('div', { class: 'codex' }, tabs, h('div', { class: 'book' }, left, right), h('button', { class: 'patch codex-close', type: 'button', onclick: () => screens.close(el) }, 'Закрыть')))
   screens.show(el)
 }

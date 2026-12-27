@@ -65,6 +65,12 @@ const rowOf = (look: Look, copy: boolean): { sheet: 'dice' | 'kinds'; row: numbe
   return { sheet: 'kinds', row: (DICE_ROWS.kinds as readonly string[]).indexOf(look.kind), ghost: copy }
 }
 
+/** Сценки, которые сейчас на экране. Слушатель один на всех: ушедшая с экрана сценка ничего за собой не держит. */
+const live = new Set<Player>()
+document.addEventListener('visibilitychange', () => { for (const p of live) p.wake() })
+let calm = settings.calm
+onSettings((x) => { if (x.calm === calm) return; calm = x.calm; for (const p of live) p.wake() })
+
 class Player {
   readonly canvas = h('canvas', { 'aria-hidden': 'true' })
   private readonly c = this.canvas.getContext('2d')!
@@ -93,10 +99,8 @@ class Player {
       for (const f of t.films) for (const p of f.pops) sign(p.mark)
     }
     new ResizeObserver(() => this.fit()).observe(this.canvas)
-    new IntersectionObserver((list) => { this.seen = list.at(-1)!.isIntersecting; this.wake() }, { threshold: 0.15 }).observe(this.canvas)
-    document.addEventListener('visibilitychange', () => this.wake())
+    new IntersectionObserver((list) => { this.seen = list.at(-1)!.isIntersecting; if (this.seen) live.add(this); else live.delete(this); this.wake() }, { threshold: 0.15 }).observe(this.canvas)
     this.canvas.addEventListener('pointerenter', () => { if (this.loops >= LOOPS) { this.loops = 0; this.time = 0; this.wake() } })
-    onSettings(() => this.wake())
   }
 
   private fit() {
@@ -109,7 +113,7 @@ class Player {
   }
 
   /** Сценка идёт, только пока её видно. */
-  private wake() {
+  wake() {
     cancelAnimationFrame(this.raf)
     this.raf = 0
     if (!this.seen || document.hidden || !this.canvas.isConnected) return

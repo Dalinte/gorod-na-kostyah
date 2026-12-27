@@ -56,4 +56,4 @@ export const PLACES = ['первое', 'второе', 'третье', 'четв
 /** Каким по счёту: «станет шестым в лотке». */
 export const RANKED = ['', 'первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым', 'седьмым', 'восьмым', 'девятым'] as const
 
-export const setupTerms = () => defineTerms(Object.fromEntries(TERMS.map((t) => [t.id, { title: t.name, text: t.text }])))
+export const setupTerms = () => defineTerms(Object.fromEntries(TERMS.map((t) => [t.id, { title: t.name, text: t.text, glyph: t.glyph }])))

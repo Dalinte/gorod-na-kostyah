@@ -1,4 +1,8 @@
+import './tip.css'
+import type { GlyphId } from '../core/types.ts'
+import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
+import { glyph } from './glyph.ts'
 import { boxAt, boxesOf, findSpot, type Box } from './room.ts'
 
 // Подсказка по наведению. Термины в тексте пишутся как [[звон]] и сразу раскрываются карточками рядом:
@@ -12,22 +16,30 @@ export interface Tip {
   foot?: string
   /** Текст, который игрок уже видит на самом предмете: из него берутся только термины. */
   about?: string
+  /** Живая сценка: код предмета. */
+  demo?: string
+  /** Совет под сценкой: одна фраза. */
+  best?: string
+  /** Сценка ждёт, пока мышь задержится: сначала видна только карта. */
+  late?: boolean
 }
 /** `side`: с какой стороны подсказке обучения стоять лучше всего. `on`: она может лечь и на сам предмет, в этот прямоугольник. */
 export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom'; on?: Box }
 
-const terms = new Map<string, { title: string; text: string }>()
+interface Term { title: string; text: string; glyph?: GlyphId }
+const terms = new Map<string, Term>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */
-export function defineTerms(list: Record<string, { title: string; text: string }>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }
+export function defineTerms(list: Record<string, Term>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }
 
-/** Текст с терминами в узлы. found собирает встреченные термины. */
+/** Текст с терминами в узлы: перед термином стоит его значок. found собирает встреченные термины. */
 export function rich(text: string, found?: Set<string>): Node[] {
   return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map((part) => {
     if (!part.startsWith('[[')) return document.createTextNode(part)
     const [key, shown] = part.slice(2, -2).split('|') as [string, string?]
     if (terms.has(key)) found?.add(key)
     else console.warn(`Нет термина «${key}» в словаре`)
-    return h('b', { class: 'term' }, shown ?? key)
+    const sign = terms.get(key)?.glyph
+    return h('b', { class: 'term' }, sign && glyph(sign), shown ?? key)
   })
 }
 
@@ -49,10 +61,10 @@ export const onTipsWake = (wake: () => void) => wakers.add(wake)
 /** Игрок что-то сделал: прежнее пояснение больше не о том, на что он смотрит. */
 export function hushTips() { hideTip(); hushed = { ...mouse }; wary = true }
 
-/** Пояснение не ложится на подсказку обучения и на имя комбинации. */
+/** Пояснение не ложится на подсказку урока. */
 function put(place: Place) {
   const w = layer.offsetWidth, hgt = layer.offsetHeight, at = { x: place.x, y: place.y, w: place.w ?? 0, h: place.h ?? 0 }
-  const blocks = [...boxesOf('.hint.on').map((box) => ({ box, weight: 6 })), ...boxesOf('.tray-combo.on, .box-tools>*').map((box) => ({ box, weight: 1 }))]
+  const blocks = boxesOf('.hint.on').map((box) => ({ box, weight: 6 }))
   const box = boxAt(findSpot(w, hgt, at, 14, ['top', 'bottom', 'right', 'left'], blocks).spot, w, hgt, at, 14) ?? { x: Math.max(8, Math.min(innerWidth - w - 8, at.x)), y: Math.max(8, Math.min(innerHeight - hgt - 8, at.y - hgt - 14)) }
   layer.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`
 }
@@ -65,9 +77,13 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const found = new Set<string>()
   if (tip.about) rich(tip.about, found)
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
-  const main = h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
-  layer.replaceChildren(main, ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
+  const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo) : null, words = !!(tip.title || tip.body || text)
+  const best = tip.best && h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), tip.best[0]!.toLowerCase() + tip.best.slice(1))
+  const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  const show = (live || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  const side = [...found].slice(0, 2).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.glyph && glyph(t.glyph), t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
+  if (!main && !show && !side.length) { hideTip(); return }
+  layer.replaceChildren(...[main, show, side.length && h('div', { class: 'tip-side' }, side)].filter((x): x is HTMLDivElement => !!x))
   layer.classList.add('on')
   put(place)
 }

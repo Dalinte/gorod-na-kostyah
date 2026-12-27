@@ -67,7 +67,7 @@ const painter: BuildingDef[] = [
     id: 'tapestry', name: 'Гобеленовая', guild: 'painter', rarity: 'rare',
     num: { a: [4, 3, 2], b: [4, 7, 12] },
     effects: [{ on: 'pass', if: { painted: true, nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: '[[paint|Крашеные]] увеличивают [[mult|множитель]]. Не больше {b} за ход.',
+    text: '[[paint|Крашеные]] увеличивают [[mult|множитель]]. Максимум {b} за ход.',
     tip: 'Крась кубики раньше и обведи её дорогой.',
   },
 ]
@@ -127,7 +127,7 @@ const monk: BuildingDef[] = [
     id: 'cathedral', name: 'Собор', guild: 'monk', rarity: 'rare',
     num: { a: [4, 6, 8], b: [1, 2, 3] },
     effects: [{ on: 'pass', if: { pips: [6] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 'b' } }],
-    text: 'Шестёрки увеличивают [[mult|множитель]]. Не больше {a} за ход.',
+    text: 'Шестёрки увеличивают [[mult|множитель]]. Максимум {a} за ход.',
     tip: 'Перебрасывай до шестёрок. Копии тоже считаются.',
   },
   {

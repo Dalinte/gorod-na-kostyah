@@ -89,7 +89,7 @@ test('профиль: победа в уроке записана один ра�
 
 // ───────── Урок нельзя пройти мимо его новой вещи ─────────
 
-/** Доля побед и попыток, где понадобился третий ход: один игрок принимает сорок разных решений. */
+/** Доля побед: один игрок принимает сорок разных решений. */
 function share(id: LessonId, how: How) {
   const all = Array.from({ length: 40 }, (_, i) => tryLesson(id, how, i))
   return { won: all.filter((x) => x.won).length / all.length, third: all.filter((x) => x.turns.at(-1) === 3).length / all.length }
@@ -100,8 +100,6 @@ const PASS: Record<LessonId, number | null> = { throw: 0.1, house: 0.1, bend: 0.
 for (const l of LESSONS) test(`урок «${l.name}»: с новой вещью проходят, без неё и наугад нет`, () => {
   const now = share(l.id, 'with'), limit = PASS[l.id]
   assert.ok(now.won >= 0.85, `с новой вещью ${now.won}`)
-  // Поддаваться игра не должна: третий ход нужен хотя бы в половине попыток. В «Порядке» умелый успевает раньше, зато цель берёт и наивный.
-  assert.ok(now.third >= (l.id === 'order' ? 0.2 : 0.5), `третий ход ${now.third}`)
   if (limit !== null) { const { won } = share(l.id, 'without'); assert.ok(won <= limit, `без неё ${won}`) }
   if (LESSONS.indexOf(l) >= 3) { const { won } = share(l.id, 'random'); assert.ok(won <= 0.15, `наугад ${won}`) }
 })

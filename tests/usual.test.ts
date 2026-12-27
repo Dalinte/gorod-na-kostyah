@@ -71,9 +71,10 @@ test('таблица комбинаций показывает тот самый
   assert.ok(n > 250)
   const plain = core.multsOf(site({ dice: bones(5) }))
   assert.deepEqual(plain, Object.fromEntries(COMBOS.filter((c) => !['six', 'seven', 'rainbow', 'stairs'].includes(c.id)).map((c) => [c.id, c.mult])))
-  const sweet = core.multsOf(site({ dice: bones(5), amulets: ['cherries'] })), set = 2 + num('cherries')
-  assert.equal(sweet.three, set)
-  // Внутри Фулл-хауса лежит Сет: казна возьмёт его, раз он дороже. Каре остаётся собой, оно и так не дешевле.
-  assert.deepEqual([sweet.house, sweet.four, sweet.shortRun], [Math.max(plain.house!, set), Math.max(plain.four!, set), plain.shortRun])
-  assert.ok(sweet.house! > plain.house!)
+  // Вишни усиливают всё, где есть одинаковые, а стрит не трогают.
+  const more = num('cherries'), sweet = core.multsOf(site({ dice: bones(5), amulets: ['cherries'] }))
+  assert.deepEqual([sweet.three, sweet.house, sweet.four, sweet.shortRun], [plain.three! + more, plain.house! + more, plain.four! + more, plain.shortRun])
+  // Сет улучшили шесть раз. Внутри Фулл-хауса и Каре лежит Сет, и казна возьмёт его, раз он дороже.
+  const keen = core.multsOf({ ...site({ dice: bones(5) }), comboLevels: { three: 6 } })
+  assert.deepEqual([keen.three, keen.house, keen.four, keen.five, keen.shortRun], [8, 8, 8, plain.five, plain.shortRun])
 })

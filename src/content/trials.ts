@@ -40,7 +40,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: 'glaze', name: 'Гололёд', fromAct: 2,
     effects: [{ on: 'always', do: { op: 'rule', rule: 'visitLimit', add: -97 } }],
-    text: 'Дом замечает кубик не больше двух раз.',
+    text: 'Дом замечает кубик максимум дважды.',
   },
   {
     id: 'heavyHand', name: 'Тяжёлая рука', fromAct: 1,

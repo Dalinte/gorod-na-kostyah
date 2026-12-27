@@ -229,8 +229,8 @@ test('комбинации: джокер, сросшийся, колпак, ра
   assert.equal(combo({ dice: [['bone', 1], ['gold', 3], ['jade', 6], ['loaded', 1], ['nimble', 4], ['marble', 4]] }), 'rainbow')
   assert.equal(combo({ dice: bones(2, 3, 4, 5) }), 'shortRun')
   assert.equal(combo({ dice: bones(2, 2, 5, 5, 5) }), 'house')
-  // Казна берёт младшую, если с амулетом она выгоднее.
-  assert.equal(combo({ dice: bones(2, 2, 5, 5, 5), amulets: ['cherries'] }), 'three')
+  // Вишни усиливают все одинаковые сразу, поэтому старшая остаётся старшей.
+  assert.equal(combo({ dice: bones(2, 2, 5, 5, 5), amulets: ['cherries'] }), 'house')
 })
 
 test('кубиков на запуске не больше шестидесяти, лишний двойник отдаёт очки', () => {

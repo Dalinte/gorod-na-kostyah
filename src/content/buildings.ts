@@ -110,7 +110,7 @@ const town: BuildingDef[] = [
     id: 'weighhouse', name: 'Весовая', guild: null, rarity: 'uncommon', tags: ['trade'],
     num: { a: [8, 6, 4], b: [3, 5, 8] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: 'Увеличивает [[mult|множитель]]. Не больше {b} за ход.',
+    text: 'Увеличивает [[mult|множитель]]. Максимум {b} за ход.',
     tip: 'Обведи её дорогой: считается каждое касание.',
   },
 ]
@@ -213,7 +213,7 @@ const mirror: BuildingDef[] = [
     id: 'gallery', name: 'Галерея', guild: 'mirror', rarity: 'common',
     num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'twins', times: 'a', max: 'b' } } }],
-    text: 'Добавляет очки за каждую [[copy|копию]]. Не больше {b}.',
+    text: 'Добавляет очки за каждую [[copy|копию]]. Максимум {b}.',
     tip: 'Ставь после дома, который копирует.',
   },
   {
@@ -230,7 +230,7 @@ const mirror: BuildingDef[] = [
     id: 'crooked', name: 'Кривое зеркало', guild: 'mirror', rarity: 'uncommon',
     num: { a: [8, 6, 4], b: [3, 5, 7] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'twin', flip: true } }],
-    text: 'Каждый {a}-й проезд даёт [[flip|перевёрнутую]] [[copy|копию]]. Не больше {b} за ход.',
+    text: 'Каждый {a}-й проезд даёт [[flip|перевёрнутую]] [[copy|копию]]. Максимум {b} за ход.',
     tip: 'Обведи дорогой и бросай единицы: копии станут шестёрками.',
   },
   {
@@ -332,7 +332,7 @@ const cheat: BuildingDef[] = [
     id: 'snakeeyes', name: 'Змеиные глаза', guild: 'cheat', rarity: 'rare',
     num: { a: [4, 6, 8], b: [1, 2, 3] },
     effects: [{ on: 'pass', if: { pips: [1] }, once: true, perLaunch: 'a', do: { op: 'mult', add: 'b' } }],
-    text: 'Единицы увеличивают [[mult|множитель]]. Не больше {a} за ход.',
+    text: 'Единицы увеличивают [[mult|множитель]]. Максимум {a} за ход.',
     tip: 'Перебрасывай до единиц. Копии тоже считаются.',
   },
   {

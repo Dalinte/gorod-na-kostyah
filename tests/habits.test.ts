@@ -16,6 +16,18 @@ for (const l of LESSONS) test(`урок «${l.name}» проходит кажд�
   })
 })
 
+test('уроки не тянутся: почти каждая привычка берёт цель за два хода, третий остаётся про запас', () => {
+  // Второй раунд «Лавки» рассчитан на амулет, и третий ход там нужен всем: без амулета его взяли бы и за два.
+  for (const l of LESSONS) {
+    const all = HABITS.map((habit) => listener(l.id, habit).turns)
+    l.goals.forEach((_, round) => {
+      if (l.shops && round === l.goals.length - 1) return
+      const quick = all.filter((turns) => turns[round]! <= 2).length
+      assert.ok(quick >= (l.id === 'order' ? 2 : 4), `${l.name}, раунд ${round + 1}: за два хода ${quick} из ${HABITS.length}, ${JSON.stringify(all)}`)
+    })
+  }
+})
+
 test('с повтора урок тоже нельзя пройти мимо его новой вещи', () => {
   for (const l of LESSONS) if (l.id !== 'cards') for (const attempt of [1, 2]) {
     const won = Array.from({ length: 12 }, (_, i) => tryLesson(l.id, 'without', i, undefined, attempt)).filter((x) => x.won).length

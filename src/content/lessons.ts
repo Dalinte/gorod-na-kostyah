@@ -9,7 +9,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Две шестёрки на столе. Перебрось остальные, и выпадет третья: сумма удвоится на глазах.
     id: 'throw', name: 'Бросок', seeds: ['throw-161', 'throw-38', 'throw-136'],
-    goals: [120], turns: 3, rerolls: 2, range: 13, bend: false,
+    goals: [100], turns: 3, rerolls: 2, range: 13, bend: false,
     rolls: [[6, 6, 4, 3, 1]],
     desk: ['rounds', 'board'],
     steps: [
@@ -24,8 +24,8 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
     // У поворота дом касается дороги дважды: две клетки лучше остальных, и выбор места настоящий.
-    id: 'house', name: 'Дом', news: 'house', seeds: ['house-44', 'house-135', 'house-35'],
-    goals: [360], turns: 3, rerolls: 2, range: 13, bend: false,
+    id: 'house', name: 'Дом', news: 'house', seeds: ['house-22', 'house-30', 'house-17'],
+    goals: [270], turns: 3, rerolls: 2, range: 13, bend: false,
     street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     cards: [['forge'], ['bakery']],
     desk: ['rounds', 'board', 'offers'],
@@ -37,14 +37,14 @@ export const LESSONS: readonly LessonDef[] = [
   },
   {
     // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.
-    id: 'bend', name: 'Дорога', news: 'bend', seeds: ['bend-73', 'bend-15', 'bend-101'],
-    goals: [500], turns: 3, rerolls: 2, range: 13, bend: true,
+    id: 'bend', name: 'Дорога', news: 'bend', seeds: ['bend-15', 'bend-101', 'bend-73'],
+    goals: [420], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'forge', cell: [3, 1] }],
     cards: [[], ['bakery']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
       { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
-      { id: 'bend.range', when: 'bent', at: 'range', text: 'Кубик проедет не больше 13 клеток.', until: 'closed' },
+      { id: 'bend.range', when: 'bent', at: 'range', text: 'Кубик проедет максимум 13 клеток.', until: 'closed' },
       { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом прямо на дорогу.', until: 'taken' },
     ],
     retry: 'Огибай дома дорогой: каждое касание приносит очки.',
@@ -52,7 +52,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомый дом среди карт не больше чем один.
     id: 'cards', name: 'Карты', news: 'cards', seeds: ['cards-402', 'cards-18', 'cards-618'],
-    goals: [350, 1900], turns: 3, rerolls: 2, range: 13, bend: true,
+    goals: [350, 1130], turns: 3, rerolls: 2, range: 13, bend: true,
     cards: [['forge', 'bakery', 'mill'], ['bakery', 'forge', 'hammer'], ['mill', 'forge', 'junkshop'], ['hammer', 'bakery', 'garden'], ['forge', 'mill', 'junkshop'], ['bakery', 'hammer', 'forge']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
@@ -64,7 +64,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Дорога уже огибает Дом близнецов. Вразброс он молчит, рядом срабатывает почти на каждом кубике.
     id: 'order', name: 'Порядок', news: 'order', seeds: ['order-550', 'order-315', 'order-213'],
-    goals: [620], turns: 3, rerolls: 2, range: 13, bend: false,
+    goals: [530], turns: 3, rerolls: 2, range: 13, bend: false,
     houses: [{ def: 'twinhouse', cell: [3, 2], level: 2 }],
     street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
     rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3], [4, 1, 6, 4, 1]],
@@ -77,8 +77,8 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Дом близнецов стоит у казны и платит за одинаковые грани подряд. Копия едет сразу за своим кубиком, поэтому сделанная
     // у ворот получит всё, а сделанная в конце к нему опоздает. Без копий ему нужны одинаковые кубики рядом.
-    id: 'copy', name: 'Копия', news: 'copy', seeds: ['copy-975', 'copy-515', 'copy-819'],
-    goals: [920], turns: 3, rerolls: 2, range: 13, bend: true,
+    id: 'copy', name: 'Копия', news: 'copy', seeds: ['copy-1075', 'copy-819', 'copy-584'],
+    goals: [720], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'twinhouse', cell: [4, 2], level: 3 }],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],

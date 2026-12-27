@@ -25,8 +25,9 @@ export const AMULETS: readonly AmuletDef[] = [
   },
   {
     id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 3 },
-    effects: [{ on: 'score', if: { combo: ['three'] }, do: { op: 'mult', add: 'a' } }],
-    text: 'Увеличивает множитель Сета.',
+    // И Фулл-хаус, и Каре: пока вишни усиливали один Сет, четыре одинаковых оказывались хуже трёх.
+    effects: [{ on: 'score', if: { combo: ['three', 'house', 'four', 'five', 'six', 'seven', 'snakes'] }, do: { op: 'mult', add: 'a' } }],
+    text: 'Увеличивает множитель за одинаковые грани.',
   },
   {
     id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: 3 },
@@ -46,7 +47,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'purse', name: 'Кошель', rarity: 'common', num: { a: 5, b: 4 },
     effects: [{ on: 'roundEnd', do: { op: 'coins', add: { per: 'coins', each: 'a', max: 'b' } } }],
-    text: 'Платит за накопленные монеты. Не больше {b} за раунд.',
+    text: 'Платит за накопленные монеты. Максимум {b} за раунд.',
   },
   {
     id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 15 },
@@ -100,7 +101,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3, b: 7 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrived', each: 'a', max: 'b' } } }],
-    text: 'Увеличивает множитель за доехавшие кубики. Не больше {b}.',
+    text: 'Увеличивает множитель за доехавшие кубики. Максимум {b}.',
   },
   {
     id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 6 },
@@ -183,7 +184,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'shovel', name: 'Лопатка', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'grave', perLaunch: 'a', do: { op: 'coins', add: 1 } }],
-    text: 'Приносит монету за [[grave|могилу]]. Не больше {a} за ход.',
+    text: 'Приносит монету за [[grave|могилу]]. Максимум {a} за ход.',
   },
   {
     id: 'needle', name: 'Игла', rarity: 'common', num: { a: 35 },
@@ -218,7 +219,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25, b: 5 },
     effects: [{ on: 'act', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: 'Увеличивает множитель за работу домов. Не больше {b}.',
+    text: 'Увеличивает множитель за работу домов. Максимум {b}.',
   },
   {
     id: 'dominoes', name: 'Домино', rarity: 'uncommon', num: { a: 2 },

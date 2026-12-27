@@ -112,10 +112,10 @@ export interface Scene {
   skip(): void
   /**
    * Прямоугольник в пикселях окна: рядом с ним стоят подсказки. null: сейчас не видно.
-   * `bend` это клетка улицы, за которую выгоднее всего потянуть. null: выгодного изгиба нет, он ещё считается или рука занята.
+   * `bend` это клетка улицы, за которую выгоднее всего потянуть, `bendTo` клетка, до которой её вести. null: выгодного изгиба нет, он ещё считается или рука занята.
    * Пока подсказка спрашивает это место каждый кадр, сцена сама светит, куда тянуть.
    */
-  place(what: 'gate' | 'treasury' | 'street' | 'bend' | { building: number } | { cell: Cell }): Place | null
+  place(what: 'gate' | 'treasury' | 'street' | 'bend' | 'bendTo' | { building: number } | { cell: Cell }): Place | null
 }
 export type CreateScene = (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement) => Promise<Scene>
 

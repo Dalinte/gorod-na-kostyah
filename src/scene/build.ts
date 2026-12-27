@@ -408,14 +408,14 @@ export class Build {
    * Клетка, за которую выгоднее всего потянуть улицу. null: такого изгиба нет, он ещё считается или рука занята.
    * Подсказка на экране спрашивает место каждый кадр. По этому сцена и узнаёт о ней: светит, куда тянуть.
    */
-  bend(): Cell | null {
+  bend(end: 'grab' | 'to' = 'grab'): Cell | null {
     const run = this.app.run
     if (!run || !this.open || this.app.hand.kind !== 'empty' || this.fog || !run.stats.launches) return null
     const best = this.bends.best(this.free(run)), now = performance.now()
     this.asks = now - this.asked < 120 ? this.asks + 1 : 0
     this.asked = now
     if (best && this.asks > 1 && this.shown !== best) { this.shown = best; this.refresh() }
-    return best?.grab ?? null
+    return best?.[end] ?? null
   }
   private get fog() { return this.app.rules().hideForecast > 0 }
 

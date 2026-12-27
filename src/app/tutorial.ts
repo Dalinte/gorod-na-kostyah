@@ -62,7 +62,7 @@ export function mountTutorial(app: App, ui: Ui): void {
   }
   const stands = (s: TutorialStep): boolean => {
     const run = app.run
-    return !known(s.id) && s.run <= Math.min(3, app.profile.runs + 1) && (!s.scripted || !!run?.tutorial)
+    return !known(s.id) && (s.run ?? 1) <= Math.min(3, app.profile.runs + 1) && (!s.scripted || !!run?.tutorial)
       && (!s.has || !!run?.board.buildings.some((b) => b.def === s.has)) && (!s.master || (!!run && mastersOf(run, app.profile, settings.hints).fresh.includes(s.master)))
       && (!s.cards || !!card(s))
       && holds(s, run)

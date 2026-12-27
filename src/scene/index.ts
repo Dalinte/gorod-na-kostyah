@@ -182,9 +182,9 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
       // Земля ещё грузится: у стола пока чужие координаты.
       const g = world.ground, run = app.run
       if (!g || !run || g.land.id !== run.land || !world.group.visible) return null
-      const [low, high, wide] = what === 'gate' || what === 'treasury' ? [0, 1.5, 0.7] : what === 'street' || what === 'bend' ? [0, 0.2, 0.5] : [0, 1, 0.5]
+      const [low, high, wide] = what === 'gate' || what === 'treasury' ? [0, 1.5, 0.7] : what === 'street' || what === 'bend' || what === 'bendTo' ? [0, 0.2, 0.5] : [0, 1, 0.5]
       const main = run.board.streets[0]!.cells
-      const cell = what === 'bend' ? build.bend() : typeof what === 'object' ? ('cell' in what ? what.cell : city.houses.get(what.building)?.cell) : what === 'gate' ? main[0]! : what === 'treasury' ? main.at(-1)! : main[Math.floor(main.length / 2)]!
+      const cell = what === 'bend' ? build.bend() : what === 'bendTo' ? build.bend('to') : typeof what === 'object' ? ('cell' in what ? what.cell : city.houses.get(what.building)?.cell) : what === 'gate' ? main[0]! : what === 'treasury' ? main.at(-1)! : main[Math.floor(main.length / 2)]!
       if (!cell) return null
       const p = g.at(cell), side = what === 'gate' ? -1 : what === 'treasury' ? 1 : 0
       const pts = [[-wide, low], [wide, low], [-wide, high], [wide, high]].map(([dx, dy]) => stage.project(new THREE.Vector3(p.x + side + dx!, p.y + dy!, p.z)))

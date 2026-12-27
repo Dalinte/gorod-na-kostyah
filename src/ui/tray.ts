@@ -173,6 +173,8 @@ export class Tray {
   }
   /** Место кубика в лотке: рядом с ним встаёт подсказка о переносе. */
   seat(die: number): HTMLElement | null { return this.seats.get(die)?.el ?? null }
+  /** Рамка вокруг места, куда подсказка просит поставить кубик. */
+  get target(): HTMLElement { return this.goalMark }
 
   /** Стрелки водят фокус по кубикам, Enter выбирает, Shift со стрелкой двигает кубик в очереди. */
   focusBy(step: number) {

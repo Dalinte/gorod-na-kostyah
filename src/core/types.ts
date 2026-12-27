@@ -494,8 +494,8 @@ export interface TermDef {
 /** Шаг обучения: его показывают, пока верно `when`. Кончается, когда игрок сделал `until` или прочитал и пошёл дальше. */
 export interface TutorialStep {
   id: string
-  /** Забег, в котором появляется: 1 это обучение, 2 и 3 следующие забеги. */
-  run: 1 | 2 | 3
+  /** Забег, в котором появляется: 1 это обучение, 2 и 3 следующие забеги. У шага урока этого поля нет. */
+  run?: 1 | 2 | 3
   when: TutorialMoment
   /** Говорит о заранее известном броске или карте: в обычном забеге её слова были бы неправдой. */
   scripted?: true
@@ -511,17 +511,91 @@ export interface TutorialStep {
   insists?: true
   /** Предмет, рядом с которым стоит подсказка. */
   at: TutorialAnchor
+  /** Движение, которое показывает рука. */
+  hand?: HandMove
   text: string
   until: TutorialMoment
 }
+/**
+ * Значок понятия. Один и тот же везде: на карте, над домом в городе, у едущего кубика, в подсказке.
+ * Рисует их `src/ui/glyph.ts`.
+ */
+export type GlyphId =
+  // что получаешь
+  | 'points' | 'mult' | 'coin' | 'cells' | 'reroll' | 'turn'
+  // про кубик
+  | 'die' | 'first' | 'last' | 'prev' | 'copy' | 'faceUp' | 'faceDown' | 'flip' | 'forever' | 'wild' | 'stall'
+  // про город
+  | 'house' | 'near' | 'pass' | 'corner' | 'road' | 'water' | 'empty' | 'level' | 'unique' | 'repeat'
+  // как часто
+  | 'once' | 'nth'
+  // стихии
+  | 'fire' | 'glass' | 'paint' | 'grave' | 'heat'
+  // забег
+  | 'goal' | 'shop' | 'trial' | 'crown' | 'amulet' | 'candle' | 'fresh'
+
+/** Уроки по порядку. Каждый это короткий забег в Предместье, где всё известно заранее. */
+export type LessonId = 'throw' | 'house' | 'bend' | 'cards' | 'order' | 'copy' | 'shop'
+export type NewsId = string
+
+export interface LessonDef {
+  id: LessonId
+  /** Одно слово: «Дорога». */
+  name: string
+  /** Новая вещь урока: её карточка показана перед ним. У первого урока её нет. */
+  news?: NewsId
+  seed: string
+  /** Цель каждого раунда. Собрал последнюю: урок пройден сразу, лишних карт не будет. */
+  goals: readonly number[]
+  /** Ходов в раунде. */
+  turns: number
+  rerolls: number
+  /** Сколько клеток проедет кубик. */
+  range: number
+  /** Можно ли тянуть дорогу. */
+  bend: boolean
+  /** Дома, которые уже стоят. */
+  houses?: readonly { def: BuildingId; cell: Cell; level?: Level }[]
+  /** Дорога в начале, если она не прямая. */
+  street?: readonly Cell[]
+  /** Первый бросок хода, по порядку ходов всего урока. Дальше бросает зерно. */
+  rolls?: readonly (readonly Pips[])[]
+  /** Карты перед каждым ходом, по порядку ходов всего урока: `cards[0]` лежит до первого броска. Пусто: карт нет. */
+  cards?: readonly (readonly string[])[]
+  /** Полка лавки после каждого раунда, кроме последнего. Нет поля: лавки нет, следующий раунд начинается сразу. */
+  shops?: readonly (readonly AmuletId[])[]
+  /** Что стоит на столе. Остального в уроке нет. */
+  desk: readonly DeskItem[]
+  steps: readonly TutorialStep[]
+  /** Что сделать иначе, если цель не собрана. Одна короткая фраза. */
+  retry: string
+}
+
+/** Карточка «Новое»: имя, живая сценка и одна фраза. Показывается один раз. */
+export interface NewsDef {
+  id: NewsId
+  title: string
+  text: string
+  glyph: GlyphId
+  /** Какую сценку проиграть: код предмета или сценки из `src/content/demos.ts`. Нет поля: крупный значок. */
+  demo?: string
+}
+
+/** Рука показывает движение: щёлкает по месту или ведёт от одного места к другому. */
+export type HandMove = { click: TutorialAnchor } | { drag: TutorialAnchor; to: TutorialAnchor }
+
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
 export type DeskItem = 'board' | 'rounds' | 'offers' | 'stones' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
 export type TutorialMoment =
+  /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. */
+  | 'chosen' | 'bendPays' | 'sameCard'
   | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
+  /** Кубик, который стоит перебросить. Первая карта. Лучшая клетка для карты в руке. Куда тянуть дорогу. Куда поставить кубик в очереди. */
+  | 'spare' | 'card' | 'bendTo' | 'queueTo' | 'rerollButton' | 'shopItem'
   | 'queue' | 'warm' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────
@@ -651,6 +725,10 @@ export interface RunState {
   /** Что открыто на карте старого города на миг начала забега. */
   unlocked: readonly NodeId[]
   tutorial: boolean
+  /** Урок, если это урок. */
+  lesson?: LessonId
+  /** Всё, что игрок уже видел: среди карт и на полке не больше одной вещи не из этого списка. Нет поля: известно всё. */
+  known?: readonly string[]
 
   phase: Phase
   round: number                      // с 1
@@ -727,6 +805,8 @@ export interface ProfileState {
   /** Показанные подсказки обучения. */
   hints: readonly string[]
   tutorial: 'new' | 'done' | 'skipped'
+  /** Пройденные уроки. Пропустил обучение: здесь все. */
+  lessons?: readonly LessonId[]
   best: { launch: number; die: number; arrived: number }
 }
 
@@ -786,6 +866,8 @@ export interface NewRun {
   seed: string
   unlocked: readonly NodeId[]
   tutorial: boolean
+  lesson?: LessonId
+  known?: readonly string[]
 }
 
 /** Почему команда не принята. Состояние при этом не меняется. */

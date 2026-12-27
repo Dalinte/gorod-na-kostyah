@@ -1,0 +1,23 @@
+import type { NewsDef } from '../core/types.ts'
+
+/** Карточки «Новое». Каждую игрок видит один раз, в миг, когда вещь понадобилась. Когда именно, решает `src/app/news.ts`. */
+export const NEWS: readonly NewsDef[] = [
+  // ───────── Уроки ─────────
+  { id: 'house', title: 'Дом', glyph: 'house', demo: 'forge', text: 'Дом у дороги помогает каждому кубику.' },
+  { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Обогни дом: три касания вместо одного.' },
+  { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Перед каждым ходом бери одну из трёх.' },
+  { id: 'order', title: 'Порядок', glyph: 'first', demo: 'twinhouse', text: 'Левый кубик едет первым. Меняй их местами.' },
+  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Копия едет следом и везёт половину очков.' },
+  { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Амулет помогает до конца забега.' },
+  // ───────── Первый свободный город и дальше ─────────
+  { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Кузнецы и Зеркальщики присылают тебе свои дома.' },
+  { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
+  { id: 'dieKind', title: 'Особый кубик', glyph: 'die', text: 'У него своё правило.' },
+  { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
+  { id: 'choice', title: 'Две гильдии', glyph: 'house', text: 'Выбери, чьи дома будут приходить.' },
+  { id: 'difficulty', title: 'Сложность', glyph: 'crown', text: 'Победа открыла игру посложнее.' },
+  { id: 'fork', title: 'Развилка', glyph: 'road', text: 'Выше цель, лучше награда.' },
+  { id: 'piece', title: 'Деталь дороги', glyph: 'road', text: 'Положи её на любую клетку дороги.' },
+  { id: 'forever', title: 'Навсегда', glyph: 'forever', demo: 'engraver', text: 'Грань приносит больше до конца забега.' },
+  { id: 'upgrade', title: 'Улучшение', glyph: 'mult', text: 'Комбинация дороже до конца забега.' },
+]

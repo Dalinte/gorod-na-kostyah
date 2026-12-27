@@ -1,4 +1,5 @@
 import type { App } from '../app/contract.ts'
+import type { RunState } from '../core/types.ts'
 import { FACES_WHOM, PLACES } from './text.ts'
 import { moved } from './drag.ts'
 import { dieKind } from './look.ts'
@@ -28,6 +29,14 @@ export function bestMove(app: App): OrderMove | null {
   const move = best && best.total > now && best.total >= now * 1.25 ? best : null
   seen = { of: run, move }
   return move
+}
+
+/** Кубики, которые стоит перебросить: все, кроме самой частой грани. Из равных оставляем крупную. Одинаковых нет: советовать нечего. */
+export function spareDice(run: RunState): number[] {
+  const lying = run.tray.map((t) => ({ die: t.die, pips: run.dice.find((d) => d.id === t.die)!.faces[t.face]!.pips }))
+  const count = (pips: number) => lying.filter((x) => x.pips === pips).length
+  const keep = lying.reduce((best, x) => (count(x.pips) > count(best) || (count(x.pips) === count(best) && x.pips > best) ? x.pips : best), 1)
+  return count(keep) > 1 ? lying.filter((x) => x.pips !== keep).map((x) => x.die) : []
 }
 
 /** Слова для хода: «пятёрку» и «вперёд». Особый кубик зовём по имени: важен его вид, а не грань. */

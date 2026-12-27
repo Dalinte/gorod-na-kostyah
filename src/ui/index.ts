@@ -26,7 +26,7 @@ import { Ledger } from './ledger.ts'
 import { icon } from './look.ts'
 import { confirm, openPause, openSettings } from './menus.ts'
 import { Offers } from './offers.ts'
-import { bestMove } from './order.ts'
+import { bestMove, spareDice } from './order.ts'
 import { OldCity } from './oldcity.ts'
 import { closePop, sayNo } from './pop.ts'
 import { PieceBox, Purse } from './purse.ts'
@@ -340,6 +340,8 @@ export const mountUi: MountUi = (app, root, scene) => {
   const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), face = el?.querySelector<HTMLElement>('.sp'); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w * 0.06, y: r.y + face.offsetTop, w: r.w * 1.12, h: face.offsetHeight - 8 } }) } }
   const places: Record<TutorialAnchor, () => Place | null> = {
     tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) }, queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, rollButton: () => beside(go), launchButton: () => beside(go), street, bend, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
+    spare: () => { const id = app.run?.phase === 'tray' ? spareDice(app.run).find((die) => !tray.chosen.has(die)) : undefined; return id === undefined ? null : rect(tray.seat(id)) },
+    card: () => rect(offers.el.querySelector('.card')), bendTo: () => scene.place('bendTo'), queueTo: () => rect(tray.target), rerollButton: () => beside(again), shopItem: () => rect(document.querySelector('.shelf .ware')),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => { const r = rect(seal.el); return r && { ...r, side: 'left' } }, roads: () => around(...document.querySelectorAll('.sign')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),

@@ -16,7 +16,7 @@ import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
 import { Bends, type Bend } from './bends.ts'
 import { Paving, slabsOf } from './paving.ts'
-import { between, EAST, higher, key, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
+import { between, EAST, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
 import { Picker, type Stage } from './stage.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', PALE = '#ffe9c0'
@@ -50,6 +50,28 @@ function orphans(old: Board, next: Board, own: Cell | null): string[] {
   const left = next.buildings.filter((b) => (!own || !same(b.cell, own)) && needsStreet(b.def) && !passesOf(next, b.cell).length && old.buildings.some((o) => o.id === b.id && passesOf(old, o.cell).length))
   if (left.length > 2) return [`${left.length} ${plural(left.length, 'дом останется', 'дома останутся', 'домов останутся')} без улицы`]
   return left.map((b) => { const name = BUILDINGS.find((x) => x.id === b.def)!.name; return `${name} ${/^\S+(ые|ие)\s/.test(name) ? 'останутся' : 'останется'} без улицы` })
+}
+/**
+ * Что не даёт улице обойти клетку `at`. До неё и после неё улица может пройти по свободной земле.
+ * Мешают занятые клетки, которые касаются обеих этих частей: убери любую, и улица пройдёт. Дальние не называем.
+ */
+function walls(board: Board, ground: Ground, at: Cell): Cell[] {
+  const street = board.streets.find((s) => s.cells.some((c) => same(c, at)))
+  if (!street) return []
+  const line = lineOf(street), k = line.findIndex((c) => same(c, at)), bridges = new Set(board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
+  const paved = new Set(board.streets.flatMap((s) => s.cells.map(key))), houses = new Set(board.buildings.map((b) => key(b.cell)))
+  const near = (c: Cell) => SIDES.map((d) => step(c, d)).filter((n) => ground.inside(n))
+  const open = (c: Cell) => (ground.land.map[c[1]]![c[0]] === '.' || bridges.has(key(c))) && !houses.has(key(c)) && !paved.has(key(c))
+  /** Куда дойдёт эта часть улицы по свободным клеткам. */
+  const reach = (part: readonly Cell[]) => {
+    const seen = new Set(part.map(key)), queue = [...part]
+    for (let c = queue.pop(); c; c = queue.pop()) for (const n of near(c)) if (!seen.has(key(n)) && open(n)) { seen.add(key(n)); queue.push(n) }
+    return seen
+  }
+  const before = reach(line.slice(0, k)), after = reach(line.slice(k + 1)), far = (c: Cell) => Math.abs(c[0] - at[0]) + Math.abs(c[1] - at[1])
+  const [w, tall] = ground.land.size, all = Array.from({ length: w * tall }, (_, i): Cell => [i % w, Math.floor(i / w)])
+  const found = all.filter((c) => !same(c, at) && !open(c) && !paved.has(key(c)) && near(c).some((n) => before.has(key(n))) && near(c).some((n) => after.has(key(n)))).sort((a, b) => far(a) - far(b))
+  return found.filter((c) => far(c) <= far(found[0]!) + 1).slice(0, 3)
 }
 const drives = (n: number) => `${n} ${plural(n, 'проезд', 'проезда', 'проездов')}`
 
@@ -502,6 +524,8 @@ export class Build {
     const old = run.board.buildings.find((b) => same(b.cell, a.cell)), grown = old && p.board?.buildings.find((b) => b.id === old.id)
     const held = hand.kind === 'building' ? run.board.buildings.find((b) => b.id === hand.building) : undefined
     this.explain(p, run.board, run.stones, { level: grown && grown.level > old.level ? grown.level : 0, at: def ? a.cell : null, from: held?.cell ?? null })
+    // Улице не обойти это место: показываем, что ей мешает.
+    if (p.refusal === 'streetBroken') for (const c of walls(run.board, g, a.cell)) { this.frames.add(g.at(c, 0.1), NO, 1.4); this.tag(this.roof(c), 'мешает', '#ff7a5c', 1.7) }
     if (!p.ok || !p.board) return
     // Здание: огоньки с каждой соседней клетки улицы, а у соседей видно, сколько проездов прибыло и ушло.
     if (def) this.touch(passesOf(p.board, a.cell).map((cell) => ({ cell, at: a.cell })), true)

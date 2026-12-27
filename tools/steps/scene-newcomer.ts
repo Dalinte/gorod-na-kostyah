@@ -72,6 +72,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const dark = await run<string>(`(() => { const h = scene.parts.build.heat; return h.now.spots.map((s, i) => [s.cell.join(), h.now.gains[i], h.data[i * 8 + 5], h.data[i * 8 + 6]]).filter((x) => x[1] === null).map((x) => x[0] + ': ' + x[2] + ' → ' + x[3]).join('; ') })()`)
   check('5. клетки с отказом не загораются', dark, dark.includes('0 → 0') && !/[^ ] → [^0]|: [^0]/.test(dark))
   await shot('new-5-refused')
+  await spot(2, 2); const wall = await run<string>('scene.parts.build.tags.map((t) => t.text).join()')
+  check('5. видно, что мешает обойти место', `${await plan()} ${wall}`, wall === 'мешает,мешает'); await shot('new-5-wall')
 
   // Улицу тянем и отпускаем: листок остаётся ещё на секунду.
   await put({ ...town, offers: null, picksLeft: 0 })

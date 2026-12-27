@@ -49,7 +49,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Не важно, что выпало: веди мимо домов.',
   },
   {
-    id: 'mirror', name: 'Зеркальный кубик', rarity: 'uncommon', num: {},
+    id: 'mirror', name: 'Зеркальный кубик', rarity: 'uncommon', unique: true, num: {},
     effects: [{ on: 'depart', do: { op: 'face', set: 'ahead' } }],
     text: 'Повторяет грань кубика перед ним.',
     tip: 'Ставь сразу за нужной гранью.',
@@ -82,7 +82,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Веди по короткой дороге.',
   },
   {
-    id: 'double', name: 'Сросшийся кубик', rarity: 'rare', num: { a: 1 },
+    id: 'double', name: 'Сросшийся кубик', rarity: 'rare', unique: true, num: { a: 1 },
     effects: [{ on: 'always', do: { op: 'rule', rule: 'comboWeight', add: 'a' } }],
     text: 'Считается за два кубика в комбинации.',
     tip: 'Для Сета хватит его и ещё одного кубика.',

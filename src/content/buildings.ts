@@ -17,7 +17,7 @@ const town: BuildingDef[] = [
     tip: 'Обведи его дорогой: считается каждое касание.',
   },
   {
-    id: 'mill', name: 'Мельница', guild: null, rarity: 'common',
+    id: 'mill', name: 'Мельница', guild: null, rarity: 'common', opener: true,
     num: { a: [4, 6, 10], b: [5, 8, 13] },
     effects: [
       { on: 'pass', do: { op: 'points', add: 'a' } },
@@ -27,21 +27,21 @@ const town: BuildingDef[] = [
     tip: 'Ставь на клетку рядом с водой.',
   },
   {
-    id: 'bakery', name: 'Пекарня', guild: null, rarity: 'common', tags: ['fire'],
+    id: 'bakery', name: 'Пекарня', guild: null, rarity: 'common', tags: ['fire'], opener: true,
     num: { a: [8, 13, 21] },
     effects: [{ on: 'pass', if: { pips: [2, 4, 6] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки чётным граням.',
     tip: 'Оставляй чётные грани, остальные перебрасывай.',
   },
   {
-    id: 'junkshop', name: 'Лавка старьёвщика', guild: null, rarity: 'common',
+    id: 'junkshop', name: 'Лавка старьёвщика', guild: null, rarity: 'common', opener: true,
     num: { a: [8, 13, 21] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки мелким граням.',
     tip: 'Выручает при плохом броске: оставляй 1, 2 и 3.',
   },
   {
-    id: 'gatehouse', name: 'Сторожка', guild: null, rarity: 'common',
+    id: 'gatehouse', name: 'Сторожка', guild: null, rarity: 'common', opener: true,
     num: { a: [22, 36, 58] },
     effects: [{ on: 'pass', if: { order: 'first' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки [[first|первому кубику]].',
@@ -55,7 +55,7 @@ const town: BuildingDef[] = [
     tip: 'Ставь кубики по возрастанию: 3, 4, 5.',
   },
   {
-    id: 'garden', name: 'Сад', guild: null, rarity: 'common',
+    id: 'garden', name: 'Сад', guild: null, rarity: 'common', opener: true,
     num: { a: [4, 6, 10] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'emptySides', times: 'a' } } }],
     text: 'Добавляет очки за пустые клетки рядом.',
@@ -118,14 +118,14 @@ const town: BuildingDef[] = [
 // ───────── Кузнецы: очки копятся и остаются навсегда ─────────
 const smith: BuildingDef[] = [
   {
-    id: 'forge', name: 'Кузница', guild: 'smith', rarity: 'common', tags: ['fire'],
+    id: 'forge', name: 'Кузница', guild: 'smith', rarity: 'common', tags: ['fire'], opener: true,
     num: { a: [4, 10, 18] },
     effects: [{ on: 'pass', do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки каждому кубику.',
     tip: 'Обведи её дорогой с трёх сторон.',
   },
   {
-    id: 'furnace', name: 'Горн', guild: 'smith', rarity: 'common', tags: ['fire'],
+    id: 'furnace', name: 'Горн', guild: 'smith', rarity: 'common', tags: ['fire'], opener: true,
     num: { a: [1, 2, 3], b: [11, 20, 33] },
     effects: [
       { on: 'pass', do: { op: 'points', add: { base: 'a', per: 'charge', each: 2, times: 'a', max: 'b' } } },
@@ -135,7 +135,7 @@ const smith: BuildingDef[] = [
     tip: 'Обведи его дорогой: чем больше проездов, тем жарче.',
   },
   {
-    id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common',
+    id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common', opener: true,
     num: { a: [4, 10, 20] },
     effects: [{ on: 'pass', if: { pips: [4, 5, 6] }, do: { op: 'points', add: { base: 'a', per: 'pips' } } }],
     text: 'Добавляет очки крупным граням.',
@@ -192,7 +192,7 @@ const smith: BuildingDef[] = [
 // ───────── Зеркальщики: копии и повторы ─────────
 const mirror: BuildingDef[] = [
   {
-    id: 'mirrorshop', name: 'Зеркальная мастерская', guild: 'mirror', rarity: 'common',
+    id: 'mirrorshop', name: 'Зеркальная мастерская', guild: 'mirror', rarity: 'common', opener: true,
     num: { a: [1, 2, 3] },
     effects: [{ on: 'pass', once: true, perLaunch: 'a', do: { op: 'twin' } }],
     text: [
@@ -203,7 +203,7 @@ const mirror: BuildingDef[] = [
     tip: 'Ставь у ворот: копия соберёт очки по пути.',
   },
   {
-    id: 'twinhouse', name: 'Дом близнецов', guild: 'mirror', rarity: 'common',
+    id: 'twinhouse', name: 'Дом близнецов', guild: 'mirror', rarity: 'common', opener: true,
     num: { a: [6, 10, 16] },
     effects: [{ on: 'pass', if: { prev: 'same' }, do: { op: 'points', add: 'a' } }],
     text: 'Нужны две одинаковые грани подряд.',
@@ -217,7 +217,7 @@ const mirror: BuildingDef[] = [
     tip: 'Ставь после дома, который копирует.',
   },
   {
-    id: 'portraitist', name: 'Портретист', guild: 'mirror', rarity: 'common',
+    id: 'portraitist', name: 'Портретист', guild: 'mirror', rarity: 'common', opener: true,
     num: { a: [4, 8, 14] },
     effects: [
       { on: 'pass', if: { order: 'last' }, do: { op: 'face', set: 'prev' } },
@@ -277,35 +277,35 @@ const mirror: BuildingDef[] = [
 // ───────── Шулеры: единицы, переворот, порядок и перебросы ─────────
 const cheat: BuildingDef[] = [
   {
-    id: 'den', name: 'Притон', guild: 'cheat', rarity: 'common',
+    id: 'den', name: 'Притон', guild: 'cheat', rarity: 'common', opener: true,
     num: { a: [9, 15, 26] },
     effects: [{ on: 'pass', if: { pips: [1] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки единицам.',
     tip: 'Перебрасывай до единиц и обведи его дорогой.',
   },
   {
-    id: 'tumbler', name: 'Дом кувырка', guild: 'cheat', rarity: 'common',
+    id: 'tumbler', name: 'Дом кувырка', guild: 'cheat', rarity: 'common', opener: true,
     num: { a: [4, 7, 12] },
     effects: [{ on: 'pass', do: [{ op: 'face', flip: true }, { op: 'points', add: 'a' }] }],
     text: '[[flip|Переворачивает]] кубик и добавляет очки.',
     tip: 'Считай касания: второе вернёт прежнюю грань.',
   },
   {
-    id: 'grinder', name: 'Точильня', guild: 'cheat', rarity: 'common',
+    id: 'grinder', name: 'Точильня', guild: 'cheat', rarity: 'common', opener: true,
     num: { a: [8, 14, 22] },
     effects: [{ on: 'pass', if: { pips: [2, 3, 4, 5, 6] }, do: [{ op: 'face', add: -1 }, { op: 'points', add: 'a' }] }],
     text: 'Стачивает грань на 1. Единицу не трогает.',
     tip: 'Обведи её дорогой: тройка доедет единицей.',
   },
   {
-    id: 'cardtable', name: 'Шулерский стол', guild: 'cheat', rarity: 'common',
+    id: 'cardtable', name: 'Шулерский стол', guild: 'cheat', rarity: 'common', opener: true,
     num: { a: [14, 23, 37] },
     effects: [{ on: 'pass', if: { prev: 'lower' }, do: { op: 'points', add: 'a' } }],
     text: 'Нужна грань меньше [[prev|прошлой]].',
     tip: 'Ставь кубики по убыванию: 5, 3, 1.',
   },
   {
-    id: 'gambling', name: 'Игорный дом', guild: 'cheat', rarity: 'uncommon',
+    id: 'gambling', name: 'Игорный дом', guild: 'cheat', rarity: 'uncommon', opener: true,
     num: { a: [4, 7, 12] },
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'rerolls', add: 1 } },
@@ -354,7 +354,7 @@ const road: BuildingDef[] = [
     tip: 'Ставь у ворот, чтобы хватило на длинную дорогу.',
   },
   {
-    id: 'milestone', name: 'Верстовая башня', guild: 'road', rarity: 'common',
+    id: 'milestone', name: 'Верстовая башня', guild: 'road', rarity: 'common', opener: true,
     num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'steps', each: 'a' } } }],
     text: 'Добавляет очки за пройденный путь.',
@@ -368,21 +368,21 @@ const road: BuildingDef[] = [
     tip: 'Ставь там, где дорога поворачивает.',
   },
   {
-    id: 'pavers', name: 'Мостовая артель', guild: 'road', rarity: 'common',
+    id: 'pavers', name: 'Мостовая артель', guild: 'road', rarity: 'common', opener: true,
     num: { a: [4, 3, 2], b: 2 },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'streetCells', each: 'a', times: 'b' } } }],
     text: 'Добавляет очки за длину дороги.',
     tip: 'Удлиняй дорогу и обведи ею артель.',
   },
   {
-    id: 'fountain', name: 'Фонтан', guild: 'road', rarity: 'uncommon',
+    id: 'fountain', name: 'Фонтан', guild: 'road', rarity: 'uncommon', opener: true,
     num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'visits', times: 'a', max: 'b' } } }],
     text: 'Каждый новый проезд кубика приносит больше.',
     tip: 'Обведи его дорогой с трёх сторон.',
   },
   {
-    id: 'post', name: 'Почтовая станция', guild: 'road', rarity: 'uncommon',
+    id: 'post', name: 'Почтовая станция', guild: 'road', rarity: 'uncommon', opener: true,
     num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'range', each: 'a' } } }],
     text: 'Добавляет очки за оставшиеся [[cells|клетки]].',

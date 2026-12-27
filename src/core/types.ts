@@ -303,6 +303,8 @@ export interface BuildingDef {
   tags?: readonly BuildingTag[]
   /** Срабатывает бережно: стеклянный кубик от него не трескается. */
   gentle?: true
+  /** Приносит очки с первого хода и сам: без соседей, чужих кубиков и ожидания. Два первых выбора забега только из таких. */
+  opener?: true
   num: NumTable
   effects: readonly Effect[]
   text: Text
@@ -314,6 +316,8 @@ export interface DieKindDef {
   id: DieKindId
   name: string
   rarity: Rarity
+  /** В лотке бывает один: второго не предлагают. */
+  unique?: true
   faces?: readonly [Pips, Pips, Pips, Pips, Pips, Pips]
   num: NumTable
   effects: readonly Effect[]

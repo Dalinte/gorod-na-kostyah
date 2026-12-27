@@ -5,21 +5,21 @@ import type { BuildingDef } from '../core/types.ts'
 // ───────── Красильщики: краски и одноцветные наборы ─────────
 const painter: BuildingDef[] = [
   {
-    id: 'redDye', name: 'Алая красильня', guild: 'painter', rarity: 'common',
+    id: 'redDye', name: 'Алая красильня', guild: 'painter', rarity: 'common', opener: true,
     num: { a: [3, 4, 6], b: [4, 7, 12] },
     effects: [{ on: 'pass', if: { lacks: 'red' }, perLaunch: 'a', do: [{ op: 'paint', color: 'red' }, { op: 'points', add: 'b' }] }],
     text: '[[paint|Красит]] {a:кубик|кубика|кубиков} в красный.',
     tip: 'Довези до казны три красных кубика.',
   },
   {
-    id: 'blueDye', name: 'Лазурная красильня', guild: 'painter', rarity: 'common',
+    id: 'blueDye', name: 'Лазурная красильня', guild: 'painter', rarity: 'common', opener: true,
     num: { a: [4, 5, 7], b: [2, 3, 4] },
     effects: [{ on: 'pass', if: { lacks: 'blue' }, perLaunch: 'a', do: [{ op: 'paint', color: 'blue' }, { op: 'range', add: 'b' }] }],
     text: '[[paint|Красит]] {a:кубик|кубика|кубиков} в синий.',
     tip: 'Ставь у ворот: синие кубики едут дальше.',
   },
   {
-    id: 'yellowDye', name: 'Шафрановая красильня', guild: 'painter', rarity: 'common', tags: ['trade'],
+    id: 'yellowDye', name: 'Шафрановая красильня', guild: 'painter', rarity: 'common', tags: ['trade'], opener: true,
     num: { a: [3, 4, 6], b: [1, 2, 3] },
     effects: [
       { on: 'pass', if: { lacks: 'yellow' }, perLaunch: 1, do: { op: 'coins', add: 'b' } },
@@ -75,28 +75,28 @@ const painter: BuildingDef[] = [
 // ───────── Монахи: шестёрки, тишина и жертвы ─────────
 const monk: BuildingDef[] = [
   {
-    id: 'candleshop', name: 'Свечная лавка', guild: 'monk', rarity: 'common', tags: ['fire'],
+    id: 'candleshop', name: 'Свечная лавка', guild: 'monk', rarity: 'common', tags: ['fire'], opener: true,
     num: { a: [10, 17, 28] },
     effects: [{ on: 'pass', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки шестёркам.',
     tip: 'Перебрасывай до шестёрок и обведи её дорогой.',
   },
   {
-    id: 'oratory', name: 'Молельня', guild: 'monk', rarity: 'common',
+    id: 'oratory', name: 'Молельня', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [4, 8, 14] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, do: [{ op: 'face', add: 1 }, { op: 'points', add: 'a' }] }],
     text: 'Поднимает грань на 1. Шестёрку не трогает.',
     tip: 'Обведи её дорогой: тройка доедет шестёркой.',
   },
   {
-    id: 'hermitage', name: 'Скит', guild: 'monk', rarity: 'common',
+    id: 'hermitage', name: 'Скит', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [12, 20, 32], b: 2 },
     effects: [{ on: 'pass', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки, пока сработало мало домов.',
     tip: 'Ставь у ворот, раньше других домов.',
   },
   {
-    id: 'cloister', name: 'Монастырский двор', guild: 'monk', rarity: 'common',
+    id: 'cloister', name: 'Монастырский двор', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [8, 14, 23] },
     effects: [{ on: 'pass', if: { alone: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки, если рядом нет домов.',
@@ -142,7 +142,7 @@ const monk: BuildingDef[] = [
 // ───────── Стеклодувы: хрупкое стекло и осколки ─────────
 const glass: BuildingDef[] = [
   {
-    id: 'glassworks', name: 'Стеклодувня', guild: 'glass', rarity: 'common', tags: ['fire'],
+    id: 'glassworks', name: 'Стеклодувня', guild: 'glass', rarity: 'common', tags: ['fire'], opener: true,
     num: { a: [1, 2, 3] },
     effects: [{ on: 'pass', once: true, perLaunch: 'a', do: { op: 'kind', to: 'glass' } }],
     text: [
@@ -153,10 +153,13 @@ const glass: BuildingDef[] = [
     tip: 'Ставь у казны: стекло не успеет разбиться.',
   },
   {
-    id: 'annealer', name: 'Печь отжига', guild: 'glass', rarity: 'common', gentle: true,
-    num: { a: [7, 11, 18] },
-    effects: [{ on: 'pass', if: { kind: 'glass' }, do: { op: 'points', add: 'a' } }],
-    text: 'Добавляет очки [[glass|стеклу]] и не бьёт его.',
+    id: 'annealer', name: 'Печь отжига', guild: 'glass', rarity: 'common', gentle: true, opener: true,
+    num: { a: [5, 8, 13], b: [3, 5, 8] },
+    effects: [
+      { on: 'pass', do: { op: 'points', add: 'b' } },
+      { on: 'pass', if: { kind: 'glass' }, do: { op: 'points', add: 'a' } },
+    ],
+    text: 'Добавляет очки, [[glass|стеклу]] больше. Не бьёт его.',
     tip: 'Ставь после Стеклодувни и обведи дорогой.',
   },
   {
@@ -187,14 +190,14 @@ const glass: BuildingDef[] = [
     tip: 'Пускай стекло первым. Дорога ей не нужна.',
   },
   {
-    id: 'stainedglass', name: 'Витражная', guild: 'glass', rarity: 'uncommon',
-    num: { a: [6, 10, 16] },
+    id: 'stainedglass', name: 'Витражная', guild: 'glass', rarity: 'uncommon', opener: true,
+    num: { a: [6, 10, 16], b: [4, 7, 11] },
     effects: [
       { on: 'arrive', if: { kind: 'glass' }, do: { op: 'charge', add: 'a' } },
       { on: 'broken', do: { op: 'charge', add: 'a' } },
-      { on: 'pass', do: { op: 'points', add: { per: 'charge' } } },
+      { on: 'pass', do: { op: 'points', add: { base: 'b', per: 'charge' } } },
     ],
-    text: 'Добавляет очки за доехавшее и разбитое [[glass|стекло]].',
+    text: 'Добавляет очки. За доехавшее и разбитое [[glass|стекло]] больше.',
     tip: 'Ставь у казны, а стекло пускай первым.',
   },
   {
@@ -230,7 +233,7 @@ const grave: BuildingDef[] = [
     tip: 'Последним ставь кубик, чью грань хочешь вырастить.',
   },
   {
-    id: 'gravedigger', name: 'Дом могильщика', guild: 'grave', rarity: 'common',
+    id: 'gravedigger', name: 'Дом могильщика', guild: 'grave', rarity: 'common', opener: true,
     num: { a: [1, 2, 3], b: [6, 10, 17] },
     effects: [{ on: 'pass', do: { op: 'points', add: { base: 'b', per: 'graves', times: 'a' } } }],
     text: 'Добавляет очки. За каждую [[grave|могилу]] ещё больше.',
@@ -244,7 +247,7 @@ const grave: BuildingDef[] = [
     tip: 'Построй ещё Погост. Дорога ему не нужна.',
   },
   {
-    id: 'wake', name: 'Поминальная', guild: 'grave', rarity: 'common',
+    id: 'wake', name: 'Поминальная', guild: 'grave', rarity: 'common', opener: true,
     num: { a: [12, 20, 32], b: [20, 50, 120] },
     effects: [{ on: 'pass', if: { maxPoints: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки слабым кубикам.',
@@ -258,7 +261,7 @@ const grave: BuildingDef[] = [
     tip: 'Построй ещё Погост: он даёт могилу каждый ход.',
   },
   {
-    id: 'bonecarver', name: 'Костяная мастерская', guild: 'grave', rarity: 'uncommon',
+    id: 'bonecarver', name: 'Костяная мастерская', guild: 'grave', rarity: 'uncommon', opener: true,
     num: { a: [20, 32, 50] },
     effects: [{ on: 'pass', if: { order: 'last' }, once: true, do: { op: 'engrave', pips: 'prev', add: 'a' } }],
     text: 'Вырезает [[last|последнему]] грань [[prev|прошлого]] [[forever|навсегда]].',

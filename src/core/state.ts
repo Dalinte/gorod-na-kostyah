@@ -21,6 +21,7 @@ export function makeDie(s: Draft, kind: DieKindId): Die {
 /** Новый кубик ложится в лоток, а если места нет, вместо другого. */
 export function addDie(s: Draft, ev: Events, kind: DieKindId, trayMax: number, swap?: number): Refusal | void {
   if (swap !== undefined && !s.dice.some((d) => d.id === swap)) return 'noSuchThing'
+  if (dieDef(kind).unique && s.dice.some((d) => d.kind === kind && d.id !== swap)) return 'onlyOne'
   if (swap === undefined && s.dice.length >= trayMax) return 'needsSwap'
   putDie(s, ev, kind, swap)
 }

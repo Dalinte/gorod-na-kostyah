@@ -59,13 +59,14 @@ class Greeter {
 
 interface Cards { taken: Set<string>; greet: Greeter }
 
-function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, greet }: Cards): Offer | null {
+/** `opener`: только дома, которые приносят очки сразу и сами. */
+function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, greet }: Cards, opener = false): Offer | null {
   const open = openOf(s.unlocked).buildings, act = actOf(s.round), r = s.rng.offers
   const best = new Map<string, number>()
   for (const b of s.board.buildings) best.set(b.def, Math.max(best.get(b.def) ?? 0, b.level))
   const raisable = new Set(s.board.buildings.filter((b) => b.level < 3).map((b) => b.def))
   const list = (guilds: readonly (GuildId | null)[]) => BUILDINGS.filter((b) =>
-    guilds.includes(b.guild) && open.has(b.id) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
+    guilds.includes(b.guild) && open.has(b.id) && (!opener || b.opener) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
   let own = greet.only(list(from))
   // Знакомое у гильдии кончилось: вместо лишней новинки приходит знакомое здание откуда угодно.
   // Совсем новая гильдия всё же представится, но не двумя картами сразу.
@@ -77,10 +78,16 @@ function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, gree
   return { kind: 'building', def: def.id, level }
 }
 
+/** Кубики, которые ещё есть смысл предлагать. Уникальный второй раз не приходит: ни когда лежит в лотке, ни когда ждёт среди наград. */
+function openDice(s: Draft) {
+  const open = openOf(s.unlocked).dice, waiting = s.rewards.flatMap((x) => (x.kind === 'die' ? x.options : []))
+  return DICE.filter((d) => open.has(d.id) && !(d.unique && (waiting.includes(d.id) || s.dice.some((x) => x.kind === d.id))))
+}
+
 function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter): DieKindId[] {
-  const open = openOf(s.unlocked).dice, out: DieKindId[] = []
+  const list = openDice(s), out: DieKindId[] = []
   while (out.length < n) {
-    const die = pickByRarity(r, greet.only(DICE.filter((d) => open.has(d.id) && !out.includes(d.id))), actOf(s.round))
+    const die = pickByRarity(r, greet.only(list.filter((d) => !out.includes(d.id))), actOf(s.round))
     if (!die) break
     greet.show(die.id)
     out.push(die.id)
@@ -105,9 +112,9 @@ export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly A
 
 /** Полка лавки: амулеты и один кубик. */
 export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[]): { amulets: AmuletId[]; dice: DieKindId[] } {
-  const greet = new Greeter(s), open = openOf(s.unlocked).dice
+  const greet = new Greeter(s)
   // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
-  if (s.known && !DICE.some((d) => open.has(d.id) && greet.knows(d.id))) {
+  if (s.known && !openDice(s).some((d) => greet.knows(d.id))) {
     const dice = diceFrom(s, r, 1, greet)
     return { dice, amulets: amuletsFrom(s, r, n, except, greet) }
   }
@@ -122,7 +129,7 @@ function lotCard(s: Draft, cards: Cards): Offer {
   const lots = Object.entries(THIRD_CARD_WEIGHTS) as [keyof typeof THIRD_CARD_WEIGHTS, number][]
   const lot = weighted(r, lots, ([k, w]) => (k === 'piece' ? w * more : w))[0]
   const fits = (list: readonly { id: string }[]) => !greet.full || list.some((x) => greet.knows(x.id))
-  if (lot === 'die' && fits(DICE.filter((d) => open.dice.has(d.id)))) {
+  if (lot === 'die' && fits(openDice(s))) {
     const [def] = diceFrom(s, r, 1, greet)
     if (def) return { kind: 'die', def }
   }
@@ -153,8 +160,9 @@ function drawCards(s: Draft): readonly Offer[] {
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.stats.launches === 0) {
+    // Первая карта не ловушка: дом, который ждёт соседей или копит силу, съел бы полраунда.
     const guild = s.guilds[s.picksLeft > 0 ? 0 : 1]!
-    for (let i = 0; i < rules.offerCards; i++) add(buildingCard(s, [guild], ctx))
+    for (let i = 0; i < rules.offerCards; i++) add(buildingCard(s, [guild], ctx, true) ?? buildingCard(s, [null, ...s.guilds], ctx, true))
     return cards
   }
   const [first, second] = chance(s.rng.offers, 0.5) ? s.guilds : [s.guilds[1], s.guilds[0]]

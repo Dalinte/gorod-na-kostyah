@@ -53,7 +53,7 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'glassHouse', name: 'Дом стеклодувов', text: 'Открывает гильдию стеклодувов и один амулет.', cost: 8, needs: ['mirrorLoft', 'antiquary'], at: [780, 180], opens: { guild: 'glass', amulets: ['glassEye'] } },
   { id: 'glassLoft', name: 'Стеклянная мансарда', text: 'Добавляет стеклодувам три дома.', cost: 6, needs: ['glassHouse'], at: [790, 80], opens: { buildings: ['bellows', 'crystalPalace', 'kaleidoscope'] } },
   { id: 'graveHouse', name: 'Дом могильщиков', text: 'Открывает гильдию могильщиков и три амулета.', cost: 8, needs: ['snakePit', 'foundry'], at: [270, 500], opens: { guild: 'grave', amulets: ['shovel', 'skull', 'raven'] } },
-  { id: 'graveLoft', name: 'Склеп под домом', text: 'Добавляет могильщикам три дома.', cost: 6, needs: ['graveHouse'], at: [260, 580], opens: { buildings: ['bonecarver', 'mausoleum', 'hearse'] } },
+  { id: 'graveLoft', name: 'Склеп под домом', text: 'Добавляет могильщикам три дома.', cost: 6, needs: ['graveHouse'], at: [260, 580], opens: { buildings: ['crypt', 'mausoleum', 'hearse'] } },
   { id: 'snowYard', name: 'Снежный двор', text: 'Добавляет снежный и мраморный кубики.', cost: 4, needs: ['cradle', 'iceHouse'], at: [150, 240], opens: { dice: ['snowball', 'marble'] } },
   { id: 'dyedChest', name: 'Крашеный сундук', text: 'Добавляет звонкий и крашеный кубики.', cost: 5, needs: ['snowYard', 'cradle', 'diceChest'], at: [60, 390], opens: { dice: ['bellDie', 'painted'] } },
   { id: 'curio', name: 'Кунсткамера', text: 'Добавляет в лавку пять амулетов.', cost: 6, needs: ['jewelBox', 'cellar', 'glassHouse'], at: [930, 160], opens: { amulets: ['needle', 'luckyCoin', 'tambourine', 'dominoes', 'spyglass'] } },
@@ -78,7 +78,7 @@ export const OPEN_FROM_START = {
     'redDye', 'blueDye', 'yellowDye', 'dryer', 'palette', 'pattern',
     'candleshop', 'oratory', 'hermitage', 'cloister', 'altar', 'vespers',
     'glassworks', 'annealer', 'shardshop', 'bottlery', 'chandelier', 'stainedglass',
-    'graveyard', 'gravedigger', 'coffinmaker', 'wake', 'crypt', 'chapelOfRest',
+    'graveyard', 'gravedigger', 'coffinmaker', 'wake', 'bonecarver', 'chapelOfRest',
   ],
   dice: ['gold', 'jade', 'mirror'],
   /** Деталей дороги новичок не видит, пока не зажжёт Мастерскую дорог. */

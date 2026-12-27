@@ -9,7 +9,7 @@
 .desk[data-over=dim]>*{pointer-events:none}
 .desk[data-over=shop]>.path,.desk[data-over=shop]>.hooks,.desk[data-over=shop]>.purse,.desk[data-over=shop]>.tools,.desk[data-over=shop]>.trial,.desk[data-over=reward]>.hooks,.desk[data-over=reward]>.purse{z-index:8}
 .price{display:inline-flex;align-items:center;gap:.25rem;font-size:max(18px,1.6rem);line-height:1}.price .sp{width:1.8rem}
-.price.poor,.poor>.price{color:#a3210f}.gone{color:#6b4a2c;font-size:max(15px,1.2rem)}
+.price.poor,.poor>.price{color:#a3210f}.ware-tag .over,.smith-tag .over,.pick-foot .over{color:#6b4a2c;font-size:max(15px,1.2rem);line-height:1.1}
 
 /* Доски: пауза, настройки */
 .board h2{font-size:max(23px,2.4rem);color:var(--points)}

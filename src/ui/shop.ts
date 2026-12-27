@@ -74,7 +74,7 @@ export class Shop {
   private item(item: ShopItem, i: number, run: RunState) {
     const cost = this.app.price({ item: i }), poor = cost > run.coins, face = this.face(item, run), art = face.figure()
     const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${poor ? ' dear' : ''}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, disabled: item.sold, onclick: () => { if (poor) { sayNo('Не хватает монет.'); return } const from = art.getBoundingClientRect(); if (this.app.send({ type: 'buy', item: i }) && item.kind !== 'die') fly(art, from, item.kind === 'amulet' ? this.spots.hooks() : this.spots.board()) } },
-      h('span', { class: 'ware-art' }, art), cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'gone' }, 'Продано') : price(cost, run.coins)))
+      h('span', { class: 'ware-art' }, art), cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : price(cost, run.coins)))
     if (!item.sold && item.kind !== 'decree') tip(el, () => cardTip(face), 300)
     return el
   }
@@ -85,10 +85,10 @@ export class Shop {
     const costs = id === 'architect' ? run.board.buildings.filter((b) => b.level < 3).map((b) => this.app.price({ service: id, building: b.id })) : [this.app.price({ service: id })]
     const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
     const off = used || none || full
-    const note = used ? 'Готово' : none ? 'Все дома уже третьего уровня' : full ? 'Лоток уже полон мест' : null
+    const note = used ? 'Готово' : none ? 'Дома уже выросли' : full ? 'Лоток уже полон мест' : null
     return h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
       master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
-        note ? h('b', { class: 'gone' }, note) : id === 'buyer' ? null : price(cost, run.coins, new Set(costs).size > 1)))
+        note ? h('b', { class: 'over' }, note) : id === 'buyer' ? null : price(cost, run.coins, new Set(costs).size > 1)))
   }
 
   private async order(id: ServiceId, cost: number, poor: boolean) {

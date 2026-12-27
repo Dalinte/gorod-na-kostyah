@@ -60,7 +60,7 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
         cardTag(face, 'pick-tag',
           // Одинаковые дома различает дорога: сколько раз она касается каждого.
           twin && h('span', { class: 'pick-touch', role: 'img', 'aria-label': `Касаний дороги: ${passes}` }, Array.from({ length: Math.min(6, passes) }, () => h('i'))),
-          h('span', { class: 'pick-foot' }, top ? h('b', { class: 'gone' }, 'Выше некуда') : !blind && gainOf(tried.get(b.id)), price > 0 && h('b', { class: `price${poor ? ' poor' : ''}` }, glyph('coin'), String(price)))))
+          h('span', { class: 'pick-foot' }, top ? h('b', { class: 'over' }, 'Выше некуда') : !blind && gainOf(tried.get(b.id)), price > 0 && h('b', { class: `price${poor ? ' poor' : ''}` }, glyph('coin'), String(price)))))
     })),
   }
 }

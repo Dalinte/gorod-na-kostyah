@@ -8,6 +8,9 @@
 /* Тень лежит отдельно, а не фильтром на всей табличке: числа на ней бегут, и фильтр считался бы заново каждый кадр */
 .scales-board::before{content:"";position:absolute;inset:-1rem;border-radius:.7rem;box-shadow:0 .5rem .9rem #000c;pointer-events:none}
 .scales-combo{font:800 1.5rem/1.15 "Alegreya",serif;color:#ffe2a0;text-shadow:0 .1rem .15rem #000a}
+/* Пару казна просто называет, а Каре объявляет */
+.scales[data-joy="0"] .scales-combo{font-size:1.3rem;color:#cfb88a}.scales[data-joy="0"] .scales-mult{color:#d9a593}
+.scales[data-joy="2"] .scales-combo{font-size:1.85rem;color:#ffd75e}
 .scales-combo:empty,.scales-total:empty{display:none}
 .scales-row{display:flex;justify-content:center;align-items:center;gap:.3rem;font-size:2.7rem;line-height:1.05;font-weight:800;text-shadow:0 .12rem .18rem #000b}
 .scales-row b{display:inline-block;min-width:1ch}.scales-row .glyph{width:.86em;height:.86em}
@@ -19,7 +22,7 @@
 /* Итог летит с таблички в полосу пути */
 .total-fly{position:fixed;left:0;top:0;z-index:65;pointer-events:none;will-change:transform;font:800 3.9rem/1.02 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ffd45c;-webkit-text-stroke:.36rem #2a1509;paint-order:stroke fill;white-space:nowrap}
 
-/* Листок у мыши говорит две вещи: прибавку и дорогу. Отказ краснеет. */
+/* Листок у мыши: сколько звёзд в среднем за ход, сколько касаний и какой станет дорога. Отказ краснеет. */
 .plan{z-index:3;display:grid;justify-items:center;gap:.25rem;padding:.4rem .95rem .5rem;border-radius:.45rem;background:url("/ui/paper.webp") center/100% 100%;color:#2a1a10;font-size:max(14px,1.25rem);line-height:1.2;font-weight:500;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #6d4629;opacity:0;transition:opacity .09s}
 .plan.on{opacity:1}
 .plan b{font-weight:800}
@@ -30,6 +33,13 @@
 /* Чем ещё обернётся стройка: монетами, очками навсегда */
 .plan-more{display:flex;gap:.6em;font-weight:800;font-size:1.12em;line-height:1}
 .plan-more span{display:flex;align-items:center;gap:.12em}
+/* Что выйдет на этой клетке: подъём или ещё одно такое же здание */
+.plan-title{margin-bottom:-.1rem;color:#6b4a2c;font-weight:800;line-height:1}
+/* Касания и дорога рядом, чтобы листок оставался низким */
+.plan-facts{display:flex;align-items:center;gap:1em;line-height:1}
+.plan-touch{display:flex;align-items:center;gap:.45em}.plan-touch .house-dots{font-size:.92em}
+/* В первых уроках касания это и есть главное */
+.plan>.plan-touch{font-size:1.3em;line-height:1.05}
 .plan-road{display:flex;align-items:center;gap:.22rem;font-weight:800;font-size:1.12em;line-height:1}
 .plan-road i:not(.glyph){font-style:normal;opacity:.6}.plan-road .glyph{font-size:1.15em;margin-right:.12rem}
 .plan-road.long{color:#b0301a}
@@ -44,7 +54,7 @@
 /* Карта поднимет дом или поставит второй такой же: два числа, каждое своей строкой */
 .tip-foot .peek.two{height:2.85em}
 .peek span{display:flex;align-items:center;justify-content:center;gap:.35em}
-.peek b{display:flex;align-items:center;gap:.1em;font-size:1.3em;font-weight:800;color:#1f6d34}
+.peek b{display:flex;align-items:center;gap:.1em;font-size:1.3em;font-weight:800;color:#1f6d34}.peek b.ink{color:inherit;font-size:1.15em}
 .peek .glyph{width:.95em;height:.95em;vertical-align:0}
 @keyframes peek{from{opacity:0;transform:translateY(.25rem)}}
 

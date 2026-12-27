@@ -1,8 +1,8 @@
 import type { App } from '../app/contract.ts'
 import { core } from '../core/index.ts'
-import type { Cell, RunState, StreetId } from '../core/types.ts'
+import type { Board, Cell, RunState, StreetId } from '../core/types.ts'
 import { needsRoad } from './here.ts'
-import { key, same } from './path.ts'
+import { key, same, touchesOf } from './path.ts'
 import { compare, gainOf, worthOf, type Worth } from './worth.ts'
 
 /** Изгиб: какую клетку дороги куда потянуть и что это прибавит обычному ходу. */
@@ -12,6 +12,18 @@ export interface Bend { street: StreetId; grab: Cell; to: Cell; gain: Worth }
  * `empty`: дорогу пока некуда вести, домов у неё нет. `best`: лучше уже не станет.
  */
 export interface Stuck { why: 'other' | 'houses' | 'empty' | 'best'; cells: readonly Cell[] }
+
+/**
+ * Дорога меняется: о чьих касаниях говорить. `now` и `was` это касания того, у кого прибавилось больше всех, `add` прибавка всех вместе.
+ * null: ни у кого не прибавится.
+ */
+export function gainer(was: Board, next: Board): { now: number; was: number; add: number; many: boolean } | null {
+  const up = next.buildings.flatMap((b) => {
+    const old = was.buildings.find((x) => x.id === b.id), from = old ? touchesOf(was, old.cell).length : 0, now = touchesOf(next, b.cell).length
+    return old && needsRoad(b.def) && now > from ? [{ now, was: from }] : []
+  }).sort((a, b) => b.now - b.was - (a.now - a.was) || b.now - a.now)
+  return up[0] ? { ...up[0], add: up.reduce((n, x) => n + x.now - x.was, 0), many: up.length > 1 } : null
+}
 
 /** Сколько миллисекунд подряд можно считать между кадрами. Дорога в это время лежит спокойно, а игрок ждёт ответа. */
 const SLICE = 8, BREATH = 3
@@ -66,7 +78,7 @@ export class Bends {
     if (cells.length === old.length && cells.every((c, i) => same(c, old[i]!))) return null
     const line = street + ':' + cells.map(key).join(' '), known = this.lines.get(line)
     if (known !== undefined) return known
-    const gain = worthOf(this.app.preview({ type: 'pave', street, cells }))
+    const p = this.app.preview({ type: 'pave', street, cells }), worth = worthOf(p), gain = worth && p.board ? { ...worth, touches: gainer(run!.board, p.board)?.now ?? 0 } : worth
     this.lines.set(line, gain)
     return gain
   }

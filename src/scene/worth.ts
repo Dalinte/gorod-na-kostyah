@@ -1,9 +1,19 @@
-import type { BuildPreview, GlyphId } from '../core/types.ts'
-import { num } from '../ui/dom.ts'
+import type { BuildPreview, GlyphId, RunState } from '../core/types.ts'
+import { num, plural } from '../ui/dom.ts'
 
-/** Что стройка прибавит обычному ходу: звёзды, монеты и очки навсегда. */
-export interface Worth { stars: number; coins: number; forever: number }
-export type Gift = keyof Worth
+/** Что стройка прибавит обычному ходу: звёзды, монеты и очки навсегда. `touches`: сколько касаний станет у здания, о котором речь. */
+export interface Worth { stars: number; coins: number; forever: number; touches?: number }
+export type Gift = 'stars' | 'coins' | 'forever'
+
+/**
+ * Уроки «Здание» и «Дорога»: кубики ещё не брошены, и игрок не знает, что такое средний ход. О звёздах молчим, место меряем касаниями: их видно глазами.
+ * Считается всё по-прежнему звёздами. Каждое касание здесь стоит одинаково, поэтому место с большим числом касаний и есть лучшее.
+ */
+export const early = (run: Pick<RunState, 'lesson'> | null): boolean => run?.lesson === 'house' || run?.lesson === 'bend'
+/** «2 касания» */
+export const touchWord = (n: number) => `${n} ${plural(n, 'касание', 'касания', 'касаний')}`
+/** Как назвать новое здание, если такое же уже стоит и карта могла бы его поднять. */
+export const another = (run: RunState, def: string) => (run.board.buildings.filter((b) => b.def === def).length > 1 ? 'Ещё одно здание' : 'Второе здание')
 
 /** О чём говорить первым. */
 const ORDER: readonly Gift[] = ['stars', 'coins', 'forever']

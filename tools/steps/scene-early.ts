@@ -37,13 +37,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.keyboard.press('Space'); await pause(250); await check('ход ждёт города', { ...travel, busy: true })
   go()
   await arrived(); await pause(900); await check('город приехал, кубики едут', { ...here, busy: true }); await shot('early-arrived')
-  await page.waitForFunction('!game.busy', undefined, { timeout: 20000 }); await check('ход кончился', { ...here, gathered: 20 })
+  await page.waitForFunction('!game.busy', undefined, { timeout: 20000 }); await check('ход кончился', { ...here, gathered: 24 })
 
   block()
   console.log('начатый урок, заставка через', await reload())
   await again.click(); await pause(1100); await check('вернулись в урок, город в пути', travel); await shot('early-resume')
   go()
-  await arrived(); await pause(900); await check('город приехал', { ...here, gathered: 20 }); await shot('early-resumed')
+  await arrived(); await pause(900); await check('город приехал', { ...here, gathered: 24 }); await shot('early-resumed')
   const quiet = await run<string>('document.querySelector(".scales").dataset.mode')
   if (quiet !== 'off') bad++
   console.log(quiet !== 'off' ? 'НЕТ' : 'да ', 'табличка казны молчит вне хода:', quiet)

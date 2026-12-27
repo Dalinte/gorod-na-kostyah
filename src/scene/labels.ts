@@ -39,10 +39,13 @@ const CHARS = '0123456789+−-×.,→ млнрдт', FONT = 92, CELL_W = 112, CE
 /** Значки внутри надписей: тот же рисунок, что на картах и табличках. `true`: перечёркнут. */
 const PICS = [
   ['points'], ['mult'], ['coin'], ['cells'], ['cells', true], ['copy'], ['forever'], ['wild'], ['glass'], ['wood'], ['grave'], ['die'], ['level'], ['flip'], ['faceUp'], ['faceDown'], ['repeat'], ['house'],
-] as const satisfies readonly (readonly [MarkId, true?])[]
+  ['stone'],
+] as const satisfies readonly (readonly [MarkId | 'stone', true?])[]
 type PicId = (typeof PICS)[number][0]
-/** Значок одним знаком: `'+4 ' + pic('points')`. */
+/** Значок одним знаком: `'+4 ' + pic('points')`. Камень мостовой это одно касание, два подряд встают вплотную, как под табличкой здания: `pic('stone').repeat(2)`. */
 export const pic = (id: PicId, off = false): string => String.fromCharCode(0xe000 + PICS.findIndex(([x, o]) => x === id && !!o === off))
+/** Шаг камней на листе: их тёмные швы ложатся друг на друга. */
+const STONE = 95
 /** Сторона значка на листе и его верх: середина значка стоит на середине цифр. */
 const PIC = 100, PIC_TOP = 18
 /** Докуда сверху достаёт интерфейс, в rem. */
@@ -273,18 +276,21 @@ export class Labels {
     for (let n = 0; n < 10; n++) this.glyphs.get(String(n))!.advance = digit + 6
     // Тёмная кайма отделяет значок от пёстрого города, под прозрачной половиной копии её нет.
     const rim = '<filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="fat"/><feFlood flood-color="#21130a"/><feComposite in2="fat" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    const slab = '<linearGradient id="slab" x1="0" y1="0" x2=".26" y2="1"><stop stop-color="#f7e8ca"/><stop offset=".55" stop-color="#dcc7a0"/><stop offset="1" stop-color="#c2aa82"/></linearGradient>'
     const put = (id: MarkId, x: number, y: number, side: number) => glyphSvg(id).replace('<svg ', `<svg x="${x}" y="${y}" width="${side}" height="${side}" `)
     const art = PICS.map(([id, off], i) => {
       const p = spot(CHARS.length + i), x = p.x + (CELL_W - PIC) / 2, y = p.y + PIC_TOP
+      // Тот же камень, что в signs.css: светлая плитка в общем тёмном шве.
+      if (id === 'stone') return `<g transform="translate(${p.x} ${p.y + PIC_TOP})"><rect x="2" width="108" height="100" rx="20" fill="#23160d"/><rect x="14" y="13" width="84" height="74" rx="10" fill="#97805b"/><rect x="14" y="13" width="84" height="66" rx="10" fill="#fff6e0"/><rect x="14" y="19" width="84" height="60" rx="9" fill="url(#slab)"/></g>`
       if (!off) return `<g filter="url(#rim)">${put(id, x, y, PIC)}</g>`
       // «Нельзя» рисуем дорожным знаком: на камнях и в толпе он виден издалека.
       const c = PIC / 2, d = 29
       return `<g transform="translate(${x} ${y})" filter="url(#rim)"><circle cx="${c}" cy="${c}" r="42" fill="#fbf1dc" stroke="#cf2f1c" stroke-width="11"/>${put(id, 22, 20, 58)}<path d="M${c - d} ${c + d}L${c + d} ${c - d}" stroke="#cf2f1c" stroke-width="10"/></g>`
     }).join('')
     const page = new Image()
-    page.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${SHEET}">${rim}${art}</svg>`)
+    page.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${SHEET}">${rim}${slab}${art}</svg>`)
     await page.decode().then(() => c.drawImage(page, 0, 0), () => {})
-    PICS.forEach(([id, off], i) => { const p = spot(CHARS.length + i); this.glyphs.set(pic(id, off), { u: p.x, v: p.y, left: 0, w: CELL_W, advance: PIC + 6, art: true }) })
+    PICS.forEach(([id, off], i) => { const p = spot(CHARS.length + i); this.glyphs.set(pic(id, off), { u: p.x, v: p.y, left: 0, w: CELL_W, advance: id === 'stone' ? STONE : PIC + 6, art: true }) })
     for (const l of this.live) l.measured = ''
     map.needsUpdate = true
     this.stage.invalidate()

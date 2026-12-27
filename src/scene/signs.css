@@ -46,7 +46,11 @@
 .house-may{position:absolute;left:50%;bottom:100%;display:flex;transform:translateX(-50%);font-size:1.7em;filter:drop-shadow(0 .06em .06em #1a0d05)}
 .house-may .glyph{width:1.15em;height:1.15em;vertical-align:0}
 
-/* Такая же карта в руке поднимет этот дом: значок уровня и прибавка */
+/* Такая же карта в руке поднимет это здание: над ним бирка из той же эмали с латунным краем, что и сама карта. Карта над зданием: число говорит листок, и бирка уходит */
+.house-sign[data-up]{z-index:41!important}
 .house-sign[data-up] .house-badge{box-shadow:0 0 0 .12em #ffd75e,0 0 .9em .2em #ffb84a99}
-.house-sign.grown .house-up{display:none}
-.house-up{position:absolute;left:50%;bottom:100%;display:flex;align-items:center;gap:.2em;transform:translateX(-50%);font:800 1.7em/1 "Alegreya Sans",sans-serif;color:#ffe08a;-webkit-text-stroke:.24em #24130a;paint-order:stroke fill}
+.aimed .house-sign.grown .house-up{display:none}
+.house-up{position:absolute;left:50%;bottom:calc(100% + .1em);display:flex;align-items:center;gap:.28em;transform:translateX(-50%);padding:.16em .5em .2em .36em;border-radius:.4em;background:radial-gradient(120% 120% at 50% 0,#349382,#175349 80%);box-shadow:inset 0 0 0 .1em #d9b266,inset 0 0 0 .16em #0d3a33,0 .14em .3em #000b;font:800 1.3em/1 "Alegreya Sans",sans-serif;color:#fdf3d6}
+.house-sign[data-best] .house-up{font-size:1.65em;box-shadow:inset 0 0 0 .1em #ffd75e,inset 0 0 0 .16em #0d3a33,0 .14em .3em #000b,0 0 .9em .15em #ffb84a}
+.house-up b{display:flex;align-items:center;gap:.08em;color:#ffdf7e}
+.house-up .glyph{width:1.05em;height:1.05em;vertical-align:0}

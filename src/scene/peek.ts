@@ -1,7 +1,8 @@
 import type { App } from '../app/contract.ts'
 import { h } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
-import { giftsOf, SIGN, signed, type Worth } from './worth.ts'
+import { stoneRow } from './stones.ts'
+import { another, early, giftsOf, SIGN, signed, touchWord, type Worth } from './worth.ts'
 
 /** Где мышь была до этого события. Новая карта может лечь под неподвижную мышь: игрок её не выбирал, и город молчит, пока мышь не сдвинется. */
 const mouse = { x: NaN, y: NaN }
@@ -11,13 +12,15 @@ const still = (e: PointerEvent) => e.clientX === mouse.x && e.clientY === mouse.
 /**
  * Мышь на карте дома: город показывает её числа на клетках, а подсказка карты говорит, сколько даст лучшее место, ведь сама она закрывает часть поля.
  * `grows`: карта поднимет дом, который уже стоит. Поставить второй такой же тоже можно, поэтому подсказка называет оба числа.
+ * В первых уроках вместо звёзд касания, как и на клетках.
  * Возвращает нижнюю строку для `cardTip`. Город ещё считает, и строка пуста, но место под неё уже занято: слова придут, а подсказка не дёрнется.
  */
 export function peek(app: App, card: HTMLElement, offer: number, grows: boolean): () => string | undefined {
   let sum: { best: Worth | null; raise: Worth | null } | undefined, on = false, off = () => {}
   const write = () => {
-    const line = (name: string, w: Worth | null) => { const [main] = giftsOf(w); return main ? [h('span', null, name, h('b', null, signed(w![main]), glyph(SIGN[main])))] : [] }
-    const says = sum && [...line('Улучшение: ', sum.raise), ...line(grows ? 'Второе здание: ' : 'Лучшее место: ', sum.best)]
+    const card = app.run?.offers?.[offer], bare = early(app.run)
+    const line = (name: string, w: Worth | null) => { const [main] = giftsOf(w); return main ? [h('span', null, `${name}: `, bare ? [h('b', { class: 'ink' }, touchWord(w!.touches ?? 0)), stoneRow(w!.touches ?? 0)] : h('b', null, signed(w![main]), glyph(SIGN[main])))] : [] }
+    const says = sum && [...line('Улучшение', sum.raise), ...line(grows && card?.kind === 'building' ? another(app.run!, card.def) : 'Лучшее место', sum.best)]
     document.querySelector('.tips.on .tip-demo .tip-foot')?.replaceChildren(h('span', { class: `peek${grows ? ' two' : ''}` }, says?.length === 0 ? 'Прибавки пока не будет.' : says))
   }
   const enter = () => {

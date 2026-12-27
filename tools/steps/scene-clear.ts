@@ -1,6 +1,6 @@
 // Город читается без слов: таблички над домами, прибавки на клетках, предел дороги, казна и копии. Судит сам, кончается ошибкой, если что-то не сошлось.
 //   npm run quick -- --query "?fixture=launch-simple" --steps tools/steps/scene-clear.ts --wait 0        и ещё раз с --size 1366x768
-//   PART=city,place,may,peek,hand,dense,side,road,why,tip,lesson,ride выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
+//   PART=city,place,may,peek,hand,grow,dense,side,road,why,tip,lesson,ride,combo выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
@@ -34,7 +34,7 @@ interface Mark { cell: string; text: string; size: number; best: boolean; rect: 
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), wide = page.viewportSize()!.width
-  const parts = (process.env.PART ?? 'city,place,may,peek,hand,dense,side,road,why,tip,lesson,ride').split(',')
+  const parts = (process.env.PART ?? 'city,place,may,peek,hand,grow,dense,side,road,why,tip,lesson,ride,combo').split(',')
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log(`${good ? 'да ' : 'НЕТ'} ${what.padEnd(58)}`, value) }
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -58,7 +58,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const plates = [...(await signs()).filter((s) => !s.gone).map((s) => s.rect), ...(ghost ? [ghost] : [])]
     return Math.max(0, ...(await numbers()).flatMap((n) => plates.map((r) => over(n.rect, r))))
   }
-  const leaf = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход, если выпадет Сет', '').trim() ?? 'листка нет'`)
+  const leaf = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' в среднем за ход', '').trim() ?? 'листка нет'`)
   const over = (a: Rect, b: Rect) => Math.min(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
   const needs = (def: string) => BUILDINGS.find((b) => b.id === def)!.effects.some((e) => e.on === 'pass' || e.on === 'stall')
 
@@ -118,17 +118,19 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
         await onto(i); await counted(); await page.waitForFunction('document.querySelector(".tips.on .peek")?.innerText', undefined, { timeout: 4000 }); await pause(150)
         const seen = await field(), more = await extras(), said = await foot(), houses = await run<boolean[]>('scene.parts.build.heat.ready.spots.map((s) => !!s.house)'), all = await gains()
         // Карта поднимет дом, который уже стоит: подсказка говорит и о подъёме, и о втором таком же.
-        const line = (name: string, house: boolean) => { const w = bestOf(all.filter((_, k) => houses[k] === house)); return w ? [`${name}: ${signed(w[giftsOf(w)[0]!]).replace(/\s/g, ' ')}`] : [] }, grows = houses.includes(true), wants = (grows ? [...line('Улучшение', true), ...line('Второй дом', false)] : line('Лучшее место', false)).join(' ')
+        const line = (name: string, house: boolean) => { const w = bestOf(all.filter((_, k) => houses[k] === house)); return w ? [`${name}: ${signed(w[giftsOf(w)[0]!]).replace(/\s/g, ' ')}`] : [] }, grows = houses.includes(true), wants = (grows ? [...line('Улучшение', true), ...line('Второе здание', false)] : line('Лучшее место', false)).join(' ')
         if (def === 'hammer') await shot(`clear-peek-${wide}`)
         await run('takes = 0'); await page.mouse.down(); await page.mouse.up(); await pause(350)
         const held = await run<string>('game.hand.kind + game.hand.offer'), again = await run<number>('takes'), same = await field()
-        check(`9. ${name}, ${def}: числа те же, что в руке`, `${seen.split(', ').length} чисел, взяли ${held}, пересчитано ${again}`, seen.length > 3 && seen === same && held === 'offer' + i && again === 0)
+        // Карта улучшения молчит о клетках. С нею в руке ядро спрашивают только раз: призрак уже стоит на здании.
+        check(`9. ${name}, ${def}: числа те же, что в руке`, `${grows ? 'клетки молчат' : seen.split(', ').length + ' чисел'}, взяли ${held}, пересчитано ${again}`, (grows ? seen === '' : seen.length > 3) && seen === same && held === 'offer' + i && again === Number(grows))
         check(`9. ${name}, ${def}: лучшее место в подсказке`, said, said === wants && more === 'false,false,false,empty')
         await run("game.hold({ kind: 'empty' })"); await away(); await pause(260)
         check(`9. ${name}, ${def}: увёл мышь, поле чистое`, `${await bare()}, строка: ${await foot()}`, await bare() === '0,false,false,false' && await foot() === 'строки нет')
       }
     }
     // Город отвечает о последнем, что сделал игрок: взял карту клавишей, навёлся на другую, вернулся с первой на поле.
+    await put({ ...build, offers: ['hammer', 'market', 'mill'].map((def) => ({ kind: 'building' as const, def, level: 1 as const })), board: { ...build.board, buildings: build.board.buildings.filter((b) => b.def !== 'market') } }, 1200); await away(); await pause(300)
     await onto(0); await counted(); const first = await field(); await onto(1); await pause(250); await counted(); const second = await field()
     await page.keyboard.press('Digit1'); await pause(250); await counted(); const taken = await field()
     await onto(2); await onto(1); await pause(250); await counted(); const other = await field(); await move([2, 3]); await pause(150); const back = await field(); await run("game.hold({ kind: 'empty' })"); await away(); await pause(260)
@@ -158,13 +160,12 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Пусто: клетка молчит и не желтеет, листок говорит словами.
     const names = await spots(), idle = (await gains()).findIndex((g, i) => g !== null && gainOf(g) === 0 && !giftsOf(g).length && !!names[i])
     if (idle >= 0) { await move(names[idle]!.split(',').map(Number) as unknown as Cell); const nil = await leaf(); check('1. нуля не бывает', `${names[idle]}: ${nil}`, /^[А-ЯЁ][^.\d]+\.( \d+ \/ \d+)?$/.test(nil)) }
-    // Такая же карта: дом зовёт к себе, под мышью видно, каким он станет.
-    await away(); await hold(1)
-    const call = (await signs()).find((s) => s.def === 'forge')!, was = call.text
-    await move([2, 2]); const grown = (await signs()).find((s) => s.def === 'forge')!.text
-    check('2. такая же карта: дом зовёт и показывает новый уровень', `${was} | под мышью ${grown}`, /\+\d+/.test(was) && !call.pale && grown.includes('+18')); await shot(`clear-same-${wide}`)
+    // Листок объясняет число: сколько в среднем за ход и сколько касаний.
+    await away(); await hold(2); const mill = (await numbers()).find((m) => m.best)!; await move(mill.cell.split(',').map(Number) as unknown as Cell)
+    const says = await run<string>('document.querySelector(".plan.on").innerText.replace(/\\s+/g, " ").trim()'), n = await run<number>('document.querySelectorAll(".plan.on .house-dots .lit").length'), ghost = await run<number>('document.querySelectorAll(".house-sign.ghost .lit").length')
+    check('8. листок говорит, что это за число', says, new RegExp(`^${clean(mill.text).replace('+', '\\+')} в среднем за ход ${n} касани[ея]`).test(says) && n === ghost && n > 0)
     // Звёзд дом не даёт: клетка пишет монеты или очки навсегда со своим значком.
-    await put({ ...build, offers: [{ kind: 'building', def: 'market', level: 1 }, { kind: 'building', def: 'brander', level: 1 }] }); await away()
+    await put({ ...build, offers: [{ kind: 'building', def: 'market', level: 1 }, { kind: 'building', def: 'brander', level: 1 }], board: { ...five, buildings: five.buildings.filter((b) => b.def !== 'market') } }); await away()
     for (const [offer, gift] of [[0, 'coins'], [1, 'forever']] as const) {
       await hold(offer); const all = await good(), mark = (await numbers()).find((m) => giftsOf(all.get(m.cell)!)[0] === gift)
       check(`1. ${gift === 'coins' ? 'монеты' : 'очки навсегда'} там, где нет звёзд`, mark ? `${mark.cell} ${clean(mark.text)}` : 'такой клетки нет', !!mark && clean(mark.text) === signed(all.get(mark.cell)![gift])); await shot(`clear-${gift}-${wide}`)
@@ -172,6 +173,38 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Туман: ни одного числа.
     await put({ ...build, trials: ['fog'] }); await hold(0); await move([2, 3])
     check('2. в тумане чисел нет', `${(await numbers()).length} на клетках, листок «${await leaf()}»`, !(await numbers()).length && !/[+−]\d/.test(await leaf()))
+  }
+
+  if (parts.includes('grow')) {
+    // Карта поднимет здание, которое уже стоит: горит оно само, а пустые клетки молчат. Игрок не ищет ей новое место.
+    interface Call { cell: string; text: string; best: boolean; size: number; rect: Rect }
+    const calls = () => run<Call[]>('[...scene.parts.signs.signs.values()].filter((s) => s.el.dataset.up !== undefined).map((s) => { const el = s.body.querySelector(".house-up"), r = el.getBoundingClientRect(); return { cell: s.cell.join(), text: el.innerText.replace(/\\s+/g, " ").trim(), best: s.el.dataset.best !== undefined, size: parseFloat(getComputedStyle(el).fontSize), rect: { x: r.x, y: r.y, w: r.width, h: r.height } } })')
+    /** Самый яркий свет пустой клетки и свет здания. */
+    const light = () => run<[number, number]>('(() => { const h = scene.parts.build.heat, show = (i) => h.data[i * 8 + 6] * (0.5 + h.data[i * 8 + 4] / 2), all = h.now.spots.map((s, i) => [!!s.house, show(i)]); return [false, true].map((x) => Math.max(0, ...all.filter((a) => a[0] === x).map((a) => a[1]))) })()')
+    const phantom = () => run<string>('(() => { const p = scene.parts.build.phantom; return p.group.visible ? [Math.round(p.to.x), Math.round(p.to.z)].join() : "призрака нет" })()'), aim = () => run<string>('scene.parts.build.aim?.cell.join() ?? "мимо"')
+    const point = async (x: number, y: number) => { await page.mouse.move(x, y, { steps: 3 }); await pause(180) }, onto = (name: string) => page.locator('.card', { hasText: name }).first()
+    const town = (cells: Cell[]): RunState => ({ ...build, board: board(winding, [...cells.map((c, i) => house(i + 1, 'forge', c, i ? 1 : 2)), house(9, 'bakery', [4, 1])]) })
+    await put(town([[2, 2]]), 700); const gain = (at: Cell) => worthOf(core.previewBuild(town([[2, 2]]), { type: 'take', offer: 1, at, side: 'left' }))!.stars
+    await onto('Кузница').hover(); await pause(250); await counted(); const early = await calls()
+    check('16. мышь на карте: здание зовёт, клетки молчат', `${early.map((c) => c.text)}, чисел ${(await numbers()).length}`, early.length === 1 && early[0]!.text === `Улучшить ${signed(gain([2, 2]))}` && !(await numbers()).length)
+    await page.mouse.down(); await page.mouse.up(); await pause(450); const [cells, own] = await light(), badge = (await signs()).find((s) => s.def === 'forge')!.text
+    check('16. взял карту: призрак уже на здании', `${await phantom()} | ${badge} | листок: ${await leaf()}`, await phantom() === '2,2' && badge.includes('+18') && badge.includes('Улучшить') && await leaf() === 'листка нет')
+    check('16. пустые клетки почти без света', `клетки ${cells.toFixed(2)}, здание ${own.toFixed(2)}`, cells > 0 && cells < 0.12 && own === 1 && !(await numbers()).length); await shot(`clear-grow-${wide}`)
+    await move([5, 1]); await pause(150); const second = await leaf()
+    check('16. пустая клетка: второе здание', `${second} | призрак ${await phantom()}`, second.startsWith(`Второе здание ${signed(gain([5, 1]))}`) && await phantom() === '5,1' && (await calls()).length === 1); await shot(`clear-grow-second-${wide}`)
+    // Карту отпускают на само здание: на крышу, на стену, на слово над ним. Рука подсказки целит в тот же прямоугольник.
+    const r = await run<Rect>('scene.place({ building: 1 })'), [tag] = (await calls()).map((c) => c.rect), hits: string[] = []
+    const roof = await run<[number, number]>('(() => { const h = scene.parts.city.houses.get(1), p = scene.stage.project(h.group.position.clone().setY(h.group.position.y + h.top * 0.92)); return [p.x, p.y] })()')
+    for (const [x, y] of [[r.x + r.w * 0.52, r.y + r.h * 0.55], roof, [r.x + r.w * 0.2, r.y + r.h * 0.9], [r.x + r.w * 0.8, r.y + r.h * 0.9], [tag!.x + tag!.w * 0.5, tag!.y + tag!.h * 0.5]] as const) { await point(x, y); hits.push(await aim()); await move([5, 1]) }
+    check('10. палец, крыша, края и слово: всё это здание', hits.join(' '), hits.every((c) => c === '2,2'))
+    await point(r.x + r.w * 0.52, r.y + r.h * 0.55); const over = await leaf(); check('16. над зданием: листок «Улучшение»', over, over === `Улучшение ${signed(gain([2, 2]))}`); await shot(`clear-grow-over-${wide}`)
+    const was = await run<number>('game.worth()'); await page.mouse.down(); await page.mouse.up(); await pause(300)
+    check('16. поднял: прибавилось ровно обещанное', `уровень ${await run('game.run.board.buildings[0].level')}, ${await run<number>('game.worth()') - was}`, await run('game.run.board.buildings[0].level') === 3 && await run<number>('game.worth()') - was === gain([2, 2]))
+    // Таких зданий несколько: горят все, слово у лучшего, и оно крупнее. Призрак ждёт, куда поведут мышь.
+    await put(town([[2, 2], [2, 0], [5, 1]]), 700); await onto('Кузница').click(); await pause(200); await counted(); await pause(200); const many = await calls(), best = many.find((c) => c.best)
+    check('16. зданий несколько: лучшее крупнее', many.map((c) => c.text).join(' | '), many.length === 3 && many.filter((c) => c.best).length === 1 && best!.cell === '2,2' && best!.text.startsWith('Улучшить') && many.every((c) => c === best || (c.size < best!.size && /^\+\d+$/.test(c.text))) && await phantom() === 'призрака нет'); await shot(`clear-grow-many-${wide}`)
+    await move([0, 3]); const third = await leaf(); check('16. таких уже несколько: «Ещё одно здание»', third, third.startsWith('Ещё одно здание')); await run("game.hold({ kind: 'empty' })")
+    await put({ ...town([[2, 2]]), trials: ['fog'] }, 700); await onto('Кузница').click(); await pause(600); const fog = await calls(); check('16. в тумане здание зовёт без числа', fog.map((c) => c.text).join(), fog.length === 1 && fog[0]!.text === 'Улучшить'); await run("game.hold({ kind: 'empty' })")
   }
 
   if (parts.includes('dense')) {
@@ -185,7 +218,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
           const leafAt = await run<Rect>('(() => { const r = document.querySelector(".plan.on").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })()')
           under.push(...(await numbers()).filter((n) => n.best && over(n.rect, leafAt) > 4).map((n) => n.cell))
         }
-        check(`1. ${name}, ${def}: числа видны`, `подписано ${marks.length}, накладка ${deep.map((d) => d.toFixed(0)).join('/')}, под листком лучших ${under.length}`, Math.max(...deep) <= 3 && under.length <= 1)
+        const grows = state.board.buildings.some((b) => b.def === def && b.level < 3)
+        check(`1. ${name}, ${def}: ${grows ? 'клетки молчат' : 'числа видны'}`, `подписано ${marks.length}, накладка ${deep.map((d) => d.toFixed(0)).join('/')}, под листком лучших ${under.length}`, Math.max(...deep) <= 3 && under.length <= 1 && marks.length > 0 === !grows)
       }
       await shot(`clear-dense-${state.board.buildings.length}-${wide}`)
     }
@@ -213,7 +247,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     check('2. над дорогой видно, куда тянуть', light.map((m) => `${m.cell} ${clean(m.text)}`).join(', '), light.length > 0 && light.length === able)
     await page.mouse.down(); await move(goal, 8); await pause(150)
     const drag = (await signs())[0]!, during = await leaf()
-    check('2. тянем: камней стало три', `горит ${drag.lit}, новых ${drag.add}, листок ${during}`, drag.lit === 3 && drag.add === 2 && /^\+\d+ 11 \/ 11$/.test(during)); await shot(`clear-drag-${wide}`)
+    check('2. тянем: камней стало три', `горит ${drag.lit}, новых ${drag.add}, листок ${during}`, drag.lit === 3 && drag.add === 2 && /^\+\d+ 3 касания 11 \/ 11$/.test(during)); await shot(`clear-drag-${wide}`)
     await page.mouse.up(); await pause(500)
     check('2. отпустили: листок ещё стоит, камни остались', `${await leaf('.plan.stay')} | горит ${(await signs())[0]!.lit}`, await leaf('.plan.stay') === during && (await signs())[0]!.lit === 3)
 
@@ -222,7 +256,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const boots = () => run<number>('scene.parts.build.boots.length'), rest = await red()
     check('3. дальние клетки красные, на границе сапог', `${rest.join(' ')} | сапогов ${await boots()}`, rest.join() === [...want.beyond].sort().join() && rest.length === 4 && await boots() === 1); await shot(`clear-long-${wide}`)
     await move([3, 1]); await page.mouse.down(); await move([2, 2], 8)
-    check('3. потянули короче: красного нет', `${(await red()).length} клеток, листок ${await leaf()}`, !(await red()).length && !(await boots()) && /7 \/ 11( \S+ потеряет касание\.)?$/.test(await leaf()))
+    check('3. потянули короче: красного нет', `${(await red()).length} клеток, листок ${await leaf()}`, !(await red()).length && !(await boots()) && /7 \/ 11( \S+ потеряет (2 касания|касание)\.)?$/.test(await leaf()))
     await page.mouse.up(); await pause(300)
     // Дорога уже длинная: ядро находит, за какую клетку её потянуть, чтобы кубики перестали доезжать.
     const edge: RunState = { ...aside, board: board(winding, [house(1, 'forge', [2, 2])]) }
@@ -239,7 +273,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const end = await why(aside, [0, 2]); check('5. конец дороги', end, end === 'Концы дороги закреплены.')
     const none = await why({ ...aside, board: board(straight, []) }, [3, 2]); check('5. домов ещё нет', none, none === 'Дороге пока нечего огибать.')
     const best = await why({ ...aside, board: board([[0, 2], [1, 2], [2, 2], [2, 1], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [5, 2], [6, 2]], [house(1, 'forge', [3, 1])]) }, [3, 0]); check('5. лучше не станет', best, best === 'Дорога уже лучшая.'); await shot(`clear-why-best-${wide}`)
-    const houses = await why(crowd.after, [6, 2]); check('5. мешают дома, и они краснеют', `${houses} красных ${await red()}`, houses === 'Мешают дома.' && await red() > 0); await shot(`clear-why-houses-${wide}`)
+    const houses = await why(crowd.after, [6, 2]); check('5. мешают здания, и они краснеют', `${houses} красных ${await red()}`, houses === 'Мешают здания.' && await red() > 0); await shot(`clear-why-houses-${wide}`)
     // Взял дорогу и ещё не повёл: причина на месте. Отпустил и увёл мышь: ничего не осталось.
     await page.mouse.down(); await pause(250); const held = await leaf(); await page.mouse.up(); await away(); await pause(250)
     check('5. взял дорогу: листок говорит то же', `${held} | потом ${await leaf()}, красных ${await red()}`, held === houses && await leaf() === 'листка нет' && !(await red()))
@@ -268,14 +302,29 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await away(); await hold(0)
     const able = (await gains()).filter((g) => gainOf(g) > 0).length, marked = await numbers()
     check('1. в уроке подписаны все клетки с прибавкой', `${marked.length} из ${able}`, marked.length === able && marked.length > 6); await shot(`clear-lesson-house-${wide}`)
+    // До броска звёзд ещё нет: на клетках столько камней, сколько раз дорога коснётся здания, и где камней больше, там светлее.
+    const street = await run<Board>('game.run.board'), rocks = (m: Mark) => (/^(.)\1*$/u.test(m.text) && m.text !== clean(m.text) ? m.text.length : 0), true_ = (m: Mark) => touchesOf(street, m.cell.split(',').map(Number) as unknown as Cell).length
+    check('8. на клетках касания, а не звёзды', marked.map((m) => `${m.cell} ${rocks(m)}`).join(', '), marked.every((m) => rocks(m) === true_(m)) && new Set(marked.map(rocks)).size === 2)
+    const warm = await run<Record<string, number>>('(() => { const h = scene.parts.build.heat; return Object.fromEntries(h.now.spots.map((s, i) => [s.cell.join(), h.data[i * 8 + 4] * h.data[i * 8 + 6]])) })()'), glow = (n: number) => marked.filter((m) => rocks(m) === n).map((m) => warm[m.cell]!)
+    check('8. где касаний больше, там ярче', `два ${Math.min(...glow(2)).toFixed(2)}, одно ${Math.max(...glow(1)).toFixed(2)}`, Math.min(...glow(2)) > Math.max(...glow(1)) + 0.3 && marked.every((m) => m.best === (rocks(m) === 2)))
+    const stars = () => run<number>('document.querySelectorAll(".plan.on .g-points, .tips.on .tip-foot .g-points").length')
+    await move([2, 2]); const two = await leaf(); check('8. листок: «2 касания», звёзд нет', two, two === '2 касания' && !(await stars())); await shot(`clear-lesson-house-aim-${wide}`)
+    await move([3, 3]); const far = await leaf(); check('8. дорога не доходит: листок говорит словами', far, far === 'Дорога сюда не доходит.')
+    // Рука урока ведёт карту туда же, где камней больше всего.
+    const warmest = await run<Rect>('ui.place("warm")'), goal = await run<string>(`(() => { const a = scene.parts.build.at({ clientX: ${warmest.x + warmest.w * 0.52}, clientY: ${warmest.y + warmest.h * 0.55} }); return a?.cell.join() ?? "мимо" })()`); check('8. рука урока ведёт к двум касаниям', goal, rocks(marked.find((m) => m.cell === goal) ?? marked[0]!) === 2 && marked.some((m) => m.cell === goal))
     // В уроке карта одна, и наведение на неё отвечает так же.
     await run("game.hold({ kind: 'empty' })"); await pause(200); const card = (await page.locator('.card').first().boundingBox())!; await page.mouse.move(card.x + card.width / 2, card.y + card.height * 0.6, { steps: 3 }); await pause(700)
-    check('9. в уроке карта под мышью показывает числа', `${(await numbers()).length} из ${able}`, (await numbers()).length === able); await away(); await pause(260)
+    check('9. в уроке карта под мышью показывает камни', `${(await numbers()).length} из ${able}`, (await numbers()).length === able && (await numbers()).every((m) => rocks(m) > 0))
+    await page.waitForFunction('document.querySelector(".tips.on .peek")?.innerText', undefined, { timeout: 4000 }); const foot = await run<string>('document.querySelector(".tips.on .tip-foot").innerText.replace(/\\s+/g, " ").trim()'); check('8. подсказка карты: касания, а не звёзды', foot, foot === 'Лучшее место: 2 касания' && !(await stars())); await away(); await pause(260)
     await start('bend')
     await run('(() => { window.asking = true; const ask = () => { window.ends = [scene.place("bend"), scene.place("bendTo")]; if (asking) requestAnimationFrame(ask) }; ask() })()')
     await page.waitForFunction('!!window.ends?.[0] && !!window.ends?.[1]', undefined, { timeout: 12000 }); await counted(); await pause(200); await shot(`clear-lesson-bend-${wide}`)
     const [from, to] = await run<[Rect, Rect]>('ends'), mid = (r: Rect) => [r.x + r.w / 2, r.y + r.h / 2] as const
-    await run('window.asking = false'); await page.mouse.move(...mid(from), { steps: 3 }); await page.mouse.down(); await page.mouse.move(...mid(to), { steps: 8 }); await pause(150); await page.mouse.up(); await pause(400)
+    await run('window.asking = false'); await page.mouse.move(...mid(from), { steps: 3 }); await counted(); await pause(150); const pulls = await numbers()
+    check('8. над дорогой тоже камни', pulls.map((m) => `${m.cell} ${rocks(m)}`).join(', '), pulls.length > 4 && pulls.every((m) => rocks(m) === (m.best ? 3 : 2)))
+    await page.mouse.down(); await page.mouse.move(...mid(to), { steps: 8 }); await pause(200); const drag = await leaf()
+    check('8. тянем дорогу: касания и клетки, звёзд нет', drag, drag === '3 касания 11 / 13' && !(await stars())); await shot(`clear-lesson-bend-drag-${wide}`)
+    await page.mouse.up(); await pause(400)
     check('5. рука урока огибает дом тремя касаниями', `горит ${(await signs())[0]!.lit}, дорога ${await run('game.run.board.streets[0].cells.length')}`, (await signs())[0]!.lit === 3)
   }
 
@@ -294,7 +343,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const copy = await run<string>('(() => { const r = [...scene.parts.ride.riders.values()].find((x) => x.twin), m = r.view.object.children[0].material; return [m.transparent, m.opacity, m.emissive.b > m.emissive.r * 2].join() })()')
     check('5. копия голубая и прозрачная', copy, copy === 'true,0.68,true')
     await go('seen.filter((e) => e.e === "arrive").length > 1', 8); check('4. кубики едут: копятся звёзды', `${await mode()}: ${await plate()}`, await mode() === 'live' && /^[\d ]+$/.test(await plate())); await shot(`clear-ride-treasury-${wide}`)
-    await go('seen.some((e) => e.e === "combo")', 9); check('4. комбинация: «106 ★ × 2»', await plate(), /^.+ [\d ]+ × \d+$/.test(await plate()))
+    await go('seen.some((e) => e.e === "combo")', 9); check('4. комбинация: «106 ★ × 2»', await plate(), /^.+ [\d ]+ × [\d,]+$/.test(await plate()))
     await go('seen.some((e) => e.e === "total")', 3); const total = await run<number>('seen.find((e) => e.e === "total").total')
     check('4. множитель ударил: итог', `${await mode()}: ${await plate()}`, await mode() === 'done' && Number((await plate()).split(' ').at(-1)) === total); await shot(`clear-ride-total-${wide}`)
     await go('!!document.querySelector(".total-fly")', 9); check('4. итог летит, табличка погасла', `${await mode()}, летит ${await run('document.querySelector(".total-fly")?.textContent ?? "ничего"')}`, await mode() === 'off' && Number(await run('document.querySelector(".total-fly")?.textContent.replace(/\\D/g, "")')) === total); await shot(`clear-ride-fly-${wide}`)
@@ -311,6 +360,21 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     check('5. слова над кубиками: числа и значки', said.length + ' разных', said.length >= 3 && said.every((t) => !/[а-яё]/i.test(t) && /[\ue000-\uf8ff]/.test(t))); await shot(`clear-ride-numbers-${wide}`)
     await run('scene.stage.manual = false')
     await put({ ...ride, phase: 'tray' }); check('1. новый бросок: числа ушли', (await signs()).map((s) => s.text).join(' | '), !(await run('[...document.querySelectorAll(".house-gain")].some((e) => e.textContent)')))
+  }
+  if (parts.includes('combo')) {
+    // Пара выпадает почти всегда: казна её называет, а празднует настоящие комбинации.
+    await run(`(() => { const { fx, world, scales } = scene.parts, burst = fx.burst.bind(fx), shake = world.shake.bind(world), count = scales.count.bind(scales); window.joy = null; let on = false; fx.burst = (b, n, ...a) => { if (on) joy.sparks += n; return burst(b, n, ...a) }; world.shake = (p) => { if (window.joy && !window.joy.done) joy.shake += p; return shake(p) }; scales.count = (e, s) => { if (e.e !== 'combo') { if (window.joy) joy.done = true; return count(e, s) } window.joy = { name: e.combo, sparks: 0, shake: 0 }; on = true; count(e, s); on = false }; scene.stage.manual = true; window.go = (done, more) => { for (let i = 0; i < 1500 && !done(); i++) scene.stage.step(1 / 60, false); for (let k = 0; k < more; k++) scene.stage.step(1 / 60, false); scene.stage.renderNow() } })()`)
+    const joys: { sparks: number; shake: number }[] = []
+    for (const [name, pips] of [['Нет комбинации', [1, 2, 4, 6, 3]], ['Пара', [6, 6, 4, 3, 1]], ['Две пары', [6, 6, 4, 4, 1]], ['Сет', [6, 6, 6, 3, 1]], ['Каре', [6, 6, 6, 6, 1]]] as const) {
+      // Без стрита: четвёртый кубик ничего не собирает.
+      const tray = ride.tray.map((t, i) => ({ ...t, face: (name === 'Нет комбинации' ? [1, 2, 4, 6, 6][i]! : pips[i]!) - 1 })).slice(0, name === 'Нет комбинации' ? 4 : 5), state: RunState = { ...ride, amulets: [], tray, sample: tray, dice: ride.dice.slice(0, tray.length), board: board(straight, []) }
+      await run('scene.stage.manual = false'); await put(state, 300); await run("scene.stage.manual = true; window.joy = null; game.send({ type: 'launch' })"); await pause(50); await run('go(() => window.joy, 5)')
+      const got = await run<{ sparks: number; shake: number }>('({ ...joy })'), text = await run<string>('document.querySelector(".scales-board").innerText.replace(/\\s+/g, " ").trim()'); joys.push(got)
+      check(`1. казна: ${name}`, `${text}, искр ${got.sparks}, толчок ${got.shake.toFixed(2)}`, text.startsWith(name)); await shot(`clear-combo-${joys.length}-${wide}`)
+      await run('scene.skip(); scene.stage.manual = false'); await page.waitForFunction('!game.busy', undefined, { timeout: 9000 })
+    }
+    const [none, pair, pairs, set, four] = joys as [(typeof joys)[0], (typeof joys)[0], (typeof joys)[0], (typeof joys)[0], (typeof joys)[0]]
+    check('1. пара не празднует, Каре празднует громче Сета', joys.map((j) => j.sparks).join(' < '), [none, pair, pairs].every((j) => !j.sparks && !j.shake) && set.sparks > 0 && four.sparks > 2 * set.sparks && four.shake > set.shake)
   }
   if (bad) throw new Error(`Не сошлось: ${bad}`)
 }

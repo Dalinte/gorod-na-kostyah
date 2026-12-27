@@ -7,6 +7,7 @@ import { needsRoad, placesOf } from './here.ts'
 import { same, touchesOf, type Ground } from './path.ts'
 import { spread, type Box } from './spread.ts'
 import type { Stage } from './stage.ts'
+import { stones } from './stones.ts'
 import { gainOf, giftsOf, SIGN, signed, type Worth } from './worth.ts'
 import './signs.css'
 
@@ -22,8 +23,8 @@ const STONE = 1.02
 /** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. `best`: место из лучших. */
 export interface Note { at: THREE.Vector3; up: number; w: number; h: number; best: boolean }
 
-/** Дома, которые поднимет карта из руки: до какого уровня и что это прибавит. */
-type Calls = ReadonlyMap<number, { level: number; worth: Worth | null }>
+/** Здания, которые поднимет карта из руки: до какого уровня и что это прибавит. `best`: лучшее из них, ему достаётся слово «Улучшить». */
+type Calls = ReadonlyMap<number, { level: number; worth: Worth | null; best: boolean }>
 
 interface Sign {
   id: number
@@ -141,9 +142,11 @@ export class Signs {
   /**
    * Город, каким он станет: таблички меняются на глазах. Камень нового касания загорается бирюзовым, потерянного краснеет, а число
    * пересчитано: Сад рядом с новой дорогой даёт меньше. `ghost`: дом в руке стоит на этой клетке. null: примерка кончилась.
+   * `aimed`: карта уже над зданием, которое она поднимет, и его прибавку говорит листок у мыши.
    */
-  trial(board: Board | null, ghost: { def: string; level: Level; cell: Cell; top: number } | null = null) {
+  trial(board: Board | null, ghost: { def: string; level: Level; cell: Cell; top: number } | null = null, aimed = false) {
     const { run } = this
+    this.root.classList.toggle('aimed', aimed)
     if (run) {
       const was = placesOf(run), will = board ? placesOf(run, board) : was
       for (const s of this.signs.values()) {
@@ -171,21 +174,27 @@ export class Signs {
 
   /** Кого зовём сейчас: дом, который только что построили, получает табличку позже, чем его позвали. */
   private calls: { ups: Calls; may: ReadonlySet<number> } = { ups: new Map(), may: new Set() }
-  /** Карта в руке поднимет эти дома: их таблички зовут к себе. `worth`: что это прибавит, когда посчитано. `may`: улучшение пока лежит среди карт, над табличкой стоит только шеврон. */
+  /** Карта в руке поднимет эти здания: над каждым висит такая же эмалевая бирка, как у самой карты. `worth`: что это прибавит, когда посчитано. `may`: улучшение пока лежит среди карт, над табличкой стоит только шеврон. */
   call(ups: Calls, may: ReadonlySet<number>) {
     this.calls = { ups, may }
     for (const s of this.signs.values()) {
       if (may.has(s.id) !== (s.el.dataset.may !== undefined)) {
         if (may.has(s.id)) { s.el.dataset.may = ''; s.body.append(h('div', { class: 'house-may' }, glyph('level'))) } else { delete s.el.dataset.may; s.body.querySelector('.house-may')?.remove() }
       }
-      const up = ups.get(s.id), main = up && gainOf(up.worth) > 0 ? giftsOf(up.worth)[0]! : null, says = main && signed(up!.worth![main]), text = up ? `${up.level} ${says ?? ''}`.trim() : ''
-      if ((s.el.dataset.up ?? '') === text) continue
+      const up = ups.get(s.id), main = up && gainOf(up.worth) > 0 ? giftsOf(up.worth)[0]! : null, says = main && signed(up!.worth![main]), text = up ? `${up.level} ${says ?? ''}`.trim() : '', lead = !!up?.best
+      if ((s.el.dataset.up ?? '') === text && (s.el.dataset.best !== undefined) === lead) continue
       if (up) s.el.dataset.up = text; else delete s.el.dataset.up
+      if (lead) s.el.dataset.best = ''; else delete s.el.dataset.best
       s.body.querySelector('.house-up')?.remove()
-      if (up) s.body.append(h('div', { class: 'house-up' }, glyph('level'), h('b', null, says ?? String(up.level)), main && glyph(SIGN[main])))
+      if (up) s.body.append(h('div', { class: 'house-up' }, glyph('level'), lead && 'Улучшить', main && h('b', null, says, glyph(SIGN[main]))))
       this.stale = true
     }
     this.stage.invalidate()
+  }
+
+  /** Чья табличка под мышью, из этих зданий. Слово «Улучшить» выглядит как цель, и карту отпускают прямо на него. */
+  under(x: number, y: number, ids: readonly number[]): number | null {
+    return ids.find((id) => { const s = this.signs.get(id); return !!s && [s.body, s.body.querySelector('.house-up')].some((el) => { const r = el?.getBoundingClientRect(); return !!r?.width && x > r.left && x < r.right && y > r.top && y < r.bottom }) }) ?? null
   }
 
   // ───────── Ход ─────────
@@ -266,8 +275,7 @@ export class Signs {
     const mark = `${now}/${was}`
     if (s.lights === mark) return
     s.lights = mark
-    const all = Math.max(1, now, was)
-    s.dots.replaceChildren(...Array.from({ length: all }, (_, i) => h('i', { class: i < now ? (i < was ? 'lit' : 'lit add') : i < was ? 'lost' : 'dark' })))
+    s.dots.replaceChildren(...stones(now, was))
     this.stale = true
   }
 
@@ -369,8 +377,9 @@ export class Signs {
       const l = Math.min(...p.map((q) => q.x)), r = Math.max(...p.map((q) => q.x)), t = Math.min(...p.map((q) => q.y)), b = Math.max(...p.map((q) => q.y))
       out.push({ x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t })
     }
-    const call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
-    if (call?.width) out.push({ x: call.x + call.width / 2, y: call.y + call.height / 2, w: call.width, h: call.height })
+    // Надпись ещё выезжает сверху, поэтому берём место, где она остановится: по ширине она стоит серединой на своей точке.
+    const call = document.querySelector<HTMLElement>('.aim-note.on')
+    if (call?.offsetWidth) out.push({ x: call.offsetLeft, y: call.offsetTop + call.offsetHeight / 2, w: call.offsetWidth, h: call.offsetHeight })
     const board = this.busy ? document.querySelector<HTMLElement>('.scales-board') : null
     if (board?.offsetWidth && this.scales) { const p = this.stage.project(this.scales), w = board.offsetWidth, tall = board.offsetHeight; out.push({ x: p.x, y: p.y - tall / 2, w, h: tall }) }
     return out

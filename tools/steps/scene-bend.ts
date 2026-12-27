@@ -22,7 +22,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const counted = () => page.waitForFunction('(() => { const h = scene.parts.build.heat, n = h.now; return n && n.gains.length === n.spots.length && h.mix.value === 1 })()', undefined, { timeout: 12000 })
   /** Светлые клетки: место, прибавка, тепло и яркость. */
   const light = () => run<{ cell: string; gain: number | null; heat: number; show: number }[]>('(() => { const h = scene.parts.build.heat, n = h.now; return h.mesh.visible && n ? n.spots.map((s, i) => ({ cell: s.cell.join(), gain: n.gains[i]?.stars ?? null, heat: h.data[i * 8 + 4], show: h.data[i * 8 + 6] })) : [] })()')
-  const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход, если выпадет Сет', '') ?? 'листка нет'`)
+  const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' в среднем за ход', '') ?? 'листка нет'`)
 
   /** Камни касаний у домов: горят, новые, потерянные. */
   const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)
@@ -35,7 +35,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const goal = hot.find((x) => x.gain === top)!.cell.split(',').map(Number) as [number, number]
   await m.down(); await m.move(...await at(goal), { steps: 14 }); await pause(250)
   const during = await plan('.plan.on:not(.stay)'), lit3 = await lamps()
-  check('3. листок во время перетаскивания', `${during} | камни ${lit3}`, /^\+\d+ \d+ \/ \d+$/.test(during) && lit3 === '3/2/0'); await shot('bend-2-drag')
+  check('3. листок во время перетаскивания', `${during} | камни ${lit3}`, /^\+\d+ 3 касания \d+ \/ \d+$/.test(during) && lit3 === '3/2/0'); await shot('bend-2-drag')
   await m.up(); await pause(1300)
   const after = await plan('.plan.stay'), left = await lamps()
   check('3. через 1,3 с после отпускания', `${after} | камни ${left}`, after === during && left === '3/0/0'); await shot('bend-3-after')

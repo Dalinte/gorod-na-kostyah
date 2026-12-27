@@ -25,8 +25,8 @@ export interface Spot {
 /** Сколько миллисекунд кадра можно отдать примеркам: пока игрок ведёт призрак по полю и пока он только смотрит на карту и на поле ничего не движется. */
 export const SLICE = { busy: 4, calm: 8 } as const
 const ROOM = 64, STRIDE = 8, SPREAD = 0.55
-/** Насколько тише светят клетки, когда рядом зовёт дом. */
-const HUSH = 0.6
+/** Едва видный край клетки, пока рядом зовёт здание: поставить второе такое же можно, но карта пришла не за этим. */
+const HUSH = 0.16
 /** Свет клетки, где прибавки нет: поставить можно, но звать туда незачем. */
 const IDLE = 0.36
 
@@ -50,11 +50,18 @@ export function warmth(gains: readonly (number | null)[]): number[] {
   return gains.map((g) => (g === null || g <= base ? 0 : g >= bar ? 0.7 + 0.3 * ((g - base) / span) : 0.1 + 0.4 * ((g - base) / span)))
 }
 
+/** То же ступенями, когда место меряют касаниями: три заметно ярче двух, а два ярче одного. Лучшими считаются только самые большие. */
+export function steps(gains: readonly (number | null)[]): number[] {
+  const top = Math.max(0, ...gains.map((g) => g ?? 0))
+  return gains.map((g) => (g === null || g <= 0 ? 0 : 0.12 + 0.88 * (g / top) ** 2.2))
+}
+
 /**
  * То же, когда прибавки разные: главной мерой служат звёзды. Где вместо них монеты или очки навсегда, клетка греет вполсилы.
  * Звёзд нет нигде: меряем монетами, нет и их, очками навсегда.
  */
-export function heatOf(worths: readonly (Worth | null)[]): number[] {
+export function heatOf(worths: readonly (Worth | null)[], stepped = false): number[] {
+  if (stepped) return steps(worths.map((w) => (w === null ? null : gainOf(w))))
   const main = worths.map((w) => (gainOf(w) > 0 ? giftsOf(w)[0]! : null)), lead = (['stars', 'coins', 'forever'] as const).find((g) => main.includes(g))
   if (!lead) return worths.map(() => 0)
   // Монеты считаем десятыми долями: «почти одинаково» у них совсем другое.
@@ -69,8 +76,8 @@ const CROWD = 8
  * Прибавка стоит на каждой выгодной клетке: лучшие крупно, остальные мельче и бледнее. null: подписывать нечего.
  * Выгодной считается и та, что приносит монеты или очки навсегда.
  */
-export function marked(worths: readonly (Worth | null)[]): ('best' | 'good' | null)[] {
-  const heat = heatOf(worths), good = worths.filter((w) => gainOf(w) > 0).length, flat = heat.every((h) => h < 0.7)
+export function marked(worths: readonly (Worth | null)[], stepped = false): ('best' | 'good' | null)[] {
+  const heat = heatOf(worths, stepped), good = worths.filter((w) => gainOf(w) > 0).length, flat = heat.every((h) => h < 0.7)
   return worths.map((w, i) => (gainOf(w) <= 0 ? null : heat[i]! >= 0.7 || (flat && good <= CROWD) ? 'best' : 'good'))
 }
 
@@ -95,8 +102,12 @@ export class Heat {
   private running = false
   /** Доля кадра на счёт. */
   slice: number = SLICE.busy
+  /** Свет растёт ступенями: место меряют касаниями. */
+  stepped = false
   /** Все места примерены. */
   onReady: (() => void) | null = null
+  /** Здания, которые можно поднять, примерены: они стоят в начале списка, и своё число говорят, не дожидаясь клеток. */
+  onHouses: (() => void) | null = null
 
   constructor(stage: Stage) {
     this.stage = stage
@@ -126,13 +137,16 @@ export class Heat {
     this.now = { key, city, weigh, spots: list, gains: memo?.gains ?? [], next: memo?.next ?? 0, best: memo?.best ?? null }
     this.mix.value = 0
     if (this.now.gains.length === list.length) this.settle(this.now)
-    else this.write(list.map((s) => (s.house ? 1 : 0)), this.first(list))
+    else { this.write(list.map((s) => (s.house ? 1 : 0)), this.first(list)); if (this.raised(this.now)) this.onHouses?.() }
     this.mesh.visible = list.length > 0
     this.wake()
   }
 
   /** Что посчитано. null: ещё считаем или показывать нечего. */
   get ready(): { spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
+
+  /** Что даст подъём здания на этой клетке. undefined: ещё не примерено. */
+  raise(cell: Cell): Worth | null | undefined { const n = this.now; return n?.gains[n.spots.findIndex((s) => s.house && s.cell[0] === cell[0] && s.cell[1] === cell[1])] }
 
   hide() { if (!this.now) return; this.now = null; this.mesh.visible = false; this.stage.invalidate() }
 
@@ -161,7 +175,7 @@ export class Heat {
 
   /** Порция примерок: сколько успеется за отведённую долю кадра. Следующую не начинаем, если по прошлым видно, что она уже не поместится. */
   private weigh(n: Count) {
-    const from = performance.now()
+    const from = performance.now(), had = this.raised(n)
     for (let now = from, cost = 0; n.gains.length < n.spots.length && (now === from || now + cost < from + this.slice);) {
       const { tries } = n.spots[n.gains.length]!, gain = tries[n.next++]?.() ?? null
       if (gain && (!n.best || compare(gain, n.best) > 0)) n.best = gain
@@ -173,15 +187,17 @@ export class Heat {
     const memo = this.known.get(n.city) ?? new Map<string, Tried>()
     this.known.set(n.city, memo.set(n.key, { gains: n.gains, next: n.next, best: n.best }))
     if (n.gains.length === n.spots.length) this.settle(n)
+    else if (!had && this.raised(n)) this.onHouses?.()
   }
+  private raised(n: Count) { const houses = n.spots.filter((s) => s.house).length; return houses > 0 && n.gains.length >= houses }
 
-  /** Свет до примерки. Есть что поднять: дом зовёт первым, а клетки отступают, даже самые сильные. */
+  /** Свет до примерки. Есть что поднять: горит само здание, а клетки гаснут, даже самые сильные. */
   private first(list: readonly Spot[]) { const called = list.some((s) => s.house); return list.map((s) => (!s.sure ? 0 : called && !s.house ? HUSH : 1)) }
   private settle(n: Count) {
-    const called = n.spots.some((s) => s.house), heat = n.weigh ? heatOf(n.gains) : n.gains.map(() => 0), some = n.weigh && n.gains.some((g) => gainOf(g) > 0)
+    const called = n.spots.some((s) => s.house), heat = n.weigh ? heatOf(n.gains, this.stepped) : n.gains.map(() => 0), some = n.weigh && n.gains.some((g) => gainOf(g) > 0)
     // Прибавки нет: клетка гаснет, чтобы свет без числа не обещал лишнего. Для дома, которому хорошо одинаково везде или нигде, места видны как были.
     const idle = (i: number) => n.weigh && gainOf(n.gains[i]!) <= 0 && (some || !n.spots[i]!.sure)
-    this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? v * 0.5 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : idle(i) ? IDLE : called && !n.spots[i]!.house ? HUSH : 1)))
+    this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? 0 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : called && !n.spots[i]!.house ? HUSH : idle(i) ? IDLE : 1)))
     this.onReady?.()
   }
 

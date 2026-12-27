@@ -41,7 +41,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   }
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log((good ? 'да ' : 'НЕТ') + ' ' + what.padEnd(46), value) }
-  const plan = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход, если выпадет Сет', '') ?? 'листка нет'`)
+  const plan = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' в среднем за ход', '') ?? 'листка нет'`)
   /** Сколько точек яркой таблички закрыл листок. */
   const covered = () => run<number>(`(() => { const r = document.querySelector('.plan.on')?.getBoundingClientRect(); return r ? Math.max(0, ...[...document.querySelectorAll('.house-sign.live .house-body, .house-sign[data-up] .house-body')].map((el) => { const b = el.getBoundingClientRect(); return Math.min(Math.min(r.right, b.right) - Math.max(r.left, b.left), Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)) })) : 0 })()`)
   const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign:not(.ghost)')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)
@@ -53,11 +53,11 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const strong = await run<string>(`(() => { const h = scene.parts.build.heat, at = (i, k) => h.data[i * 8 + k], all = h.now.spots.map((s, i) => [!!s.house, at(i, 4) * at(i, 6)]); return all.filter((x) => x[0]).map((x) => x[1].toFixed(2)) + ' против ' + Math.max(...all.filter((x) => !x[0]).map((x) => x[1])).toFixed(2) })()`)
   check('1. дом светит сильнее самой сильной клетки', strong, parseFloat(strong) > parseFloat(strong.split('против ')[1]!))
   await shot('new-1-upgrade')
-  await spot(3, 2); const grown = await run<string>('document.querySelector(".house-sign.grown .house-badge")?.innerText ?? ""'); check('1. под мышью видно, каким дом станет', `${await plan()} | табличка ${grown}`, /^\+\d+$/.test(await plan()) && grown.includes('+18')); await shot('new-1-over')
+  await spot(3, 2); const grown = await run<string>('document.querySelector(".house-sign.grown .house-badge")?.innerText ?? ""'); check('1. под мышью видно, каким дом станет', `${await plan()} | табличка ${grown}`, /^Улучшение \+\d+$/.test(await plan()) && grown.includes('+18')); await shot('new-1-over')
 
   await hold(0); await spot(2, 1, -16, -14)
   const text = await plan(), lost = await lamps()
-  check('3. листок говорит прибавку и дорогу', text, /^[+−]\d+( \d+ \/ \d+)?( .+ касани[ея]\.)?$/.test(text))
+  check('3. листок говорит прибавку и дорогу', text, /^[+−]\d+( \d касани[ея])?( \d+ \/ \d+)?( .+ касани[ея]\.)?$/.test(text))
   check('4. дорога отходит от дома: его камни гаснут', lost, lost.split(' ').some((x) => /\/[1-9]$/.test(x)))
   check('4. таблички, где что-то меняется, не закрыты', `${(await covered()).toFixed(0)} точек`, (await covered()) <= 16)
   await shot('new-4-orphan')
@@ -97,7 +97,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   // Кубики брошены: дорога, дом и деталь отвечают словами.
   await put({ ...town, offers: null, picksLeft: 0, phase: 'tray', board: { ...town.board, pieces: [{ def: 'ramp', cell: [1, 2] }] } })
   await spot(5, 0); await page.mouse.down(); await move(900, 300, 4); await pause(200); await oops('2. тянем дорогу после броска', 'Дорогу меняют до броска.'); await shot('new-2-late'); await page.mouse.up()
-  await spot(4, 1, 0, -20); await page.mouse.down(); await page.mouse.up(); await pause(200); await oops('2. щёлкаем по дому', 'Дома меняют до броска.')
+  await spot(4, 1, 0, -20); await page.mouse.down(); await page.mouse.up(); await pause(200); await oops('2. щёлкаем по дому', 'Здания меняют до броска.')
   await spot(1, 2); await page.mouse.down(); await page.mouse.up(); await pause(200); await oops('2. щёлкаем по детали', 'Детали меняют до броска.')
   if (bad) throw new Error(`Не сошлось: ${bad}`)
 }

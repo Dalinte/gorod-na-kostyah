@@ -37,9 +37,9 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр в лавке умеет золотить грань: она приносит монету.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
 
   // ───────── Мостовая улица ─────────
-  { id: 'signWorkshop', name: 'Мастерская дорог', text: 'На картах появляются Горка и Ухаб.', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['ramp', 'bump'] } },
-  { id: 'roundabout', name: 'Дом на кольце', text: 'На картах появляются указатели «Чётные», «Мелочь» и «По очереди».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['signEven', 'signSmall', 'signTurns'] } },
-  { id: 'marketplace', name: 'Дом у площади', text: 'На картах появляются Мост, указатель «По кругу» и Площадь.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['bridge', 'signLoop', 'square'] } },
+  { id: 'signWorkshop', name: 'Мастерская дорог', text: 'На картах появляются Горка и Мост.', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['ramp', 'bridge'] } },
+  { id: 'roundabout', name: 'Дом на кольце', text: 'На картах появляются Ухаб и указатель «По очереди».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['bump', 'signTurns'] } },
+  { id: 'marketplace', name: 'Дом у площади', text: 'На картах появляются Площадь и указатели «Чётные», «Мелочь», «По кругу».', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['signEven', 'signSmall', 'signLoop', 'square'] } },
   { id: 'archive', name: 'Городской архив', text: 'В городе строят Школу, Дом Семи и Театр.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
   { id: 'oldBelfry', name: 'Старая звонница', text: 'В городе строят Колокольню, Амбар и Весовую.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
   { id: 'changers', name: 'Меняльный ряд', text: 'Ты можешь сменить предложение за монеты.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { feature: 'refreshOffers' } },

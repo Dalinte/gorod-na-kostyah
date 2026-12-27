@@ -166,3 +166,9 @@ test('подарки гильдий ждут за Предместьем: там
   assert.deepEqual(gifts('suburb'), [0, 0, 0])
   assert.deepEqual(gifts('river'), [1, 12, 2])
 })
+
+test('в Предместье бывают только простые испытания: клеток, прогноза и перебросов они не отнимают', () => {
+  const seen = new Set<string>()
+  for (let i = 0; i < 60; i++) for (const id of core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state.nextTrials) seen.add(id)
+  assert.deepEqual([...seen].sort(), ['collector', 'narrowGate', 'shortDay'])
+})

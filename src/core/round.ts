@@ -17,12 +17,12 @@ const goalsOf = (s: Pick<RunState, 'tutorial' | 'land' | 'lesson'>): readonly nu
 export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   if (s.lesson || !isTrialRound(round) || round > roundsIn(s)) return []
   if (s.tutorial) return [TUTORIAL_RUN.trial]
-  const r = makeRng(s.seed, 'trials'), used: TrialId[] = [], last = roundsIn(s)
+  const r = makeRng(s.seed, 'trials'), here = landDef(s.land).trials, used: TrialId[] = [], last = roundsIn(s)
   const twice = stepsUpTo(s.step).some((x) => x.doubleLastTrial)
   for (let k = 3; ; k += 3) {
     const now: TrialId[] = []
     for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
-      const list = TRIALS.filter((t) => t.fromAct <= actOf(k) && !used.includes(t.id))
+      const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id))
       if (!list.length) break
       const trial = pick(r, list).id
       used.push(trial)

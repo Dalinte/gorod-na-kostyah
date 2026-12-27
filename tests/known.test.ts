@@ -1,4 +1,4 @@
-// Знакомство по одному: среди показанных разом вещей не больше одной незнакомой, если есть чем заменить.
+// Знакомство по одному: среди всех карт раунда и на полке не больше одной незнакомой вещи, если есть чем заменить.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core } from '../src/core/index.ts'
@@ -24,14 +24,19 @@ function wander(start: NewRun, watch: (before: RunState | null, after: RunState)
   }
 }
 
-test('в предложении, на полке и среди наград не больше одной незнакомой вещи, показанное сразу знакомо', () => {
-  let offers = 0, fresh = 0, shelves = 0
+test('среди карт раунда, на полке и среди наград не больше одной незнакомой вещи, показанное сразу знакомо', () => {
+  let offers = 0, fresh = 0, shelves = 0, inRound = 0, round = 0
   for (let i = 0; i < 60; i++) wander(setup(`known-${i}`, i % 2 ? {} : { land: 'river', guilds: ['cheat', 'road'], unlocked: ALL_NODES }), (before, s) => {
     const was = new Set(before ? before.known : NOVICE)
     if (s.offers && s.offers !== before?.offers) {
       const strange = s.offers.filter((o) => !was.has(o.def))
       assert.ok(strange.length <= 1, `зерно ${i}, раунд ${s.round}: ${s.offers.map((o) => o.def)}`)
       for (const o of s.offers) assert.equal(!!o.fresh, !was.has(o.def), o.def)
+      if (!before || s.round !== round) inRound = 0
+      round = s.round
+      inRound += strange.length
+      // Свои гильдии новичок знает с уроков. У новой гильдии знакомого нет, и её первое здание приходит всё равно.
+      if (i % 2) assert.ok(inRound <= 1, `зерно ${i}, раунд ${s.round}: новых ${inRound}`)
       offers++
       fresh += strange.length
     }
@@ -47,7 +52,7 @@ test('в предложении, на полке и среди наград не
     for (const w of s.rewards) if ('options' in w) for (const id of w.options) assert.ok(s.known!.includes(id))
   })
   assert.ok(offers > 200 && shelves > 60, `${offers} ${shelves}`)
-  assert.ok(fresh > offers * 0.2, 'новое всё-таки приходит')
+  assert.ok(fresh > offers * 0.05, 'новое всё-таки приходит')
 })
 
 test('новичок по очереди узнаёт все здания своих гильдий', () => {

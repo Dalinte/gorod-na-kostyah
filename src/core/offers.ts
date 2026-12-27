@@ -34,17 +34,20 @@ export function newTo(s: Draft): (id: string) => { fresh?: true } {
 }
 
 /**
- * Незнакомая вещь среди показанных разом бывает одна. Пока её нет, выбор свободный. Когда она уже лежит,
- * `only` оставляет знакомое, а если знакомого нет, возвращает список как есть: заменить нечем.
+ * Незнакомая вещь среди показанных разом бывает одна, и среди всех карт раунда тоже (`spent`). Пока её нет, выбор свободный.
+ * Потом `only` оставляет знакомое, а если знакомого нет, возвращает список как есть: заменить нечем.
  */
 class Greeter {
   private readonly known: ReadonlySet<string> | null
-  private strange = false
-  constructor(s: Draft) { this.known = s.known ? new Set(s.known) : null }
+  /** Незнакомая вещь лежит среди этих самых карт. */
+  strange = false
+  private readonly spent: boolean
+  constructor(s: Draft, spent = false) { this.known = s.known ? new Set(s.known) : null; this.spent = spent }
   knows(id: string) { return !this.known || this.known.has(id) }
-  get full() { return this.strange }
+  /** Новинок больше не нужно. */
+  get full() { return this.strange || this.spent }
   only<T extends { id: string }>(list: readonly T[]): readonly T[] {
-    if (!this.strange) return list
+    if (!this.full) return list
     const old = list.filter((x) => this.knows(x.id))
     return old.length ? old : list
   }
@@ -64,8 +67,10 @@ function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, gree
   const list = (guilds: readonly (GuildId | null)[]) => BUILDINGS.filter((b) =>
     guilds.includes(b.guild) && open.has(b.id) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
   let own = greet.only(list(from))
-  // У гильдии не осталось знакомого: вместо второй новинки приходит знакомое здание откуда угодно.
-  if (greet.full && !own.some((b) => greet.knows(b.id))) own = greet.only(list([null, ...s.guilds]))
+  // Знакомое у гильдии кончилось: вместо лишней новинки приходит знакомое здание откуда угодно.
+  // Совсем новая гильдия всё же представится, но не двумя картами сразу.
+  const met = BUILDINGS.some((b) => from.includes(b.guild) && greet.knows(b.id))
+  if (greet.full && (greet.strange || met) && !own.some((b) => greet.knows(b.id))) own = greet.only(list([null, ...s.guilds]))
   const def = pickByRarity<BuildingDef>(r, own, act, (b) => (raisable.has(b.id) ? OWNED_WEIGHT : 1))
   if (!def) return null
   const level = weighted(r, [1, 2, 3] as const, (l) => OFFER_LEVEL_WEIGHTS[act - 1]![l - 1]!) as Level
@@ -136,6 +141,7 @@ function namedCard(id: string): Offer {
 /** Новое предложение. Незнакомая вещь на картах отмечена, и с этого мига игрок её знает. */
 export function makeOffers(s: Draft): readonly Offer[] {
   const cards = drawCards(s), fresh = newTo(s)
+  if (cards.some((o) => fresh(o.def).fresh)) s.metIn = s.round
   meet(s, cards.map((o) => o.def))
   return cards.map((o) => ({ ...o, ...fresh(o.def) }))
 }
@@ -143,7 +149,7 @@ export function makeOffers(s: Draft): readonly Offer[] {
 /** В начале забега это здания одной гильдии, дальше три разные карты. */
 function drawCards(s: Draft): readonly Offer[] {
   if (s.lesson) return lessonCards(s).map(namedCard)
-  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s) }
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, s.metIn === s.round) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.tutorial && s.round === 1 && s.offerRefreshes === 0) {

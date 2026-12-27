@@ -43,7 +43,7 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
     if (!title && (!chain || lesson === LESSONS[start])) await inPage((w, id: string) => w.game.startLesson(id), lesson.id)
     await pause(700)
     const open = await inPage((w) => w.game.run?.lesson ?? 'нет урока'); if (open !== lesson.id) throw new Error(`Открыт не тот урок: ${open} вместо ${lesson.id}`)
-    const told = new Set<string>(); let last = '', stuck = 0, step = 0, was = ''
+    const told = new Set<string>(), at = LESSONS.indexOf(lesson); let last = '', stuck = 0, step = 0, was = '', bent = ''
     for (; step < 120; step++) {
       await p.waitForFunction('!window.game.busy', undefined, { timeout: 20000 }); await pause(140)
       const news = p.locator('.news.on .plate'); if (await news.count()) { say('   карточка:', (await p.locator('.news.on').innerText()).replace(/\s+/g, ' ')); await shot(`урок-${lesson.id}-новое`); await news.last().click(); await pause(400); continue }
@@ -68,6 +68,9 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
         if (spare) { await click(...middle(spare)); await pause(70); last = ''; continue }
         if (await p.locator('.seat.chosen').count()) { await p.keyboard.press('KeyR'); continue }
       }
+      // Прошлые уроки усвоены: перед броском обводит дом дорогой, перед запуском сводит одинаковые грани. По одному движению за раз.
+      const skill: HandMove | null = s.phase === 'tray' && at > LESSONS.findIndex((l) => l.id === 'order') ? { drag: 'queue', to: 'queueTo' } : s.phase === 'build' && !s.offers && at > LESSONS.findIndex((l) => l.id === 'bend') && s.key !== bent ? { drag: 'bend', to: 'bendTo' } : null
+      if (listens && skill && await gesture(skill)) { if (s.phase === 'build') bent = s.key; await pause(260); continue }
       await p.keyboard.press('Space'); await pause(200)
     }
     const end = await inPage((w) => ({ phase: w.game.run!.phase, got: w.game.run!.gathered, goal: w.game.run!.tribute, turns: w.game.run!.stats.launches })), good = (end.phase === 'won') === listens

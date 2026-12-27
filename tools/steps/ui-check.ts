@@ -176,7 +176,8 @@ export default async (p: Page) => {
       // Лишний ход: две монеты и карта. Взял карту, и она бледнеет. Начало раунда говорит о себе само.
       await patch('{ gathered: r.tribute + 5, launch: 1, launchesLeft: 2, picksLeft: 1 }')
       check('лишний ход обещает монеты и карту', (await many('.path-turn.spare .coins')) === 2 && (await many('.path-turn.spare .path-card:not(.taken)')) === 2); check('у карт написано, за что они', (await text('.box-left')) === 'За лишний ход возьми карту, потом ещё 1' && !(await seen('.go')), await text('.box-left'))
-      await p.locator('.box-tools .patch').last().click(); await pause(400); check('одна карта взята: одна побледнела', (await many('.path-card.taken')) === 1 && (await text('.box-left')) === 'За лишний ход возьми карту', [await many('.path-card.taken'), await text('.box-left')])
+      await p.evaluate(() => document.querySelector('.path')!.classList.add('feast'))
+      await p.locator('.box-tools .patch').last().click(); await pause(400); check('взял карту, и праздник не начинается заново', !(await many('.path.feast'))); check('одна карта взята: одна побледнела', (await many('.path-card.taken')) === 1 && (await text('.box-left')) === 'За лишний ход возьми карту', [await many('.path-card.taken'), await text('.box-left')])
       await p.locator('.box-tools .patch').last().click(); await pause(400); check('карты разобраны: дальше лавка', (await text('.go')).startsWith('В лавку') && (await many('.path-card.taken')) === 2)
       await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); check('лишние ходы обещают монеты', (await many('.path-turn.spare .coins')) === (await run<number>('r.launchesLeft')))
       const before = { coins: digits(await text('.res-coin b')), t: Date.now() }; await p.keyboard.press('Space'); await pause(200)

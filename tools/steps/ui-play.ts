@@ -1,6 +1,7 @@
 // Забег от заставки до итога настоящими щелчками: карты, город, переброс, лавка, награда, развилка. Снимает каждый новый экран.
 //   npm run shot -- --steps tools/steps/ui-play.ts --wait 0        RUN=river GUILDS=painter,grave начинает сразу с Речного города и этими гильдиями
 import type { Page } from 'playwright-core'
+import { NEWS } from '../../src/content/index.ts'
 
 type G = { run: import('../../src/core/types.ts').RunState | null; busy: boolean; preview(c: object): { ok: boolean; after: number }; hand: { kind: string }; rules(): Record<string, number>; price(w: object): number; startRun(s: object): void; setProfile(p: object): void; profile: object }
 const game = <T,>(p: Page, f: (g: G) => T) => p.evaluate(`(${f.toString()})(window.game)`) as Promise<T>
@@ -10,7 +11,7 @@ export default async (p: Page) => {
   const once = async (name: string) => { if (seen.has(name)) return; seen.add(name); await p.waitForTimeout(350); await p.screenshot({ path: `.shots/play-${name}.png` }) }
   p.setDefaultTimeout(4000)
   await p.goto(new URL(p.url()).origin + '/'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(500)
-  if (process.env.RUN) { await p.evaluate(([land, pair]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, runs: 3 }); g.startRun({ land, step: 0, guilds: pair!.split(','), seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror']); await p.waitForTimeout(400) }
+  if (process.env.RUN) { await p.evaluate(([land, pair, cards]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, runs: 3, hints: cards }); g.startRun({ land, step: 0, guilds: pair!.split(','), seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror', NEWS.map((n) => `news:${n.id}`)] as const); await p.waitForTimeout(400) }
   else await p.getByRole('button', { name: 'Играть' }).click()
   await p.waitForTimeout(500)
   let stuck = 0, last = '', fast = false

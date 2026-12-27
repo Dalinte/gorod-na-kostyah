@@ -130,6 +130,8 @@ export class Path {
     })
     const { between } = know, round = run.round + Number(between), sum = between ? this.app.tribute(round) : run.tribute, hard = between && know.trials && round % 3 === 0 && lesson < 0
     this.ledger.clear()
+    // Праздник уже был: у нарисованных заново вещей он не должен начаться ещё раз.
+    this.el.classList.remove('feast')
     // Перед следующим раундом все ходы ещё впереди. В «Коротком дне» их на один меньше.
     this.turns = between ? Array.from({ length: (LESSONS[lesson]?.turns ?? BASE_RULES.launches) - Number(hard && run.nextTrials.includes('shortDay')) }, () => h('span', { class: 'path-turn next' }, token('die')))
       : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spare(i)))

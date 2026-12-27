@@ -1,20 +1,32 @@
 import './news.css'
 import type { App } from '../app/contract.ts'
 import { BASE_RULES, LANDS } from '../content/index.ts'
-import type { GlyphId, NewsDef } from '../core/types.ts'
+import type { DieKindId, GlyphId, NewsDef } from '../core/types.ts'
 import { banners, giftBanners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
+import { dieFigure } from './dieart.ts'
 import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { combo, house, icon, pip, seal, token } from './look.ts'
+import { building, combo, figure, house, icon, pip, seal, stand, token } from './look.ts'
 import type { Screens } from './screens.ts'
 
 /** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
 const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('b', null, `×${combo('three').mult}`))
 
-/** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
+/** Три карты веером, рука поднимает одну. Это те самые карты, которые игрок сейчас увидит в коробке. */
+const fan = () => h('div', { class: 'news-stage plain fan' }, ['forge', 'bakery', 'mill'].map((id, i) => h('div', { class: `sheet fan-card${i === 1 ? ' up' : ''}`, style: { '--i': i - 1 } }, figure(id), h('b', null, building(id).name))), token('hand', 'fan-hand'))
+
+/** Мастерская в три шага: первый кубик, само здание, тот же кубик и его голубая копия. */
+const copying = () => h('div', { class: 'news-stage plain spared copying' },
+  h('span', { class: 'copying-die' }, dieFigure('bone'), h('i', { class: 'copying-flag' }, '1'), h('small', null, 'первый')), h('i', { class: 'g-then' }),
+  h('span', { class: 'copying-shop' }, stand('common'), figure('mirrorshop')), h('i', { class: 'g-then' }),
+  h('span', { class: 'copying-pair' }, h('span', { class: 'copying-die twin-die' }, dieFigure('bone'), h('small', null, 'копия')), h('span', { class: 'copying-die' }, dieFigure('bone'))))
+
+/** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. У уроков «Бросок», «Карты» и «Копия» картинка своя. */
 export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
   if (id === 'throw') return triple()
+  if (id === 'cards') return fan()
+  if (id === 'copy') return copying()
   const live = !!id && hasDemo(id)
   return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
 }
@@ -39,22 +51,29 @@ export function stageOf(app: App, news: NewsDef): HTMLElement {
   if (news.id === 'coins') return spared()
   if (news.id === 'oldCity') return lights()
   const trial = news.glyph === 'trial' ? app.run?.trials[0] ?? app.run?.nextTrials[0] : undefined
-  return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
+  return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo ?? news.id, news.glyph)
 }
 
 export interface CardFace {
   ribbon?: string
   title: string
   sign: GlyphId
+  /** Рисунок самой вещи рядом с именем: он говорит больше значка. */
+  figure?: HTMLElement
   /** Картинка в середине. */
   show: HTMLElement
   text: string
   button: string
 }
-/** Карточка на бумаге: лента, значок с именем, сценка, одна фраза и большая кнопка. */
+/** Лицо карточки «Новое»: одно и то же поверх стола и в конце урока. */
+export const faceOf = (app: App, news: NewsDef): Omit<CardFace, 'button'> => ({
+  ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text,
+  ...(news.building ? { figure: figure(news.building) } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
+})
+/** Карточка на бумаге: лента, рисунок или значок с именем, сценка, одна фраза и большая кнопка. */
 export function paperCard(o: CardFace, act: () => void): HTMLElement {
   return h('div', { class: 'news-card framed' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
-    h('h2', null, glyph(o.sign), h('span', null, o.title)), o.show, h('p', null, o.text),
+    h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? glyph(o.sign), h('span', null, o.title)), o.show, h('p', null, o.text),
     h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button))
 }
 
@@ -80,7 +99,7 @@ export function announce(app: App, screens: Screens, news: NewsDef): Promise<voi
   return new Promise((done) => {
     const since = performance.now()
     const close = () => { if (performance.now() - since > DEAF) screens.close(el) }
-    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, button: 'Понятно' }, close))
+    const el = h('div', { class: 'veil news', 'aria-label': `Новое: ${news.title}` }, paperCard({ ...faceOf(app, news), button: 'Понятно' }, close))
     el.addEventListener('pointerdown', (e) => { if (e.target === el) close() })
     screens.show(el, { onClose: () => { off(); window.setTimeout(done, 240) } })
     const off = pressBySpace(close)

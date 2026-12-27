@@ -2,9 +2,11 @@
 .veil.news{background:radial-gradient(#1008054d,#0a0402cc 70%)}
 .news-card{position:relative;width:49rem;padding:2.2rem 1.6rem .9rem;display:grid;justify-items:center;gap:1.05rem;text-align:center;filter:drop-shadow(0 1.2rem 2.2rem #000d)}
 .news-card h2{display:flex;align-items:center;justify-content:center;gap:1rem;font-size:max(30px,3.4rem)}.news-card h2 .glyph{width:4.4rem;height:4.4rem}
+/* Новая вещь стоит рядом со своим именем */
+.news-card h2.pictured{gap:.5rem;min-height:5.4rem;font-size:max(27px,3.1rem);white-space:nowrap}.news-card h2 .fig{width:7.8rem;height:7.8rem;margin:-1.4rem 0 -1rem -1rem;object-fit:contain;filter:drop-shadow(0 .45rem .4rem #0007);animation:made .5s .24s var(--spring) backwards}
 .news-card>p{max-width:40rem;font-size:max(19px,1.95rem);line-height:1.2;text-wrap:balance}
 .news-card .plate{min-width:17rem;min-height:4.5rem;font-size:max(22px,2.25rem)}
-.news-ribbon{position:absolute;left:50%;top:-4.5rem;height:4.6rem;min-width:13rem;margin-left:0;transform:translateX(-50%);display:grid;place-items:start center;padding:1.02rem 1.6rem 0;border:solid transparent;border-width:0 4.6rem;border-image:url("/ui/ribbon.webp") 0 165 fill / 0 4.7rem / 0 stretch;filter:drop-shadow(0 .35rem .35rem #0009)}
+.news-ribbon{position:absolute;left:50%;top:-4.5rem;height:4.6rem;min-width:13rem;margin-left:0;width:max-content;transform:translateX(-50%);display:grid;place-items:start center;padding:1.02rem 1.6rem 0;white-space:nowrap;border:solid transparent;border-width:0 4.6rem;border-image:url("/ui/ribbon.webp") 0 165 fill / 0 4.7rem / 0 stretch;filter:drop-shadow(0 .35rem .35rem #0009)}
 .news-ribbon b{color:#fff3da;font:800 max(20px,2.1rem)/1 "Alegreya",serif;text-shadow:0 .1rem .2rem #5a0a0acc}
 /* Сукно под сценкой или крупным значком */
 .news-stage{width:42rem;max-width:100%;border-radius:.7rem;overflow:hidden;box-shadow:0 0 0 .18rem #6d4629,0 .3rem .8rem #0006}
@@ -23,6 +25,25 @@
 .screen.news.on .news-card{transform:none;opacity:1;transition:transform .42s var(--spring),opacity .16s}
 .news-ribbon{animation:ribbon .5s .16s var(--spring) backwards}.news-card h2 .glyph{animation:made .5s .24s var(--spring) backwards}.news-stage.plain .glyph{animation:made .5s .34s var(--spring) backwards}
 @keyframes ribbon{0%{clip-path:inset(0 50% 0 50%);transform:translateX(-50%) scale(.7)}60%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}
+
+/* Карты веером: рука поднимает одну из трёх */
+.news-stage.fan{position:relative;display:block;overflow:visible}.news-stage.fan>*{position:absolute;width:auto}
+.fan-card{left:50%;top:2.6rem;width:10.6rem!important;height:13.4rem;margin-left:-5.3rem;display:grid;align-content:start;justify-items:center;gap:.2rem;padding-top:.5rem;transform-origin:50% 140%;transform:translateX(calc(var(--i)*10.2rem)) rotate(calc(var(--i)*7deg));animation:fan .5s .16s var(--soft) backwards}
+.fan-card .fig{width:7.4rem;height:7.4rem;object-fit:contain;filter:drop-shadow(0 .4rem .3rem #0006)}.fan-card b{font:800 max(16px,1.6rem)/1 "Alegreya",serif}
+@keyframes fan{0%{transform:translateX(0) rotate(0);opacity:0}}
+.fan-card.up{z-index:1;transform:translateY(-1.4rem) scale(1.1);box-shadow:0 0 0 .24rem #ffd35c,0 0 1.8rem .5rem #ffb84aaa,0 .6rem 1.2rem #0009;animation:fan .5s .16s var(--soft) backwards,fan-up .5s .95s var(--spring) backwards}
+@keyframes fan-up{0%{transform:none;box-shadow:0 0 0 0 #ffd35c00,0 0 0 0 #ffb84a00,0 .25rem .7rem #0009}}
+.news-stage.fan>.fan-hand{z-index:2;left:50%;top:9.6rem;width:7.4rem;height:7.4rem;margin-left:.6rem;transform-origin:4% 9%;animation:fan-hand .45s .6s var(--soft) backwards}
+@keyframes fan-hand{0%{transform:translate(4rem,5rem);opacity:0}}
+
+/* Мастерская: первый кубик, здание, кубик и копия. Копия выезжает из-за спины своего кубика */
+.news-stage.plain.copying{gap:1rem}.news-stage.plain.copying .fig{width:8.6rem;height:8.6rem;object-fit:contain}
+.copying-die{position:relative;display:block;height:8.6rem}.copying-die small{position:absolute;left:50%;top:calc(100% + .1rem);transform:translateX(-50%);padding:.12rem .7rem .1rem;border-radius:1rem;background:#0b0502b8;font-size:max(15px,1.4rem);line-height:1.15;white-space:nowrap}
+.copying-flag{position:absolute;right:-.4rem;top:-1.1rem;width:2.9rem;height:2.3rem;padding-right:.5rem;display:grid;place-items:center;color:#fff3da;background:linear-gradient(#d2452f,#a82c1e);clip-path:polygon(0 0,100% 0,82% 50%,100% 100%,0 100%);font:800 max(16px,1.6rem)/1 "Alegreya Sans",sans-serif}
+.copying-shop{position:relative;width:11rem!important;height:11.4rem;animation:made .5s .55s var(--spring) backwards}.news-stage.plain.copying .copying-shop .stand{position:absolute;left:.5rem;bottom:-1.3rem;width:10rem;height:10rem}.news-stage.plain.copying .copying-shop .fig{position:absolute;left:.6rem;bottom:2.1rem;width:9.8rem;height:9.8rem;filter:drop-shadow(0 .4rem .3rem #0008)}
+.copying-pair{display:flex;flex-direction:row-reverse;animation:made .4s 1s var(--spring) backwards}.copying-pair .twin-die{margin-left:-2.2rem;animation:twin-out .6s 1.35s var(--soft) backwards}.copying-pair .twin-die small{color:#bfe9ff}
+.news-stage.plain.copying .twin-die .fig{filter:sepia(.9) hue-rotate(162deg) saturate(2.4) brightness(1.12);opacity:.82}
+@keyframes twin-out{0%{transform:translateX(-6rem);opacity:0}}
 
 /* Урок закончен */
 .lesson-end{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:5.4rem;background:radial-gradient(#10080566,#0a0402d9 72%);opacity:0;transition:opacity .28s}

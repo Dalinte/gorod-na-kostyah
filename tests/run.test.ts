@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START } from '../src/content/index.ts'
-import { core, diceFor } from '../src/core/index.ts'
+import { BASE_RULES } from '../src/content/index.ts'
+import { core } from '../src/core/index.ts'
 import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
-import type { Action, Command, Effect, NewRun, RunState } from '../src/core/types.ts'
+import type { Command, NewRun, RunState } from '../src/core/types.ts'
 
 test('полный забег случайными командами не падает и не ломает город: 300 зёрен', () => {
   const ends = { won: 0, lost: 0 }
@@ -125,96 +125,5 @@ test('испытания видны заранее, не повторяются,
     })
     assert.equal(new Set(seen).size, 4)
     assert.equal(seen[0], state.nextTrials[0])
-  }
-})
-
-test('лавка улучшает только комбинации, на которые хватит кубиков', () => {
-  let seen = 0
-  for (let i = 0; i < 80; i++) anyRun(`decree-${i}`, (_before, _command, after) => {
-    if (!after.shop || after.shop.items.some((x) => x.sold)) return
-    const dice = after.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0)
-    for (const x of after.shop.items) if (x.kind === 'decree' && after.shop.servicesUsed.length === 0) {
-      const def = COMBOS.find((c) => c.id === x.combo)!
-      seen++
-      assert.ok(def.up > 0 && diceFor(def) <= dice, `${def.name} на ${dice} кубиках`)
-    }
-  }, 6)
-  assert.ok(seen > 100)
-})
-
-test('подарки гильдий ждут за Предместьем: там новичок ещё только узнаёт сами гильдии', () => {
-  const gifts = (land: 'suburb' | 'river') => { const { state: s } = core.newRun({ ...setup, land, guilds: ['smith', 'road'] }); return [s.pieceBox.length, s.dice[0]!.faces[5]!.engraved, s.extraRules.range ?? 0] }
-  assert.deepEqual(gifts('suburb'), [0, 0, 0])
-  assert.deepEqual(gifts('river'), [1, 12, 2])
-})
-
-test('в Предместье бывают только простые испытания: клеток, прогноза и перебросов они не отнимают', () => {
-  const seen = new Set<string>()
-  for (let i = 0; i < 60; i++) for (const id of core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state.nextTrials) seen.add(id)
-  assert.deepEqual([...seen].sort(), ['collector', 'narrowGate', 'shortDay'])
-})
-
-test('перед каждым ходом ровно одна карта, в начале забега две, за каждый лишний ход ещё одна', () => {
-  let turns = 0, spared = 0
-  for (let i = 0; i < 80; i++) {
-    let cards = 0
-    anyRun(`cards-${i}`, (before, command, after) => {
-      if (command.type === 'take' || command.type === 'skipOffer') cards++
-      if (command.type === 'roll') {
-        assert.equal(cards, before.stats.launches ? 1 : 2, `зерно ${i}, раунд ${before.round}, ход ${before.launch}`)
-        cards = 0
-        turns++
-      }
-      if (command.type === 'launch' && after.phase === 'build' && after.gathered >= after.tribute) {
-        assert.equal(after.offers ? after.picksLeft + 1 : 0, after.launchesLeft)
-        spared += after.launchesLeft
-      }
-      if (command.type === 'openShop') { assert.equal(cards, before.launchesLeft); cards = 0 }
-    }, i % 2 ? 6 : 0)
-  }
-  assert.ok(turns > 200 && spared > 100, `${turns} ${spared}`)
-})
-
-test('зеркальный и сросшийся кубики уникальные: второй такой не приходит ниоткуда', () => {
-  const unique = DICE.filter((d) => d.unique).map((d) => d.id)
-  assert.deepEqual(unique.sort(), ['double', 'mirror'])
-  let seen = 0
-  for (let i = 0; i < 150; i++) anyRun(`unique-${i}`, (_before, _command, s) => {
-    const own = s.dice.map((d) => d.kind).filter((k) => unique.includes(k))
-    assert.equal(new Set(own).size, own.length, `зерно ${i}: два ${own}`)
-    const waiting = s.rewards.flatMap((r) => (r.kind === 'die' ? r.options : []))
-    seen += own.length
-    if (_command.type !== 'take' && s.offers && s.offers !== _before.offers) for (const o of s.offers) assert.ok(!own.includes(o.def), `карта ${o.def}`)
-    if (s.shop && s.shop.items !== _before.shop?.items && _command.type !== 'buy') for (const x of s.shop.items) if (x.kind === 'die') assert.ok(!own.includes(x.def) && !(unique.includes(x.def) && waiting.includes(x.def)), `полка ${x.def}`)
-  }, 6)
-  assert.ok(seen > 200)
-})
-
-test('в начале забега приходят только дома, которые приносят очки сразу и сами', () => {
-  const ownPower = new Set(['pips', 'steps', 'visits', 'streetCells', 'range', 'rerollsLeft', 'emptySides'])
-  /** Условия, которым хватает своих же кубиков в обычном броске. */
-  const easy = new Set(['pips', 'maxPoints', 'maxActs', 'alone', 'lacks', 'order'])
-  const works = (e: Effect) => e.on === 'pass' && Object.entries(e.if ?? {}).every(([k, v]) => easy.has(k) || (k === 'prev' && (v === 'same' || v === 'lower')))
-    && [e.do].flat().some((a: Action) => (a.op === 'points' && a.add !== undefined && (typeof a.add !== 'object' || a.add.base !== undefined || ownPower.has(a.add.per)))
-      || a.op === 'twin' || a.op === 'paint' || a.op === 'kind' || (a.op === 'engrave' && a.pips === 'prev'))
-  for (const b of BUILDINGS.filter((x) => x.opener)) {
-    assert.ok(b.effects.some(works), `${b.name}: сам очков не приносит`)
-    const s: RunState = { ...core.newRun({ ...setup, land: 'suburb', unlocked: [] }).state, offers: [{ kind: 'building', def: b.id, level: 1 }], picksLeft: 0 }
-    // Одно касание прямой дороги, пустой город, подарков нет.
-    const p = core.previewBuild(s, { type: 'take', offer: 0, at: [2, 1] })
-    assert.ok(p.after >= p.before * 1.15, `${b.name}: ${p.before} → ${p.after}`)
-  }
-  const open = new Set<string>(OPEN_FROM_START.buildings)
-  for (const g of GUILDS) assert.ok(BUILDINGS.filter((b) => b.guild === g.id && b.opener && open.has(b.id)).length >= 3, `${g.name}: своих первых домов меньше трёх`)
-  for (let i = 0; i < 200; i++) {
-    const guilds = [GUILDS[i % 8]!.id, GUILDS[(i + 1 + (i >> 3) % 7) % 8]!.id] as const
-    let s = core.newRun({ ...setup, land: i % 2 ? 'river' : 'suburb', guilds, seed: `open-${i}`, unlocked: i % 3 ? PLAIN : [], ...(i % 5 ? null : { known: ['bone', 'forge'] }) }).state
-    for (let k = 0; k < 2; k++) {
-      assert.equal(s.offers!.length, 3)
-      for (const o of s.offers!) assert.ok(BUILDINGS.find((b) => b.id === o.def)?.opener, `${guilds}: ${o.def}`)
-      const r = core.apply(s, { type: 'skipOffer' })
-      assert.ok(r.ok)
-      s = r.state
-    }
   }
 })

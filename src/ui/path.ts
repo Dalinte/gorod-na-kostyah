@@ -23,8 +23,10 @@ const ahead = (now: number, all: number): number[] => {
 }
 /** Сколько карт раунда ещё лежит на выбор. */
 const cardsDue = (run: RunState) => (run.offers ? 1 : 0) + run.picksLeft
-/** Что приносит лишний ход. `card`: карта ещё ждёт или её уже взяли. null: карт за него нет. */
-interface Spare { coins: number; card: 'due' | 'taken' | null }
+/** Что приносит лишний ход. `paid`: монеты уже в запасе. `card`: карта ещё ждёт или её уже взяли. null: карт за него нет. */
+interface Spare { coins: number; paid: boolean; card: 'due' | 'taken' | null }
+/** Золотые звёздочки, которые разлетаются от ленты. Угол и дальность у каждой свои, но всегда одни и те же. */
+const sparks = (n: number) => Array.from({ length: n }, (_, i) => h('i', { style: { '--a': `${((i * 360) / n + ((i * 47) % 23)).toFixed(0)}deg`, '--far': `${(8.5 + ((i * 31) % 7)).toFixed(1)}rem`, '--late': `${(i * 37) % 160}ms`, '--big': (0.7 + ((i * 13) % 5) * 0.16).toFixed(2) } }))
 /** Длинное число пишется мельче: места у пластин одинаковые. */
 const digits = (n: number) => String(Math.round(n)).length
 
@@ -54,6 +56,8 @@ export class Path {
   private readonly flag = h('div', { class: 'path-goal' })
   /** Последний ход, а прогноза мало: сколько ещё не хватает. */
   private readonly short = h('span', { class: 'path-short', role: 'status' })
+  /** Лента под полосой: раунд пройден. */
+  private readonly ribbon = h('div', { class: 'path-win', role: 'status' })
   private turns: HTMLElement[] = []
   private key = ''
   private round = ''
@@ -65,7 +69,7 @@ export class Path {
   constructor(app: App, ledger: Ledger) {
     this.app = app
     this.ledger = ledger
-    this.el = h('section', { class: 'path', 'aria-label': 'Путь' }, this.line)
+    this.el = h('section', { class: 'path', 'aria-label': 'Путь' }, this.line, this.ribbon)
     tip(this.flag, () => {
       const run = this.app.run
       if (run && this.el.classList.contains('between')) return { title: `Раунд ${run.round + 1}`, body: () => this.about(run, run.round + 1, (run.round + 1) % 3 === 0 && !run.lesson) }
@@ -128,12 +132,25 @@ export class Path {
     })
   }
 
-  /** Цель собрана: флаг падает, на его месте остаётся отметка. */
-  feast() { if (!settings.calm) this.play('feast') }
+  /** Цель собрана: флаг взлетает и становится золотым, под полосой разворачивается лента. `big`: построен весь город. */
+  feast(words?: string, big = false) {
+    if (words) {
+      this.ribbon.replaceChildren(h('b', null, words), ...(settings.calm ? [] : sparks(big ? 22 : 12)))
+      this.ribbon.classList.toggle('big', big)
+      this.el.classList.add('cheer')
+    }
+    if (settings.calm) return
+    // Монеты лишних ходов ещё лежат на своих местах: каждая бледнеет, когда вылетит.
+    for (const t of this.spares) t.classList.remove('paid')
+    this.play('feast')
+  }
+  /** Праздник кончился: лента уходит под полосу, монеты уже в запасе. */
+  rest() { this.el.classList.remove('cheer'); for (const t of this.spares) t.classList.add('paid') }
 
-  /** Откуда вылетают награды раунда: флаг и ходы, которые остались. */
-  get prize(): Element { return this.flag }
-  get spare(): readonly Element[] { return this.turns.filter((t) => t.classList.contains('spare')) }
+  /** Откуда вылетают награды раунда: флаг и место лишнего хода. */
+  readonly prize = (): Element => this.flag
+  readonly spare = (i: number): Element | undefined => { const place = this.spares[i]; place?.classList.add('paid'); return place }
+  private get spares() { return this.turns.filter((t) => t.classList.contains('spare')) }
 
   private play(name: 'fold' | 'feast') { this.el.classList.remove(name); void this.el.offsetWidth; this.el.classList.add(name) }
   private rounds(run: RunState) { return LESSONS.find((l) => l.id === run.lesson)?.goals.length ?? land(run.land).tributes.length }
@@ -143,7 +160,7 @@ export class Path {
     // Последняя цель собрана, и забег на ней кончился: лавки и карт за лишние ходы уже не будет.
     const spares = at.places - at.done, over = run.phase === 'won'
     const spare = (i: number): Spare => ({
-      coins: know.coins && shops && at.won && !over ? this.app.rules().spareCoins : 0,
+      coins: know.coins && shops && at.won && !over ? this.app.rules().spareCoins : 0, paid: !!run.spared || run.phase === 'shop',
       card: lesson >= 0 || !at.won || over ? null : i - at.done >= spares - cardsDue(run) ? 'due' : 'taken',
     })
     const { between } = know, round = run.round + Number(between), sum = between ? this.app.tribute(round) : run.tribute, hard = between && know.trials && round % 3 === 0 && lesson < 0
@@ -155,7 +172,7 @@ export class Path {
       : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spare(i)))
     this.goal.textContent = num(sum)
     this.goal.className = `path-sum d${digits(sum)}`
-    this.flag.replaceChildren(between ? token(hard ? 'skull' : 'flag') : at.won ? h('i', { class: 'path-check' }) : token('flag', 'red'), !between && token('flagWon', 'gold') || '', this.goal)
+    this.flag.replaceChildren(token(between && hard ? 'skull' : 'flag', 'red'), !between && token('flagWon', 'gold') || '', this.goal)
     this.el.classList.toggle('won', at.won && !between)
     this.el.classList.toggle('between', between)
     this.el.classList.toggle('lost', run.phase === 'lost')
@@ -191,8 +208,8 @@ export class Path {
       return el
     }
     if (won) {
-      const gifts = [spare.coins > 0 && [h('b', { class: 'coins' }, `+${spare.coins}`), glyph('coin')], spare.card && h('i', { class: `path-card${spare.card === 'taken' ? ' taken' : ''}` }, glyph('house'))], any = spare.coins > 0 || !!spare.card
-      const el = h('span', { class: 'path-turn spare' }, any ? gifts : token('die'))
+      const gifts = [spare.coins > 0 && h('span', { class: 'path-coins' }, h('b', { class: 'coins' }, `+${spare.coins}`), glyph('coin')), spare.card && h('i', { class: `path-card${spare.card === 'taken' ? ' taken' : ''}` }, glyph('house'))], any = spare.coins > 0 || !!spare.card
+      const el = h('span', { class: `path-turn spare${spare.paid ? ' paid' : ''}` }, any ? gifts : token('die'))
       if (any) tip(el, () => ({ title: 'Лишний ход', text: `Приносит ${[...(spare.coins ? [coins(spare.coins)] : []), ...(spare.card ? ['карту'] : [])].join(' и ')}.` }))
       return el
     }

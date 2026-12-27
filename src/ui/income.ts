@@ -10,6 +10,8 @@ import { tip } from './tip.ts'
 /** Одна прибавка раунда: за сам раунд, за лишний ход, за путь или от амулета. `id`: какой путь, какой амулет. */
 interface Part { why: 'round' | 'spare' | 'road' | 'amulet'; coins: number; id?: string }
 interface Kept { of: string; parts: readonly Part[] }
+/** В каком порядке стоят бирки. */
+const ORDER: readonly Part['why'][] = ['round', 'spare', 'road', 'amulet']
 
 /** Амулеты, которые платят в конце раунда. */
 const payers = (run: RunState) => run.amulets.filter((a) => amulet(a.id).effects.some((e) => e.on === 'roundEnd' && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'coins')))
@@ -25,11 +27,12 @@ export class Income {
 
   constructor(app: App) { this.app = app; this.kept = this.box.load() }
 
-  /** Раунд закрыт, монеты пришли: запоминаем, за что каждая. */
+  /** Монеты пришли: запоминаем, за что каждая. За лишние ходы платят в миг победы, за остальное при выходе в лавку. */
   note(run: RunState, events: readonly GameEvent[]) {
     const money = events.flatMap((e) => (e.e === 'money' && e.coins > 0 ? [e] : [])), paid = money.filter((e) => e.why === 'amulet'), from = payers(run), known = from.length === paid.length
+    const before = this.kept?.of === this.of(run) && !money.some((e) => e.why === 'spare') ? this.kept.parts.filter((p) => p.why === 'spare') : []
     this.kept = {
-      of: this.of(run), parts: money.flatMap((e): Part[] => {
+      of: this.of(run), parts: [...before, ...money.flatMap((e): Part[] => {
         switch (e.why) {
           case 'round': return [{ why: 'round', coins: e.coins }]
           case 'spare': return Array.from({ length: Math.max(1, run.launchesLeft) }, () => ({ why: 'spare', coins: e.coins / Math.max(1, run.launchesLeft) }))
@@ -37,7 +40,7 @@ export class Income {
           case 'amulet': return [{ why: 'amulet', coins: e.coins, ...(known ? { id: from[paid.indexOf(e)]!.id } : {}) }]
           default: return []
         }
-      }),
+      })].sort((a, b) => ORDER.indexOf(a.why) - ORDER.indexOf(b.why)),
     }
     this.box.save(this.kept)
   }

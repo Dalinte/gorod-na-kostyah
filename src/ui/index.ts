@@ -37,13 +37,18 @@ import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { Signposts } from './signposts.ts'
 import { candlesFor, setupTerms } from './text.ts'
-import { hideTip, hushTips } from './tip.ts'
+import { hushTips } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
 import { TrialSeal } from './trialseal.ts'
 import { replayed, Turns } from './turns.ts'
 import { warmUp } from './warm.ts'
+
+/** Сколько миллисекунд держится лента пройденного раунда. Первые `SEEN` из них она не слушает: игрок мог ещё торопить кубики пробелом. */
+const FEAST = 1500, SEEN = 350
+/** Миг, который нельзя перебивать. `skip`: игрок торопит. `over`: кончить сразу, началось другое. `feast`: раунд пройден, его обрывает и щелчок, а большой кнопки в это время нет. */
+interface Moment { skip: () => void; over: () => void; feast?: boolean }
 
 export const mountUi: MountUi = (app, root, scene) => {
   setupTerms()
@@ -82,12 +87,15 @@ export const mountUi: MountUi = (app, root, scene) => {
     put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.board, 'board', 'right')
   }
 
-  /** Миг, который нельзя перебивать: флаг падает или награды летят в запас. Пробел его обрывает. */
-  let moment: { skip: () => void } | null = null
-  function hold(ms: number) {
-    const own = { skip: () => { clearTimeout(timer); if (moment === own) { moment = null; paint() } } }, timer = window.setTimeout(own.skip, ms)
+  /** Лента пройденного раунда, награды летят в запас, проигранный ход ещё на глазах. Пробел это обрывает. */
+  let moment: Moment | null = null
+  function hold(ms: number, end = () => {}, feast = false) {
+    const since = performance.now(), over = () => { if (moment !== own) return; clearTimeout(timer); moment = null; end() }, done = () => { if (moment === own) { over(); paint() } }
+    const timer = window.setTimeout(done, ms), own: Moment = { feast, over, skip: () => { if (!feast || performance.now() - since > SEEN) done() } }
     moment = own
   }
+  // Щелчок по столу пропускает праздник и делает своё дело как обычно.
+  addEventListener('pointerdown', () => { if (moment?.feast) moment.skip() }, true)
   /** Кубики падают в лоток: итог открывать рано. */
   let rolling = false
   /** Забег кончился, но игрок ещё смотрит на казну и разбор. К итогам ведёт большая кнопка. */
@@ -166,7 +174,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     desk.classList.toggle('hide', !run || !!away)
     desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next === finish.el ? 'dim' : next ? 'full' : ''
     if (next === place) return
-    hideTip(); closePop()
+    hushTips(); closePop()
     const old = place
     place = next
     if (old) { old.classList.remove('on'); old.setAttribute('inert', ''); window.setTimeout(() => { if (place !== old) old.remove() }, 320) }
@@ -200,7 +208,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     const next = action(), inTray = run.phase === 'tray', throwing = inTray && (rolling || !app.busy), pick = picking(), home = inTray ? score.bar : tray.bar
     if (go.parentElement !== home) home.append(go)
     // Одно приглашение за раз: пока карты не разобраны, смотрят на них.
-    go.classList.toggle('hide', !next || !!next.wait || rolling)
+    go.classList.toggle('hide', !next || !!next.wait || rolling || !!moment?.feast)
     go.classList.toggle('glow', !!next?.glow && !pick)
     if (next) go.replaceChildren(next.label)
     score.update(run, { rolling, pale: pick })
@@ -258,20 +266,22 @@ export const mountUi: MountUi = (app, root, scene) => {
     // Новый забег начался или старый закончился: уходим с заставки и сборов, после конца идём в старый город.
     if (run && events.length) away = null
     else if (!run && away === null) away = 'city'
+    moment?.over()
     moment = null
-    if (won || (launched && over)) hold(won ? 1150 : 900)
-    else {
-      // Лавка открывается, когда все награды раунда долетели до запаса.
-      const closed = events.some((e) => e.e === 'money' && e.why === 'round')
-      if (closed && run) purse.income.note(run, events)
-      const cash = run && !away && closed ? purse.cash(events, { flag: path.prize, spare: path.spare, amulets: hooks.el }) : null
-      if (cash) { const own = moment = { skip: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
-    }
+    // За лишние ходы монеты приходят в миг победы, остальные награды раунда при выходе в лавку.
+    const paid = events.some((e) => e.e === 'money' && (e.why === 'round' || e.why === 'spare')), last = run?.phase === 'won'
+    if (paid && run) purse.income.note(run, events)
+    const cash = run && !away && paid ? purse.cash(events, { prize: path.prize, spare: path.spare, amulets: hooks.el }, won ? SEEN : 0) : null
+    if (won) hold(last && run.lesson ? 1150 : FEAST, () => { cash?.skip(); path.rest() }, true)
+    else if (launched && over) hold(900)
+    // Лавка открывается, когда все награды раунда долетели до запаса.
+    else if (cash) { const own: Moment = moment = { skip: cash.skip, over: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
     if (events.some((e) => e.e === 'shopOpened')) shop.open()
     tray.update(run, events)
     // Переигранный раунд возвращает прежние монеты: они не прилетают, а просто снова здесь.
     paint(back ? [] : events)
-    if (won) path.feast()
+    // Последний раунд урока ленты не просит: за ним сразу «Готово!».
+    if (won) path.feast(!last ? 'Раунд пройден!' : run.lesson ? undefined : 'Город построен!', last)
   })
   app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })
   app.on('busy', (on) => { if (hop) return; hushTips(); if (!on) rolling = false; tray.busy(on); paint() })

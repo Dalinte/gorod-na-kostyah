@@ -110,8 +110,12 @@ export interface Scene {
   play(before: RunState, events: readonly GameEvent[], after: RunState, onBeat: (event: LaunchEvent, skipped: boolean) => void): Promise<void>
   /** Мгновенно доиграть текущий запуск. */
   skip(): void
-  /** Прямоугольник в пикселях окна: рядом с ним стоят подсказки. null: сейчас не видно. */
-  place(what: 'gate' | 'treasury' | 'street' | { building: number } | { cell: Cell }): Place | null
+  /**
+   * Прямоугольник в пикселях окна: рядом с ним стоят подсказки. null: сейчас не видно.
+   * `bend` это клетка улицы, за которую выгоднее всего потянуть. null: выгодного изгиба нет, он ещё считается или рука занята.
+   * Пока подсказка спрашивает это место каждый кадр, сцена сама светит, куда тянуть.
+   */
+  place(what: 'gate' | 'treasury' | 'street' | 'bend' | { building: number } | { cell: Cell }): Place | null
 }
 export type CreateScene = (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement) => Promise<Scene>
 

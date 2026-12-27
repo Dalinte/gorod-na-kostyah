@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Action, Board, BuildPreview, Cell, Command, PlacedPiece, RunState, StreetId } from '../core/types.ts'
+import type { Action, Board, BuildPreview, Building, Cell, Command, NumKey, PlacedPiece, RunState, StreetId } from '../core/types.ts'
 import { BUILDINGS, PIECES, REFUSALS } from '../content/index.ts'
 import { h, num, plural } from '../ui/dom.ts'
 import { icon } from '../ui/look.ts'
+import { numAt } from '../ui/num.ts'
 import { sayNo } from '../ui/pop.ts'
 import { hideTip, showTip } from '../ui/tip.ts'
 import type { City } from './city.ts'
@@ -13,6 +14,7 @@ import { Heat, type Spot } from './heat.ts'
 import type { Label, Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
+import { Bends, type Bend } from './bends.ts'
 import { Paving, slabsOf } from './paving.ts'
 import { between, EAST, higher, key, NORTH, same, SOUTH, step, STEP, tilesOf, WEST, type Dir, type Ground } from './path.ts'
 import { Picker, type Stage } from './stage.ts'
@@ -29,12 +31,20 @@ const passesOf = (board: Pick<Board, 'streets'>, cell: Cell): Cell[] => {
 }
 /** Сколько снизу занимает интерфейс: лоток, коробка с картами и кнопки над ней, в rem. */
 const BELOW = 20.4
+/** Сколько миллисекунд после отпускания видно, что вышло. */
+const STAY = 2400
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
 /** Кому без улицы нечего делать: остальные помогают соседям или слушают весь город. */
 const needsStreet = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => e.on === 'pass' || e.on === 'stall')
-/** Гравирует: в этом запуске прибавки нет, зато грань кубика изменится навсегда. */
-const engraves = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => ([] as Action[]).concat(e.do).some((x) => x.op === 'engrave'))
+/** Что дом даст не в этом броске: гравировка останется на грани, а «каждый 8-й проезд» может ещё не наступить. */
+function later(b: Building, quiet: boolean): string[] {
+  const def = BUILDINGS.find((x) => x.id === b.def)!, out: string[] = [], num = (v: number | NumKey) => (typeof v === 'number' ? v : numAt(def.num, v, b.level))
+  for (const e of def.effects) for (const x of ([] as Action[]).concat(e.do)) if (x.op === 'engrave' && !out.length) out.push(`Гравировка +${num(x.add)} останется на грани`)
+  const nth = def.effects.find((e) => e.on === 'pass' && e.if?.nth !== undefined)?.if?.nth
+  if (quiet && nth !== undefined && num(nth) > 1) out.push(`Сработает на ${num(nth)}-м проезде`)
+  return out
+}
 /** Дома, мимо которых улица ездила и перестанет. */
 function orphans(old: Board, next: Board, own: Cell | null): string[] {
   const left = next.buildings.filter((b) => (!own || !same(b.cell, own)) && needsStreet(b.def) && !passesOf(next, b.cell).length && old.buildings.some((o) => o.id === b.id && passesOf(old, o.cell).length))
@@ -65,6 +75,7 @@ export class Build {
   private readonly dots = new Marks('dot')
   private readonly trail: Trail
   private readonly heat: Heat
+  private readonly bends: Bends
   private readonly tags: Label[] = []
   /** Метки над домами, которые карта в руке может надстроить. */
   private readonly calls: Label[] = []
@@ -94,6 +105,7 @@ export class Build {
     this.picker = new Picker(stage)
     this.trail = new Trail(stage)
     this.heat = new Heat(stage)
+    this.bends = new Bends(app)
     this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
     this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
@@ -190,16 +202,27 @@ export class Build {
     if (this.command && !this.echo(() => this.app.send(this.command!))) this.plan.classList.remove('on')
   }
 
-  /** Команда принята: копия листка остаётся на месте ещё на секунду, чтобы было видно, что вышло. */
+  /** Команда принята: копия листка и числа над домами остаются ещё на две секунды, чтобы было видно, что вышло. */
   private echo(send: () => boolean): boolean {
-    const copy = this.plan.classList.contains('on') && this.plan.dataset.ok === 'true' ? (this.plan.cloneNode(true) as HTMLElement) : null
-    if (!send()) return false
+    const copy = this.plan.classList.contains('on') && this.plan.dataset.ok === 'true' ? (this.plan.cloneNode(true) as HTMLElement) : null, tags = copy ? this.tags.splice(0) : []
+    this.forget()
+    if (!send()) { for (const t of tags) this.labels.drop(t); return false }
     if (copy) {
       this.plan.after(copy)
       copy.classList.add('stay')
-      setTimeout(() => copy.remove(), 1500)
+      this.stays = { copy, tags, timer: window.setTimeout(() => this.forget(), STAY) }
     }
     return true
+  }
+  private stays: { copy: HTMLElement; tags: Label[]; timer: number } | null = null
+  /** Игрок взялся за новое дело: итог прошлого больше не нужен. */
+  private forget() {
+    if (!this.stays) return
+    clearTimeout(this.stays.timer)
+    this.stays.copy.remove()
+    for (const t of this.stays.tags) this.labels.drop(t)
+    this.stays = null
+    this.stage.invalidate()
   }
 
   /** Почему улицу не дотянуть до этой клетки. `to` null: мышь за краем города. */
@@ -294,7 +317,7 @@ export class Build {
   private update() {
     const canvas = this.stage.canvas
     if (!this.looking) {
-      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.heat.hide(); this.beckon(); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
+      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.forget(); this.heat.hide(); this.beckon(); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
       return
     }
     const hand = this.app.hand, a = this.aim
@@ -325,14 +348,52 @@ export class Build {
 
   // ───────── Тепло мест ─────────
 
-  /** Осветить клетки, куда можно положить то, что в руке. Прогноз скрыт или броска ещё не было: светятся одинаково. */
+  /** Осветить клетки, куда можно положить то, что в руке, или куда дотянется улица. Прогноз скрыт или броска ещё не было: светятся одинаково. */
   private warm() {
     const { hand, run } = this.app
     this.beckon()
-    if (!this.open || !run || hand.kind === 'empty') { this.heat.hide(); return }
-    const weigh = !this.fog && run.stats.launches > 0
+    const weigh = !this.fog && !!run?.stats.launches
+    if (!this.open || !run) { this.heat.hide(); return }
+    if (hand.kind === 'empty') { this.stretch(run, weigh); return }
     this.heat.show(run, JSON.stringify([hand, this.sign, weigh]), weigh, () => this.places(run, weigh))
     this.heat.under(this.aim?.cell ?? null)
+  }
+  /** Куда дотянется улица: клетка под мышью, захваченная клетка или та, о которой говорит подсказка. */
+  private stretch(run: RunState, weigh: boolean) {
+    const a = this.aim, over = a && a.building === null && !this.isEnd(a.cell) ? this.streetAt(a.cell) : null
+    const from = this.drag ? { street: this.drag.street, grab: this.drag.grab } : over ? { street: over, grab: a!.cell } : this.shown
+    if (!from || this.isEnd(from.grab)) { this.heat.hide(); return }
+    this.heat.show(run, 'изгиб ' + from.street + key(from.grab) + weigh, weigh, () => this.reach(run, from.street, from.grab))
+    if (from === this.shown) this.frames.add(this.ground!.at(from.grab, 0.1), GOLD, 0.9)
+    // Пока улицу не взяли, свет спокойнее: игрок ещё только смотрит.
+    this.heat.under(this.drag ? a?.cell ?? null : from.grab, this.drag && a && !same(a.cell, this.drag.grab) ? 0.6 : this.drag || !over ? 1 : 0.75)
+  }
+  private reach(run: RunState, street: StreetId, grab: Cell): Spot[] {
+    const g = this.ground!
+    return this.free(run).filter((c) => !same(c, grab)).map((cell) => ({ cell, at: g.at(cell, 0.035), sure: false, tries: [() => this.bends.gain(street, grab, cell)] }))
+  }
+  /** Свободные клетки: туда может прийти улица. */
+  private free(run: RunState): Cell[] {
+    const { map } = this.ground!.land, taken = new Set([...run.board.buildings.map((b) => key(b.cell)), ...run.board.streets.flatMap((s) => s.cells.map(key))])
+    return map.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' && !taken.has(x + ',' + y) ? [[x, y] as Cell] : [])))
+  }
+
+  /** Изгиб, который показывает подсказка обучения. */
+  private shown: Bend | null = null
+  private asked = 0
+  private asks = 0
+  /**
+   * Клетка, за которую выгоднее всего потянуть улицу. null: такого изгиба нет, он ещё считается или рука занята.
+   * Подсказка на экране спрашивает место каждый кадр. По этому сцена и узнаёт о ней: светит, куда тянуть.
+   */
+  bend(): Cell | null {
+    const run = this.app.run
+    if (!run || !this.open || this.app.hand.kind !== 'empty' || this.fog || !run.stats.launches) return null
+    const best = this.bends.best(this.free(run)), now = performance.now()
+    this.asks = now - this.asked < 120 ? this.asks + 1 : 0
+    this.asked = now
+    if (best && this.asks > 1 && this.shown !== best) { this.shown = best; this.refresh() }
+    return best?.grab ?? null
   }
   private get fog() { return this.app.rules().hideForecast > 0 }
 
@@ -474,15 +535,19 @@ export class Build {
     const all = (board: Board) => board.buildings.reduce((n, b) => n + passesOf(board, b.cell).length, 0)
     const now = !p.board ? 0 : about.at ? passesOf(p.board, about.at).length : all(p.board), was = about.at ? (from ? passesOf(old, from).length : 0) : all(old)
     if (now !== was) lines.push(h('div', { class: 'plan-row' }, ...(was ? [`${was} →`] : []), h('b', null, String(now)), plural(now, 'проезд', 'проезда', 'проездов')))
-    if (now && p.board && about.at && engraves(p.board.buildings.find((b) => same(b.cell, about.at!))?.def ?? '')) lines.push(h('div', { class: 'plan-row' }, 'Гравировка останется на грани'))
+    const own = about.at && p.board?.buildings.find((b) => same(b.cell, about.at!))
+    if (own && now) for (const text of later(own, p.before === p.after)) lines.push(h('div', { class: 'plan-row' }, text))
     if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
     if (p.board) for (const text of orphans(old, p.board, about.at)) lines.push(h('div', { class: 'plan-row bad' }, text))
     if (p.stalled && !fog) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
+    // Призрак без единого слова выглядит как поломка: говорим и о том, что толку не будет.
+    if (own && !lines.length) lines.push(h('div', { class: 'plan-row' }, needsStreet(own.def) ? 'Улица далеко, здесь дом ничего не добавит' : 'Здесь дом ничего не добавит'))
     if (lines.length) this.note(true, lines)
   }
 
   /** Листок у мыши. `ok` null: просто подсказка. */
   private note(ok: boolean | null, lines: (string | Node)[]) {
+    this.forget()
     this.plan.dataset.ok = String(ok)
     this.corner = -1
     this.plan.replaceChildren(...lines.map((l) => (typeof l === 'string' ? h('div', { class: 'plan-row' }, l) : l)))
@@ -593,11 +658,22 @@ export class Build {
     })
   }
 
+  private leading = 0
+  /** Пока подсказка об изгибе на экране, от клетки улицы к лучшему месту бежит огонёк. */
+  private lead(dt: number) {
+    if (performance.now() - this.asked > 250) { this.shown = null; this.refresh(); return }
+    if (this.drag || (this.leading -= dt) > 0) return
+    this.leading = 0.42
+    const g = this.ground!, { grab, to } = this.shown!
+    for (let i = 0; i < 4; i++) this.fx.fly({ ...LEAD, size: LEAD.size * (1 - i * 0.2) }, g.at(grab, 0.12), g.at(to, 0.12), 0.35, i * 0.045, true)
+  }
+
   /** Призрак парит, огоньки бегут от улицы к зданию: это фон, он идёт вполсилы и замирает вместе со сценой. */
   private breathe(dt: number) {
     // Метка над домом, который можно надстроить, покачивается в такт его свету.
     this.sway += dt
     for (const c of this.calls) c.lift = 0.55 + Math.sin(this.sway * 4.4) * 0.2
+    if (this.shown) this.lead(dt)
     const p = this.phantom
     if (p.group.visible) { p.float += dt; p.group.children[0]!.position.y = 0.035 + Math.sin(p.float * 3.4) * 0.022 }
     if (!this.passes.length || (this.spark -= dt) > 0) return
@@ -607,6 +683,8 @@ export class Build {
   }
 }
 
+/** Огонёк показывает, куда тянуть улицу: он крупнее тех, что бегут к домам. */
+const LEAD = { ...MOTES, colors: ['#fff2c4', '#ffc24a'], size: 0.34, grow: 0.8, life: 0.75, around: 0, rise: 0.1 }
 const RUNNER = { ...MOTES, colors: ['#ffe08a', '#fff4cc'], size: 0.17, grow: 0.7, life: 0.5, around: 0, rise: 0.1 }
 
 /** Свежая мостовая: тот же камень, но подсвечен изнутри бирюзовым. */

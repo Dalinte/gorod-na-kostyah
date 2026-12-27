@@ -29,9 +29,9 @@
 .plan-score.up b{color:#1f6d34}.plan-score.down b{color:#a5301b}
 .plan-row{display:flex;align-items:center;gap:.35rem}.plan-row .sp{width:1.7rem;margin:-.2rem 0}
 .plan-row.small{font-size:max(12px,.82em);color:#6b4a30;margin-top:-.15rem}
-/* Копия листка после того, как улицу отпустили: секунду стоит, потом тает. */
-.plan.stay{opacity:1;animation:stay 1.5s forwards}
-@keyframes stay{0%,70%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
+/* Копия листка после того, как улицу отпустили: две секунды стоит, потом тает. */
+.plan.stay{opacity:1;animation:stay 2.4s forwards}
+@keyframes stay{0%,82%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
 .plan-row.bad{color:#a5301b;font-weight:800}
 .plan[data-ok=false]{background:linear-gradient(#7a2418,#54160e);color:#ffe6d8;font-weight:800;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #ff7a5a}
 

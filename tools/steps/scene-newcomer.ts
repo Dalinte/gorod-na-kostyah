@@ -80,7 +80,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.mouse.up(); await pause(500); await move(330, 775)
   const after = await plan('.plan.stay')
   check('7. листок стоит и после отпускания', after, before === after && after.includes('→')); await shot('new-7-stay')
-  await pause(1300); check('7. потом уходит', await plan('.plan.stay'), (await plan('.plan.stay')) === 'листка нет')
+  await pause(2300); check('7. потом уходит', await plan('.plan.stay'), (await plan('.plan.stay')) === 'листка нет')
 
   // Отпустил улицу там, куда она не дойдёт: причина остаётся у мыши.
   const oops = async (what: string, want: string) => { const said = await run<string>('document.querySelector(".oops.on")?.innerText ?? "молчит"'); check(what, said, said === want) }

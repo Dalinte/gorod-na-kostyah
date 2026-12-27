@@ -100,11 +100,11 @@ export class Heat {
 
   hide() { if (!this.now) return; this.now = null; this.mesh.visible = false; this.stage.invalidate() }
 
-  /** Под мышью своя примерка: её клетку не красим, остальные чуть отступают. null: мышь ушла. */
-  under(cell: Cell | null) {
+  /** Под мышью своя примерка: её клетку не красим, остальные чуть отступают. null: мышь ушла. `quiet` задаёт яркость остальных. */
+  under(cell: Cell | null, quiet = cell ? 0.6 : 1) {
     if (cell) this.skip.value.set(cell[0], cell[1])
     else this.skip.value.set(-99, -99)
-    this.quietTo = cell ? 0.6 : 1
+    this.quietTo = quiet
     if (this.now) this.wake()
   }
 

@@ -42,7 +42,18 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const near = await run<[number, number]>('(() => { const p = scene.place({ cell: [4, 0] }); return [p.x + p.w / 2, p.y + p.h] })()')
   await page.mouse.move(near[0], near[1], { steps: 5 }); await pause(400)
   const note = await run<string>('document.querySelector(".plan.on")?.innerText.replace(/\\s+/g, " ") ?? "листка нет"')
-  check('10. листок о Гравёрной', note, note.includes('Гравировка останется на грани')); await shot('say-10-engrave')
+  check('10. листок о Гравёрной', note, note.includes('Гравировка +35 останется на грани')); await shot('say-10-engrave')
+
+  // Дом далеко от улицы и дом, который в этом броске ещё не сработает: призрак не молчит.
+  const over = async (cell: string, what: string, want: string) => {
+    const p = await run<[number, number]>(`(() => { const p = scene.place({ cell: [${cell}] }); return [p.x + p.w / 2, p.y + p.h] })()`)
+    await page.mouse.move(p[0], p[1], { steps: 5 }); await pause(350)
+    const said = await run<string>('document.querySelector(".plan.on")?.innerText.replace(/\\s+/g, " ") ?? "листка нет"'); check(what, said, said.includes(want))
+  }
+  await over('1, 4', '4. дом далеко от улицы', 'Улица далеко, здесь дом ничего не добавит')
+  await put({ ...after, picksLeft: 1, offers: [{ kind: 'building', def: 'crooked', level: 1 }, { kind: 'building', def: 'coalyard', level: 1 }] })
+  await run('game.hold({ kind: "offer", offer: 0 })'); await over('4, 0', '6. прибавка появится позже', 'Сработает на 8-м проезде'); await shot('say-6-later')
+  await run('game.hold({ kind: "offer", offer: 1 })'); await over('1, 4', '4. дом, которому улица не нужна', 'Здесь дом ничего не добавит')
 
   // 9. «Сборщик»: записка раскрыта, шестёрка везёт очки, а казна их не берёт.
   await run('(() => { const s = scene.parts.scales, count = s.count.bind(s); window.sums = []; s.count = (e, skipped) => { if (e.e === "combo") sums.push(s.sum, e.sum); count(e, skipped) } })()')

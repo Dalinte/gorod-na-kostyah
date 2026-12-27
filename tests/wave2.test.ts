@@ -125,10 +125,10 @@ test('Гавань: кубики выезжают из двух ворот по 
   const first = f.events.filter((e): e is Of<'move'> => e.e === 'move' && e.from === null).map((e) => String(e.to))
   assert.deepEqual(first, ['0,1', '0,4', '0,1', '0,4', '0,1'])
   assert.ok(f.runners.every((r) => r.fate === 'arrived'))
-  const cells = core.bendStreet(state, 'second', [2, 4], [2, 3])!
+  const cells = core.bendStreet(state, 'second', [1, 4], [1, 3])!
   assert.ok(cells)
   assert.equal(core.apply(state, { type: 'pave', street: 'second', cells }).ok, true)
   // Главная не может уйти из-под слияния: вторая улица повисла бы в воздухе.
-  const away = state.board.streets[0]!.cells.filter((c) => String(c) !== '6,2')
+  const away = state.board.streets[0]!.cells.filter((c) => String(c) !== '2,1')
   assert.equal(core.apply(state, { type: 'pave', street: 'main', cells: away }).ok, false)
 })

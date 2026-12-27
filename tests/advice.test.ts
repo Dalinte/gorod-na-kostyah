@@ -1,25 +1,53 @@
-// Совет после поражения называет самое слабое место города, а не говорит всем одно и то же.
+// Совет после проигранного раунда: только о том, что можно изменить, когда раунд начнётся заново.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core } from '../src/core/index.ts'
-import type { AmuletId, BuildingId, Cell, RunState } from '../src/core/types.ts'
-import { adviceOf, touchesPerHouse } from '../src/ui/advice.ts'
+import type { BuildingId, Cell, RunState } from '../src/core/types.ts'
+import { adviceOf, study, type Found } from '../src/ui/advice.ts'
+import type { Turn } from '../src/ui/turns.ts'
 
 const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] })
-const AROUND: Cell[] = [[0, 2], [1, 2], [1, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 1], [5, 1], [5, 2], [6, 2]]
-const city = (cells: Cell[], o: { street?: Cell[]; amulets?: number; dice?: number; round?: number } = {}): RunState => ({
-  ...state, round: o.round ?? 3, phase: 'lost', dice: Array.from({ length: o.dice ?? 6 }, (_, i) => ({ ...state.dice[0]!, id: 100 + i })),
-  amulets: Array.from({ length: o.amulets ?? 2 }, () => ({ id: 'horseshoe' as AmuletId, paid: 4, charge: 0 })) as RunState['amulets'],
-  board: { ...state.board, streets: [{ id: 'main', cells: o.street ?? state.board.streets[0]!.cells }], buildings: cells.map((cell, i) => ({ id: i + 1, def: 'forge' as BuildingId, cell, level: 1 as const })) as unknown as RunState['board']['buildings'] },
+const lost: RunState = { ...state, phase: 'lost', gathered: 600, tribute: 1000 }
+const turn = (combo: string, spare = 0) => ({ combo: { id: combo, mult: 1 }, spare }) as unknown as Turn
+const say = (list: readonly Turn[], more: { skips?: number; found?: Partial<Found>; run?: Partial<RunState> } = {}) =>
+  adviceOf({ ...lost, ...more.run }, { list, skips: more.skips ?? 0 }, { order: 0, bend: null, ...more.found })
+
+test('совет называет то, что игрок упустил', () => {
+  const good = [turn('three'), turn('three'), turn('house')]
+  assert.match(say([turn('scatter', 2), turn('three'), turn('three')]).text, /^Трать перебросы/, 'комбинации не вышло, а перебросы остались')
+  assert.match(say([turn('scatter'), turn('scatter'), turn('three')]).text, /^Собирай три одинаковых: Сет умножает очки на 2\.$/)
+  assert.match(say(good, { skips: 2 }).text, /ты пропустил 2 карты/)
+  assert.deepEqual(say(good, { found: { bend: { house: 'forge' as BuildingId, gain: 400 } } }), { sign: 'road', house: 'forge', text: 'Обогни этот дом дорогой: ход принесёт на 400 больше.' })
+  assert.match(say(good, { found: { order: 100 } }).text, /другой порядок дал бы ещё 100/)
 })
 
-test('совет после поражения находит слабое место', () => {
-  const many: Cell[] = [[1, 1], [2, 1], [3, 1], [4, 1], [1, 3], [2, 3]]
-  assert.equal(touchesPerHouse(city(many)), 1)
-  assert.equal(adviceOf(city(many)).sign, 'road', 'домов много, дорога прямая')
-  assert.equal(adviceOf(city([[3, 1]], { street: AROUND })).sign, 'house', 'один дом к третьему раунду')
-  const round: Cell[] = [[3, 1], [3, 3], [2, 0], [0, 1], [5, 3], [4, 3]]
-  assert.equal(adviceOf(city([[3, 1], [3, 1], [3, 1], [3, 1], [3, 1], [3, 1]], { street: AROUND, amulets: 0 })).sign, 'amulet')
-  assert.ok(touchesPerHouse(city(round, { street: AROUND })) > 0)
-  assert.equal(adviceOf(city([[3, 1], [3, 1], [3, 1], [3, 1], [3, 1], [3, 1]], { street: AROUND })).sign, 'mult', 'всё на месте: не хватило множителя')
+test('другого порядка хватило бы: это важнее всего', () =>
+  assert.match(say([turn('scatter', 2), turn('scatter', 2), turn('scatter')], { skips: 3, found: { order: 400 } }).text, /другого порядка хватило бы/))
+
+test('упущенного нет: совет зовёт к комбинации постарше', () => {
+  assert.equal(say([turn('three'), turn('three')]).text, 'Собирай Малый стрит: множитель вырастет до 3.')
+  assert.equal(say([]).text, 'Собирай Сет: множитель вырастет до 2.', 'раунд открыли заново, разбора ходов нет')
+  assert.ok(say([turn('three')], { found: { order: 10 } }).sign === 'mult', 'мелочь советом не считается')
+})
+
+test('совет говорит полной фразой и не поминает лавку: она уже позади', () => {
+  const all = [say([turn('scatter', 1)]), say([turn('scatter')]), say([turn('three')], { skips: 1 }), say([turn('three')], { found: { order: 300 } }), say([turn('three')], { found: { order: 500 } }), say([turn('six')], { found: { bend: { house: 'forge' as BuildingId, gain: 900 } } }), say([])]
+  for (const { text } of all) { assert.match(text, /^[А-ЯЁ].*\.$/); assert.ok(text.split(/\s+/).length <= 12, text); assert.doesNotMatch(text, /амулет|лавк|улучш| — /i) }
+})
+
+test('разбор находит лучший порядок и изгиб города, с которого раунд начнётся заново', () => {
+  const at = (def: string, cell: Cell, id: number) => ({ id, def, cell, level: 1, counters: [] }) as unknown as RunState['board']['buildings'][number]
+  // Кузница в стороне от дороги: её стоит обогнуть. Мастерская копирует первого, а первой лежит единица.
+  const street: Cell[] = [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]]
+  const start: RunState = { ...state, board: { ...state.board, streets: [{ id: 'main', cells: street }], buildings: [at('forge', [3, 1], 1), at('mirrorshop', [1, 1], 2)] } }
+  const rolled: RunState = { ...start, phase: 'tray', tray: start.dice.map((d, i) => ({ die: d.id, face: [0, 5, 5, 5, 2][i]!, freeRerollsLeft: 0 })) }
+  const found: Found = { order: 0, bend: null }
+  let steps = 0
+  for (const _ of study(start, [rolled], found)) steps++
+  assert.ok(steps > 60, 'разбор отдаёт управление после каждого шага')
+  assert.ok(found.order > 0, 'первой должна ехать шестёрка')
+  assert.deepEqual([found.swing?.moved, found.swing?.pips[0], found.swing!.could - found.swing!.was], [0, 6, found.order], 'пример показывает эту самую перестановку')
+  assert.ok(found.bend && found.bend.gain > 0, 'дорогу есть куда гнуть')
+  const top = core.bendStreet(start, 'main', [3, 2], [3, 0])
+  if (top) assert.ok(found.bend.gain >= core.previewBuild(start, { type: 'pave', street: 'main', cells: top }).after - core.totalOf(start))
 })

@@ -5,6 +5,11 @@ import { moved } from './drag.ts'
 /** Перенос одного кубика в другое место очереди. */
 export interface OrderMove { die: number; from: number; to: number; total: number }
 
+/** Все переносы одного кубика. Соседей местами меняет и перенос назад, и перенос вперёд: берём тот, что вперёд. */
+export function* movesOf(dice: readonly number[]): Generator<{ from: number; to: number; order: number[] }> {
+  for (let to = 0; to < dice.length; to++) for (let from = 0; from < dice.length; from++) if (from !== to && from !== to - 1) yield { from, to, order: moved(dice, from, to) }
+}
+
 let seen: { of: unknown; move: OrderMove | null } | null = null
 
 /**
@@ -18,10 +23,8 @@ export function bestMove(app: App): OrderMove | null {
   if (seen?.of === run) return seen.move
   const dice = run.tray.map((t) => t.die), now = app.forecast()?.total ?? 0
   let best: OrderMove | null = null
-  for (let to = 0; to < dice.length; to++) for (let from = 0; from < dice.length; from++) {
-    // Соседей местами меняет и перенос назад, и перенос вперёд: берём тот, что вперёд.
-    if (from === to || from === to - 1) continue
-    const total = app.tryOrder(moved(dice, from, to))
+  for (const { from, to, order } of movesOf(dice)) {
+    const total = app.tryOrder(order)
     if (!best || total > best.total) best = { die: dice[from]!, from, to, total }
   }
   const move = best && best.total > now && best.total >= now * 1.25 ? best : null

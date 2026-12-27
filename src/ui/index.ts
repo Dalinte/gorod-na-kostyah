@@ -42,7 +42,7 @@ import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
 import { TrialSeal } from './trialseal.ts'
-import { Turns } from './turns.ts'
+import { replayed, Turns } from './turns.ts'
 import { warmUp } from './warm.ts'
 
 export const mountUi: MountUi = (app, root, scene) => {
@@ -94,8 +94,11 @@ export const mountUi: MountUi = (app, root, scene) => {
   let rolling = false
   /** Забег кончился, но игрок ещё смотрит на казну и разбор. К итогам ведёт большая кнопка. */
   let lingering = false
+  /** Игрок сдался сам, а не проиграл раунд. */
+  let quit = false
   const action = () => moment ? { label: 'Дальше', run: moment.skip }
     : lingering ? { label: 'К итогам', run: () => { lingering = false; paint() }, glow: true }
+    : place === end.el ? end.main
     : mainAction(app, scene)
   /** Игрок отметил кубики, и перебросить их есть чем: большим становится переброс. */
   const picking = () => { const run = app.run; return run?.phase === 'tray' && !app.busy && tray.chosen.size > 0 && tray.canReroll([...tray.chosen]) }
@@ -107,7 +110,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   let hop = false
   const chain = (start: () => void) => { hop = true; app.leaveRun(); hop = false; start() }
   const finish = new LessonEnd(app, chain)
-  const end = new End(app, () => { away = 'city'; app.leaveRun() })
+  const end = new End(app, turns, () => { away = 'city'; app.leaveRun() })
   /** Прошлый забег ещё идёт: спрашиваем, прежде чем его закончить. */
   const guard = (start: () => void) => {
     if (!app.run) { start(); return }
@@ -147,7 +150,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next === setup.el) { if (place !== next) setup.open(); else setup.update() }
     if (next === city.el) { city.update(app.profile, place !== next); app.news('oldCity') }
     if (run) {
-      if (next === end.el) end.update(run, turns.helped)
+      if (next === end.el) end.update(run, quit)
       if (next === finish.el) finish.update(run)
       if (next === shop.el) shop.update(run)
       if (next === roads.el) roads.update(run)
@@ -240,14 +243,20 @@ export const mountUi: MountUi = (app, root, scene) => {
     dock.follow(app)
     paintBar()
   }
+  /** Забег с прошлого раза: по нему видно, что раунд переигрывают. */
+  let shown: RunState | null = null
   app.on('state', ({ run, events }) => {
     if (hop) return
     closePop(); hushTips(); ledger.close()
     if (events.length) arrivals.moved()
     const launched = events.some((e) => e.e === 'total'), won = launched && !!run && run.gathered >= run.tribute, over = run?.phase === 'won' || run?.phase === 'lost'
+    const back = !!run && replayed(shown, run)
+    shown = run
     turns.follow(run, events); origins.follow(run, events)
     rolling = events.some((e) => e.e === 'rolled')
     lingering = launched && over && !run!.lesson
+    if (events.length) quit = over && !launched
+    if (events.length && run?.phase === 'lost') end.prepare(run)
     // Новый забег начался или старый закончился: уходим с заставки и сборов, после конца идём в старый город.
     if (run && events.length) away = null
     else if (!run && away === null) away = 'city'
@@ -262,7 +271,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     }
     if (events.some((e) => e.e === 'shopOpened')) shop.open()
     tray.update(run, events)
-    paint(events)
+    // Переигранный раунд возвращает прежние монеты: они не прилетают, а просто снова здесь.
+    paint(back ? [] : events)
     if (won) path.feast()
   })
   app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })

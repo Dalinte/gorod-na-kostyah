@@ -1,26 +1,84 @@
-import { graphOf, idx } from '../core/board.ts'
-import type { GlyphId, RunState } from '../core/types.ts'
-import { plural } from './dom.ts'
+import { COMBOS } from '../content/index.ts'
+import { landOf } from '../core/board.ts'
+import { core } from '../core/index.ts'
+import type { BuildingId, Cell, ComboId, GlyphId, Pips, RunState } from '../core/types.ts'
+import { num, plural } from './dom.ts'
+import { spell } from './glyphrow.ts'
+import { movesOf } from './order.ts'
+import type { Turn } from './turns.ts'
 
-export interface Advice { sign: GlyphId; text: string }
+/** Тот же бросок, но один кубик стоит в другом месте: грани слева направо, какая из них переехала и что это изменило бы. */
+export interface Swing { pips: readonly Pips[]; moved: number; was: number; could: number }
+/** Одна фраза о том, что изменить в этот раз. `house`: о каком доме речь, его рисунок стоит вместо имени. `swing`: пример из сыгранного хода. */
+export interface Advice { sign: GlyphId; house?: BuildingId; swing?: Swing; text: string }
 
-/** Сколько клеток дороги касается дома в среднем: у прямой дороги одна, у изогнутой три. */
-export function touchesPerHouse(run: RunState): number {
-  const { land, paved } = graphOf(run.land, run.board), houses = run.board.buildings
-  return houses.length ? houses.reduce((n, b) => n + land.near[idx(land, b.cell)]!.filter((c) => c >= 0 && paved[c]).length, 0) / houses.length : 0
+/** Что показал разбор проигранного раунда. */
+export interface Found {
+  /** Насколько больше собрал бы раунд, если бы в каждом ходе переставить один кубик. */
+  order: number
+  /** Ход, в котором порядок решил больше всего. */
+  swing?: Swing
+  /** Самый выгодный изгиб города, с которого раунд начнётся заново. */
+  bend: { house: BuildingId; gain: number } | null
 }
 
+const key = (c: Cell) => c.join()
+const near = (a: Cell, b: Cell) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1
+
+/** Разбор по шагам: после каждого можно остановиться и дать нарисовать кадр. Считает только ядро. */
+export function* study(start: RunState, rolls: readonly RunState[], found: Found): Generator<void> {
+  for (const roll of rolls) {
+    const was = core.totalOf(roll)
+    let could = was, swing: Swing | undefined
+    for (const { to, order } of movesOf(roll.tray.map((t) => t.die))) {
+      const r = core.apply(roll, { type: 'order', dice: order }), total = r.ok ? core.totalOf(r.state) : 0
+      if (r.ok && total > could) { could = total; swing = { pips: r.state.tray.map((t) => roll.dice.find((d) => d.id === t.die)!.faces[t.face]!.pips), moved: to, was, could } }
+      yield
+    }
+    found.order += could - was
+    if (swing && could - was > (found.swing ? found.swing.could - found.swing.was : 0)) found.swing = swing
+  }
+  const { board } = start, land = landOf(start.land), taken = new Set([...board.buildings.map((b) => key(b.cell)), ...board.streets.flatMap((s) => s.cells.map(key))])
+  const free = land.cells.filter((c, i) => land.ground[i] === 'grass' && !taken.has(key(c))), seen = new Set<string>()
+  let top = 0
+  for (const s of board.streets) for (const grab of s.cells.slice(s.from ? 0 : 1, s.into ? undefined : -1)) for (const to of free) {
+    const line = core.bendStreet(start, s.id, grab, to), print = line && s.id + line.map(key).join(' ')
+    yield
+    if (!line || seen.has(print!)) continue
+    seen.add(print!)
+    const p = core.previewBuild(start, { type: 'pave', street: s.id, cells: line }), gain = p.ok ? p.after - p.before : 0
+    yield
+    if (gain <= top) continue
+    // Дом, который дорога огибает: у него прибавилось касаний больше, чем у других.
+    const touches = (cells: readonly Cell[], at: Cell) => cells.filter((c) => near(c, at)).length
+    const [host] = board.buildings.map((b) => ({ b, more: touches(line, b.cell) - touches(s.cells, b.cell) })).sort((x, y) => y.more - x.more)
+    if (host && host.more > 0) { top = gain; found.bend = { house: host.b.def, gain } }
+  }
+}
+
+/** Изгиб или порядок, который меняет меньше этой доли, советом не считаем. */
+const WORTHY = 0.08
+/** Сколько в среднем приносит одна карта. */
+const CARD = 0.2
+
 /**
- * Что сделать иначе в следующий раз: самое слабое место проигранного города. Мерка это то, что к такому раунду бывает у толкового бота.
- * Слабых мест нет: не хватило множителя.
+ * Что изменить, когда раунд начнётся заново. Лавка уже позади, поэтому говорим только о том, что зависит от этого раунда:
+ * перебросы, порядок, карты и дорога. Из всего, что игрок упустил, называем то, что принесло бы больше остального.
  */
-export function adviceOf(run: RunState): Advice {
-  const { round } = run, houses = run.board.buildings.length
-  const [weak] = ([
-    [houses / (1.5 + 1.4 * round), { sign: 'house', text: `Строй больше: ты поставил ${houses} ${plural(houses, 'дом', 'дома', 'домов')}.` }],
-    [touchesPerHouse(run) / 2, { sign: 'road', text: 'Огибай дома дорогой: три касания лучше одного.' }],
-    [run.amulets.length / Math.min(4, 0.7 * (round - 1)), { sign: 'amulet', text: 'Покупай амулеты: они помогают каждый ход.' }],
-    [run.dice.length / Math.min(7, 5 + 0.4 * (round - 1)), { sign: 'die', text: 'Добавляй кубики: соберёшь комбинацию старше.' }],
-  ] as [number, Advice][]).sort((a, b) => a[0] - b[0])
-  return weak![0] < 0.85 ? weak![1] : { sign: 'mult', text: 'Усиливай комбинацию, которую собираешь чаще всего.' }
+export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: number }, found: Found | null): Advice {
+  const { list, skips } = turns, mults = core.multsOf(run), multOf = (id: ComboId) => mults[id] ?? COMBOS.find((c) => c.id === id)!.mult
+  const all = Math.max(1, run.gathered), lost: [number, Advice][] = []
+  const add = (share: number, advice: Advice) => { if (share >= WORTHY) lost.push([share, advice]) }
+  const bare = list.filter((t) => t.combo.id === 'scatter')
+  if (bare.length) add((bare.length / list.length) * (multOf('three') - 1), bare.some((t) => t.spare)
+    ? { sign: 'reroll', text: 'Трать перебросы, пока не соберёшь три одинаковых.' }
+    : { sign: 'mult', text: `Собирай три одинаковых: Сет умножает очки на ${spell(multOf('three'))}.` })
+  // Другого порядка хватило бы: это важнее всего остального.
+  if (found?.order) { const enough = run.gathered + found.order >= run.tribute; add(found.order / all + Number(enough), { sign: 'first', ...(found.swing && { swing: found.swing }), text: enough ? 'Меняй кубики местами: другого порядка хватило бы.' : `Меняй кубики местами: другой порядок дал бы ещё ${num(found.order)}.` }) }
+  if (skips) add(skips * CARD, { sign: 'house', text: `Бери карту каждый ход: ты пропустил ${skips} ${plural(skips, 'карту', 'карты', 'карт')}.` })
+  if (found?.bend) add(found.bend.gain / Math.max(1, core.totalOf({ ...run, phase: 'build' })), { sign: 'road', house: found.bend.house, text: `Обогни этот дом дорогой: ход принесёт на ${num(found.bend.gain)} больше.` })
+  if (lost.length) return lost.sort((a, b) => b[0] - a[0])[0]![1]
+  // Упущенного нет: зовём к комбинации постарше той, что получалась.
+  const top = Math.max(1, ...list.map((t) => multOf(t.combo.id))), next = COMBOS.filter((c) => c.id !== 'scatter' && (mults[c.id] ?? 0) > top).sort((a, b) => mults[a.id]! - mults[b.id]!)[0]
+  return next ? { sign: 'mult', text: `Собирай ${next.name}: множитель вырастет до ${spell(mults[next.id]!)}.` } : { sign: 'reroll', text: 'Попробуй ещё раз, кубики выпадут другие.' }
 }

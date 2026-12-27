@@ -1,7 +1,8 @@
 // Уроки настоящей мышью: сценарий делает то, что показывает рука, а без неё играет просто: копит одинаковые, ставит карту на лучшую клетку.
 //   LESSON=bend npm run quick -- npm run shot -- --steps tools/steps/lessons.ts --wait 0       один урок, без LESSON все по очереди
 //   HANDS=off не слушает подсказок: урок должен остаться непройденным
-//   CHAIN=2 после урока жмёт «Дальше», и следующий открывается сам: столько уроков подряд, начиная с LESSON
+//   CHAIN=2 после урока жмёт «Дальше», и следующий открывается сам: столько уроков подряд, начиная с LESSON.
+//   TITLE=1 вместе с CHAIN начинает с заставки кнопкой «Играть». После последнего урока обязан начаться свой город
 import type { Page } from 'playwright-core'
 import { LESSONS } from '../../src/content/lessons.ts'
 import type { HandMove, RunState, TutorialAnchor } from '../../src/core/types.ts'
@@ -30,10 +31,16 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
   const listens = process.env.HANDS !== 'off', only = process.env.LESSON, chain = Number(process.env.CHAIN ?? 0), start = Math.max(0, LESSONS.findIndex((l) => l.id === only))
   await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   await p.evaluate("localStorage.setItem('settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))"); await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
+  const title = !!chain && !!process.env.TITLE
+  if (title) {
+    // Прошлые уроки в профиле уже пройдены, карточка нынешнего ещё не показана: так возвращается игрок.
+    await p.evaluate((lessons) => { const g = (window as unknown as { game: { profile: object } }).game; localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...g.profile, lessons } })) }, LESSONS.slice(0, start).map((l) => l.id))
+    await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 }); await shot('уроки-заставка'); await p.getByRole('button', { name: 'Играть' }).click()
+  }
   let bad = 0
   for (const lesson of chain ? LESSONS.slice(start, start + chain) : LESSONS.filter((l) => !only || l.id === only)) {
     say(`── ${lesson.name}: цель ${lesson.goals.join(', ')}`)
-    if (!chain || lesson === LESSONS[start]) await inPage((w, id: string) => w.game.startLesson(id), lesson.id)
+    if (!title && (!chain || lesson === LESSONS[start])) await inPage((w, id: string) => w.game.startLesson(id), lesson.id)
     await pause(700)
     const open = await inPage((w) => w.game.run?.lesson ?? 'нет урока'); if (open !== lesson.id) throw new Error(`Открыт не тот урок: ${open} вместо ${lesson.id}`)
     const told = new Set<string>(); let last = '', stuck = 0, step = 0, was = ''
@@ -43,7 +50,7 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
       const s = await inPage((w) => { const r = w.game.run!; return { phase: r.phase, round: r.round, launch: r.launch, got: r.gathered, goal: r.tribute, offers: !!r.offers, rerolls: r.rerollsLeft, items: r.shop?.items.length ?? 0, sold: r.shop?.items.filter((i) => i.sold).length ?? 0, key: JSON.stringify([r.phase, r.round, r.launch, r.offers?.length, r.rerollsLeft, r.tray, r.board, r.amulets.length, r.shop?.items]) } })
       if (s.phase === 'won' || s.phase === 'lost') break
       const now = `${s.round}.${s.launch} ${s.phase} ${s.got}`; if (now !== was) { was = now; say(`   ${now} из ${s.goal}`) }
-      const hint = await p.evaluate("document.querySelector('.hint.on p')?.innerText ?? ''") as string, plan = lesson.steps.find((x) => x.text === hint)
+      const hint = (await p.evaluate("document.querySelector('.hint.on p')?.innerText ?? ''") as string).replace(/\s+/g, ' '), plan = lesson.steps.find((x) => x.text === hint)
       if (hint && !told.has(hint)) { told.add(hint); say('   подсказка:', hint); await shot(`урок-${lesson.id}-${told.size}`) }
       stuck = s.key === last ? stuck + 1 : 0; last = s.key
       if (stuck > 14) { say('   ЗАСТРЯЛ', s.phase, hint); await shot(`урок-${lesson.id}-застрял`); break }
@@ -68,7 +75,11 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
     await pause(900); await shot(`урок-${lesson.id}-конец`)
     say(`${good ? 'да ' : 'НЕТ'} ${lesson.name}: ${end.phase === 'won' ? 'пройден' : 'не пройден'}, ${end.got} из ${end.goal}, ходов ${end.turns}, слов в подсказках ${[...told].join(' ').split(/\s+/).filter(Boolean).length}`)
     const missed = lesson.steps.filter((x) => !told.has(x.text)).map((x) => x.id); if (missed.length) say('   не появились:', missed.join(', '))
-    if (chain) { const next = p.locator('.lesson-end.on .plate'); say('   экран:', (await p.locator('.lesson-end.on').innerText()).replace(/\s+/g, ' ')); await next.click(); await pause(300) }
+    if (chain) { const next = p.locator('.lesson-end.on .plate'); say('   экран:', (await p.locator('.lesson-end.on').innerText()).replace(/\s+/g, ' ')); await shot(`урок-${lesson.id}-готово`); await next.click(); await pause(300) }
+  }
+  if (chain && start + chain >= LESSONS.length) {
+    await pause(1200); await shot('уроки-свой-город'); const run = await inPage((w) => { const r = w.game.run as unknown as { land: string; lesson?: string } | null; return `${r?.land ?? 'пустой стол'} ${r?.lesson ?? ''}`.trim() })
+    say(`${run === 'suburb' ? 'да ' : 'НЕТ'} после уроков начался свой город: ${run}`); if (run !== 'suburb') bad++
   }
   if (bad) throw new Error(`Уроков с неверным концом: ${bad}`)
 }

@@ -206,6 +206,10 @@ export default async (p: Page) => {
       { const fresh = await after(0, 520), known = await after(2, 520); await pause(700); check('о новом доме сценка приходит быстро, о знакомом ждёт', fresh && !known && (await seen('.tips.on')), [fresh, known]) }
       await after(1, 1200); check('описание дома осталось в подсказке улучшения', /Копирует/.test(await text('.tips.on .tip-lead')) && (await many('.tips.on canvas')) === 1, await text('.tips.on'))
       { const list = await endless(); check('сияние стоит ровно, без бесконечных анимаций', !list.length, list) }
+      // Дом, который поднимет карта, стоит прямо над ней: подсказка отступает в сторону. На маленьком экране места меньше всего.
+      await p.setViewportSize({ width: 1366, height: 768 }); await pause(500); await patch("{ offers: [{ kind: 'building', def: 'bakery', level: 1 }, { kind: 'building', def: 'twinhouse', level: 1 }, { kind: 'building', def: 'mill', level: 1 }] }"); await after(1, 1300)
+      { const hidden = await p.evaluate(() => { const tip = document.querySelector('.tips.on .tip-demo')!.getBoundingClientRect(), up = [...document.querySelectorAll('.house-sign[data-up] .house-body')].map((e) => e.getBoundingClientRect()); return { up: up.length, under: up.filter((b) => Math.min(tip.right, b.right) - Math.max(tip.left, b.left) > 6 && Math.min(tip.bottom, b.bottom) - Math.max(tip.top, b.top) > 6).length } }); check('подсказка улучшения не закрывает дома, которые оно поднимет', hidden.up === 2 && !hidden.under, hidden) }
+      await p.setViewportSize({ width: 1920, height: 1080 })
     },
 
     /** Цель говорит, чем грозит провал, а на последнем ходу видно, хватает ли. */

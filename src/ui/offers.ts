@@ -15,6 +15,8 @@ const pays = (n: number) => h('span', { class: 'pays' }, `${n < 0 ? '−' : '+'}
 
 /** Знакомый дом сначала показывает свои числа на поле, и лишь когда мышь задержалась, встаёт подсказка со сценкой: она большая и закрывает клетки. О новом доме игрок ещё ничего не знает, и сценка приходит быстро. */
 const LINGER = 850, SOON = 260
+/** Дома, которые поднимет карта улучшения: на них игрок и смотрит, поэтому большая подсказка отступает от них в сторону. */
+const RAISED = '.house-sign[data-up] .house-body'
 
 /** Коробка с сукном: три фигурки на подставках, под каждой бирка. */
 export class Offers {
@@ -116,7 +118,7 @@ export class Offers {
       cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
     if (offer.kind === 'building') this.draggable(el, i)
     const best = offer.kind === 'building' ? peek(this.app, el, i) : undefined
-    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
+    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
     return el
   }
 }

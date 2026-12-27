@@ -39,6 +39,20 @@
 .seat.combo .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
 .tag .bump{animation:bump .34s var(--spring)}
 @keyframes bump{40%{transform:scale(1.32)}}
+/* Копия выглядывает из-за спины кубика, её голубая бирка стоит в том же ряду: сумма читается слева направо */
+.twin{position:absolute;left:50%;top:0;width:var(--annex);height:100%;margin-left:calc(var(--annex)/-2);transform:translateX(var(--x));opacity:0;pointer-events:none;transition:transform .2s var(--soft),opacity .18s}
+.twin.on{opacity:1;pointer-events:auto}.tray.busy .twin{pointer-events:none}
+.tag.copy{left:.42rem;right:.2rem;color:#0f3a56;background:linear-gradient(#e9f8ff,#a6daf4);box-shadow:0 .2rem .4rem #0009,0 0 0 .1rem #4d9cc6}
+.twin.plus::before{content:"+";position:absolute;left:.02rem;top:0;height:2.7rem;width:1.2rem;margin-left:-.6rem;display:grid;place-items:center;color:#bfe9ff;font:800 max(16px,1.7rem)/1 "Alegreya Sans",sans-serif;text-shadow:0 .1rem .15rem #000;transition:opacity .15s;pointer-events:none}
+.twin-count{position:absolute;right:.1rem;top:8.5rem;padding:0 .45rem;border-radius:1rem;background:#0f3a56f2;box-shadow:0 0 0 .1rem #7cc6ea,0 .2rem .3rem #0009;color:#e3f6ff;font:800 max(13px,1.2rem)/1.45 "Alegreya Sans",sans-serif;transition:opacity .15s}.twin-count:empty{display:none}
+.tag.copy.lit{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
+.twin.mute .tag,.twin.mute .twin-count,.twin.mute::before,.tray.busy .twin-count,.tray.busy .twin::before,.tray.dragging .twin::before{opacity:0}
+/* Тесно: бирка копии висит строкой ниже, а плюс стоит прямо в ней */
+.low .seat .tag{height:2.35rem}.low .seat.plus::before{height:2.35rem}.low .twin::before{content:none!important}
+.low .tag.copy{left:50%;right:auto;top:2.1rem;height:1.75rem;padding:0 .4rem;transform:translateX(-50%);z-index:2}.low .tag.copy b{font-size:max(13px,1.15rem)!important}.low .tag.copy b::before{content:"+"}
+.low .tag.copy.none,.low.busy .tag.copy{transform:translate(-50%,.3rem)}.low .twin-count{top:8.2rem;right:-.35rem;font-size:max(12px,1.05rem)}
+.tight .seat .tag{left:.3rem;right:.3rem}.tight .seat .tag b{font-size:max(13px,1.15rem)!important}.tight .seat .tag .pip{width:1.1rem!important;height:1.1rem!important}
+.tight .tag.turned .pip:first-child,.tight .tag.turned .turn,.tight[data-digits="4"] .seat .tag .pip,.tight[data-digits="5"] .seat .tag .pip{display:none}
 .mark{position:absolute;left:50%;top:.1rem;width:2.7rem;margin-left:-1.35rem;opacity:0;transform:scale(.4) rotate(-90deg);transition:opacity .15s,transform .25s var(--spring);pointer-events:none;filter:drop-shadow(0 .2rem .25rem #000a)}
 .seat.chosen .tag{opacity:0;transform:translateY(-.5rem)}.seat.chosen .mark{opacity:1;transform:none}.seat.chosen::before{opacity:0}
 .tray.asking .seat:hover{background:radial-gradient(closest-side,#ffd76a44,#ffd76a00)}

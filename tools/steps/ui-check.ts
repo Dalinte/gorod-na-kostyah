@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, build, path, lesson, shop, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, copies, build, path, lesson, shop, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { LESSONS, NEWS as CARDS } from '../../src/content/index.ts'
@@ -40,14 +40,17 @@ export default async (p: Page) => {
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move((from.x + to.x) / 2, from.y - 8, { steps: 4 }); await p.mouse.move(to.x, to.y, { steps: 4 }); await pause(80); await p.mouse.up(); await pause(260) }
   const fast = () => p.evaluate("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))")
 
+  /** Кубик в лотке по номеру и его середина. */
+  const seat = (id: number) => p.locator(`.seat[data-die="${id}"]`), mid = async (id: number) => { const b = (await seat(id).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
   /** Формула у лотка складывается глазами: бирки, копии и подарки дают сумму, сумма на множитель даёт итог. */
   const formula = async (where: string) => {
     const f = await p.evaluate(() => {
       const n = (e: Element | null | undefined) => Number((e?.textContent ?? '0').replace(/[^\d,-]/g, '').replace(',', '.')), g = (window as unknown as { game: { forecast(): { total: number; sum: number; mult: number; combo: string } } }).game.forecast()
-      return { tags: [...document.querySelectorAll('.tag:not(.lost,.none) b')].map(n), help: [...document.querySelectorAll('.helper.points b')].map(n), more: document.querySelectorAll('.helper.more').length, plus: document.querySelectorAll('.seat.plus').length, row: n(document.querySelector('.dock .combo-row.now .combo-mult b')), sum: n(document.querySelector('.score-sum')), mult: n(document.querySelector('.score-mult')), total: n(document.querySelector('.score-total')), plate: n(document.querySelector('.path-turn.now b')), lit: document.querySelectorAll('.dock .combo-row.now').length, forecast: g }
+      return { tags: [...document.querySelectorAll('.tag:not(.lost,.none) b')].map(n), help: [...document.querySelectorAll('.helper.points b')].map(n), more: document.querySelectorAll('.helper.more').length, plus: document.querySelectorAll('.seat.plus, .twin.on.plus').length, row: n(document.querySelector('.dock .combo-row.now .combo-mult b')), sum: n(document.querySelector('.score-sum')), mult: n(document.querySelector('.score-mult')), total: n(document.querySelector('.score-total')), plate: n(document.querySelector('.path-turn.now b')), lit: document.querySelectorAll('.dock .combo-row.now').length, forecast: g }
     })
     const all = [...f.tags, ...f.help].reduce((a, b) => a + b, 0)
-    check(`${where}: бирки и помощники складываются в сумму`, f.more || all === f.sum, f)
+    check(`${where}: бирки кубиков, копий и помощники складываются в сумму`, f.more || all === f.sum, f)
+    check(`${where}: отдельной плашки у копий нет`, !(await p.locator('.helper .g-copy').count()))
     check(`${where}: между бирками стоят плюсы`, f.plus === Math.max(0, f.tags.length - 1), f)
     check(`${where}: на доске прогноз ядра`, f.sum === f.forecast.sum && Math.abs(f.mult - f.forecast.mult) < 0.01 && f.total === f.forecast.total, f)
     check(`${where}: тот же итог стоит на месте хода`, f.plate === f.forecast.total, f)
@@ -80,7 +83,6 @@ export default async (p: Page) => {
       await open('?state=tray'); await still('.seat')
       { const list = await endless(); check('на столе нет бесконечных анимаций', !list.length, list) }
       const ids = await run<number[]>('r.tray.map((t) => t.die)')
-      const seat = (id: number) => p.locator(`.seat[data-die="${id}"]`), mid = async (id: number) => { const b = (await seat(id).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
       await formula('шесть кубиков')
       { const rows = await many('.dock .combo-row'), can = await run<number>('r.dice.length'); check('в таблице только то, что собирается из кубиков в лотке', rows > 0 && !(await text('.dock')).includes('Королевский покер') && can === 6, [rows, can]) }
       // Дважды подряд последний кубик едет в начало: порядок каждый раз сдвигается по кругу.
@@ -118,7 +120,7 @@ export default async (p: Page) => {
       await open('?fixture=launch-simple'); await patch("{ amulets: [{ id: 'cherries', charge: 0 }], comboLevels: { four: 1 } }")
       { const row = (name: string) => p.evaluate((q) => { const r = [...document.querySelectorAll('.dock .combo-row')].find((e) => e.querySelector('.combo-name')!.textContent === q)!; return [r.querySelector('.combo-mult b')!.textContent, r.querySelector('.combo-mult i')?.textContent ?? ''] }, name), set = await row('Сет'), four = await row('Каре'), real = await run<Record<string, number>>('g.mults()')
         check('Вишни: Сет показывает настоящий множитель и бледный прежний', set[0] === `×${real.three}` && set[1] === '×2' && real.three! > 2, [set, real.three]); check('улучшение без амулета: одно число', four[0] === `×${real.four}` && !four[1], [four, real.four]) }
-      await p.locator('.dock .combo-row').first().hover(); await pause(450); check('наведение называет амулет, который поднял множитель', (await many('.tips.on .combo-help .sp')) === 1 && (await text('.tips.on .combo-help')).includes('+5'), await text('.tips.on'))
+      await p.locator('.dock .combo-row').first().hover(); await pause(450); check('наведение называет амулет, который поднял множитель', (await many('.tips.on .combo-help .sp')) === 1 && (await text('.tips.on .combo-help')).includes(`+${(await run<Record<string, number>>('g.mults()')).three! - 2}`), await text('.tips.on'))
 
       // Забег открыт с середины раунда: разбора первого хода нет, но сыгранный сейчас раскрывается, и пластины дают всю сумму.
       await open('?fixture=launch-rich'); await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free(); await pause(400)
@@ -137,6 +139,28 @@ export default async (p: Page) => {
       await patch('{ extraRules: { range: -8 } }'); await pause(300)
       check('дорога длиннее: число красное, сапог перечёркнут', await seen('.res-boot.long')); check('кубик не доедет: на бирке перечёркнутый сапог без слов', (await many('.tag.lost .cross')) > 0 && !(await text('.tag.lost')).trim())
       await patch("{ trials: ['fog'] }"); await pause(300); check('в тумане доска молчит', (await seen('.score.fog')) && !(await many('.path-turn.guess')) && !/\d/.test(await text('.score-row')))
+    },
+
+    /** Копия видна в лотке до запуска: она стоит за тем кубиком, который скопирует дом, и её очки входят в сумму. */
+    async copies() {
+      await open('?fixture=launch-simple'); await patch("{ rerollsLeft: 2, board: { ...r.board, buildings: [...r.board.buildings, { id: 99, def: 'mirrorshop', cell: [1, 1], level: 1, counters: [] }] } }"); await pause(500)
+      { const owner = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.twin.on')].map((e) => Number(e.dataset.die))), first = () => run<number>('r.tray[0].die'), was = await owner()
+        check('копия стоит за первым кубиком', was.length === 1 && was[0] === (await first()), was); await formula('с копией')
+        await drag(await mid(await run<number>('r.tray.at(-1).die')), await mid(await first())); await still('.seat'); await pause(400); const now = await owner()
+        check('переставил кубики, и копия сменила хозяина', now.length === 1 && now[0] === (await first()) && now[0] !== was[0], [was, now]); await formula('копия у нового хозяина')
+        await p.locator('.twin.on').hover(); await pause(450); check('копия говорит, кто её сделает и сколько она привезёт', /Зеркальная мастерская копирует.*привезёт \d/.test(await text('.tips.on')), await text('.tips.on'))
+        await seat(now[0]!).click(); await p.keyboard.press('KeyR'); await pause(250); check('кубики летят: чья копия, ещё не известно', !(await many('.twin.on'))); await free(); await pause(700); check('после переброса копия снова за первым', (await owner()).join() === String(await first())); await formula('с копией после переброса')
+        await patch("{ trials: ['fog'] }"); await pause(300); check('в тумане копий не видно', !(await many('.twin.on'))) }
+      // Восемь кубиков, у пяти из них копии, и всё это на маленьком экране.
+      await p.setViewportSize({ width: 1366, height: 768 }); await open('?fixture=launch-crowd'); await formula('полный лоток с копиями')
+      { const s = await p.evaluate(() => {
+          const box = (e: Element) => e.getBoundingClientRect(), hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+          const tags = [...document.querySelectorAll<HTMLElement>('.tag:not(.none)')], numbers = tags.map((e) => box(e.querySelector('b') ?? e)), tray = box(document.querySelector('.tray')!)
+          return { twins: document.querySelectorAll('.twin.on').length, count: document.querySelector('.twin-count')!.textContent, seat: box(document.querySelector('.seat')!).width, wide: tags.filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+            out: tags.filter((e) => box(e).left < tray.left || box(e).right > tray.right).length, hidden: numbers.filter((a, i) => tags.some((e, k) => k !== i && hit(a, box(e)))).length }
+        })
+        check('восемь кубиков и пять хозяев копий помещаются на 1366×768', s.twins === 5 && s.count === '×34' && s.seat >= 50 && !s.wide && !s.out && !s.hidden, s) }
+      await p.setViewportSize({ width: 1920, height: 1080 })
     },
 
     async build() {
@@ -162,7 +186,9 @@ export default async (p: Page) => {
 
     /** Полоса пути: ширина, раунды впереди, цель собрана, награды летят в запас. */
     async path() {
-      await p.setViewportSize({ width: 1920, height: 1080 }); await open('?state=tray')
+      // В первом своём городе испытание заранее не показывают, поэтому за столом бывалый игрок.
+      const town = async (query: string) => { await open(query); await run("(g.setProfile({ ...g.profile, runs: 3 }), g.emit('state', { run: g.run, events: [] }))"); await pause(260) }
+      await p.setViewportSize({ width: 1920, height: 1080 }); await town('?state=tray')
       const look = () => p.evaluate(() => { const e = document.querySelector('.path')!.getBoundingClientRect(), h = document.querySelector('.hooks')!.getBoundingClientRect(); return { w: Math.round(e.width), apart: e.right <= h.left + 24, nodes: document.querySelectorAll('.path-node').length, gap: document.querySelectorAll('.path-gap').length, past: document.querySelectorAll('.path-past').length, turns: document.querySelectorAll('.path-turn').length } })
       for (const [land, round, nodes] of [['suburb', 1, 2], ['suburb', 3, 0], ['river', 1, 3], ['river', 4, 2], ['hill', 1, 3], ['hill', 5, 3], ['hill', 9, 0]] as const) {
         await patch(`{ land: '${land}', round: ${round}, launch: 1, launchesLeft: 3, gathered: 0, tribute: g.core.tributeOf({ ...r, land: '${land}' }, ${round}, null), trials: [], nextTrials: [] }`)
@@ -170,7 +196,7 @@ export default async (p: Page) => {
       }
       await patch("{ land: 'hill', round: 7, launch: 3, launchesLeft: 1, gathered: 386400, tribute: 510000 }")
       check('шестизначные числа помещаются в пластины', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.path-turn')].every((e) => e.scrollWidth <= e.clientWidth + 2)))
-      await open('?state=build'); await p.locator('.path-node.hard').first().hover(); await pause(350); check('у раунда с испытанием видно цель, награду и правило', (await many('.tips.on .path-rule')) === 1 && /Цель .*\d/.test(await text('.tips.on')), await text('.tips.on'))
+      await town('?state=build'); await p.locator('.path-node.hard').first().hover(); await pause(350); check('у раунда с испытанием видно цель, награду и правило', (await many('.tips.on .path-rule')) === 1 && /Цель .*\d/.test(await text('.tips.on')), await text('.tips.on'))
       await p.locator('.res-boot').hover(); await pause(350); { const n = await p.evaluate(() => [...document.querySelectorAll('.tips.on .cells-from li b')].map((e) => Number(e.textContent!.replace('−', '-').replace('+', '')))); check('клетки разложены на прибавки, и сумма сходится', n.length > 1 && n.reduce((a, b) => a + b, 0) === (await run<number>('g.rules().range')), n) }
       // Раунд закрыт: награды летят по одной не дольше полутора секунд, потом открывается лавка.
       // Лишний ход: две монеты и карта. Взял карту, и она бледнеет. Начало раунда говорит о себе само.
@@ -179,12 +205,12 @@ export default async (p: Page) => {
       await p.evaluate(() => document.querySelector('.path')!.classList.add('feast'))
       await p.locator('.box-tools .patch').last().click(); await pause(400); check('взял карту, и праздник не начинается заново', !(await many('.path.feast'))); check('одна карта взята: одна побледнела', (await many('.path-card.taken')) === 1 && (await text('.box-left')) === 'За лишний ход возьми карту', [await many('.path-card.taken'), await text('.box-left')])
       await p.locator('.box-tools .patch').last().click(); await pause(400); check('карты разобраны: дальше лавка', (await text('.go')).startsWith('В лавку') && (await many('.path-card.taken')) === 2)
-      await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); check('лишние ходы обещают монеты', (await many('.path-turn.spare .coins')) === (await run<number>('r.launchesLeft')))
+      await town('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); check('лишние ходы обещают монеты', (await many('.path-turn.spare .coins')) === (await run<number>('r.launchesLeft')))
       const before = { coins: digits(await text('.res-coin b')), t: Date.now() }; await p.keyboard.press('Space'); await pause(200)
       check('пока награды летят, лавка ждёт', (await many('.loot')) > 0 && !(await many('.shop.on'))); await p.waitForFunction(() => !!document.querySelector('.shop.on, .reward.on'), undefined, { timeout: 4000 }); const took = Date.now() - before.t
       check('награды долетели за полторы секунды', took < 1750, took); await pause(500); check('в запасе все монеты раунда', digits(await text('.res-coin b')) === (await run<number>('r.coins')) && (await run<number>('r.coins')) > before.coins)
       { const left = await run<number>('r.launchesLeft'), chips = await p.evaluate(() => [...document.querySelectorAll('.income-chip b')].map((e) => Number(e.textContent!.replace('+', '')))); check('рядом с монетами видно, откуда они', chips.length >= 1 + left && chips.reduce((a, b) => a + b, 0) === (await run<number>('r.coins')) - before.coins, [chips, before.coins, await run<number>('r.coins')]) }
-      await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await pause(150); await p.keyboard.press('Space'); await pause(250); check('пробел обрывает полёт наград', (await seen('.shop.on')) && digits(await text('.res-coin b')) > 0 && !(await many('.loot')))
+      await town('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await pause(150); await p.keyboard.press('Space'); await pause(250); check('пробел обрывает полёт наград', (await seen('.shop.on')) && digits(await text('.res-coin b')) > 0 && !(await many('.loot')))
       await p.keyboard.press('Space'); await pause(900); if ((await run('r.phase')) === 'roads') { await p.keyboard.press('Digit1'); await pause(500) }
       check('новый раунд начинается с карты: кнопки «Бросить» ещё нет, надпись говорит про одну', (await run('r.phase')) === 'build' && (await run<boolean>('!!r.offers')) && !(await seen('.go')) && (await text('.box-left')) === 'Возьми одну' && !(await many('.income-chip')), await text('.box-left'))
       await patch("{ phase: 'won', offers: null, picksLeft: 0, gathered: r.tribute + 5, launch: 1, launchesLeft: 2 }"); check('последняя цель собрана: лишние ходы ничего не обещают', !(await many('.path-turn.spare .coins')) && !(await many('.path-card')))
@@ -204,15 +230,15 @@ export default async (p: Page) => {
       await p.keyboard.press('Space'); await free(); await hint('Выбери'); check('подсказка о перебросе не закрывает кубики', await clear()); check('рука щёлкает по лишнему кубику', await hand())
       // Цель занижена: проверяем конец урока, а не удачу.
       await patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await pause(300); await p.keyboard.press('Space'); await free()
-      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(500); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Дом') && (await text('.lesson-end .plate')).startsWith('Дальше'))
+      await p.locator('.lesson-end.on.won').waitFor({ timeout: 4000 }); await pause(800); check('урок пройден: «Готово!» и карточка следующего', (await text('.finish h1')) === 'Готово!' && (await text('.lesson-end h2')).includes('Дом') && (await text('.lesson-end .plate')).startsWith('Дальше'))
       await p.keyboard.press('Space'); await pause(700); check('пробел начинает следующий урок', (await run('r.lesson')) === 'house' && !(await many('.lesson-end.on'))); check('карточка не повторилась', !(await many('.news.on')))
       check('урок записан в профиль', (await run<string[]>('g.profile.lessons')).join() === 'throw')
       await patch('{ offers: null, launch: 3, launchesLeft: 1 }'); await p.keyboard.press('Space'); await free(); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free()
-      await p.locator('.lesson-end.on:not(.won)').waitFor({ timeout: 4000 }); await pause(500); check('не пройден: одна фраза и «Ещё раз»', (await text('.lesson-end .plate')).startsWith('Ещё раз') && (await text('.news-card p')) === LESSONS[1]!.retry)
+      await p.locator('.lesson-end.on:not(.won)').waitFor({ timeout: 4000 }); await pause(800); check('не пройден: одна фраза и «Ещё раз»', (await text('.lesson-end .plate')).startsWith('Ещё раз') && (await text('.news-card p')) === LESSONS[1]!.retry)
       await p.locator('.lesson-end .plate').click(); await pause(700); check('тот же урок начинается сразу', (await run('r.lesson')) === 'house' && (await run<number>('r.stats.launches')) === 0)
       await p.keyboard.press('Escape'); await pause(300); await p.getByRole('button', { name: 'Пропустить уроки' }).click(); await pause(300); await p.getByRole('button', { name: 'Пропустить', exact: true }).click(); await pause(900)
       check('пропуск уроков сразу начинает Предместье', (await run('r.land')) === 'suburb' && !(await run('r.lesson')) && !(await many('.setup.on')))
-      { const news = p.locator('.news.on'); await news.waitFor({ timeout: 4000 }); const was = await news.textContent(); await pause(500); await p.keyboard.press('Space'); await pause(500); check('карточка «Новое» закрывается пробелом', !!was && !(await many('.news.on'))) }
+      { const news = p.locator('.news.on'); await news.waitFor({ timeout: 4000 }); const was = await news.textContent(); await pause(800); await p.keyboard.press('Space'); await pause(500); check('карточка «Новое» закрывается пробелом', !!was && !(await many('.news.on'))) }
       check('испытание не видно до своего раунда', !(await seen('.trial')))
 
       // Урок «Лавка»: на столе монеты, места для амулетов приезжают вместе с лавкой, скорость и пауза не мешают.

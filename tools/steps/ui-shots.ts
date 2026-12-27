@@ -14,6 +14,8 @@ const press = (p: Page, step = 'press') => p.waitForFunction((s) => document.que
 const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   // ───────── Лоток и формула ─────────
   simple: async (_, t) => { await t.open('?fixture=launch-simple'); await t.snap() },
+  // Копия в лотке: урок, где дом стоит у ворот, и полный лоток.
+  copy: async (p, t) => { await t.lesson('copy'); await p.evaluate(() => { const g = (window as unknown as { game: { send(c: object): boolean } }).game; g.send({ type: 'take', offer: 0, at: [1, 1] }) }); await p.waitForTimeout(900); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(900); await t.snap() },
   crowd: async (_, t) => { await t.open('?fixture=launch-crowd'); await t.snap() },
   rich: async (_, t) => { await t.open('?fixture=launch-rich'); await t.snap() },
   wave2: async (_, t) => { await t.open('?fixture=launch-wave2'); await t.snap() },

@@ -102,11 +102,10 @@ export class Score {
   }
 }
 
-/** Помощники в том порядке, в каком их считает казна: сначала очки, потом множитель. Улучшение комбинации видно в таблице. */
+/** Помощники в том порядке, в каком их считает казна: сначала очки, потом множитель. Копии стоят в лотке за своими кубиками, улучшение комбинации видно в таблице. */
 function helpersOf(a: NonNullable<ReturnType<typeof accountOf>>): Helper[] {
   const points = (n: number) => `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`
   return [
-    ...(a.twins.points ? [{ by: 'twins' as const, id: '', name: 'Копии', gain: points(a.twins.points), what: 'points' as const, text: `${num(a.twins.count)} ${plural(a.twins.count, 'копия привезёт', 'копии привезут', 'копий привезут')} ${num(a.twins.points)}.` }] : []),
     ...a.gifts.map((x): Helper => ({ ...x, gain: points(x.amount), what: 'points', text: `${did(x.name, 'прибавил')} к очкам ${num(x.amount)}.` })),
     ...a.steps.filter((s) => s.by !== 'decree').map((s): Helper => ({
       ...s, gain: s.how === 'mul' ? `×${amount(s.amount)}` : `${s.amount < 0 ? '−' : '+'}${amount(Math.abs(s.amount))}`, what: 'mult',

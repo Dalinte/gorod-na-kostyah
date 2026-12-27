@@ -127,3 +127,9 @@ test('испытания видны заранее, не повторяются,
     assert.equal(seen[0], state.nextTrials[0])
   }
 })
+
+test('испытание кончается вместе с раундом: в лавке и на развилке его правил уже нет', () => {
+  const { state } = core.newRun({ ...setup, land: 'river' }), foggy = { ...state, trials: ['fog', 'humpback'] as const }, range = core.rulesOf(state).range
+  assert.deepEqual([core.rulesOf(foggy).hideForecast, core.rulesOf(foggy).range], [1, range - 4])
+  for (const phase of ['shop', 'roads'] as const) { const after = { ...foggy, phase }; assert.deepEqual([core.rulesOf(after).hideForecast, core.rulesOf(after).range], [0, range], phase) }
+})

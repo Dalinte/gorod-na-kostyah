@@ -25,7 +25,7 @@ const spared = () => h('div', { class: 'news-stage plain spared' },
   [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin'))))
 
 /** Свеча зажигает дом, и он что-то открывает. */
-const lights = () => h('div', { class: 'news-stage plain spared' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))
+const lights = () => h('div', { class: 'news-stage plain spared lights' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))
 
 /** Картинка карточки: у гильдий их знамёна, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
 export function stageOf(app: App, news: NewsDef): HTMLElement {

@@ -1,78 +1,69 @@
-// Снимки интерфейса за одну сборку: UI="tray build shop@1366x768" npm run shot -- --steps tools/steps/ui-shots.ts --wait 0
-// Имя состояния берётся из tests/fixtures/states.json, launch-rich и launch-crowd это записи запусков, title заставка.
-// После двоеточия идёт действие из списка ниже: "tray:board", после @ размер окна.
+// Снимки стола и экранов вокруг: UI="tray crowd news@1366x768" npm run quick -- --steps tools/steps/ui-shots.ts --wait 0
+// Имя берётся из списка ниже, размер после @. Имени нет в списке: это состояние из tests/fixtures/states.json. OUT меняет папку.
+import { mkdirSync } from 'node:fs'
 import type { Page } from 'playwright-core'
-import { AMULETS, BUILDINGS, DICE, PIECES } from '../../src/content/index.ts'
+import { LESSONS, NEWS } from '../../src/content/index.ts'
 
-const ACTS: Record<string, (p: Page) => Promise<void>> = {
-  board: async (p) => { await p.keyboard.press('Tab') },
-  pick: async (p) => { for (const i of [2, 4]) await p.locator('.seat').nth(i).click() },
-  hover: async (p) => { await p.locator('.seat').nth(1).hover() },
-  drag: async (p) => { const b = (await p.locator('.seat').nth(4).boundingBox())!; await p.mouse.move(b.x + b.width / 2, b.y + 110); await p.mouse.down(); await p.mouse.move(b.x - 160, b.y + 95, { steps: 12 }) },
-  roll: async (p) => { await p.keyboard.press('Space'); await p.waitForTimeout(330) },
-  card: async (p) => { await p.locator('.card').first().hover() },
-  take: async (p) => { await p.locator('.card').first().click() },
-  launch: async (p) => { await p.keyboard.press('Space'); await p.waitForTimeout(2600) },
-  amulet: async (p) => { await p.locator('.charm').nth(1).hover() },
-  sell: async (p) => { await p.locator('.charm').nth(1).click() },
-  esc: async (p) => { await p.keyboard.press('Escape') },
-  // Профиль посередине игры: часть домов горит, свечей хватает не на всё.
-  city: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void; leaveRun(): void } }).game; g.leaveRun(); g.setProfile({ ...g.profile, runs: 6, candles: 7, wins: { suburb: 1 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'boneCarver', 'jeweller', 'smithLoft', 'treasurer', 'signWorkshop'], seen: ['forge', 'market', 'mill', 'hammer', 'bakery', 'mirrorshop', 'coalyard', 'quench', 'tavern', 'den', 'bone', 'gold', 'jade', 'mirror', 'horseshoe', 'purse', 'ramp'] }) }); await p.waitForTimeout(900) },
-  // Подменяет прогноз: краски, огонь, застрявший и оставшийся кубик разом, чтобы проверить тесноту бирок.
-  paints: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { forecast(): { runners: object[]; events: object[] } | null; emit(e: string, v: unknown): void } }).game, real = g.forecast.bind(g); g.forecast = () => { const f = real(); return f && { ...f, runners: f.runners.map((r, i) => ({ ...r, paints: [['red'], ['red', 'blue'], ['red', 'blue', 'yellow'], [], ['yellow']][i % 5], burns: i === 2 || i === 3, points: 1240 + i * 977, fate: i === 5 ? 'left' : i === 6 ? 'stalled' : (r as { fate: string }).fate })), events: [...f.events, { t: 999, e: 'paintSet', color: 'red', runners: [0, 1, 2], add: 2, mult: 9 }] } }; g.emit('busy', false) }) },
-  // Запуск замирает на первом шаге подсчёта, который сделал амулет: видно, как он вздрагивает.
-  jolt: async (p) => {
-    await p.evaluate(() => { const w = window as unknown as { game: { on(e: string, f: (v: { event: { e: string; source?: { by: string } } }) => void): void; pause(on: boolean): void }; frozen?: boolean }; w.game.on('beat', ({ event }) => { if (w.frozen || event.e !== 'scoreStep' || event.source?.by !== 'amulet') return; w.frozen = true; setTimeout(() => { for (const a of document.querySelector('.charm.jolt .sp')?.getAnimations() ?? []) { a.pause(); a.currentTime = 165 } w.game.pause(true) }, 30) }) })
-    await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await p.waitForFunction('window.frozen', undefined, { timeout: 25000 })
-  },
-  // Справочник, в котором открыто всё: «tray:city:seen:codex:dice».
-  seen: async (p) => { await p.evaluate((seen) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen }) }, [...AMULETS, ...BUILDINGS, ...DICE, ...PIECES].map((x) => x.id)) },
-  dice: async (p) => { await p.getByRole('tab', { name: 'Кубики' }).click() },
-  charms: async (p) => { await p.getByRole('tab', { name: 'Амулеты' }).click() },
-  // Испытание «Туман»: прогноза не должно быть ни в лотке, ни на счётах, ни на весах.
-  fog: async (p) => { await p.evaluate(() => { const g = (window as unknown as { game: { run: object; emit(e: string, v: unknown): void } }).game; g.run = { ...g.run, trials: ['fog'] }; g.emit('state', { run: g.run, events: [] }) }) },
-  light: async (p) => { await p.locator('.home.open:not(.poor)').first().click(); await p.locator('.slip .plate').click(); await p.waitForTimeout(500) },
-  house: async (p) => { await p.locator('.home.open').first().click() },
-  setup: async (p) => { await p.getByRole('button', { name: 'Играть' }).click() },
-  codex: async (p) => { await p.getByRole('button', { name: 'Справочник' }).first().click() },
-  settings: async (p) => { await p.getByRole('button', { name: 'Настройки' }).first().click() },
-  architect: async (p) => { await p.locator('.smith').nth(0).click() },
-  engraver: async (p) => { await p.locator('.smith').nth(1).click() },
-  buyer: async (p) => { await p.locator('.smith').nth(5).click() },
+type Game = { run: Record<string, unknown> | null; profile: object; setProfile(x: object): void; emit(e: string, v: unknown): void; startLesson(id: string): void; startRun(s: object): void }
+interface Tools { open(query: string): Promise<void>; patch(more: string): Promise<void>; lesson(id: string): Promise<void>; profile(more: object): Promise<void>; free(): Promise<unknown>; snap(more?: string): Promise<void> }
+const DONE = { hints: NEWS.map((n) => `news:${n.id}`), lessons: LESSONS.map((l) => l.id), runs: 3 }
+
+const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
+  // ───────── Лоток и формула ─────────
+  simple: async (_, t) => { await t.open('?fixture=launch-simple'); await t.snap() },
+  crowd: async (_, t) => { await t.open('?fixture=launch-crowd'); await t.snap() },
+  rich: async (_, t) => { await t.open('?fixture=launch-rich'); await t.snap() },
+  wave2: async (_, t) => { await t.open('?fixture=launch-wave2'); await t.snap() },
+  pick: async (p, t) => { await t.open('?state=tray'); for (const i of [1, 3]) await p.locator('.seat').nth(i).click(); await p.waitForTimeout(400); await t.snap() },
+  marks: async (_, t) => { await t.open('?fixture=launch-rich'); await t.patch("{ amulets: [{ id: 'whistle', charge: 0 }, { id: 'needle', charge: 0 }, { id: 'horseshoe', charge: 0 }] }"); await t.snap() },
+  fog: async (_, t) => { await t.open('?state=tray'); await t.patch("{ trials: ['fog'] }"); await t.snap() },
+  short: async (_, t) => { await t.open('?fixture=launch-simple'); await t.patch('{ extraRules: { range: -3 } }'); await t.snap() },
+  numbers: async (_, t) => { await t.open('?fixture=launch-crowd'); await t.patch("{ land: 'hill', round: 7, tribute: 510000, gathered: 86400, comboLevels: { seven: 2 }, nextTrials: ['auditor'] }"); await t.snap() },
+  // ───────── Полоса пути ─────────
+  nine: async (_, t) => { await t.open('?state=build'); await t.patch("{ land: 'hill', round: 4, launch: 2, launchesLeft: 2, gathered: 9400, tribute: 22000, offers: null, picksLeft: 0, trials: [] }"); await t.snap() },
+  launch: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Space'); await p.waitForTimeout(2100); await t.snap() },
+  scroll: async (p, t) => { await t.open('?fixture=launch-rich'); await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(700); await p.locator('button.path-turn').last().hover(); await p.waitForTimeout(900); await t.snap() },
+  goal: async (p, t) => { await t.open('?state=build'); await t.patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await p.waitForTimeout(430); await t.snap(); await p.waitForTimeout(1500); await t.snap('shop') },
+  // ───────── Уроки и «Новое» ─────────
+  first: async (p, t) => { await t.lesson('throw'); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(1550); await t.snap() },
+  bend: async (p, t) => { await t.lesson('bend'); await p.waitForTimeout(2600); await t.snap() },
+  won: async (p, t) => { await t.lesson('throw'); await t.patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
+  lost: async (p, t) => { await t.lesson('bend'); await t.patch('{ launchesLeft: 1, launch: 3 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
+  news: async (p, t) => { await t.open('?state=tray'); await p.evaluate((news) => { void (window as unknown as { ui?: { announce(n: unknown): Promise<void> } }).ui?.announce(news) }, NEWS.find((n) => n.id === 'copy')!); await p.waitForTimeout(3600); await t.snap() },
+  // ───────── Экраны вокруг ─────────
+  title: async (_, t) => { await t.open(''); await t.snap() },
+  setup: async (p, t) => { await t.open(''); await t.profile({ candles: 7, wins: { suburb: 2 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'roadHouse'] }); await p.getByRole('button', { name: 'Играть' }).click(); await p.waitForTimeout(1400); await t.snap() },
+  city: async (p, t) => { await t.open(''); await t.profile({ candles: 5, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'jeweller'] }); await p.getByRole('button', { name: 'Старый город' }).click(); await p.waitForTimeout(900); await p.locator('.home.open:not(.poor)').first().click(); await p.waitForTimeout(500); await t.snap() },
+  end: async (p, t) => { await t.open('?state=won'); await p.waitForTimeout(3300); await t.snap('won'); await t.open('?state=lost'); await p.waitForTimeout(3300); await t.snap('lost') },
+  menu: async (p, t) => { await t.open('?state=tray'); await p.keyboard.press('Tab'); await p.waitForTimeout(500); await t.snap('board'); await p.keyboard.press('Tab'); await p.waitForTimeout(350); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await t.snap('pause') },
 }
 
-/** Снимки идут в три вкладки одного браузера: сборка одна, а ждать втрое меньше. */
-export default async function (first: Page, _shot: (name: string) => Promise<void>) {
-  const base = new URL(first.url()).origin, queue = (process.env.UI ?? 'tray build start').split(/\s+/).filter(Boolean), problems = new Set<string>()
-  const work = async (page: Page) => {
+/** Снимки идут в две вкладки одного браузера: сборка одна, а ждать вдвое меньше. */
+export default async function (first: Page) {
+  const base = new URL(first.url()).origin, out = process.env.OUT ?? '.shots', queue = (process.env.UI ?? 'simple crowd build').split(/\s+/).filter(Boolean), problems = new Set<string>()
+  mkdirSync(out, { recursive: true })
+  const work = async (p: Page) => {
     for (let item = queue.shift(); item; item = queue.shift()) {
-      const [state, size = '1920x1080'] = item.split('@') as [string, string?], [name, ...acts] = state.split(':') as [string, ...string[]]
-      const [width, height] = size.split('x').map(Number) as [number, number]
-      await page.setViewportSize({ width, height })
-      await page.goto(`${base}/${name === 'title' ? '' : name.startsWith('launch-') ? `?fixture=${name}` : `?state=${name}`}`, { timeout: 30000 })
-      await page.waitForFunction('window.ready === true', undefined, { timeout: 20000 })
-      await page.waitForTimeout(700)
-      for (const act of acts) {
-        const run = ACTS[act]
-        if (run) await run(page)
-        else await page.evaluate((name) => (window as unknown as { shotAct?: (n: string) => void }).shotAct?.(name), act)
-        await page.waitForTimeout(act === 'roll' ? 0 : 450)
+      const [name, size = '1920x1080'] = item.split('@') as [string, string?], [width, height] = size.split('x').map(Number) as [number, number]
+      const t: Tools = {
+        async open(query) { await p.goto(`${base}/${query}`, { timeout: 30000 }); await p.waitForFunction('window.ready === true', undefined, { timeout: 25000 }); await p.waitForTimeout(550) },
+        async patch(more) { await p.evaluate(`(() => { const g = window.game, r = g.run; g.run = { ...r, ...(${more}) }; g.emit('state', { run: g.run, events: [] }) })()`); await p.waitForTimeout(450) },
+        async lesson(id) { await t.open(''); await p.evaluate(([lesson, hints]) => { const g = (window as unknown as { game: Game }).game; g.setProfile({ ...g.profile, hints }); g.startLesson(lesson as string) }, [id, DONE.hints] as const); await p.waitForTimeout(750) },
+        async profile(more) { await p.evaluate((x) => { const g = (window as unknown as { game: Game }).game; g.run = null; g.setProfile({ ...g.profile, ...x }); g.emit('state', { run: null, events: [] }) }, { ...DONE, ...more }); await p.waitForTimeout(250) },
+        free: () => p.waitForFunction('!window.game.busy', undefined, { timeout: 12000 }),
+        async snap(more) {
+          // Портреты кубиков снимаются после загрузки: ждём, пока проявятся все, что на экране.
+          await p.waitForFunction(() => !document.querySelector('.fig-die.wait'), undefined, { timeout: 6000 }).catch(() => problems.add(`${item}: портреты кубиков не готовы`))
+          const path = `${out}/ui-${name}${more ? `-${more}` : ''}${size === '1920x1080' ? '' : `-${width}`}.png`
+          await p.screenshot({ path }); console.log(path)
+        },
       }
-      // Портреты кубиков снимаются после загрузки: ждём, пока проявятся все, что на экране.
-      await page.waitForFunction(() => !document.querySelector('.fig-die.wait'), undefined, { timeout: 9000 }).catch(() => problems.add(`${item}: портреты кубиков не готовы`))
-      await page.waitForTimeout(220)
-      const path = `.shots/ui-${[name, ...acts].join('-')}${size === '1920x1080' ? '' : size === '1366x768' ? '-1366' : `-${size}`}.png`
-      await page.screenshot({ path })
-      console.log(path)
-      await page.mouse.up()
+      await p.setViewportSize({ width, height }); await p.mouse.move(width / 2, height * 0.42)
+      try { await (SHOTS[name] ?? (async () => { await t.open(`?state=${name}`); await t.snap() }))(p, t) } catch (e) { problems.add(`${item}: ${String(e).split('\n')[0]}`) }
     }
   }
-  const more = await Promise.all(Array.from({ length: Math.min(2, queue.length - 1) }, () => first.context().browser()!.newPage()))
-  for (const page of more) {
-    page.on('pageerror', (e) => problems.add('Ошибка: ' + e.message))
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.add(m.type() + ': ' + m.text()) })
-    page.on('response', (r) => { if (r.status() >= 400) problems.add(r.status() + ': ' + r.url()) })
-  }
+  const more = await Promise.all(Array.from({ length: Math.min(1, queue.length - 1) }, () => first.context().browser()!.newPage()))
+  for (const p of more) { p.on('pageerror', (e) => problems.add('Ошибка: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.add(m.type() + ': ' + m.text()) }) }
   await Promise.all([first, ...more].map(work))
-  if (problems.size) console.log('Замечания вкладок:\n' + [...problems].join('\n'))
+  if (problems.size) console.log('Замечания:\n' + [...problems].join('\n'))
 }

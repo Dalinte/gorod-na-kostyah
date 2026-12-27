@@ -164,9 +164,9 @@ export default async (p: Page) => {
       // Раунд закрыт: награды летят по одной не дольше полутора секунд, потом открывается лавка.
       await patch('{ offers: null, picksLeft: 0 }'); check('лишние ходы обещают монеты', (await many('.path-turn.spare .coins')) === (await run<number>('r.launchesLeft')))
       const before = { coins: digits(await text('.res-coin b')), t: Date.now() }; await p.keyboard.press('Space'); await pause(200)
-      check('пока награды летят, лавка ждёт', (await many('.prize')) > 0 && !(await many('.shop.on'))); await p.waitForFunction(() => !!document.querySelector('.shop.on, .reward.on'), undefined, { timeout: 4000 }); const took = Date.now() - before.t
+      check('пока награды летят, лавка ждёт', (await many('.loot')) > 0 && !(await many('.shop.on'))); await p.waitForFunction(() => !!document.querySelector('.shop.on, .reward.on'), undefined, { timeout: 4000 }); const took = Date.now() - before.t
       check('награды долетели за полторы секунды', took < 1750, took); await pause(500); check('в запасе все монеты раунда', digits(await text('.res-coin b')) === (await run<number>('r.coins')) && (await run<number>('r.coins')) > before.coins)
-      await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await pause(150); await p.keyboard.press('Space'); await pause(250); check('пробел обрывает полёт наград', (await seen('.shop.on')) && digits(await text('.res-coin b')) > 0 && !(await many('.prize')))
+      await open('?state=build'); await patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await pause(150); await p.keyboard.press('Space'); await pause(250); check('пробел обрывает полёт наград', (await seen('.shop.on')) && digits(await text('.res-coin b')) > 0 && !(await many('.loot')))
     },
 
     /** Новый игрок: одна кнопка, урок, праздник, следующий урок, неудача, пропуск. */
@@ -201,7 +201,7 @@ export default async (p: Page) => {
       check('в лавке на полосе раскрыт следующий раунд с его целью', (await seen('.path.between')) && (await text('.path-name')) === `Раунд ${(await run<number>('r.round')) + 1}` && digits(await text('.path-sum')) === (await run<number>('g.tribute(r.round + 1)')), await text('.path'))
       const cheap = await run<number>('r.shop.items.findIndex((x, i) => x.kind === "decree" && g.price({ item: i }) <= r.coins)')
       if (cheap >= 0) { await p.locator('.ware').nth(cheap).click(); await pause(300); check('улучшение куплено', (await run<number>('r.coins')) < had.coins && (await many('.ware.sold')) >= 1); await p.keyboard.press('KeyZ'); await pause(200); check('Z отменяет покупку', (await run<number>('r.coins')) === had.coins) }
-      { const range = await run<number>('g.rules().range'); await p.locator('.smith[data-id=mason]').click(); await pause(150); check('клетки от Каменотёса прилетают, лавка на месте', (await many('.prize')) === 1 && (await seen('.shop.on'))); await pause(1200); check('в запасе уже новое число', digits(await text('.res-boot .way ~ b')) === range + 2, await text('.res-boot')) }
+      { const range = await run<number>('g.rules().range'); await p.locator('.smith[data-id=mason]').click(); await pause(150); check('клетки от Каменотёса прилетают, лавка на месте', (await many('.loot')) === 1 && (await seen('.shop.on'))); await pause(1200); check('в запасе уже новое число', digits(await text('.res-boot .way ~ b')) === range + 2, await text('.res-boot')) }
       await p.locator('.smith').nth(0).click(); await pause(350); check('Зодчий просит дом', (await many('.pick-house')) === (await run<number>('r.board.buildings.length'))); await p.keyboard.press('Escape'); await pause(350)
       check('испытание видно в лавке перед ним и только там', (await seen('.trial')) === ((await run<number>('r.round')) % 3 === 2))
       await p.keyboard.press('Space'); await pause(500); check('пробел уводит из лавки', (await run('r.phase')) !== 'shop')

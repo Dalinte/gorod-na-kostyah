@@ -107,7 +107,7 @@ export class Purse {
   /** Прибавка «+2» прилетает к своему числу. */
   throw(kind: 'coins' | 'range', add: number, from: From, ms = 520): { el: HTMLElement; landed: Promise<void> } {
     const a = from instanceof Element ? from.getBoundingClientRect() : { left: from.x, top: from.y, width: 0, height: 0 }, b = this.rows[kind].row.getBoundingClientRect()
-    const el = h('div', { class: `prize prize-${kind}` }, h('b', null, `${add < 0 ? '−' : '+'}${num(Math.abs(add))}`), kind === 'coins' ? icon('coin') : icon('boot'))
+    const el = h('div', { class: `loot loot-${kind}` }, h('b', null, `${add < 0 ? '−' : '+'}${num(Math.abs(add))}`), kind === 'coins' ? icon('coin') : icon('boot'))
     document.body.append(el)
     const x = a.left + a.width / 2, y = a.top + a.height / 2, dx = b.left + b.width * 0.42 - x, dy = b.top + b.height / 2 - y
     Object.assign(el.style, { left: `${x}px`, top: `${y}px` })

@@ -72,9 +72,9 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Забег, для которого стол уже разложен: знакомые вещи стоят сразу, новые въезжают. */
   let laid = ''
   function lay(run: RunState) {
-    const held = lesson?.waits(), seed = run.seed + (run.lesson ?? ''), opening = laid !== seed || !!away, known = opening ? familiar(run, app.profile) : null
+    const seed = run.seed + (run.lesson ?? ''), opening = laid !== seed || !!away, known = opening ? familiar(run, app.profile) : null
     laid = seed
-    here = new Set([...onDesk(run)].filter((item) => !held?.has(item)))
+    here = onDesk(run)
     // Забег открыли с середины: стол уже был разложен, и ничего не едет.
     const fresh = run.stats.launches === 0
     const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, !!known && (!fresh || known.has(item)), label)
@@ -95,7 +95,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   let lingering = false
   const action = () => moment ? { label: 'Дальше', run: moment.skip }
     : lingering ? { label: 'К итогам', run: () => { lingering = false; paint() }, glow: true }
-    : mainAction(app, scene, app.run?.offers && !here.has('offers') ? () => lesson?.nod() : null)
+    : mainAction(app, scene)
   /** Игрок отметил кубики, и перебросить их есть чем: большим становится переброс. */
   const picking = () => { const run = app.run; return run?.phase === 'tray' && !app.busy && tray.chosen.size > 0 && tray.canReroll([...tray.chosen]) }
 
@@ -185,19 +185,19 @@ export const mountUi: MountUi = (app, root, scene) => {
   function paintBar() {
     const run = app.run
     if (!run) return
-    const next = action(), inTray = run.phase === 'tray', ready = inTray && !app.busy, pick = picking(), home = inTray ? score.bar : tray.bar
+    // Кубики едут: перебрасывать уже нечего, внизу остаётся одна кнопка.
+    const next = action(), inTray = run.phase === 'tray', ready = inTray && !app.busy, throwing = inTray && (rolling || !app.busy), pick = picking(), home = inTray ? score.bar : tray.bar
     if (go.parentElement !== home) home.append(go)
-    // Одно приглашение за раз: пока открыта подсказка с «Понятно», большой кнопки нет, а пока карты не разобраны, смотрят на них.
-    go.classList.toggle('hide', !next || !!next.nod || !!next.wait || rolling)
-    document.body.classList.toggle('nod', !!next?.nod)
+    // Одно приглашение за раз: пока карты не разобраны, смотрят на них.
+    go.classList.toggle('hide', !next || !!next.wait || rolling)
     go.classList.toggle('glow', !!next?.glow && !pick)
     if (next) go.replaceChildren(next.label, h('kbd', null, 'Пробел'))
     score.update(run, { rolling, pale: pick })
     path.guess(run, rolling)
     const all = Math.max(app.rules().rerolls, run.rerollsLeft), only = tray.chosen.size === 1 ? run.tray.find((t) => tray.chosen.has(t.die)) : undefined, free = !!only && only.freeRerollsLeft > 0
-    again.className = `${pick ? 'plate' : 'patch'} again${pick || (inTray && run.rerollsLeft > 0) ? '' : ' hide'}`
-    left.classList.toggle('hide', !inTray || !all)
-    if (!inTray) return
+    again.className = `${pick ? 'plate' : 'patch'} again${pick || (throwing && run.rerollsLeft > 0) ? '' : ' hide'}`
+    left.classList.toggle('hide', !throwing || !all)
+    if (!throwing) return
     again.disabled = !pick
     again.replaceChildren('Перебросить', h('kbd', null, pick ? 'Пробел' : 'R'))
     left.classList.toggle('dim', !ready)
@@ -226,7 +226,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     seal.update(run); hooks.update(run); purse.update(run, events.length > 0); pieces.update(run, app.hand); tools.update()
     arrange(run)
   }
-  /** То, что зависит от нынешней подсказки: какие предметы уже приехали. */
+  /** То, что зависит и от нынешней подсказки: она может просить показать, куда переставить кубик. */
   function arrange(run: RunState) {
     lay(run)
     path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })

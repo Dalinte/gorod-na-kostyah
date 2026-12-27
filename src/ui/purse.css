@@ -16,8 +16,8 @@
 @keyframes gain{40%{transform:scale(1.32);color:#fff}}@keyframes loss{30%{transform:translateX(-.2rem);color:var(--bad)}60%{transform:translateX(.2rem)}}
 .res b{display:inline-block}
 /* Награда в полёте */
-.prize{position:fixed;z-index:66;display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .15rem 1rem;border-radius:2rem;background:#1a0f08f2;box-shadow:0 0 0 .13rem #e0b65a,0 0 1.4rem #ffb84a88;pointer-events:none;will-change:transform}
-.prize b{font:800 max(22px,2.2rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}.prize-range b{color:#bfe9f7}.prize .sp{width:2.9rem;margin:-.3rem -.3rem -.3rem 0}
+.loot{position:fixed;z-index:66;display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .15rem 1rem;border-radius:2rem;background:#1a0f08f2;box-shadow:0 0 0 .13rem #e0b65a,0 0 1.4rem #ffb84a88;pointer-events:none;will-change:transform}
+.loot b{font:800 max(22px,2.2rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}.loot-range b{color:#bfe9f7}.loot .sp{width:2.9rem;margin:-.3rem -.3rem -.3rem 0}
 /* Из чего сложились клетки */
 .cells-from{min-width:17rem}.cells-from ul,.givers{margin:.5rem 0 0;padding:0;list-style:none;display:grid;gap:.15rem}
 .cells-from li,.givers li{display:grid;grid-template-columns:2.4rem 1fr auto;align-items:center;gap:.6rem;min-height:2.3rem}.cells-from li>:first-child,.givers li>:first-child{width:2.4rem;height:2.4rem;object-fit:contain}

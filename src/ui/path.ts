@@ -86,16 +86,24 @@ export class Path {
     now.replaceChildren(f ? h('b', { class: `d${digits(f.total)}` }, num(f.total)) : token('die'))
   }
 
-  /** Казна назвала итог: он встаёт на место хода золотой пластиной. */
+  /** Казна назвала итог: он встаёт на место хода золотой пластиной. Пока число летит сюда по сцене, оно скрыто, и пластина его ждёт. */
   beat(event: LaunchEvent) {
-    if (event.e !== 'total' || this.landed) return
-    this.landed = true
     const now = turnSpot()
-    now?.classList.remove('guess', 'now')
-    now?.classList.add('done', 'land')
-    now?.replaceChildren(h('b', { class: `d${digits(event.total)}` }, num(event.total)))
-    this.fill(event.gathered, event.gathered, event.tribute)
-    this.el.classList.toggle('enough', event.gathered >= event.tribute)
+    if (event.e !== 'total' || this.landed || !now) return
+    this.landed = true
+    const sum = h('b', { class: `d${digits(event.total)}` }, num(event.total))
+    now.classList.remove('guess')
+    now.replaceChildren(sum)
+    const land = () => {
+      now.classList.remove('now')
+      now.classList.add('done', 'land')
+      this.fill(event.gathered, event.gathered, event.tribute)
+      this.el.classList.toggle('enough', event.gathered >= event.tribute)
+    }
+    queueMicrotask(() => {
+      if (sum.style.visibility !== 'hidden') { land(); return }
+      new MutationObserver((_, watch) => { if (sum.style.visibility !== 'hidden') { watch.disconnect(); if (sum.isConnected) land() } }).observe(sum, { attributes: true, attributeFilter: ['style'] })
+    })
   }
 
   /** Цель собрана: флаг падает, на его месте остаётся отметка. */

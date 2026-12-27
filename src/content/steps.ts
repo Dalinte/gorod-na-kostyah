@@ -52,7 +52,7 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 10, name: 'Королевская цель',
-    text: 'Цель растёт ещё на 25%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
+    text: 'Цель растёт ещё на 20%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 20 } }],
   },
 ]

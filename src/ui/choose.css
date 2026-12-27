@@ -9,11 +9,16 @@
 .pick-tag{position:relative;width:100%;min-height:8.6rem;padding:.9rem .7rem .6rem;display:grid;gap:.25rem;align-content:start;grid-template-rows:auto auto 1fr auto;justify-items:center;line-height:1.15;--wide:16.8rem}
 .pick-foot{display:flex;align-items:center;justify-content:center;gap:.9rem;width:100%;min-height:2rem}.pick-all{display:grid;gap:.9rem;justify-items:center}.pick-gain.bad{color:#a5301b}.pick-gain{display:inline-flex;align-items:center;gap:.15em;font-size:max(17px,1.5rem);color:#1f6d34}.pick-gain .glyph{vertical-align:0}
 .pick-touch{display:flex;gap:.25rem}.pick-touch i{width:.62rem;height:.62rem;border-radius:50%;background:#f0c04c;box-shadow:0 0 0 .1rem #8a5a1a}
-.pick-sum{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;font-size:max(18px,1.8rem)}.pick-sum .pip{width:2.6rem;height:2.6rem}.pick-sum .glyph{vertical-align:0}
+/* Итог работы Гравёра одной фразой: грани стоят прямо в строке */
+.pick-sum{padding:.55rem 1.6rem .6rem;border-radius:.6rem;background:#1a0f08b8;box-shadow:inset 0 0 0 .1rem #8a6526;font-weight:800;font-size:max(18px,1.85rem);line-height:1.5}.pick-sum .pip{width:2.5rem;height:2.5rem;margin:0 .1rem;vertical-align:-.72rem}.pick-sum .glyph{margin:0 .3rem 0 .5rem}
 .pick-dice{display:flex;flex-wrap:wrap;justify-content:center;gap:.7rem}
 .pick-die{width:9.6rem;padding:.3rem .3rem .5rem;display:grid;justify-items:center;border-radius:.7rem;transition:transform .15s var(--spring),background .15s}.pick-die .fig{width:6.4rem;height:6.4rem}
 .pick-die:hover{transform:translateY(-.3rem);background:#ffffff12}.pick-die.on{background:#ffc7662e;box-shadow:inset 0 0 0 .14rem #ffc766}.mini{display:flex;gap:.1rem;margin-top:.25rem}.mini .pip{width:1.2rem;height:1.2rem}
-.engraver{display:grid;gap:1rem;justify-items:center}.pick-faces,.pick-works{display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap}
+.engraver{display:grid;gap:1.1rem;justify-items:center}.pick-faces,.pick-works{display:flex;gap:.7rem;flex-wrap:wrap}
+/* Три шага друг под другом: слева номер и вопрос, справа из чего выбрать */
+.cut-steps{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1.1rem 2.2rem}.cut-steps .pick-dice{justify-content:flex-start;flex-wrap:nowrap}.cut-steps .pick-die{width:8.8rem}
+.cut-steps h3{display:flex;align-items:center;gap:.8rem;text-align:left;font-size:max(18px,1.75rem);color:var(--points);white-space:nowrap}.cut-steps h3>i{flex:none;display:grid;place-items:center;width:2.7rem;height:2.7rem;border-radius:50%;font:800 max(16px,1.6rem)/1 "Alegreya Sans",sans-serif;color:var(--ink);background:radial-gradient(circle at 34% 28%,#fff3c4,#eab84a 42%,#a16f1f 78%);box-shadow:0 .15rem .25rem #000a}
+.pick-work .pays{display:flex;align-items:center;gap:.3rem}
 .pick-face{display:grid;justify-items:center;padding:.35rem;border-radius:.6rem;color:#ffd970;font-weight:800}.pick-face .pip{width:4.2rem;height:4.2rem}
 .pick-work{min-width:4rem;min-height:3.6rem;padding:0 .8rem;border-radius:.6rem;background:#1a0f08;box-shadow:inset 0 0 0 .12rem #8a6526;font-weight:800;font-size:max(15px,1.35rem)}.pick-work .pip{width:2.3rem;height:2.3rem}
 .pick-face:hover,.pick-work:hover:not(:disabled){filter:brightness(1.3)}.pick-face.on,.pick-work.on{background:#ffc7662e;box-shadow:inset 0 0 0 .18rem #ffc766}.pick-work:disabled{opacity:.35}

@@ -74,7 +74,7 @@ function literals(dir: string): { at: string; text: string }[] {
     return [...code.matchAll(/'((?:[^'\\]|\\.)*[а-яёА-ЯЁ](?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*[а-яёА-ЯЁ](?:[^`\\]|\\.)*)`/g)].map((m) => ({ at: `${dir}/${f}:${i + 1}`, text: m[1] ?? m[2]! }))
   }))
 }
-for (const dir of ['src/ui', 'src/scene']) test(`в ${dir} нет слов, от которых игра отказалась`, { todo: 'вкладки «Стол» и «Сцена» ещё чистят свои строки' }, () => {
+for (const [dir, todo] of [['src/ui', false], ['src/app', false], ['src/scene', 'вкладка «Сцена» ещё чистит свои строки']] as const) test(`в ${dir} нет слов, от которых игра отказалась`, { todo }, () => {
   const bad = literals(dir).flatMap((x) => { const w = wrong(x.text); return w ? [`${x.at}: «${x.text}» → ${w[1]}`] : [] })
   assert.deepEqual(bad, [])
 })

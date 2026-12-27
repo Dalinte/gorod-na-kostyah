@@ -69,6 +69,10 @@ test('испытание рассказывает своё правило', asyn
   game.run = { ...game.run!, round: 3, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 5 } }
   game.lock(Promise.resolve()); await settle()
   assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.ribbon, shown.at(-1)!.title], ['trial', 'Испытание', 'Короткий день'])
+  // Прежнее испытание второй раз не представляем, а у нового правило своё.
+  const turn = async (trial: string, launches: number) => { const n = shown.length; game.run = { ...game.run!, round: 6, trials: [trial], stats: { ...game.run!.stats, launches } }; game.lock(Promise.resolve()); await settle(); return shown.slice(n).map((x) => x.title) }
+  assert.deepEqual(await turn('shortDay', 6), [])
+  assert.deepEqual(await turn('collector', 7), ['Сборщик'])
 })
 
 test('экран вне забега просит карточку сам, и она тоже одна на всю жизнь', async () => {
@@ -85,7 +89,11 @@ test('лавка урока представляется, когда откры�
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.at(-1)!.id, 'shop')
   game.startRun({ land: 'river', step: 0, guilds: ['cheat', 'road'], seed: 'навсегда' }); await settle()
-  game.run = { ...game.run!, offers: [{ kind: 'building', def: 'engraver', level: 1 }], stats: { ...game.run!.stats, launches: 1 } }
+  // Сначала подарки гильдий, за следующий ход звёзды на поле, потом карта, которая меняет грань навсегда.
+  game.run = { ...game.run!, stats: { ...game.run!.stats, launches: 1 } }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.at(-1)!.id, 'star')
+  game.run = { ...game.run!, offers: [{ kind: 'building', def: 'engraver', level: 1 }], stats: { ...game.run!.stats, launches: 2 } }
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.at(-1)!.id, 'forever')
 })

@@ -101,7 +101,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3, b: 7 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrived', each: 'a', max: 'b' } } }],
-    text: 'Увеличивает множитель за доехавшие кубики. Максимум {b}.',
+    text: 'Доехавшие кубики увеличивают множитель. Максимум +{b}.',
   },
   {
     id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 6 },
@@ -116,7 +116,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'candleEnd', name: 'Огарок', rarity: 'uncommon', num: { a: 1.5 },
     effects: [{ on: 'score', if: { lastLaunch: true }, do: { op: 'mult', mul: 'a' } }],
-    text: 'Усиливает последний ход раунда.',
+    text: 'Усиливает третий, последний ход раунда.',
   },
   {
     id: 'piggy', name: 'Свинья-копилка', rarity: 'uncommon', num: { a: 1 },

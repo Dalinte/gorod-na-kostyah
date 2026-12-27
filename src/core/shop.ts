@@ -82,7 +82,7 @@ function mastersFor(s: Draft): ServiceId[] {
   while (out.length < COUNTER.seats) {
     const left = (Object.keys(COUNTER.weight) as ServiceId[]).filter((id) => !idle[id] && !out.includes(id))
     if (!left.length) break
-    out.push(weighted(s.rng.shop, left, (id) => COUNTER.weight[id]))
+    out.push(weighted(s.rng.shop, left, (id) => COUNTER.weight[id] ?? 0))
   }
   return out
 }

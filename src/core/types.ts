@@ -429,6 +429,8 @@ export interface LandDef {
   bridges?: readonly Cell[]
   /** Прибавка к базовому числу клеток, которые проедет кубик. */
   range: number
+  /** С какого раунда на поле лежат звёзды. */
+  stars: number
   tributes: readonly number[]
   /** Какие испытания здесь бывают. Нет поля: любые. */
   trials?: readonly TrialId[]
@@ -665,8 +667,10 @@ export interface PlacedPiece {
   cell: Cell
   /** Боковая улица этого указателя. */
   street?: StreetId
-  /** Мост, который был в земле с начала: его нельзя снять. */
+  /** Мост, который был в земле с начала, и звезда: их нельзя снять. */
   fixed?: true
+  /** Сколько очков звезда даёт каждому кубику. */
+  worth?: number
 }
 
 export interface Board {

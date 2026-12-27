@@ -5,6 +5,7 @@ import { idx, landOf, same } from './board.ts'
 import { buildingDef, openOf, pieceDef } from './defs.ts'
 import { makeOffers, nextOffers } from './offers.ts'
 import { rulesNow } from './rules.ts'
+import { isStar } from './stars.ts'
 import { addDie, type Draft, type Events, type Handler } from './state.ts'
 import { changeBoard, detour, pavedAt } from './street.ts'
 import type { Building, BuildingId, Cell, Level, Refusal } from './types.ts'
@@ -22,7 +23,8 @@ function place(s: Draft, ev: Events, building: Building, side?: 'left' | 'right'
     if (typeof way === 'string') return way
     streets = streets.map((x) => (x.id === way.street.id ? { ...x, cells: way.cells } : x))
   }
-  return changeBoard(s, ev, { ...s.board, streets, buildings: [...s.board.buildings, building].sort((a, b) => a.id - b.id) })
+  // Здание можно поставить и на звезду: она погаснет до следующего раунда.
+  return changeBoard(s, ev, { ...s.board, streets, pieces: s.board.pieces.filter((p) => !isStar(p) || !same(p.cell, building.cell)), buildings: [...s.board.buildings, building].sort((a, b) => a.id - b.id) })
 }
 
 export function raise(s: Draft, ev: Events, id: number, by: number): Refusal | void {

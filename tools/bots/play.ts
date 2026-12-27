@@ -21,8 +21,8 @@ export interface Order {
   open: OpenName
   /** Замер: проигранный раунд не кончает забег. */
   measure?: boolean
-  /** Дорогу не тянут и домов на неё не ставят: так видно, чего стоит главная механика. */
-  still?: boolean
+  /** Чего игроку нельзя: `road` ни тянуть дорогу, ни ставить на неё здания, `hands` только тянуть. Так видно, чего стоит главная механика. */
+  ban?: 'road' | 'hands'
   /** Первый забег: игрок знает только то, что было в уроках, и новое приходит по одному. */
   fresh?: boolean
   /** Сколько раз игрок согласен переиграть один и тот же раунд. */
@@ -63,7 +63,7 @@ const TAUGHT: readonly string[] = [...new Set(['bone', ...LESSONS.flatMap((l) =>
 
 export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
-  Game.still = !!o.still
+  Game.ban = o.ban ?? null
   const g = new Game({
     land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)

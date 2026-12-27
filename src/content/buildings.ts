@@ -13,7 +13,7 @@ const town: BuildingDef[] = [
     id: 'market', name: 'Рынок', guild: null, rarity: 'common', tags: ['trade'],
     num: { a: [8, 6, 4] },
     effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'coins', add: 1 } }],
-    text: 'Приносит монету за каждый {a}-й [[pass|проезд]].',
+    text: 'Каждый {a}-й кубик, который едет мимо, приносит монету.',
     tip: 'Ставь у изгиба дороги: считается каждое касание.',
   },
   {
@@ -159,7 +159,7 @@ const smith: BuildingDef[] = [
     id: 'quench', name: 'Закалочная', guild: 'smith', rarity: 'uncommon',
     num: { a: [10, 18, 30], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: { base: 'a', per: 'points', each: 'b' } } }],
-    text: 'Добавляет очки, если у кубика уже {b}.',
+    text: 'Добавляет очки кубику, который уже набрал {b}.',
     tip: 'Ставь у казны, после других зданий.',
   },
   {
@@ -184,7 +184,7 @@ const smith: BuildingDef[] = [
     id: 'blast', name: 'Домна', guild: 'smith', rarity: 'rare', tags: ['fire'],
     num: { a: [18, 45, 95] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
-    text: 'Добавляет треть очков кубика.',
+    text: 'Добавляет треть очков кубика. Максимум {a}.',
     tip: 'Ставь у казны, на изгибе дороги.',
   },
 ]

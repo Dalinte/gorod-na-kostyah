@@ -58,8 +58,9 @@ export function finishRound(s: RunState, launches: number, bot: (side: Game) => 
 export interface Bot { step(): void }
 
 export class Game {
-  /** Проверка главной механики: дорогу не тянут и домов на неё не ставят. Один на весь поток, его ставит `play`. */
-  static still = false
+  /** Проверка главной механики. `road`: дорогу не тянут и зданий на неё не ставят. `hands`: не тянут только руками. Один на весь поток, его ставит `play`. */
+  static ban: 'road' | 'hands' | null = null
+  private static banned = (s: RunState, c: Command) => (Game.ban === 'hands' ? c.type === 'pave' : Game.ban === 'road' && bends(s, c))
   s: RunState
   readonly notes: RoundNote[] = []
   readonly seen: Tally = {}
@@ -82,7 +83,7 @@ export class Game {
 
   do(c: Command): boolean {
     if (c.type === 'launch') this.beforeLaunch()
-    const was = this.s, r = Game.still && bends(was, c) ? { ok: false as const, refusal: 'roadFixed' as const } : core.apply(was, c)
+    const was = this.s, r = Game.banned(was, c) ? { ok: false as const, refusal: 'roadFixed' as const } : core.apply(was, c)
     this.commands++
     if (!r.ok) {
       add(this.refused, `${c.type}:${r.refusal}`)
@@ -97,7 +98,7 @@ export class Game {
   }
   /** Что вышло бы, но без хода. */
   static try(s: RunState, c: Command): RunState | Refusal {
-    if (Game.still && bends(s, c)) return 'roadFixed'
+    if (Game.banned(s, c)) return 'roadFixed'
     const r = core.apply(s, c)
     return r.ok ? r.state : r.refusal
   }

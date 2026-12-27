@@ -7,6 +7,7 @@ import {
   ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
   type BuildingOwner, type Owner, type Runner, type World, tenths } from './effects.ts'
 import { rulesOf } from './rules.ts'
+import { starRule } from './stars.ts'
 import type { Amulet, ComboDef, ComboId, Die, LaunchEvent, NumKey, Rules, RunState, Source, TrayDie, Trigger } from './types.ts'
 
 /** Итог хода без дробей. У 1,2 нет точной записи в двоичных числах, и без поправки 95 × 1,2 вышло бы 113, а не 114. */
@@ -80,7 +81,7 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
       lastId: -1, lastPips: 0, otherId: -1, otherPips: 0, lastPaints: 0, otherPaints: 0, seen: 0, doubled: 0, acts: 0, points: 0,
     }
   })
-  const pieces = board.pieces.map((p) => own('piece', -1, { by: 'piece', cell: p.cell }, compiled(pieceDef(p.def))))
+  const pieces = board.pieces.map((p) => own('piece', -1, { by: 'piece', cell: p.cell }, p.worth === undefined ? compiled(pieceDef(p.def)) : starRule(p.worth)))
   const globals: Owner[] = [
     ...state.amulets.map((a, index) => own('amulet', -1, { by: 'amulet', index }, compiled(amuletDef(a.id)), a.charge, a.counters)),
     ...state.trials.map((id) => own('rule', -1, { by: 'trial', id }, compiled(trialDef(id)))),

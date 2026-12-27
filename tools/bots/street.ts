@@ -7,11 +7,18 @@ import type { Cell, Command, PieceId, RunState } from '../../src/core/types.ts'
 
 export interface Bend { command: Command; gain: number; more: number }
 
-/** Сколько стоит въезд на клетку: очки всех зданий, которых она касается. */
+/** Очки за звезду на каждой клетке. Её получает каждый кубик, копии тоже. */
+function starsOf(s: RunState): number[] {
+  const { land } = graphOf(s.land, s.board), out = land.cells.map(() => 0)
+  for (const p of s.board.pieces) if (p.worth) out[p.cell[0] + p.cell[1] * land.w] = p.worth * s.dice.length * 1.2
+  return out
+}
+
+/** Сколько стоит въезд на клетку: очки всех зданий, которых она касается, и звезды, если она здесь лежит. */
 export function cellValues(s: RunState, w: readonly number[]): number[] {
-  const g = graphOf(s.land, s.board)
-  return g.land.near.map((near) => {
-    let v = 0
+  const g = graphOf(s.land, s.board), stars = starsOf(s)
+  return g.land.near.map((near, at) => {
+    let v = stars[at]!
     for (const c of near) if (c >= 0 && g.buildingAt[c]! >= 0) v += w[g.buildingAt[c]!]!
     return v
   })
@@ -93,11 +100,11 @@ export function snakes(s: RunState, streetId: string, worth: Worth, slack: numbe
   const base = s.board.buildings.map(() => 0)
   for (const x of s.board.streets) if (x !== street) for (const c of x.cells) for (const b of near[at(c)]!) base[b]!++
   const climbs = (path: readonly number[]) => { let n = 0; for (let i = 1; i < path.length; i++) n += climb(land, path[i - 1]!, path[i]!); return n }
-  const count = new Int16Array(base.length)
+  const count = new Int16Array(base.length), stars = starsOf(s)
   const value = (path: readonly number[]) => {
     count.fill(0)
-    for (const c of path) for (const b of near[c]!) count[b]!++
     let v = 0
+    for (const c of path) { v += stars[c]!; for (const b of near[c]!) count[b]!++ }
     for (let b = 0; b < base.length; b++) if (count[b]) v += (base[b] ? count[b]! : count[b]! - 1) * worth.next[b]! + (base[b] ? 0 : worth.first[b]!)
     return v
   }

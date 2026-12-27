@@ -20,7 +20,7 @@ const begin = (lesson: LessonId, attempt: number, seed?: string): RunState => {
 
 /** Один проход урока. `i` это другие решения того же игрока: сам урок у одной попытки всегда один и тот же. */
 export function tryLesson(lesson: LessonId, how: How, i: number, goals?: readonly number[], attempt = 0, seed?: string) {
-  Game.still = false
+  Game.ban = null
   const g = new Game(begin(lesson, attempt, seed))
   const r = makeRng(`${lesson}-${i}`, how), bot = how === 'random' ? new Random(g, r) : new Novice(g, r, how === 'without' ? lesson : undefined)
   const reach = () => { if (goals && !g.over && g.s.tribute !== goals[g.s.round - 1]) g.s = { ...g.s, tribute: goals[g.s.round - 1]! } }

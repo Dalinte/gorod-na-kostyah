@@ -1,4 +1,5 @@
 import type { PieceDef } from '../core/types.ts'
+import { STARS } from './rules.ts'
 
 /** Детали дороги. Лежат на её клетках, переставляются бесплатно. */
 export const PIECES: readonly PieceDef[] = [
@@ -52,3 +53,11 @@ export const PIECES: readonly PieceDef[] = [
     tip: 'Клади туда, где дорога касается двух зданий.',
   },
 ]
+
+/** Звезда на поле. Это не деталь игрока: её кладёт сама игра, а `a` каждый раунд своё, см. `STARS`. */
+export const STAR: PieceDef = {
+  id: 'star', name: 'Звезда', rarity: 'common', num: { a: STARS.worth[0] },
+  effects: [{ on: 'pass', do: { op: 'points', add: 'a' } }],
+  text: 'Каждый кубик, который проедет по ней, получит очки.',
+  tip: 'Протяни сюда дорогу.',
+}

@@ -8,11 +8,11 @@ export { LANDS } from './lands.ts'
 export { LESSONS } from './lessons.ts'
 export { NEWS } from './news.ts'
 export { OLD_CITY, OPEN_FROM_START } from './oldCity.ts'
-export { PIECES } from './pieces.ts'
+export { PIECES, STAR } from './pieces.ts'
 export { REFUSALS } from './refusals.ts'
 export { ROADS } from './roads.ts'
 export {
-  BASE_RULES, CANDLES, COUNTER, FIRST_DIE, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PRICES, RARITY_WEIGHTS, RUN, SERVICES, THIRD_CARD_WEIGHTS,
+  BASE_RULES, STARS, CANDLES, COUNTER, FIRST_DIE, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PRICES, RARITY_WEIGHTS, RUN, SERVICES, THIRD_CARD_WEIGHTS,
 } from './rules.ts'
 export { STEPS } from './steps.ts'
 export { TERMS } from './terms.ts'

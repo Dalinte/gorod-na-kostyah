@@ -46,7 +46,7 @@ test('очередь для Портретиста: лишний кубик по
 test('«Наугад» доигрывает забег, а без дороги никто её не тянет и домов на неё не ставит', () => {
   for (const land of ['suburb', 'river'] as const) assert.ok(play(order({ bot: 'random', land, open: 'some' })).notes.length >= 1)
   for (const bot of ['random', 'novice', 'clever'] as const) for (const seed of ['a', 'b']) {
-    const x = play(order({ bot, seed, still: true, measure: true }))
+    const x = play(order({ bot, seed, ban: 'road', measure: true }))
     assert.ok(x.notes.every((n) => n.cells === 7), `${bot}: ${x.notes.map((n) => n.cells)}`)
   }
 })

@@ -58,7 +58,7 @@ test('тысяча случайных городов: каждый запуск 
     assert.equal(ends, f.runners.length, `город ${i}: у каждого кубика один конец`)
     for (const b of s.board.buildings) mark(`здание ${b.def}`, s, { ...s, closedBuilding: b.id })
     s.amulets.forEach((a, k) => mark(`амулет ${a.id}`, s, { ...s, amulets: s.amulets.filter((_, j) => j !== k) }))
-    for (const p of s.board.pieces) if (!PIECES.find((x) => x.id === p.def)!.bridge) {
+    for (const p of s.board.pieces) if (!p.fixed && !PIECES.find((x) => x.id === p.def)!.bridge) {
       mark(`деталь ${p.def}`, s, { ...s, board: { ...s.board, pieces: s.board.pieces.filter((x) => x !== p) } })
     }
     for (const d of s.dice) if (d.kind !== 'bone') mark(`кубик ${d.kind}`, s, { ...s, dice: s.dice.map((x) => (x === d ? { ...d, kind: 'bone' } : x)) })

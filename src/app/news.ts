@@ -1,5 +1,6 @@
 import { BUILDINGS, DICE, LANDS, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
-import type { DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState } from '../core/types.ts'
+import type { DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState, TrialId } from '../core/types.ts'
+import { isStar } from '../core/stars.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
 import type { App, Ui } from './contract.ts'
@@ -7,12 +8,18 @@ import { settings } from './settings.ts'
 
 /** Столько миллисекунд игрок смотрит на новый экран, прежде чем карточка его накроет. */
 const LOOK_ROUND = 1000
+/** Столько длится праздник пройденного раунда: карточка ждёт его конца, иначе победы не увидеть. */
+const FEAST = 1900
 /** Как часто смотреть, не вернулся ли игрок за стол. */
 const AWAY = 300
 /** Отметка в профиле: эту карточку игрок уже видел. */
 export const newsMark = (id: NewsId) => `news:${id}`
 /** А такую у каждой гильдии своя: подарок новой гильдии игрок ещё не получал. */
 const giftMark = (id: GuildId) => `gift:${id}`
+/** И у каждого испытания: правило у него своё, и первая карточка о втором ничего не сказала. */
+const trialMark = (id: TrialId) => `trial:${id}`
+/** Испытание, которое идёт или ждёт впереди. */
+const trialOf = (run: RunState | null) => run?.trials[0] ?? run?.nextTrials[0]
 
 /** Дом, который меняет грани навсегда. */
 const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => (Array.isArray(e.do) ? e.do : [e.do]).some((a) => a.op === 'engrave'))
@@ -26,6 +33,7 @@ const FIRST: readonly { id: NewsId; now: (run: RunState, profile: App['profile']
   // В лавке перед своим раундом: там к испытанию ещё можно подготовиться. Дальше о нём напоминает печать.
   { id: 'trial', now: (r) => (r.phase === 'shop' ? r.nextTrials.length > 0 && (r.round + 1) % 3 === 0 : r.phase === 'build' && r.trials.length > 0 && r.launch === 1) },
   // До выбора, а не после: иначе игрок берёт такую карту вслепую.
+  { id: 'star', now: (r) => r.phase === 'build' && r.board.pieces.some(isStar) },
   { id: 'forever', now: (r) => !!r.offers?.some((o) => o.kind === 'building' && lasts(o.def)) },
   { id: 'shop', now: (r) => r.phase === 'shop' },
   { id: 'die', now: (r) => !!r.offers?.some((o) => o.kind === 'die') },
@@ -41,7 +49,7 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
   const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
   const def = id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : id === 'die' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
-  const trial = id === 'trial' ? TRIALS.find((t) => t.id === (run?.trials[0] ?? run?.nextTrials[0])) : undefined
+  const trial = id === 'trial' ? TRIALS.find((t) => t.id === trialOf(run)) : undefined
   return trial ? { ribbon: 'Испытание', title: trial.name, text: trial.text } : {}
 }
 
@@ -50,7 +58,8 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
  * Экраны вне забега просят свою карточку сами: `app.news('oldCity')`.
  */
 export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
-  const seen = (id: NewsId) => app.profile.hints.includes(newsMark(id))
+  const marksOf = (id: NewsId, guilds?: readonly GuildId[]) => { const trial = id === 'trial' ? trialOf(app.run) : undefined; return guilds?.map(giftMark) ?? (trial ? [newsMark(id), trialMark(trial)] : [newsMark(id)]) }
+  const seen = (id: NewsId) => marksOf(id).every((mark) => app.profile.hints.includes(mark))
   /** Ход и экран, на котором карточку уже показали. */
   let shown = ''
   let open = false
@@ -73,7 +82,7 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     const news = NEWS.find((n) => n.id === id)
     if (open || !news || (seen(id) && !guilds)) return
     open = true
-    for (const mark of guilds?.map(giftMark) ?? [newsMark(id)]) app.sendProfile({ type: 'hint', id: mark })
+    for (const mark of marksOf(id, guilds)) app.sendProfile({ type: 'hint', id: mark })
     try { await ui.announce({ ...news, ...detail(id, app.run), ...(guilds ? { guilds } : null) }) } finally { open = false }
     look()
   }
@@ -99,7 +108,11 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     const next = FIRST.find((x) => !seen(x.id) && x.now(run, app.profile))
     if (next && seated() && rested()) { shown = here; void tell(next.id) }
   }
-  app.on('state', ({ run }) => { const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`; if (now !== screen) { screen = now; since = performance.now() } look() })
+  app.on('state', ({ run, events }) => {
+    const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`, feast = wait > 0 && events.some((e) => e.e === 'roundWon') ? FEAST : 0
+    if (now !== screen || feast) { screen = now; since = performance.now() + feast }
+    look()
+  })
   app.on('busy', (on) => { if (!on) look() })
   app.on('hand', (hand) => { if (hand.kind === 'empty') look() })
   // Щелчок приходит сразу за отпущенной кнопкой, поэтому смотрим после него.

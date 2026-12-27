@@ -1,6 +1,6 @@
 // Справочник содержимого по кодам и эффекты, готовые к счёту: буквы заменены числами по уровню.
 import {
-  AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, STEPS, TRIALS,
+  AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, STAR, STEPS, TRIALS,
 } from '../content/index.ts'
 import type {
   Action, Amount, BuildingTag, Counter, DieKindDef, DieKindId, Effect, Feature, GuildId, NodeId, Num, NumKey, NumTable, Paint, Pips, RuleId, Target,
@@ -17,7 +17,7 @@ function byId<T extends { id: string }>(list: readonly T[], what: string) {
 }
 export const buildingDef = byId(BUILDINGS, 'здание')
 export const dieDef = byId(DICE, 'кубик')
-export const pieceDef = byId(PIECES, 'деталь')
+export const pieceDef = byId([...PIECES, STAR], 'деталь')
 export const amuletDef = byId(AMULETS, 'амулет')
 export const comboDef = byId(COMBOS, 'комбинация')
 export const trialDef = byId(TRIALS, 'испытание')

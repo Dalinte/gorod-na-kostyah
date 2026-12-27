@@ -5,6 +5,7 @@ import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
 import { rulesNow, rulesOf } from './rules.ts'
+import { dropStars } from './stars.ts'
 import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
 import type { Reward, RoadId, RunState, TrialId } from './types.ts'
 
@@ -55,6 +56,7 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   s.offerRefreshes = 0
   s.shop = null
   s.roads = null
+  dropStars(s)
   ev.push({ e: 'roundStarted', round, tribute: s.tribute, trials: s.trials })
   strike(s, ev)
   if (s.lesson) lessonOffers(s, ev)

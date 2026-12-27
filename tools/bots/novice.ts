@@ -24,7 +24,7 @@ const COPIES = (id: string) => (compiled(buildingDef(id), 1).on.pass ?? []).some
 const memo = new Map<string, Map<string, number | null>>()
 function memoOf(s: RunState): Map<string, number | null> {
   if (!s.lesson) return new Map()
-  const key = JSON.stringify([s.lesson, s.seed, Game.still, s.offers, s.board, s.sample, s.amulets, s.launchesLeft, s.usedCombos.length])
+  const key = JSON.stringify([s.lesson, s.seed, Game.ban, s.offers, s.board, s.sample, s.amulets, s.launchesLeft, s.usedCombos.length])
   let m = memo.get(key)
   if (!m) memo.set(key, (m = new Map()))
   return m

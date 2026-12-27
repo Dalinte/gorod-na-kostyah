@@ -1,5 +1,5 @@
 import type { ProfileState, RunState } from '../core/types.ts'
-import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, PIECES, ROADS, STEPS, TRIALS } from '../content/index.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, PIECES, ROADS, STAR, STEPS, TRIALS } from '../content/index.ts'
 
 /** Предметы, с которыми игрок встретился в забеге: по ним открывается справочник. */
 export function itemsOf(run: RunState): Set<string> {
@@ -11,7 +11,7 @@ export function itemsOf(run: RunState): Set<string> {
   ])
 }
 
-const known = new Set<string>([AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, TRIALS].flatMap((list) => (list as readonly { id: string }[]).map((x) => x.id)))
+const known = new Set<string>([AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, [STAR], ROADS, TRIALS].flatMap((list) => (list as readonly { id: string }[]).map((x) => x.id)))
 
 /** Профиль первой версии: свечи, дома, победы и рекорды целы, уроков в нём ещё не было. */
 export function fromFirst(old: unknown, from: number): ProfileState | null {

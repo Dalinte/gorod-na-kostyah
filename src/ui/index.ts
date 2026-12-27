@@ -201,7 +201,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   function arrange(run: RunState) {
     lay(run)
     rounds.update(run, here.has('trial')); offers.update(run, !here.has('offers') || !!feast, here.has('coins'))
-    tray.lead(lesson?.about() === 'order' ? bestMove(app) : null)
+    tray.lead(lesson?.about() === 'orderPays' ? bestMove(app) : null)
     dock.update(run.unlocked, run.comboLevels, run.usedCombos, app.rules().comboOnce > 0, run.tutorial, run.stats.launches < 2)
     dock.el.classList.toggle('in', here.has('board') && !run.offers && (run.phase === 'tray' || app.busy))
     dock.follow(app)

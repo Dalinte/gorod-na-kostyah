@@ -6,8 +6,8 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, PieceId, ProfileCommand,
-  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, RoadId,
+  AmuletId, BuildPreview, Cell, CityEvent, Command, DeskItem, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
+  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, TutorialMoment, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
 
@@ -42,6 +42,8 @@ export interface AppEvents {
   pick: { building: number }
   /** Интерфейс просит звук к своей анимации. Зовётся в её начале. */
   cue: Cue
+  /** Экран просит показать карточку «Новое», если игрок её ещё не видел. */
+  news: NewsId
 }
 /**
  * `slide`: предмет въехал на стол по сукну и встал, касание через 0,26 с.
@@ -69,6 +71,8 @@ export interface App {
   pause(on: boolean): void
   /** Подать звук движению, о котором правила не знают: предмет въехал на стол, развернулся свиток. */
   cue(name: Cue): void
+  /** Впервые открылось что-то вне забега: старый город, выбор гильдий, сложность. Карточка появится один раз. */
+  news(id: NewsId): void
   /** Занять игру на время своей анимации, например броска в лотке. */
   lock(until: Promise<unknown>): void
 
@@ -131,8 +135,8 @@ export interface Lesson {
   nod(): void
   /** Игрок развернул свиток с разбором запуска. */
   explained(): void
-  /** Какая подсказка сейчас на экране. */
-  about(): string | null
+  /** О чём подсказка на экране: `orderPays` просит показать, куда переставить кубик. */
+  about(): TutorialMoment | null
 }
 
 /** Интерфейс: `src/ui/index.ts` отдаёт `mountUi: MountUi`. */

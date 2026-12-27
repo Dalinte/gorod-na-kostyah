@@ -589,7 +589,7 @@ export type TutorialMoment =
   | 'chosen' | 'bendPays' | 'sameCard'
   | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
-  | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
+  | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'pieceLaid' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
   /** Кубик, который стоит перебросить. Первая карта. Лучшая клетка для карты в руке. Куда тянуть дорогу. Куда поставить кубик в очереди. */

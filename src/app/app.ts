@@ -1,4 +1,4 @@
-import type { Command, CoreApi, LaunchForecast, LessonId, NewRun, ProfileState, RunState } from '../core/types.ts'
+import type { Command, CoreApi, LaunchForecast, LessonId, NewRun, NewsId, ProfileState, RunState } from '../core/types.ts'
 import { LESSONS } from '../content/index.ts'
 import type { App, AppEvents, Cue, Hand, Scene } from './contract.ts'
 import { fromFirst, intact, itemsOf } from './restore.ts'
@@ -102,6 +102,7 @@ export class Game implements App {
   }
 
   cue(name: Cue) { this.emit('cue', name) }
+  news(id: NewsId) { this.emit('news', id) }
 
   lock(until: Promise<unknown>) {
     if (this.locks++ === 0) { this.busy = true; this.emit('busy', true) }

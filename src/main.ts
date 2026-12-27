@@ -1,5 +1,6 @@
 import type { RunState } from './core/types.ts'
 import { Game } from './app/app.ts'
+import { mountNews } from './app/news.ts'
 import { mountTutorial } from './app/tutorial.ts'
 
 /** Экран сбоя живёт в index.html: он должен работать, даже если этот файл не загрузился. */
@@ -43,7 +44,7 @@ async function open() {
   const game = new Game(core, !shown)
   const scene = await createScene(game, document.querySelector<HTMLCanvasElement>('#scene')!, labels)
   const ui = mountUi(game, root, scene)
-  if (!shown) mountTutorial(game, ui)
+  if (!shown) { mountTutorial(game, ui); mountNews(game, ui) }
   mountSound(game)
   game.start(scene, shown)
   Object.assign(window, { game, scene })

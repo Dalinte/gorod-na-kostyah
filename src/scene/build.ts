@@ -410,7 +410,7 @@ export class Build {
    */
   bend(end: 'grab' | 'to' = 'grab'): Cell | null {
     const run = this.app.run
-    if (!run || !this.open || this.app.hand.kind !== 'empty' || this.fog || !run.stats.launches) return null
+    if (!run || !this.open || this.app.hand.kind !== 'empty' || this.fog || (!run.stats.launches && !run.lesson)) return null
     const best = this.bends.best(this.free(run)), now = performance.now()
     this.asks = now - this.asked < 120 ? this.asks + 1 : 0
     this.asked = now

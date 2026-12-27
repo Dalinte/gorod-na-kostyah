@@ -114,6 +114,8 @@ export function mountTutorial(app: App, ui: Ui): void {
   })
   app.on('city', (e) => {
     if (e.e === 'rolled') { did(e.rerolled.length ? 'rerolled' : 'rolled'); lately.clear() }
+    // Чему посвящён урок, то показываем на каждом броске, пока это выгодно: одного раза мало, чтобы привыкнуть.
+    if (e.e === 'rolled') for (const s of steps()) if (s.insists) done.delete(s.id)
     if (e.e === 'built' || e.e === 'raised' || e.e === 'dieGained' || e.e === 'pieceGained') did('taken')
     if (e.e === 'pieceLaid') did('pieceLaid')
     if (e.e === 'amuletHung') did('bought')

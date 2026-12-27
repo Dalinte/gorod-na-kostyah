@@ -1007,6 +1007,9 @@ export interface BuildPreview {
   stalled: number
   before: number
   after: number
+  /** Сколько монет в среднем прибавится за ход и сколько очков навсегда ляжет на грани. Нет поля: нисколько. */
+  coins?: number
+  forever?: number
   /** Город после команды: по нему сцена рисует призрак новой улицы и здания. Нет поля: команда невозможна. */
   board?: Board
 }
@@ -1031,6 +1034,8 @@ export interface CoreApi {
   rulesOf(state: RunState): Rules
   /** Итог запуска без журнала: быстрый ответ, чтобы сравнить несколько очередей. */
   totalOf(state: RunState): number
+  /** Настоящий множитель каждой комбинации, которую можно собрать: улучшения и амулеты внутри. */
+  multsOf(state: RunState): Partial<Record<ComboId, number>>
   /** Дань раунда, если пойти этой дорогой. Амулеты и ступень учтены. */
   tributeOf(state: RunState, round: number, road: RoadId | null): number
   /** Во что сейчас обходится любая покупка. */

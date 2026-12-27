@@ -121,6 +121,16 @@ export class Game implements App {
     const amulets = 'amulet' in without ? before.amulets.filter((a) => a.id !== without.amulet) : before.amulets
     return this.core.totalOf(before) - this.core.totalOf({ ...before, board, amulets })
   }
+  shares(before: RunState) {
+    const { buildings } = before.board, alone = this.core.totalOf({ ...before, board: { ...before.board, buildings: [] } })
+    const lost = buildings.map((b) => Math.max(0, this.loss(before, { building: b.id }))), sum = lost.reduce((a, b) => a + b, 0), whole = Math.max(0, this.core.totalOf(before) - alone)
+    // Два дома усиливают друг друга, и потери без каждого вместе больше итога. Делим сам итог, а остаток от округления отдаём самым большим дробям.
+    const exact = lost.map((x) => (sum ? (whole * x) / sum : 0)), parts = exact.map(Math.floor)
+    const rest = exact.map((x, i) => [x - parts[i]!, i] as const).sort((a, b) => b[0] - a[0]).slice(0, sum ? whole - parts.reduce((a, b) => a + b, 0) : 0)
+    for (const [, i] of rest) parts[i]!++
+    return new Map(buildings.map((b, i) => [b.id, parts[i]!]))
+  }
+  mults() { return this.core.multsOf(this.run!) }
   tribute: App['tribute'] = (round, road) => this.core.tributeOf(this.run!, round, road ?? null)
   preview(command: Command) { return this.core.previewBuild(this.run!, command) }
   bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)

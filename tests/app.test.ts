@@ -51,3 +51,14 @@ test('сила города это прошлый бросок в нынешне
   game.run = { ...run, board: { ...run.board, buildings: [forge] } }
   assert.ok(game.worth() > empty, 'Кузница у улицы прибавляет к прошлому броску')
 })
+
+test('доли домов вместе с гранями кубиков дают ровно итог хода', () => {
+  const { before } = JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')) as { before: RunState }
+  const game = begin(), shares = game.shares(before), alone = core.totalOf({ ...before, board: { ...before.board, buildings: [] } })
+  assert.equal(shares.size, before.board.buildings.length)
+  assert.ok([...shares.values()].every((x) => x >= 0 && Number.isInteger(x)))
+  assert.equal([...shares.values()].reduce((a, b) => a + b, 0) + alone, core.totalOf(before))
+  // Простой случай с одним домом: его доля это всё, что без него пропало бы.
+  const one = { ...before, board: { ...before.board, buildings: before.board.buildings.slice(0, 1) } }, only = one.board.buildings[0]!.id
+  assert.equal(game.shares(one).get(only), Math.max(0, core.totalOf(one) - alone))
+})

@@ -6,7 +6,7 @@
  * Между собой они не знакомы: общаются только через `App`.
  */
 import type {
-  AmuletId, BuildPreview, Cell, CityEvent, Command, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
+  AmuletId, BuildPreview, Cell, CityEvent, ComboId, Command, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, TutorialMoment, RoadId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
@@ -84,6 +84,10 @@ export interface App {
   worth(): number
   /** Насколько меньше принёс бы запуск `before` без этого здания или амулета. Так виден вклад двойников и помощников. */
   loss(before: RunState, without: { building: number } | { amulet: AmuletId }): number
+  /** Доли домов в итоге хода `before`: вместе с тем, что привезли бы кубики без домов, они дают ровно итог. Ключ это номер дома. */
+  shares(before: RunState): ReadonlyMap<number, number>
+  /** Настоящий множитель каждой комбинации, которую можно собрать сейчас: улучшения и амулеты внутри. */
+  mults(): Partial<Record<ComboId, number>>
   /** Дань раунда: следующего на выбранной дороге или любого будущего. */
   tribute(round: number, road?: RoadId): number
   preview(command: Command): BuildPreview

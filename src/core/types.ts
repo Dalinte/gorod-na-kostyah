@@ -761,7 +761,7 @@ export interface RunState {
   usedCombos: readonly ComboId[]     // в этом раунде
   lastActs: Readonly<Record<number, number>>      // сколько раз сработало каждое здание в прошлом запуске
   closedBuilding: number | null      // испытание «Забастовка»
-  /** Прошлый бросок в порядке очереди: на нём считается прогноз стройки. */
+  /** Прошлый бросок в порядке очереди: он хранит порядок, в котором игрок выпускает кубики. */
   sample: readonly TrayDie[]
   nextId: number
   stats: RunStats
@@ -998,18 +998,18 @@ export interface LaunchForecast {
   events: readonly LaunchEvent[]
 }
 
-/** Что изменит стройка. `before` и `after` это итог прошлого броска в старом и новом городе. */
+/** Что изменит стройка. `before` и `after` это средний итог обычного броска в старом и новом городе. */
 export interface BuildPreview {
   ok: boolean
   refusal?: Refusal
   /** Клетки улицы, которые касаются здания, или здания, которых касается новая улица. */
   touches: readonly { cell: Cell; building: number }[]
   streetCells: number
-  /** Сколько кубиков прошлого броска застрянет. */
+  /** Сколько кубиков обычного броска застрянет. */
   stalled: number
   before: number
   after: number
-  /** Сколько монет в среднем прибавится за ход и сколько очков навсегда ляжет на грани. Нет поля: нисколько. */
+  /** На сколько больше монет и очков навсегда принесёт обычный ход, в среднем. Монеты до десятых. Нет поля: столько же. */
   coins?: number
   forever?: number
   /** Город после команды: по нему сцена рисует призрак новой улицы и здания. Нет поля: команда невозможна. */
@@ -1034,7 +1034,7 @@ export interface CoreApi {
   sideStreet(state: RunState, from: Cell, into: Cell): readonly Cell[] | null
   /** Все правила забега с прибавками амулетов, испытаний, зданий и ступени. */
   rulesOf(state: RunState): Rules
-  /** Итог запуска без журнала: быстрый ответ, чтобы сравнить несколько очередей. */
+  /** Итог без журнала: в лотке нынешнего броска, на стройке, в лавке и на развилке средний итог обычного. */
   totalOf(state: RunState): number
   /** Настоящий множитель каждой комбинации, которую можно собрать: улучшения и амулеты внутри. */
   multsOf(state: RunState): Partial<Record<ComboId, number>>

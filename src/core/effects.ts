@@ -136,6 +136,8 @@ export interface World {
   pieceHelp: ({ owner: Owner; effect: CEffect }[] | null)[]
   /** Амулеты слева направо, потом испытания и ступени. */
   globals: Owner[]
+  /** Кто из них слышит это событие. Нет записи: никто, и готовить для него нечего. */
+  ears: Partial<Record<Trigger, Owner[]>>
   perLaunch: Uint16Array
   twins: number
   broken: number
@@ -159,9 +161,11 @@ export const emit = (w: World, e: LaunchEvent) => { w.events?.push(e) }
 export const cellAt = (w: World, i: number): Cell => w.graph.land.cells[i]!
 
 export function context(r: Runner | null, more?: Partial<Ctx>): Ctx {
+  // Поля перечислены, а не развёрнуты: это самое частое место запуска, и так оно втрое быстрее.
   return {
-    r, cell: r && r.node >= 0 ? r.node : -1, visit: 0, seen: 0, turning: false, first: false, prev: 0, prevPaints: 0, lost: -1, tags: null, combo: null,
-    fired: 0, again: false, act: null, ...more,
+    r, cell: r && r.node >= 0 ? r.node : -1, visit: more?.visit ?? 0, seen: more?.seen ?? 0, turning: more?.turning ?? false, first: more?.first ?? false,
+    prev: more?.prev ?? 0, prevPaints: more?.prevPaints ?? 0, lost: more?.lost ?? -1, tags: more?.tags ?? null, combo: more?.combo ?? null,
+    fired: 0, again: false, act: null,
   }
 }
 
@@ -355,8 +359,11 @@ export function fireAll(w: World, o: Owner, on: Trigger, ctx: Ctx): boolean {
   }
   return any
 }
-export function fireGlobals(w: World, on: Trigger, ctx: Ctx) {
-  for (const o of w.globals) if (o.effects.on[on]) fireAll(w, o, on, ctx)
+export function fireGlobals(w: World, on: Trigger, r: Runner | null, more?: Partial<Ctx>) {
+  const list = w.ears[on]
+  if (!list) return
+  const ctx = context(r, more)
+  for (const o of list) fireAll(w, o, on, ctx)
 }
 
 export function setPoints(w: World, r: Runner, to: number, source: Source, o?: Owner) {
@@ -477,7 +484,7 @@ export function lose(w: World, r: Runner, why: 'burn' | 'break') {
   const die = r.die!.id
   w.lost.push({ die, why })
   emit(w, { t: w.t, e: 'dieLost', die, why })
-  fireGlobals(w, 'lost', context(null))
+  fireGlobals(w, 'lost', null)
   grave(w, r, true)
 }
 
@@ -495,7 +502,7 @@ export function everyone(w: World, on: Trigger, r: Runner, lost = -1) {
     const o = w.buildings[b]!
     if (!o.closed && o.effects.on[on]) buildingActs(w, b, context(r, { lost }), on, 'answer')
   }
-  if (on !== 'arrive') fireGlobals(w, on, context(r, { lost }))
+  if (on !== 'arrive') fireGlobals(w, on, r, { lost })
 }
 
 function twin(w: World, r: Runner, flip: boolean, source: Source) {
@@ -521,7 +528,7 @@ function twin(w: World, r: Runner, flip: boolean, source: Source) {
   w.order.splice(w.order.indexOf(r) + r.twinsNow, 0, t)
   if (w.events) emit(w, { t: w.t, e: 'twin', runner: id, of: r.id, kind: t.kind, pips, points, range: t.range, cell: cellAt(w, w.graph.cell[t.node]!), source })
   if (t.effects.on.twin) fireAll(w, t.owner, 'twin', context(t))
-  fireGlobals(w, 'twin', context(t))
+  fireGlobals(w, 'twin', t)
 }
 
 // ───────── Здания ─────────
@@ -545,7 +552,7 @@ export function buildingActs(w: World, b: number, ctx: Ctx, on: Trigger, again?:
 function answers(w: World, b: number, r: Runner) {
   const o = w.buildings[b]!
   if (r.effects.on.act) fireAll(w, r.owner, 'act', context(r, { tags: o.tags }))
-  fireGlobals(w, 'act', context(r, { tags: o.tags }))
+  if (w.ears.act) fireGlobals(w, 'act', r, { tags: o.tags })
   if (w.rules.noHelp > 0) return
   for (const n of o.near) {
     if (gone(r)) return
@@ -559,7 +566,7 @@ function answers(w: World, b: number, r: Runner) {
 export function pass(w: World, b: number, r: Runner, turning: boolean) {
   const o = w.buildings[b]!
   if (r.effects.on.pass) fireAll(w, r.owner, 'pass', context(r, { tags: o.tags, turning }))
-  fireGlobals(w, 'pass', context(r, { tags: o.tags, turning }))
+  if (w.ears.pass) fireGlobals(w, 'pass', r, { tags: o.tags, turning })
   if (o.closed || r.immune || gone(r)) return
   if (++r.visits[b]! > w.rules.visitLimit) return
   if (o.first < 0 && r.of === null) o.first = r.id

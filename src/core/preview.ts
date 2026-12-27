@@ -1,7 +1,8 @@
-// Примерка: что изменит команда. Прошлый бросок проигрывается в новом городе.
+// Примерка: что изменит команда. Обычный бросок проигрывается в старом и в новом городе.
 import { graphOf, same } from './board.ts'
 import { apply } from './run.ts'
 import { outcome } from './tray.ts'
+import { usual } from './usual.ts'
 import type { Board, BuildPreview, Cell, Command, RunState } from './types.ts'
 
 /** Клетки улиц рядом со зданиями: по одной записи на каждый проезд. */
@@ -17,6 +18,12 @@ function touches(state: RunState, board: Board, only: (building: number, cell: C
     }
   })
   return out
+}
+
+/** Монеты и очки навсегда, которых у хода станет больше. Монеты, заплаченные за саму стройку, сюда не входят. */
+function more(state: RunState, next: RunState): { coins?: number; forever?: number } {
+  const was = usual(state), now = usual(next), coins = Math.round((now.coins - was.coins) * 10) / 10, forever = Math.round(now.forever - was.forever)
+  return { ...(coins ? { coins } : null), ...(forever ? { forever } : null) }
 }
 
 export function previewBuild(state: RunState, command: Command): BuildPreview {
@@ -39,6 +46,6 @@ export function previewBuild(state: RunState, command: Command): BuildPreview {
   }
   return {
     ok: true, touches: list, streetCells: graphOf(state.land, board).size, stalled: after.stalled,
-    before: now.total, after: after.total, board,
+    before: now.total, after: after.total, ...(next.phase === 'tray' || state.phase === 'tray' ? null : more(state, next)), board,
   }
 }

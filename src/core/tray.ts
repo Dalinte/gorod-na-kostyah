@@ -8,6 +8,7 @@ import { lessonOffers, nextOffers } from './offers.ts'
 import { int, makeRng } from './rng.ts'
 import { roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
+import { usual, usualRuns } from './usual.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
 import type { ComboId, Die, LaunchForecast, Pips, RunState, TrayDie } from './types.ts'
 
@@ -58,7 +59,7 @@ export const order: Handler<'order'> = (s, c) => {
 
 // ───────── Прогноз ─────────
 
-/** Чем считать: брошенными кубиками, а на стройке прошлым броском. */
+/** Полный запуск бывает только из лотка. До броска город меряет обычный бросок, см. `usual.ts`. */
 const queueOf = (s: RunState) => (s.phase === 'tray' ? s.tray : s.sample)
 
 const done = new WeakMap<RunState, Launched>()
@@ -69,14 +70,23 @@ export function launched(state: RunState): Launched {
   return l
 }
 const totals = new WeakMap<RunState, { total: number; stalled: number }>()
-/** Только итог, без журнала: для примерки на стройке. */
+/** Только итог, без журнала: в лотке нынешнего броска, на стройке, в лавке и на развилке обычного. */
 export function outcome(state: RunState): { total: number; stalled: number } {
+  if (state.phase === 'build' || state.phase === 'shop' || state.phase === 'roads') return usual(state)
   let o = totals.get(state)
   if (!o) {
     const { total, stalled } = done.get(state) ?? launch(state, queueOf(state), { quiet: true })
     totals.set(state, (o = { total, stalled }))
   }
   return o
+}
+
+/** Настоящий множитель каждой комбинации, на которую хватит кубиков: с улучшениями, амулетами, домами и краской. */
+export function multsOf(state: RunState): Partial<Record<ComboId, number>> {
+  if (state.phase === 'tray') return launch(state, state.tray, { quiet: true, mults: true }).mults
+  const all = usualRuns(state, true).map((l) => l.mults), out: Partial<Record<ComboId, number>> = {}
+  for (const id of Object.keys(all[0]!)) out[id] = Math.round(all.reduce((n, m) => n + m[id]!, 0) / all.length)
+  return out
 }
 
 export function forecast(state: RunState): LaunchForecast {

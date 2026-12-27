@@ -224,8 +224,8 @@ export class Scales {
       const k = Math.min(1, (t - HOLD) / FLY), e = ease.inOut(k)
       copy.style.transform = `translate(-50%,-50%) translate(${(way.x + way.dx * e).toFixed(1)}px,${(way.y + way.dy * e - Math.sin(k * Math.PI) * 46).toFixed(1)}px) scale(${(1 + (way.size - 1) * e + Math.sin(k * Math.PI) * 0.16).toFixed(3)})`
       if (k < 1) return
+      // Дальше дело полосы пути: пластина ждала это число и сама вздрагивает.
       land()
-      this.move(place, [{ scale: 1.8 }, { scale: 0.9, offset: 0.5 }, { scale: 1 }], 260, 'ease-out')
       return false
     })
   }

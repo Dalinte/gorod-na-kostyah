@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
 import type { Die, GameEvent, LaunchForecast, Pips, RunState, TrayDie } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
-import { REFUSALS } from '../content/index.ts'
+import { REFUSALS, WEAK_COMBOS } from '../content/index.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
 import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
@@ -29,7 +29,8 @@ interface Seat {
   die: Die
   face: number
   view: DieView
-  /** Сияние на сукне под кубиком, который входит в комбинацию. */
+  /** Рамка кубика, который входит в комбинацию, и пятно света под ним. */
+  rim: Rim
   halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   el: HTMLButtonElement
   tag: HTMLElement
@@ -44,6 +45,13 @@ interface Seat {
   away: boolean
   /** Входит в комбинацию прогноза. */
   lit: boolean
+  /** Чем обведён: настоящая комбинация золотом, Пара и Две пары тонко и бледно. Гаснет рамка тем же цветом, каким горела. */
+  look: keyof typeof RIM
+  /** Комбинация только что собралась, и очередь этого кубика вспыхнуть ещё не дошла. */
+  waits: boolean
+  /** Насколько рамка разгорелась и насколько кубик в тени: от 0 до 1. */
+  glow: number
+  dim: number
   /** Подпрыгнул от радости: высота сверх обычной. */
   hop: number
   /** Что сейчас написано на бирке и под кубиком: не меняется, значит и трогать незачем. */
@@ -57,6 +65,12 @@ interface Shade {
   /** Кубик, с которого она снята: сменились его грани, и копия нужна новая. */
   of: Die
   view: DieView
+  /** Свои материалы: см. shade(). */
+  skin: readonly THREE.Material[]
+  /** Копия тоже вошла в комбинацию: у неё своя рамка. */
+  rim: Rim
+  lit: boolean
+  glow: number
   /** Полоска справа от кубика: бирка копии и сколько их. */
   el: HTMLElement
   tag: HTMLElement
@@ -72,18 +86,44 @@ interface Shade {
 interface Plan { step: number; annex: number; low: boolean; at: readonly number[] }
 const NONE: ReadonlyMap<number, Copies> = new Map()
 
-/** Мягкое золотое пятно: одна картинка на все кубики. */
+/** Мягкое золотое пятно по форме кубика: одна картинка на всех. К краю оно гаснет раньше, чем начинается сосед, и у каждого кубика свет свой. */
 let spot: THREE.CanvasTexture | null = null
 function haloMap() {
   if (spot) return spot
   const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d')!
-  const fade = g.createRadialGradient(64, 64, 20, 64, 64, 64)
-  fade.addColorStop(0, 'rgba(255,214,120,1)'); fade.addColorStop(0.5, 'rgba(255,170,60,.5)'); fade.addColorStop(1, 'rgba(255,140,40,0)')
-  g.fillStyle = fade; g.fillRect(0, 0, 128, 128)
+  g.shadowColor = 'rgba(255,176,58,1)'; g.fillStyle = 'rgba(255,206,104,1)'
+  for (const blur of [30, 16]) { g.shadowBlur = blur; g.beginPath(); g.roundRect(34, 34, 60, 60, 12); g.fill() }
   spot = new THREE.CanvasTexture(c)
   spot.colorSpace = THREE.SRGBColorSpace
   return spot
 }
+
+/**
+ * Рамка вокруг кубика: он сам, чуть крупнее и вывернутый наизнанку, поэтому из-за настоящего видна ровная кайма.
+ * Лежит внутри кубика и едет, прыгает и крутится вместе с ним.
+ */
+interface Rim { parts: readonly { mesh: THREE.Mesh; size: number }[]; paint: THREE.MeshBasicMaterial }
+const RIM = { gold: { color: '#ffcf4d', wide: 0.15 }, pale: { color: '#a98652', wide: 0.09 } } as const
+/** Во сколько раз темнеет кубик, который в комбинацию не вошёл. */
+const SHADOW = new THREE.Color('#a89d96'), LIGHT = new THREE.Color('#ffffff'), mixed = new THREE.Color()
+function rimOf(view: DieView, paint = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false })): Rim {
+  const parts = (view.object.children as THREE.Mesh[]).map((of) => {
+    const mesh = new THREE.Mesh(of.geometry, paint)
+    mesh.position.copy(of.position); mesh.renderOrder = 3; mesh.visible = false
+    return { mesh, size: of.scale.x }
+  })
+  view.object.add(...parts.map((p) => p.mesh))
+  return { parts, paint }
+}
+/** Рамка вырастает из-за кубика, а не проявляется на месте. */
+function light({ parts, paint }: Rim, look: keyof typeof RIM, glow: number) {
+  paint.color.set(RIM[look].color)
+  paint.opacity = Math.min(1, glow * 1.6)
+  for (const { mesh, size } of parts) { mesh.visible = glow > 0; mesh.scale.setScalar(size * (1 + RIM[look].wide * glow)) }
+}
+
+/** Шаг к цели. Совсем рядом, значит, пришли. */
+const near = (now: number, to: number, speed: number) => (Math.abs(to - now) < 0.02 ? to : now + (to - now) * speed)
 
 const TILT = (63 * Math.PI) / 180
 const DIE_REM = 6
@@ -130,6 +170,8 @@ export class Tray {
   private plans = new WeakMap<readonly number[], Plan>()
   /** Кубики в воздухе: чья теперь копия, ещё не известно. */
   private rolling = false
+  /** Какая комбинация и на каких кубиках уже отпразднована. */
+  private made = ''
   private readonly origins: Origins
   private asking: { text: string; done: (id: number | null) => void } | null = null
 
@@ -141,14 +183,19 @@ export class Tray {
     this.row.append(this.goalMark)
     tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик едет первым. Перетащи их, чтобы поменять местами.' }))
     this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305' }))
+    // Дно не спорит с рамкой: нижний край каймы уходит под него и всё равно виден.
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305', depthWrite: false }))
     floor.receiveShadow = true
     // Дно чуть ниже кубиков: сквозь стеклянный кубик видно его нижнюю грань, на одной высоте они спорили бы.
     floor.position.y = -0.012
     this.stage.scene.add(floor)
     this.stage.onResize((_, height) => { this.frame(height); this.settle(true) })
-    // Голубой прозрачный материал собираем заранее: иначе первая копия остановила бы кадр.
-    window.setTimeout(() => { const sample = new DieView({ kind: 'bone', faces: ([1, 2, 3, 4, 5, 6] as Pips[]).map((pips) => ({ pips, engraved: 0 })) }, true); void this.stage.renderer.compileAsync(sample.object, this.stage.camera, this.stage.scene) }, 1500)
+    // Материалы копии, рамки и кубика в тени собираем заранее: иначе первая комбинация остановила бы кадр.
+    window.setTimeout(() => {
+      const faces = ([1, 2, 3, 4, 5, 6] as Pips[]).map((pips) => ({ pips, engraved: 0 })), [copy, dark] = [new DieView({ kind: 'bone', faces }, true), new DieView({ kind: 'bone', faces })], samples = new THREE.Group()
+      dark.tint('#ffffff'); rimOf(dark); samples.add(copy.object, dark.object)
+      void this.stage.renderer.compileAsync(samples, this.stage.camera, this.stage.scene)
+    }, 1500)
     // Постоянная прибавка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
     void document.fonts.load('800 36px "Alegreya Sans"', '+0123456789').then(() => { for (const s of this.seats.values()) if (s.die.faces.some((f) => f.engraved)) this.remake(s) })
   }
@@ -177,7 +224,7 @@ export class Tray {
     for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
     this.settle(false)
     this.rolling = !!rolled
-    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => thrown.has(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()).finally(() => window.setTimeout(() => this.cheer(), 60)))
+    if (rolled) this.app.lock(this.toss(rolled.dice.filter((d) => thrown.has(d.die)).map((d) => ({ id: d.die, face: d.face }))).then(() => this.paint()))
     else if (back) for (const seat of this.seats.values()) seat.at.s = 0.02
     this.paint()
   }
@@ -254,8 +301,8 @@ export class Tray {
   private make(die: Die, face: number): Seat {
     const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' })
     const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), foot, h('span', { class: 'free' }))
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
-    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, hop: 0, note: '', under: '', worth: 0 }
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false })), view = this.cast(die)
+    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, hop: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     this.seats.set(die.id, seat)
     this.stage.scene.add(halo, seat.view.object)
@@ -293,6 +340,8 @@ export class Tray {
   private remake(seat: Seat) {
     const old = seat.view
     seat.view = this.cast(seat.die)
+    seat.rim = rimOf(seat.view, seat.rim.paint)
+    this.shine(seat)
     seat.view.object.position.copy(old.object.position)
     seat.view.object.scale.copy(old.object.scale)
     seat.view.lay(seat.face, seat.yaw)
@@ -301,7 +350,7 @@ export class Tray {
     this.stage.invalidate()
   }
 
-  private drop(seat: Seat) { this.forget(seat.id); this.seats.delete(seat.id); seat.view.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
+  private drop(seat: Seat) { this.forget(seat.id); this.seats.delete(seat.id); seat.view.dispose(); seat.rim.paint.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
 
   /** Есть чем перебросить эти кубики: переброс в запасе или свой бесплатный, если кубик один. */
   canReroll(dice: readonly number[]): boolean {
@@ -404,7 +453,16 @@ export class Tray {
     const o = seat.view.object
     o.position.set(seat.at.x, seat.at.y + seat.hop + (DIE / 2) * seat.at.s, seat.at.z)
     o.scale.setScalar(seat.at.s)
+    // Чем выше кубик, тем слабее свет под ним: иначе на сукне остаётся жёлтая плашка.
+    const shine = seat.look === 'gold' ? seat.glow * 0.9 * Math.max(0.2, 1 - (seat.at.y + seat.hop) * 3.4) : 0
     seat.halo.position.set(seat.at.x, -0.008, seat.at.z + 0.03)
+    seat.halo.material.opacity = shine; seat.halo.visible = shine > 0.01
+  }
+  /** Рамка кубика и тень на нём. */
+  private shine({ look, rim, glow, dim, view }: Seat) {
+    light(rim, look, glow)
+    if (dim > 0) view.tint(`#${mixed.copy(LIGHT).lerp(SHADOW, dim).getHexString()}`)
+    else view.paint([])
   }
   private putShade({ view, at }: Shade) {
     view.object.visible = at.s > 0.02
@@ -419,10 +477,13 @@ export class Tray {
     this.stage.animate((dt) => {
       const k = settings.calm ? 1 : 1 - Math.exp(-dt * 17)
       let far = 0
+      const gold = !this.app.busy && [...this.seats.values()].some((s) => s.lit && s.look === 'gold')
       for (const seat of this.seats.values()) {
-        const shine = seat.lit && !this.app.busy ? 0.95 : 0, glow = seat.halo.material
-        glow.opacity += (shine - glow.opacity) * k; far = Math.max(far, Math.abs(shine - glow.opacity) * 0.1)
-        seat.halo.visible = glow.opacity > 0.01
+        const glow = Number(seat.lit && !seat.waits && !this.app.busy), dim = Number(gold && !seat.lit)
+        if (seat.glow !== glow || seat.dim !== dim) {
+          seat.glow = near(seat.glow, glow, k); seat.dim = near(seat.dim, dim, k * 0.6); far = 1
+          this.shine(seat)
+        }
         if (seat.flying) continue
         const g = this.goal(seat), a = seat.at
         for (const p of ['x', 'y', 'z', 's'] as const) { const d = g[p] - a[p]; far = Math.max(far, Math.abs(d)); a[p] += d * k }
@@ -435,6 +496,13 @@ export class Tray {
       for (const [id, shade] of this.shades) {
         const g = this.aside(id, shade), a = shade.at
         for (const p of ['x', 'y', 'z', 's'] as const) { const d = g[p] - a[p]; far = Math.max(far, Math.abs(d)); a[p] += d * lag }
+        const glow = Number(shade.lit && shade.out && !this.app.busy)
+        if (shade.glow !== glow) {
+          shade.glow = near(shade.glow, glow, k); far = 1
+          light(shade.rim, 'gold', shade.glow)
+          // Копия стоит за спиной кубика и его рамку не закрывает. Со своей рамкой она уже предмет как предмет.
+          for (const m of shade.skin) m.depthWrite = shade.glow > 0
+        }
         this.putShade(shade)
       }
       if (far > 0.0008) return
@@ -496,12 +564,16 @@ export class Tray {
     this.wake()
   }
 
-  /** Комбинация сложилась: её кубики по очереди подпрыгивают. */
+  /** Комбинация сложилась: слева направо каждый её кубик подпрыгивает, и вокруг него вспыхивает рамка. */
   private cheer() {
-    if (settings.calm || this.app.busy) return
-    this.order.map((id) => this.seats.get(id)!).filter((s) => s?.lit).forEach((seat, i) => window.setTimeout(() => {
-      void tween(this.stage, 0.3, (k) => { seat.hop = Math.sin(Math.PI * k) * 0.17; this.put(seat) }, ease.linear).then(() => { seat.hop = 0; this.put(seat) })
-    }, i * 65))
+    if (settings.calm) return
+    const seats = this.order.map((id) => this.seats.get(id)!).filter((s) => s?.lit && s.look === 'gold')
+    for (const seat of seats) seat.waits = true
+    seats.forEach((seat, i) => window.setTimeout(() => {
+      seat.waits = false
+      this.wake()
+      if (seat.lit && !this.app.busy) void tween(this.stage, 0.34, (k) => { seat.hop = Math.sin(Math.PI * k) * 0.21; this.put(seat) }, ease.linear).then(() => { seat.hop = 0; this.put(seat) })
+    }, 90 + i * 115))
   }
 
   /** Из чего сложилось число на бирке: точки грани и каждый дом по пути. Кубик не доедет: почему. */
@@ -555,9 +627,13 @@ export class Tray {
 
   private shade(seat: Seat): Shade {
     const view = new DieView(seat.die, true), tag = h('span', { class: 'tag copy' }), el = h('span', { class: 'twin', 'data-die': seat.id }, tag, h('i', { class: 'twin-count' }))
-    // Тень самого кубика падает как раз на неё и погасила бы голубой свет.
-    view.object.traverse((o) => { o.receiveShadow = false })
-    const shade: Shade = { of: seat.die, view, el, tag, at: { ...seat.at, z: seat.at.z - 0.05, s: 0.001 }, out: false, face: '', note: '', worth: 0 }
+    // Тень самого кубика падает как раз на неё и погасила бы голубой свет. Глубину она не пишет, поэтому рамка кубика видна и поверх неё.
+    const skin = (view.object.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]).map((o) => {
+      const { onBeforeCompile, customProgramCacheKey } = o.material
+      o.receiveShadow = false
+      return (o.material = Object.assign(o.material.clone(), { onBeforeCompile, customProgramCacheKey, depthWrite: false }))
+    })
+    const shade: Shade = { of: seat.die, view, skin, rim: rimOf(view), lit: false, glow: 0, el, tag, at: { ...seat.at, z: seat.at.z - 0.05, s: 0.001 }, out: false, face: '', note: '', worth: 0 }
     this.shades.set(seat.id, shade)
     this.stage.scene.add(view.object)
     this.putShade(shade)
@@ -565,7 +641,7 @@ export class Tray {
     tip(el, () => this.shadeTip(seat.id), 160)
     return shade
   }
-  private forget(id: number) { const shade = this.shades.get(id); if (!shade) return; this.shades.delete(id); shade.view.dispose(); shade.el.remove(); this.stage.invalidate() }
+  private forget(id: number) { const shade = this.shades.get(id); if (!shade) return; this.shades.delete(id); for (const m of [...shade.skin, shade.rim.paint]) m.dispose(); shade.view.dispose(); shade.el.remove(); this.stage.invalidate() }
 
   /** Бирка копии: сколько она привезёт. Копий несколько: их общие очки, а число стоит на самой копии. */
   private shadeLabel(shade: Shade, own: Copies) {
@@ -597,7 +673,10 @@ export class Tray {
     // Запустил: копия стоит, пока не уедет её кубик. Перебросил: прячется, пока не станет ясно, чья она теперь.
     this.stand(idle ? NONE : guess ? copiesOf(guess) : this.copies, !idle && !this.rolling)
     const made = guess && combo(guess.combo).id !== 'scatter' ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? made.runners : [])
-    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!))
+    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo)
+    // Пару собирает почти любой бросок, поэтому её только обводим, без золота и праздника.
+    const party = weak || !lit.size ? '' : `${guess!.combo} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
+    this.made = party
     const marks = tray && !this.app.busy ? orderMarks(this.app, run) : []
     this.el.classList.toggle('asking', !!this.asking)
     this.el.classList.toggle('live', tray)
@@ -612,7 +691,8 @@ export class Tray {
       const free = t && t.freeRerollsLeft > 0 && tray, plus = home && adds
       adds ||= home
       seat.lit = lit.has(id)
-      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ' combo' : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
+      if (seat.lit) seat.look = weak ? 'pale' : 'gold'
+      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ` combo ${seat.look}` : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
       gift.classList.toggle('on', !!free)
@@ -626,14 +706,16 @@ export class Tray {
       const twins = this.copies.get(id), shade = this.shades.get(id)
       if (twins && shade) {
         const counts = !!guess && twins.home > 0
+        shade.lit = !weak && twins.runners.some((r) => inCombo.has(r))
         this.shadeLabel(shade, twins)
         shade.el.className = `twin${shade.out ? ' on' : ''}${counts && adds ? ' plus' : ''}${chosen || this.held?.id === id ? ' mute' : ''}`
-        shade.tag.className = `tag copy${guess ? '' : ' none'}${twins.home ? '' : ' lost'}${twins.points > 0 && !twins.pays ? ' void' : ''}${twins.runners.some((r) => inCombo.has(r)) ? ' lit' : ''}`
+        shade.tag.className = `tag copy${guess ? '' : ' none'}${twins.home ? '' : ' lost'}${twins.points > 0 && !twins.pays ? ' void' : ''}${shade.lit ? ' lit' : ''}`
         adds ||= counts
       }
       seat.el.setAttribute('aria-pressed', String(chosen))
       seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
+    if (news) this.cheer()
     if (this.asking) this.sign.replaceChildren(this.asking.text)
     this.sign.classList.toggle('on', !!this.asking)
     this.wake()

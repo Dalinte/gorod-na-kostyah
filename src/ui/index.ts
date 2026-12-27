@@ -12,13 +12,12 @@ import { chooseDie } from './choose.ts'
 import { openCodex } from './codex.ts'
 import { ComboBoard } from './combos.ts'
 import { familiar, onDesk } from './desk.ts'
-import { h, plural } from './dom.ts'
+import { h } from './dom.ts'
 import { End } from './end.ts'
 import type { Spots } from './fly.ts'
 import { Hooks } from './hooks.ts'
 import { Ledger } from './ledger.ts'
 import { LessonEnd } from './lesson.ts'
-import { icon } from './look.ts'
 import { confirm, openPause, openSettings, skipLessons } from './menus.ts'
 import { announce } from './news.ts'
 import { Offers } from './offers.ts'
@@ -30,6 +29,7 @@ import { placesOf } from './places.ts'
 import { closePop, sayNo } from './pop.ts'
 import { startPulse } from './pulse.ts'
 import { PieceBox, Purse } from './purse.ts'
+import { Reroll } from './reroll.ts'
 import { RewardBox, Roads } from './roads.ts'
 import { Score } from './score.ts'
 import { Screens } from './screens.ts'
@@ -37,7 +37,7 @@ import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { Signposts } from './signposts.ts'
 import { candlesFor, setupTerms } from './text.ts'
-import { hideTip, hushTips, tip } from './tip.ts'
+import { hideTip, hushTips } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
 import { Tray } from './tray.ts'
@@ -59,11 +59,9 @@ export const mountUi: MountUi = (app, root, scene) => {
   const spots: Spots = { tray: () => tray.el, pieces: () => pieces.el, range: () => purse.range, hooks: () => hooks.newest, board: () => tools.el }
   const offers = new Offers(app, tray, spots)
 
-  const again = h('button', { class: 'again', type: 'button', onclick: () => reroll() })
-  const left = h('div', { class: 'rerolls' })
+  const again = new Reroll(app, tray, () => reroll())
   const go = h('button', { class: 'plate go', type: 'button', onclick: () => act() })
-  tray.bar.append(left, again)
-  tip(left, () => ({ title: 'Перебросы', text: 'Выбери кубики и брось их заново.' }))
+  tray.bar.append(again.el)
 
   // ───────── Что стоит на столе ─────────
   const arrivals = new Arrivals(app)
@@ -110,19 +108,21 @@ export const mountUi: MountUi = (app, root, scene) => {
   let hop = false
   const chain = (start: () => void) => { hop = true; app.leaveRun(); hop = false; start() }
   const finish = new LessonEnd(app, chain)
-  const end = new End(app, turns, () => { away = 'city'; app.leaveRun() })
+  const end = new End(app, turns, () => { away = afterRun(); app.leaveRun() })
   /** Прошлый забег ещё идёт: спрашиваем, прежде чем его закончить. */
   const guard = (start: () => void) => {
     if (!app.run) { start(); return }
     if (app.run.lesson || app.run.phase === 'won' || app.run.phase === 'lost') { chain(start); return }
     confirm(screens, 'Закончить прошлую игру?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за неё пока нет.', 'Начать новую', () => chain(start))
   }
-  const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'), guard)
+  /** Откуда игрок пришёл на сборы: туда вернёт и «Назад». */
+  let from: 'title' | 'city' = 'title'
+  const setup = new Setup(app, () => go2(from), guard)
   /** Большая кнопка вне забега: урок, сборы или сразу город, если выбирать не из чего. */
   function play() {
     const next = app.nextLesson()
     if (next) guard(() => app.startLesson(next))
-    else if (setup.choice()) go2('setup')
+    else if (setup.choice()) { from = away === 'city' ? 'city' : 'title'; go2('setup') }
     else setup.start()
   }
   const city = new OldCity(app, { play, resume: () => go2(null), codex, settings: options, title: () => go2('title') })
@@ -130,6 +130,12 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Где игрок вне забега. null: он за столом, экран выбирает забег. */
   let away: 'title' | 'city' | 'setup' | null = ['state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
   let place: HTMLElement | null = null
+  /** Куда ведёт конец забега. С пустыми руками в старом городе делать нечего: проиграл и зажечь ничего не можешь, тогда сразу к новой игре. */
+  function afterRun(): typeof away {
+    if (app.run?.phase === 'won' || city.can({ ...app.profile, candles: app.profile.candles + app.candles() })) return 'city'
+    from = 'title'
+    return setup.choice() ? 'setup' : 'title'
+  }
   function go2(where: typeof away) { away = where; show() }
 
   /** Какой экран сейчас нужен. */
@@ -191,7 +197,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     const run = app.run
     if (!run) return
     // Кубики едут: перебрасывать уже нечего, внизу остаётся одна кнопка.
-    const next = action(), inTray = run.phase === 'tray', ready = inTray && !app.busy, throwing = inTray && (rolling || !app.busy), pick = picking(), home = inTray ? score.bar : tray.bar
+    const next = action(), inTray = run.phase === 'tray', throwing = inTray && (rolling || !app.busy), pick = picking(), home = inTray ? score.bar : tray.bar
     if (go.parentElement !== home) home.append(go)
     // Одно приглашение за раз: пока карты не разобраны, смотрят на них.
     go.classList.toggle('hide', !next || !!next.wait || rolling)
@@ -199,18 +205,10 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next) go.replaceChildren(next.label)
     score.update(run, { rolling, pale: pick })
     path.guess(run, rolling)
-    const all = Math.max(app.rules().rerolls, run.rerollsLeft), only = tray.chosen.size === 1 ? run.tray.find((t) => tray.chosen.has(t.die)) : undefined, free = !!only && only.freeRerollsLeft > 0
-    again.className = `${pick ? 'plate' : 'patch'} again${pick || (throwing && run.rerollsLeft > 0) ? '' : ' hide'}`
-    left.classList.toggle('hide', !throwing || !all)
-    if (!throwing) return
-    again.disabled = !pick
-    again.replaceChildren('Перебросить')
-    left.classList.toggle('dim', !ready)
-    left.replaceChildren(...Array.from({ length: Math.min(all, 6) }, (_, i) => icon('reroll', i < run.rerollsLeft ? 'on' : 'off')),
-      h('span', null, free ? 'Бесплатно' : `${run.rerollsLeft} ${plural(run.rerollsLeft, 'переброс', 'переброса', 'перебросов')}`))
+    again.update(run, { on: throwing, pick })
   }
 
-  const board = new ComboBoard('big')
+  const board = new ComboBoard('big', true)
   function toggleBoard() {
     if (board.el.isConnected) { screens.close(board.el.parentElement!); return }
     if (!app.run) return
@@ -301,7 +299,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title'), settings: options, skip: () => { app.sendProfile({ type: 'lessons', set: 'skip' }); chain(play) } })
   screens.onEscape = () => {
     if (closePop() || ledger.close() || tray.cancel()) return
-    if (away === 'setup') go2(app.profile.runs ? 'city' : 'title')
+    if (away === 'setup') go2(from)
     else if (away === 'city') go2('title')
     else if (place === finish.el) go2('title')
     else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
@@ -330,7 +328,7 @@ export const mountUi: MountUi = (app, root, scene) => {
 
   warmUp()
 
-  const places = placesOf({ app, scene, tray, offers, purse, pieces, path, hooks, seal, tools, dock: dock.el, go, again })
+  const places = placesOf({ app, scene, tray, offers, purse, pieces, path, hooks, seal, tools, dock: dock.el, go, again: again.el })
   return {
     // Пока открыта карточка поверх стола, развёрнут свиток или летят награды, подсказки ждут.
     place: (anchor) => (screens.open || ledger.unrolled || moment || place === finish.el ? null : places[anchor]()),

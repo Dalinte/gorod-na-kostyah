@@ -38,7 +38,7 @@
 /* Наведение на бирку раскладывает её число на прибавки */
 .tray.live .seat>.tag{pointer-events:auto}.tray .seat>.tag.none,.tray.busy .seat>.tag,.tray .seat.chosen>.tag,.tray .seat.held>.tag{pointer-events:none}
 .tag.none,.tray.busy .tag{opacity:0;transform:translateY(.4rem)}
-.seat.combo .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
+.seat.gold .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
 .tag .bump{animation:bump .34s var(--spring)}
 @keyframes bump{40%{transform:scale(1.32)}}
 /* Копия выглядывает из-за спины кубика, её голубая бирка стоит в том же ряду: сумма читается слева направо */
@@ -73,11 +73,12 @@
 .tray-ask{position:absolute;left:50%;top:-1.8rem;transform:translate(-50%,.6rem);height:2.9rem;padding:.42rem 1.5rem 0;white-space:nowrap;color:var(--points);background:linear-gradient(#4a2d1b,#2a1a10);border-radius:.5rem;box-shadow:0 0 0 .14rem var(--brass),0 .3rem .6rem #000a;opacity:0;transition:opacity .2s,transform .25s var(--spring);font:800 max(17px,1.65rem)/1.2 "Alegreya",serif;pointer-events:none}.tray-ask.on{opacity:1;transform:translate(-50%,0)}
 
 .tray-bar{position:absolute;left:0;right:0;bottom:-.1rem;height:3.9rem;display:flex;align-items:center;justify-content:center;gap:1.1rem;pointer-events:none}.tray-bar>*{pointer-events:auto}
-.rerolls{display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .2rem .5rem;border-radius:2rem;background:#1a0a0cb3;color:var(--cream);white-space:nowrap;transition:opacity .2s}
-.rerolls .sp{width:2.1rem;transition:filter .3s}.rerolls .off{filter:grayscale(1) brightness(.45)}.rerolls span{margin-left:.35rem}.rerolls.dim{opacity:.55}
 .go{min-width:15rem;min-height:3.9rem;font-size:max(20px,1.95rem)}
 .go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:calc(.4 + .6*var(--pulse,1));will-change:opacity}
-.again.patch{min-width:12.5rem;min-height:3rem}.again.plate{min-width:17rem;min-height:3.9rem;font-size:max(19px,1.85rem);animation:made .3s var(--spring)}
+/* Перебросы лежат на самой кнопке: маленький кубик за каждый, потраченный гаснет */
+.again.patch{min-width:16rem;min-height:3.1rem;font-size:max(16px,1.45rem)}.again.plate{min-width:20rem;min-height:3.9rem;font-size:max(19px,1.85rem);animation:made .3s var(--spring)}
+.again-left{display:flex;align-items:center;gap:.1rem;margin:-1rem 0 -1rem .3rem}.again-left .sp{width:2.3rem;transition:filter .3s,opacity .3s}.again-left .off{filter:grayscale(1) brightness(.5);opacity:.6}.again-left b{margin-left:.2rem;font:800 1.1em/1 "Alegreya Sans",sans-serif}
+.again.plate .again-left .sp{width:2.6rem}.again.plate .again-left .off{filter:grayscale(1) brightness(.35);opacity:.45}
 .tray.thud .tray-body{animation:thud .22s var(--soft)}
 @keyframes thud{35%{transform:translateY(.22rem)}}
 

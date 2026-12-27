@@ -1,10 +1,11 @@
 import './combos.css'
 import type { App } from '../app/contract.ts'
+import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
 import { core, diceFor } from '../core/index.ts'
 import type { ComboDef, ComboId, RunState } from '../core/types.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { dieFigure } from './dieart.ts'
-import { amulet, amuletArt, combo, dieKind, openCombos, pip } from './look.ts'
+import { amulet, amuletArt, combo, dieKind, icon, openCombos, pip } from './look.ts'
 import { amount } from './text.ts'
 import { tip } from './tip.ts'
 
@@ -13,11 +14,12 @@ export const comboSample = (id: ComboId) => id === 'rainbow' ? h('span', { class
 
 /** Сросшийся кубик в комбинации идёт за два. */
 const weightOf = (kind: string) => 1 + dieKind(kind).effects.reduce((n, e) => n + (Array.isArray(e.do) ? e.do : [e.do]).reduce((m, a) => m + (a.op === 'rule' && a.rule === 'comboWeight' && typeof a.add === 'number' ? a.add : 0), 0), 0)
-/** Комбинации, которые казна признаёт и на которые хватает кубиков в лотке. Об остальных не говорим нигде. */
-export function possible(run: RunState): readonly ComboDef[] {
-  const dice = run.dice.reduce((n, d) => n + weightOf(d.kind), 0)
-  return openCombos(run.unlocked).filter((c) => c.id !== 'scatter' && diceFor(c) <= dice)
-}
+/** Комбинации, которые казна признаёт в этом забеге. */
+const known = (run: RunState): readonly ComboDef[] => openCombos(run.unlocked).filter((c) => c.id !== 'scatter')
+/** Хватает ли на комбинацию кубиков в лотке. */
+const enough = (run: RunState, c: ComboDef) => diceFor(c) <= run.dice.reduce((n, d) => n + weightOf(d.kind), 0)
+/** Комбинации, которые можно собрать прямо сейчас. Таблица у лотка говорит только о них. */
+export const possible = (run: RunState): readonly ComboDef[] => known(run).filter((c) => enough(run, c))
 
 // ───────── Множители ─────────
 
@@ -37,40 +39,51 @@ export const multAt = (run: RunState, id: ComboId, level: number): number =>
 const raisers = (run: RunState, id: ComboId) => run.amulets.filter((a) => amulet(a.id).effects.some((e) =>
   e.on === 'score' && (!e.if?.combo || e.if.combo.includes(id)) && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'mult')))
 
-/** Больше стольких строк в один столбец не встаёт. */
-const COLUMN = 6
+/** Столько строк встаёт в один столбец. Дальше столбцов два, и слабая комбинация в них вот настолько ниже остальных. */
+const COLUMN = 8, LOW = 0.62
+/** Ширина размытого имени у закрытых строк. */
+const VEILED = [7.4, 11.6, 9, 12.8]
 
-/** Таблица комбинаций: имя, грани картинкой, настоящий множитель. Нынешняя комбинация горит. */
+/**
+ * Таблица комбинаций: имя, грани картинкой, настоящий множитель. Нынешняя комбинация горит.
+ * `whole`: большое окно. В нём есть и то, на что пока не хватает кубиков, и закрытое: размытое, под замком и без имени.
+ */
 export class ComboBoard {
   readonly el: HTMLElement
   private readonly grid = h('div', { class: 'combo-grid' })
   private readonly rows = new Map<ComboId, HTMLElement>()
+  private readonly whole: boolean
   private key = ''
 
-  constructor(cls = '') { this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
+  constructor(cls = '', whole = false) { this.whole = whole; this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
 
   update(app: App) {
     // «Ревизор» не платит за комбинацию второй раз за раунд: её множитель уже посчитан, строка только бледнеет.
-    const run = app.run!, list = possible(run), real = multsNow(app), once = app.rules().comboOnce > 0
-    const key = JSON.stringify([list.map((c) => [c.id, real[c.id]]), run.comboLevels, run.amulets.map((a) => a.id), once && run.usedCombos])
+    const run = app.run!, open = known(run), list = this.whole ? open : possible(run), real = multsNow(app), once = app.rules().comboOnce > 0
+    const key = JSON.stringify([list.map((c) => [c.id, real[c.id], enough(run, c)]), run.comboLevels, run.amulets.map((a) => a.id), once && run.usedCombos])
     if (key === this.key) return
     this.key = key
     this.rows.clear()
-    const wide = list.length > COLUMN
+    const wide = !this.whole && list.length > COLUMN, tall = (c: ComboDef) => (wide && WEAK_COMBOS.has(c.id) ? LOW : 1), half = list.reduce((n, c) => n + tall(c), 0) / 2
+    let sum = 0
+    const first = wide ? list.findIndex((c) => (sum += tall(c)) >= half) + 1 : list.length
     this.el.classList.toggle('two', wide)
-    this.grid.style.setProperty('--rows', String(wide ? Math.ceil(list.length / 2) : Math.max(COLUMN, list.length)))
-    this.grid.replaceChildren(...list.map((c) => {
-      const level = run.comboLevels[c.id] ?? 0, spent = once && run.usedCombos.includes(c.id), was = bare(c, level), now = real[c.id] ?? was, grown = now - was > 0.04
-      const row = h('div', { class: `combo-row${level || grown ? ' raised' : ''}${spent ? ' spent' : ''}` }, h('span', { class: 'combo-name' }, c.name), comboSample(c.id),
-        h('span', { class: 'combo-mult', role: 'img', 'aria-label': `Множитель ${amount(now)}${grown ? `, без амулетов ${was}` : ''}` }, grown && h('i', null, `×${was}`), h('b', null, `×${amount(now)}`)))
-      const help = grown ? raisers(run, c.id) : []
-      tip(row, () => ({
-        title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была.' : ''}`,
-        body: () => h('div', null, comboSample(c.id), help.length > 0 && h('p', { class: 'combo-help' }, help.map((a) => amuletArt(a.id)), h('b', null, `+${amount(now - was)}`))),
-      }), 200)
-      this.rows.set(c.id, row)
-      return row
-    }))
+    this.grid.replaceChildren(...[list.slice(0, first), list.slice(first)].filter((x) => x.length).map((part) => h('div', { class: 'combo-col' }, part.map((c) => this.row(run, c, real, once)))))
+    if (this.whole) this.grid.append(...shut(COMBOS.length - 1 - open.length))
+  }
+
+  private row(run: RunState, c: ComboDef, real: Partial<Record<ComboId, number>>, once: boolean): HTMLElement {
+    const level = run.comboLevels[c.id] ?? 0, spent = once && run.usedCombos.includes(c.id), was = bare(c, level), now = real[c.id] ?? was, grown = now - was > 0.04, lacks = !enough(run, c), need = diceFor(c)
+    const row = h('div', { class: `combo-row${WEAK_COMBOS.has(c.id) ? ' weak' : ''}${level || grown ? ' raised' : ''}${spent ? ' spent' : ''}${lacks ? ' lacks' : ''}` },
+      h('span', { class: 'combo-name' }, c.name, lacks && h('small', null, `Нужно ${need} ${plural(need, 'кубик', 'кубика', 'кубиков')}`)), comboSample(c.id),
+      h('span', { class: 'combo-mult', role: 'img', 'aria-label': `Множитель ${amount(now)}${grown ? `, без амулетов ${amount(was)}` : ''}` }, grown && h('i', null, `×${amount(was)}`), h('b', null, `×${amount(now)}`)))
+    const help = grown ? raisers(run, c.id) : []
+    tip(row, () => ({
+      title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была.' : ''}`,
+      body: () => h('div', null, comboSample(c.id), help.length > 0 && h('p', { class: 'combo-help' }, help.map((a) => amuletArt(a.id)), h('b', null, `+${amount(now - was)}`))),
+    }), 200)
+    this.rows.set(c.id, row)
+    return row
   }
 
   light(id: ComboId | null) { for (const [key, row] of this.rows) row.classList.toggle('now', key === id) }
@@ -81,3 +94,8 @@ export class ComboBoard {
     this.light(guess ? combo(guess.combo).id : null)
   }
 }
+
+/** Закрытые комбинации: видно, сколько их ещё, но не видно каких. */
+const shut = (count: number): HTMLElement[] => (count < 1 ? [] : [h('div', { class: 'combo-shut' },
+  Array.from({ length: count }, (_, i) => h('div', { class: 'combo-row', 'aria-hidden': 'true' }, h('i', { class: 'veil-name', style: { width: `${VEILED[i % VEILED.length]}rem` } }), h('span', { class: 'combo-dice' }, Array.from({ length: 4 + (i % 3) }, () => h('i', { class: 'veil-die' }))), h('i', { class: 'veil-mult' }))),
+  h('p', { class: 'combo-lock' }, icon('lock'), count > 1 ? 'Откроются в старом городе' : 'Откроется в старом городе'))])

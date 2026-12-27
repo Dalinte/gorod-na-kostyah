@@ -37,7 +37,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.keyboard.press('Space'); await pause(250); await check('ход ждёт города', { ...travel, busy: true })
   go()
   await arrived(); await pause(900); await check('город приехал, кубики едут', { ...here, busy: true }); await shot('early-arrived')
-  await page.waitForFunction('!game.busy', undefined, { timeout: 15000 }); await check('ход кончился', { ...here, gathered: 20 })
+  await page.waitForFunction('!game.busy', undefined, { timeout: 20000 }); await check('ход кончился', { ...here, gathered: 20 })
 
   block()
   console.log('начатый урок, заставка через', await reload())

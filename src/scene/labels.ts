@@ -27,6 +27,8 @@ export interface Label {
   still: boolean
   /** Плотность от 0 до 1: второстепенное число бледнее главного. */
   ink: number
+  /** Пролетает мимо: места не занимает, и остальные надписи её не сторонятся. */
+  loose: boolean
 }
 interface Held extends Label { width: number; measured: string; shift: number; show: number; life: number; age: number; key: string }
 
@@ -93,9 +95,9 @@ export class Labels {
     void this.carve(map)
   }
 
-  /** Постоянная надпись: очки кубика, число пачки. Живёт, пока её не снимут через drop. */
-  hang(size: number, color: string, rank = 0): Label {
-    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, still: false, ink: 1, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
+  /** Постоянная надпись: очки кубика, число пачки. Живёт, пока её не снимут через drop. `once`: видна сразу, а не проявляется. */
+  hang(size: number, color: string, rank = 0, once = false): Label {
+    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, still: false, ink: 1, loose: false, width: 0, measured: '', shift: 0, show: once ? 1 : 0, life: 0, age: 0, key: '' }
     this.live.push(l)
     this.keep()
     return l
@@ -189,7 +191,7 @@ export class Labels {
       const target = room ? (l.life > 0 ? 1 - Math.max(0, (k - 0.72) / 0.28) : 1) : 0
       l.show += (target - l.show) * Math.min(1, dt * 18)
       if (l.life > 0 || l.bump > 0.01 || Math.abs(target - l.show) > 0.02 || Math.abs(want - l.shift) > 0.5) this.restless = true
-      if (room) this.take(used++, x, y - want, w, h * 0.86)
+      if (room && !l.loose) this.take(used++, x, y - want, w, h * 0.86)
       if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show * l.ink)
     }
     this.mesh.visible = this.count > 0

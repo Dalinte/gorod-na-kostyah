@@ -48,7 +48,8 @@ export default async (page: Page) => {
   console.log('полная цена кадра толпы, мс:', await page.evaluate(`(async () => {
     const stage = scene.stage, gl = stage.renderer.getContext(), px = new Uint8Array(4)
     stage.manual = true; game.send({ type: 'launch' }); await new Promise((ok) => setTimeout(ok, 60))
-    for (let t = 0; t < 2.6; t += 1 / 60) stage.step(1 / 60, false)
+    // К этой секунде кубиков на дороге больше всего.
+    for (let t = 0; t < 5.8; t += 1 / 60) stage.step(1 / 60, false)
     const cost = []
     for (let i = 0; i < 60; i++) { const t = performance.now(); stage.step(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); cost.push(performance.now() - t) }
     cost.sort((a, b) => a - b)

@@ -28,6 +28,8 @@ const DISPLAY = {
   },
 } as unknown as RunState
 
+/** Во сколько раз быстрая скорость быстрее обычной. */
+const FAST = 2.5
 /** Через сколько миллисекунд без мыши и клавиш фон замирает. */
 const REST = 60000
 /** Сколько миллисекунд игрок смотрит на пустой стол, прежде чем на нём появится кубик ожидания. */
@@ -59,7 +61,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   const root = document.querySelector('#ui')
   let touched = performance.now(), covered = false
   const pace = () => {
-    stage.speed = app.paused ? 0 : settings.speed
+    stage.speed = app.paused ? 0 : settings.speed > 1 ? FAST : 1
     ride.calm = world.still = settings.calm
     const idle = performance.now() - touched
     stage.lively = !settings.calm && !covered && document.hasFocus() && idle < REST

@@ -4,7 +4,7 @@
 import type { Page } from 'playwright-core'
 export default async (first: Page) => {
   const base = new URL(first.url()).origin, clip = process.env.CLIP?.split(',').map(Number), size = (process.env.SIZE ?? '1920x1080').split('x').map(Number) as [number, number]
-  const moments = (process.env.MOMENTS ?? '0.9 1.8 3 4.2 5.4 6.4 7.2').split(' ').filter(Boolean).map(Number), strip = process.env.STRIP?.split(' ').map(Number)
+  const moments = (process.env.MOMENTS ?? '1 2.4 4 5.6 7.2 8.8 10.6 11.8 12.6').split(' ').filter(Boolean).map(Number), strip = process.env.STRIP?.split(' ').map(Number)
   const play = async (page: Page, name: string) => {
     const run = (code: string) => page.evaluate(code) as Promise<unknown>
     page.on('pageerror', (e) => console.log(name, 'ошибка:', e.message))

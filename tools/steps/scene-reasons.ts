@@ -46,11 +46,11 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   for (const [land, state] of [['Предместье', before], ['Речной город', river]] as const) {
     await put({ ...state, round: 3, trials: ['collector'], nextTrials: [] })
     await run('(sums.length = 0, game.send({ type: "launch" }))')
-    const empty = await page.waitForFunction('scene.parts.labels.live.some((l) => l.text.startsWith("0 "))', undefined, { timeout: 12000, polling: 30 }).then(() => true, () => false)
+    const empty = await page.waitForFunction('scene.parts.labels.live.some((l) => l.text.startsWith("0 "))', undefined, { timeout: 18000, polling: 30 }).then(() => true, () => false)
     check(`${land}: шестёрка приносит 0 звёзд`, empty, empty); await gap(`${land}: кубики едут`); await shot(land === 'Предместье' ? 'say-9-suburb' : 'say-9-river')
-    await page.waitForFunction('document.querySelector(".scales").dataset.mode === "done"', undefined, { timeout: 15000, polling: 20 }); await gap(`${land}: итог`)
+    await page.waitForFunction('document.querySelector(".scales").dataset.mode === "done"', undefined, { timeout: 20000, polling: 20 }); await gap(`${land}: итог`)
     if (land === 'Речной город') await shot('say-9-total')
-    await page.waitForFunction('!game.busy', undefined, { timeout: 15000 })
+    await page.waitForFunction('!game.busy', undefined, { timeout: 20000 })
     const [shown, real] = await run<[number, number]>('sums')
     check(`${land}: табло перед комбинацией и ядро`, `${shown} и ${real}`, shown === real)
   }

@@ -12,7 +12,7 @@ import { ghostPaint } from './models.ts'
 import { ease, tween } from './motion.ts'
 import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Ground } from './path.ts'
 import { Rider } from './rider.ts'
-import { isCount, score } from './score.ts'
+import { isCount, score, TRIFLE, type Cue } from './score.ts'
 import type { Signs } from './signs.ts'
 import type { Stage } from './stage.ts'
 import { SMALL, tierOf, type Scales } from './tally.ts'
@@ -28,6 +28,13 @@ const HUMP = 0.23
 const FLIGHT = 0.3
 type Move = Extract<LaunchEvent, { e: 'move' }>
 type Of<E extends LaunchEvent['e']> = Extract<LaunchEvent, { e: E }>
+
+/** Подарок дома в пути: число вылетает из дома, миг стоит, чтобы его прочли, садится на кубик и тает над ним к `end`. */
+interface Gift { label: Label; from: THREE.Vector3; to: Rider; start: number; land: number; end: number }
+/** Какую долю пути подарок стоит у дома. */
+const SHOWN = 0.45
+/** Меньше стольких настоящих секунд число не прочесть, как бы быстро ни шла игра. Над кубиком оно тает не короче, чем за MELT секунд игры. */
+const LEGIBLE = 0.32, MELT = 0.12
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3()
 
@@ -53,13 +60,19 @@ export class Ride {
   private run!: RunState
   private ground!: Ground
   private now = 0
-  private starts: readonly number[] = []
+  /** Когда кубики трогаются с клетки каждого такта. */
+  private leaves: readonly number[] = []
   private crowd = 0
   /** Когда от амулета вылетала искра. Под номером −1 последняя из всех. */
   private readonly sparked = new Map<number, number>()
   private readonly gains = new Map<string, number>()
   private readonly badges: { label: Label; lead: Rider | null }[] = []
   private readonly gates = new Map<number, Cell>()
+  private readonly gifts: Gift[] = []
+  /** Прибавки, которые прилетели из дома: второй раз писать их над кубиком незачем. */
+  private sent = new Set<LaunchEvent>()
+  /** Сколько раз за ход каждый амулет уже дал кубику мелочь. */
+  private readonly trifles = new Map<number, number>()
   /** Что казна уже получила от города по дороге. */
   private bank = { sum: 0, mult: 0 }
 
@@ -95,8 +108,8 @@ export class Ride {
   }
 
   play(before: RunState, all: readonly GameEvent[], ground: Ground, onBeat: (e: LaunchEvent, skipped: boolean) => void): Promise<void> {
-    const events = all.filter((e): e is LaunchEvent => 't' in e), plan = score(events), { starts, last } = plan
-    this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.starts = starts
+    const events = all.filter((e): e is LaunchEvent => 't' in e), plan = score(events), { starts, leaves, last } = plan
+    this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.leaves = leaves; this.sent = new Set(); this.trifles.clear()
     this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear(); this.sparked.clear()
     this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
     this.stage.scene.add(this.group)
@@ -105,16 +118,18 @@ export class Ride {
     this.fx.amount = this.calm ? 0.4 : 1
     for (const e of events) if (e.e === 'move') { this.moves.set(e.runner + '|' + e.t, e); if (!e.from) this.gates.set(e.runner, e.to) }
 
-    const at = (t: number) => (t < 0 ? 0 : starts[Math.min(t, starts.length - 1)]!)
-    const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map(({ time, event }) => ({ time, run: (skipped) => {
+    const at = (t: number) => starts[Math.min(t, starts.length - 1)]!, off = (t: number) => (t < 0 ? 0 : leaves[Math.min(t, last)]!)
+    const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map((cue) => ({ time: cue.time, run: (skipped) => {
+      const { event } = cue
+      if (event.e === 'act') { this.crowd = Math.min(1, Math.max(0, (plan.acts[event.t] ?? 0) - 3) / 14); if (!skipped) this.give(cue) }
       // Место хода запоминаем раньше, чем полоса пути услышит итог: потом «нынешним» станет следующее.
       const spot = event.e === 'total' && !skipped && !this.calm ? turnSpot() : null
       this.show(event, skipped)
       onBeat(event, skipped)
       if (spot) this.scales.send(spot)
     } }))
-    // Кубик выкатывается из ворот за такт до первой клетки.
-    for (const e of events) if (e.e === 'depart') cues.push({ time: Math.max(0, at(e.t - 1)), run: () => this.spawn(e, at(e.t - 1), at(e.t)) })
+    // Кубик выкатывается из ворот вместе с остальными, когда они трогаются с прошлой клетки.
+    for (const e of events) if (e.e === 'depart') cues.push({ time: off(e.t - 1), run: () => this.spawn(e, off(e.t - 1), at(e.t)) })
     // Амулет действует издалека: искра от него вылетает чуть раньше и прилетает в самый миг.
     for (const { time, event } of plan.cues) if ('source' in event && event.source.by === 'amulet') { const { index } = event.source; cues.push({ time: Math.max(0, time - FLIGHT), run: (skipped) => { if (!skipped) this.spark(event, index) } }) }
     // Казна считает: камера наклоняется к весам, свет сходится в круг, перед итогом всё замирает.
@@ -134,7 +149,7 @@ export class Ride {
       const stop = this.stage.animate((dt) => {
         this.now += dt
         while (next < cues.length && cues[next]!.time <= this.now) cues[next++]!.run(false)
-        while (beat < last && at(beat + 1) <= this.now) { beat++; this.crowd = Math.min(1, Math.max(0, (plan.acts[beat] ?? 0) - 3) / 14); this.enter(beat, at(beat), at(beat + 1)) }
+        while (beat < last && off(beat + 1) <= this.now) { beat++; this.enter(beat, off(beat), at(beat + 1)) }
         this.drive(dt)
         if (this.now >= plan.end) over()
       })
@@ -148,8 +163,8 @@ export class Ride {
       if (r.tag) this.labels.drop(r.tag)
       if (r.object.parent === this.group) r.view.dispose()
     }
-    for (const b of this.badges) this.labels.drop(b.label)
-    this.badges.length = 0
+    for (const x of [...this.badges, ...this.gifts]) this.labels.drop(x.label)
+    this.badges.length = this.gifts.length = 0
     this.riders.clear()
     this.group.removeFromParent()
     this.world.leanIn(null)
@@ -257,10 +272,11 @@ export class Ride {
       const tag = r.tag
       if (!tag) continue
       // В толпе число остаётся у тех, кто и правда вырос.
-      tag.on = !r.gone && !r.hidden && r.lead && (!many || left <= CROWD || r.points >= this.bar)
+      tag.on = (!r.gone || r.flying) && !r.hidden && r.lead && (!many || left <= CROWD || r.points >= this.bar)
       tag.at.copy(r.centre); tag.at.y += 0.3 * r.size
       tag.lift = 0.25
     }
+    for (let i = this.gifts.length - 1; i >= 0; i--) if (!this.carry(this.gifts[i]!)) { this.labels.drop(this.gifts[i]!.label); this.gifts.splice(i, 1) }
     for (const b of this.badges) if (b.lead) { b.label.at.copy(b.lead.centre); b.label.at.x += 0.4; b.label.at.y += 0.2; b.label.lift = 0.2 }
     if (many) this.weighBar()
   }
@@ -312,6 +328,44 @@ export class Ride {
     return { place: `${kind} r${r.id} ${e.t}`, at: v2.copy(r.centre).setY(r.centre.y + 0.42), lift: 0 }
   }
 
+  /** Амулет сыплет мелочь на каждой клетке: первые разы её видно, а потом хватает числа над кубиком. */
+  private told(amulet: number) { const n = this.trifles.get(amulet) ?? 0; this.trifles.set(amulet, n + 1); return n >= 5 }
+
+  /** Дом отвечает кубику: число летит от него к кубику, и видно, кто дал и кому. В толпе лететь некуда, там прибавки копятся над домом. */
+  private give({ event, gives, time, land }: Cue) {
+    const act = event as Of<'act'>, house = this.city.houses.get(act.building)
+    if (!gives || land === undefined || !house || this.riders.size > CROWD) return
+    // Обычно дом отвечает одному кубику, а Вечерний звон всем, кто на дороге: у каждого своё число.
+    const says = new Map<Rider, string[]>()
+    for (const e of gives) {
+      // В ответе дома бывает и чужое: деревянный кубик в огне сам утроил свои очки. Летит только то, что дал дом. Копия выходит из того, кого копируют.
+      const text = 'source' in e && e.source.by === 'building' && e.source.id === act.building ? saying(e) : '', r = this.riders.get(e.e === 'twin' ? e.of : 'runner' in e ? e.runner : -1)
+      if (!text || !r || r.hidden) continue
+      this.sent.add(e)
+      says.set(r, [...(says.get(r) ?? []), text])
+    }
+    for (const [r, text] of says) {
+      const label = this.labels.hang(2, '#fff1c4', 30, true)
+      label.text = text.join(' '); label.still = label.loose = true; label.bump = 0.5
+      // Начало пути на краю дома со стороны кубика: табличка дома лежит поверх сцены и закрыла бы число.
+      const gift: Gift = { label, from: this.city.roof(house, new THREE.Vector3()).lerp(r.centre, 0.42), to: r, start: time, land, end: Math.max(land + MELT, time + LEGIBLE * Math.max(1, this.stage.speed)) }
+      this.gifts.push(gift)
+      this.carry(gift)
+    }
+  }
+  /** Ложь: подарок отдан, и число больше не нужно. */
+  private carry(gift: Gift): boolean {
+    const { label, from, to, start, land, end } = gift, k = Math.min(1, (this.now - start) / Math.max(0.01, land - start)), way = ease.inOut(Math.max(0, (k - SHOWN) / (1 - SHOWN)))
+    label.at.lerpVectors(from, v1.copy(to.centre).setY(to.centre.y + 0.3 * to.size), way)
+    // Садится оно над числом самого кубика и не закрывает его.
+    label.lift = 1.9 * way
+    label.size = 2 - 0.5 * way
+    if (k < 1) return true
+    label.ink = Math.min(1, 1.6 * (1 - (this.now - land) / (end - land)))
+    // Кубик уже получил следующий подарок или ушёл в казну: прошлое число уступает место.
+    return this.now < end && !to.gone && !this.gifts.some((x) => x !== gift && x.to === to && x.land > land && x.land <= this.now)
+  }
+
   /**
    * Искра от амулета к кубику, а если амулет платит казне, то к табличке над ней.
    * Прибавок очков в толпе сотни, поэтому их искры мельче и не чаще двадцати в секунду.
@@ -351,7 +405,8 @@ export class Ride {
       }
       case 'points': {
         if (!r) break
-        r.points = e.to
+        // Дом отвечает сразу нескольким кубикам, поэтому прибавки одного кубика могут прийти не в том порядке, в каком их посчитало ядро. Складываем их сами.
+        r.points += e.to - e.from
         this.retag(r)
         // Кубик уже в казне, а дом доплатил ему вслед.
         if (r.paid) this.scales.owe(e.to - e.from)
@@ -361,7 +416,7 @@ export class Ride {
         if (!r.gone) r.kick(Math.min(1, Math.log10(1 + Math.abs(add)) * 0.5))
         if (e.source.by === 'piece') this.city.nudge(e.source.cell)
         // Свои мелочи кубика видны на его числе. Отдельно показываем дома, детали, амулеты и всё крупное: огонь, стекло.
-        if (e.source.by === 'die' && Math.abs(add) < 6) break
+        if (this.sent.has(e) || (Math.abs(add) < TRIFLE && (e.source.by === 'die' || (e.source.by === 'amulet' && this.told(e.source.index))))) break
         const { place, at, lift } = this.spotOf(e, r, 'points')
         if (!r.hidden || lift) this.gain(place, add, pic('points'), at, lift)
         break
@@ -380,6 +435,7 @@ export class Ride {
         if (e.source.by === 'piece' && !skipped) this.city.nudge(e.source.cell, 1)
         if (!r || quiet || e.to <= e.from) break
         fx.burst(HASTE, 7, r.centre); r.kick(0.4)
+        if (this.sent.has(e)) break
         const { place, at, lift } = this.spotOf(e, r, 'range')
         this.gain(place, e.to - e.from, pic('cells'), at, lift, '#cdeefb')
         break
@@ -397,7 +453,7 @@ export class Ride {
         if (skipped) { r.pos.copy(to); break }
         fx.burst(DUST, 4, r.pos); fx.burst({ ...WAVE, colors: ['#ffe2a8'] }, 1, v1.copy(r.pos).setY(r.pos.y + 0.03))
         // Прыжок заканчивается вместе с тактом: дальше кубик снова едет.
-        r.jump(() => to, 1.15, Math.max(0.12, Math.min(0.3, (this.starts[e.t + 1] ?? this.now + 0.24) - this.now)), -4, r.size, () => { fx.burst(DUST, 4, to); fx.burst(PEBBLES, 4, to, undefined, to.y) })
+        r.jump(() => to, 1.15, Math.max(0.12, Math.min(0.3, (this.leaves[e.t] ?? 0) + 0.12 - this.now)), -4, r.size, () => { fx.burst(DUST, 4, to); fx.burst(PEBBLES, 4, to, undefined, to.y) })
         break
       }
       case 'wild': {
@@ -459,9 +515,12 @@ export class Ride {
       case 'arrive': {
         if (!r) break
         r.points = e.points; r.pips = e.pips
-        this.lose(r)
+        // Число летит в чашу вместе с кубиком: видно, что именно получила казна.
+        r.gone = true
+        this.retag(r)
         r.paid = e.pays > 0
         const rush = this.riders.size > CROWD, land = () => {
+          this.lose(r)
           this.scales.land(r, e.pays, rush)
           // Испытание обесценило грань или копию: кубик в чаше, а счёт стоит на месте.
           if (!skipped && e.points > 0 && !e.pays) this.word(`0 ${pic('points')}`, this.scales.pan().setY(this.scales.mouth.y + 0.45), 'void', '#ff9a80')
@@ -567,6 +626,16 @@ export class Ride {
   }
 }
 
+/** Что летит от дома к кубику. Пусто: этот подарок виден на самом кубике или в казне. */
+const saying = (e: LaunchEvent): string => {
+  switch (e.e) {
+    case 'points': return `${e.to > e.from ? '+' : '−'}${num(Math.abs(e.to - e.from))} ${pic('points')}`
+    case 'range': return e.to > e.from ? `+${num(e.to - e.from)} ${pic('cells')}` : ''
+    case 'twin': return pic('copy')
+    case 'face': return pic(e.from + e.to === 7 ? 'flip' : e.to > e.from ? 'faceUp' : 'faceDown')
+    default: return ''
+  }
+}
 const RIGHT = new THREE.Vector3(1, 0.35, 0)
 /** Стук о мостовую: крошка пыли из-под ребра. */
 const CLACK: Burst = { ...DUST, size: 0.12, life: 0.34, alpha: 0.32, speed: 0.5 }

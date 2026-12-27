@@ -62,6 +62,6 @@ export default async (first: Page) => {
     await page.screenshot({ path: `${out}/scene-rest.png` })
     await page.close()
   }
-  await Promise.all([ride('simple', 2.05, 'scene-simple'), ride('rich', 3.3, 'scene-rich'), ride('crowd', 2.7, 'scene-crowd')])
-  await Promise.all([ride('wave2', 3.2, 'scene-wave2'), ride('crowd', 6.75, 'scene-1366', 1366, 768), build(), rest()])
+  await Promise.all([ride('simple', 2.65, 'scene-simple'), ride('rich', 4.2, 'scene-rich'), ride('crowd', 6.2, 'scene-crowd')])
+  await Promise.all([ride('wave2', 5.4, 'scene-wave2'), ride('crowd', 12.6, 'scene-1366', 1366, 768), build(), rest()])
 }

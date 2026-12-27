@@ -23,8 +23,8 @@ export function tierOf(total: number, gathered: number, tribute: number): 0 | 1 
   return share >= 1 || (gathered >= tribute && gathered - total < tribute) ? 3 : share >= 0.4 ? 2 : share >= 0.12 ? 1 : 0
 }
 
-/** Итог постоит над казной столько секунд и столько же летит в полосу пути. */
-const HOLD = 0.34, FLY = 0.4
+/** Итог постоит над казной столько секунд, чтобы его прочли, и столько летит в полосу пути. */
+const HOLD = 0.8, FLY = 0.45
 
 /** Весы казны: чаши качаются от каждого кубика, табличка копит звёзды, бьёт по ним множителем и отдаёт итог полосе пути. Она есть только во время хода. */
 export class Scales {

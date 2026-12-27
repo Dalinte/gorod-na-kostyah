@@ -1,4 +1,5 @@
 // Улицы: проверка, прокладка, обход здания, изгиб мышью, боковые улицы и детали на них.
+import { STAR } from '../content/index.ts'
 import { adjacent, idx, landOf, same, type Land } from './board.ts'
 import { landDef, pieceDef } from './defs.ts'
 import { roadFixed } from './lesson.ts'
@@ -304,7 +305,8 @@ export const layPiece: Handler<'layPiece'> = (s, c, ev) => {
   if (s.phase !== 'build') return 'wrongPhase'
   const def = pieceDef(c.piece), land = landOf(s.land), at = idx(land, c.at)
   if (at < 0) return 'needsCell'
-  const here = s.board.pieces.find((p) => same(p.cell, c.at))
+  // Звезда места не занимает: деталь ложится на неё, и она гаснет до следующего раунда, как под зданием.
+  const here = s.board.pieces.find((p) => same(p.cell, c.at) && p.def !== STAR.id)
   // Указателю, который уже лежит здесь, можно проложить другую боковую улицу.
   const again = here !== undefined && here.def === c.piece && c.branch !== undefined
   if (!again && !s.pieceBox.includes(c.piece)) return 'noSuchThing'
@@ -323,7 +325,7 @@ export const layPiece: Handler<'layPiece'> = (s, c, ev) => {
     streets = [...streets, { id, cells: c.branch.cells, from: c.at, into: c.branch.into }]
     Object.assign(piece, { street: id })
   }
-  const pieces = [...s.board.pieces.filter((p) => p !== here), piece]
+  const pieces = [...s.board.pieces.filter((p) => p !== here && !same(p.cell, c.at)), piece]
   ev.push({ e: 'pieceLaid', piece })
   return changeBoard(s, ev, { ...s.board, streets, pieces })
 }

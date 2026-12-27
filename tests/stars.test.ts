@@ -69,6 +69,13 @@ test('здание можно поставить и на звезду: она г
   assert.deepEqual(at(starsOf(built)), at(starsOf(s)).filter((c) => c !== String(cell)))
 })
 
+test('деталь ложится и на звезду, которая лежит в дороге: звезда гаснет', () => {
+  const street: Cell[] = [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]]
+  const s = { ...town({ street, pieces: [{ def: 'star', cell: [3, 2], fixed: true, worth: 22 }] }), phase: 'build' as const, offers: null, pieceBox: ['bump'] }
+  const laid = go(s, { type: 'layPiece', piece: 'bump', at: [3, 2] })
+  assert.deepEqual(laid.board.pieces.map((p) => p.def), ['bump'])
+})
+
 test('переиграл раунд: звёзды на других местах, в уроках их нет', () => {
   let moved = 0
   for (const seed of ['раз', 'два', 'три', 'четыре', 'пять']) {

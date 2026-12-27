@@ -35,6 +35,8 @@
 .many[data-digits="5"] .tag b,.many[data-digits="6"] .tag b{font-size:max(13px,1.15rem)}.many[data-digits="5"] .tag .pip,.many[data-digits="5"] .tag .turn,.many[data-digits="6"] .tag .pip,.many[data-digits="6"] .tag .turn{display:none}
 .many .paint{width:.8rem;height:.8rem}
 .paint{display:inline-block;width:.95rem;height:.95rem}.paint svg{display:block;width:100%;height:100%;overflow:visible;stroke:#2a1a10;stroke-width:1.3}.paint-red{fill:#d2452f}.paint-blue{fill:#4f93d2}.paint-yellow{fill:#ecc23d}
+/* Наведение на бирку раскладывает её число на прибавки */
+.tray.live .seat>.tag{pointer-events:auto}.tray .seat>.tag.none,.tray.busy .seat>.tag,.tray .seat.chosen>.tag,.tray .seat.held>.tag{pointer-events:none}
 .tag.none,.tray.busy .tag{opacity:0;transform:translateY(.4rem)}
 .seat.combo .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
 .tag .bump{animation:bump .34s var(--spring)}
@@ -78,3 +80,9 @@
 .again.patch{min-width:12.5rem;min-height:3rem}.again.plate{min-width:17rem;min-height:3.9rem;font-size:max(19px,1.85rem);animation:made .3s var(--spring)}
 .tray.thud .tray-body{animation:thud .22s var(--soft)}
 @keyframes thud{35%{transform:translateY(.22rem)}}
+
+/* Из чего сложилось число на бирке: рисунок дома и под ним прибавка, слева направо, как кубик едет */
+.parts{display:flex;flex-wrap:wrap;align-items:start;gap:.3rem .5rem;margin:.5rem 0 .2rem}.tip:has(.parts){max-width:40rem}
+.part{display:grid;justify-items:center;gap:.15rem;min-width:3rem}.part>.pip,.part>.sp{width:2.6rem;height:2.6rem;margin:.2rem 0}.part .fig{display:block;width:3rem;height:3rem;object-fit:contain}.part .fig-mark{display:grid;place-items:center}.part .fig-mark .glyph{width:2.5rem;height:2.5rem}
+.part-pic{position:relative;display:block}.part-pic>.pip{position:absolute;right:-.5rem;bottom:-.3rem;width:1.6rem;height:1.6rem}
+.part b{font:800 max(16px,1.5rem)/1 "Alegreya Sans",sans-serif}.part b.bad{color:#a5301b}.part small{font-size:max(12px,1rem);line-height:1;color:var(--ink-2)}

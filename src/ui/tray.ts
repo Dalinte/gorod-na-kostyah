@@ -7,7 +7,7 @@ import { DIE, DieView, faceUp } from '../scene/die.ts'
 import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
 import './tray.css'
-import { h, num } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
 import { kinOf } from './account.ts'
 import { copiesOf, type Copies } from './copies.ts'
@@ -16,9 +16,10 @@ import { PAINTS, combo, crest, dieKind, icon, master, paintDot, pip } from './lo
 import { markChips, orderMarks, type OrderMark } from './marks.ts'
 import type { OrderMove } from './order.ts'
 import type { Origins } from './origins.ts'
+import { partsOf, type Part } from './parts.ts'
 import { sayNo } from './pop.ts'
 import { meet, portrait } from './portrait.ts'
-import { hideTip, tip, type Place } from './tip.ts'
+import { hideTip, tip, type Place, type Tip } from './tip.ts'
 import { FACES, FACES_WHOM, describe } from './text.ts'
 import { makerOf } from './who.ts'
 
@@ -282,8 +283,8 @@ export class Tray {
     el.addEventListener('pointerenter', () => { this.hovered = seat.id; this.wake() })
     el.addEventListener('pointerleave', () => { if (this.hovered === seat.id) this.hovered = null; this.wake() })
     tip(el, () => (this.held || this.app.busy ? null : dieTip(seat.die, seat.face)), 650)
-    // Бирка с двумя гранями говорит, кто перерисует кубик, а сам он в это время светится в городе.
-    tip(tag, () => { const by = this.held ? [] : this.turns(seat.id); return by.length ? { title: 'Грань изменится', text: by.map((x) => x.text).join('\n') } : null }, 120)
+    // Бирка раскладывает своё число на прибавки. У кубика, которому перерисуют грань, она говорит и кто это сделает, а сам дом в это время светится в городе.
+    tip(tag, () => this.tagTip(seat), 220)
     tag.addEventListener('pointerenter', () => { const house = this.turns(seat.id).findLast((x) => x.building !== null)?.building; if (house !== undefined && house !== null) this.app.hover({ building: house }) })
     tag.addEventListener('pointerleave', () => this.app.hover(null))
     return seat
@@ -503,6 +504,15 @@ export class Tray {
     }, i * 65))
   }
 
+  /** Из чего сложилось число на бирке: точки грани и каждый дом по пути. Кубик не доедет: почему. */
+  private tagTip(seat: Seat): Tip | null {
+    const run = this.app.run, guess = run?.phase === 'tray' && !this.held && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast() : null
+    if (!run || !guess) return null
+    const fate = guess.runners.find((r) => r.die === seat.id)
+    if (fate?.fate !== 'arrived') return { title: this.fateWords(seat.die.faces[seat.face]!.pips, guess, fate) }
+    return { title: `Кубик привезёт ${num(fate.points)}`, body: () => rowOfParts(partsOf(run, guess, [fate.runner])), text: [...this.turns(seat.id).map((x) => x.text), ...(fate.points > 0 && !fate.pays ? ['Казна их не зачтёт.'] : [])].join('\n') || undefined }
+  }
+
   private thud() {
     this.el.classList.remove('thud')
     void this.el.offsetWidth
@@ -570,10 +580,11 @@ export class Tray {
   private shadeTip(id: number) {
     const run = this.app.run, own = this.copies.get(id), n = own?.runners.length ?? 0
     if (!run || !own || this.app.busy || this.held) return null
-    const names = [...new Set(own.makers.map((s) => makerOf(run, s, () => 'bone').name))], many = names.length > 1 || kinOf(names[0]!) === 'pl'
+    const names = [...new Set(own.makers.map((s) => makerOf(run, s, () => 'bone').name))], many = names.length > 1 || kinOf(names[0]!) === 'pl', guess = this.app.forecast(), home = guess?.runners.filter((r) => own.runners.includes(r.runner) && r.fate === 'arrived').map((r) => r.runner) ?? []
     return {
-      title: n > 1 ? `Копии: ${n}` : 'Копия',
-      text: `${names.join(' и ')} ${many ? 'копируют' : 'копирует'} этот кубик.\n${!own.home ? (n > 1 ? 'Ни одна не доедет.' : 'Она не доедет.') : `${n > 1 ? `Едут следом и привезут ${num(own.pays)}.` : `Едет следом и привезёт ${num(own.pays)}.`}${own.home < n ? ` Доедут ${own.home}.` : ''}`}`,
+      title: !own.home ? (n > 1 ? 'Копии не доедут' : 'Копия не доедет') : n > 1 ? `Копии привезут ${num(own.points)}` : `Копия привезёт ${num(own.points)}`,
+      body: () => (guess && home.length ? rowOfParts(partsOf(run, guess, home)) : h('span')),
+      text: `${names.join(' и ')} ${many ? 'копируют' : 'копирует'} этот кубик.${own.home && own.home < n ? ` Копий ${n}, доедут ${own.home}.` : ''}${own.points > 0 && !own.pays ? '\nКазна их очки не зачтёт.' : ''}`,
     }
   }
 
@@ -668,6 +679,12 @@ export class Tray {
     const run = this.app.run
     return h('ul', { class: 'givers' }, (run ? this.origins.of(run, seat.id, seat.face) : []).map((x) => h('li', null, x.by === 'guild' ? crest(x.id as 'smith') : x.by === 'master' ? master('engraver') : portrait({ by: x.by, id: x.id }), h('span', null, x.name), h('b', null, `+${num(x.add)}`))))
   }
+}
+
+/** Ряд прибавок: рисунок и под ним число, слева направо, как кубик едет. */
+function rowOfParts(parts: readonly Part[]): HTMLElement {
+  const pic = ({ who, pips }: Part) => (who.by === 'pips' ? pip(pips!) : who.by === 'kept' ? icon('hourglass') : h('span', { class: 'part-pic' }, portrait({ by: who.by, id: who.id }), pips && who.by !== 'twins' && pip(pips)))
+  return h('div', { class: 'parts' }, parts.map((p, i) => h('span', { class: 'part', role: 'img', 'aria-label': `${p.who.name}: ${p.add}` }, pic(p), h('b', { class: p.add < 0 ? 'bad' : '' }, `${p.add < 0 ? '−' : i ? '+' : ''}${num(Math.abs(p.add))}`), p.times > 1 && h('small', null, `${p.times} ${plural(p.times, 'раз', 'раза', 'раз')}`))))
 }
 
 /** Подсказка кубика: вид, что он умеет, и все шесть граней с постоянными прибавками. */

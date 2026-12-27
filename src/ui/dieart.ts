@@ -4,6 +4,7 @@ import type { DieKindDef, DieKindId, Pips } from '../core/types.ts'
 import { DICE } from '../content/index.ts'
 import { DIE, DieView } from '../scene/die.ts'
 import { h } from './dom.ts'
+import { dieGhost } from './sheets.ts'
 
 // Портреты кубиков для карт, лавки и справочника. Снимаются один раз с тех же трёхмерных кубиков, что лежат в лотке.
 const SIDE = 224
@@ -13,6 +14,8 @@ const shots = new Map(DICE.map((d) => {
   const src = new Promise<string>((ok) => { give = ok })
   return [d.id, { src, give }] as const
 }))
+/** Готовые портреты: такой встаёт сразу. */
+const taken = new Map<DieKindId, string>()
 let started = false
 
 const pause = () => new Promise((ok) => setTimeout(ok))
@@ -45,7 +48,9 @@ async function shoot() {
     view.object.position.y = -DIE * 0.02
     scene.add(view.object)
     renderer.render(scene, camera)
-    shots.get(def.id)!.give(canvas.toDataURL('image/webp', 0.92))
+    const src = canvas.toDataURL('image/webp', 0.92)
+    taken.set(def.id, src)
+    shots.get(def.id)!.give(src)
     view.dispose()
     await pause()
   }
@@ -62,8 +67,10 @@ export function warmDice() {
 }
 
 export function dieFigure(kind: DieKindId, cls = ''): HTMLElement {
-  const img = h('img', { class: `fig fig-die wait ${cls}`, alt: '', draggable: 'false' })
+  const img = h('img', { class: `fig fig-die ${cls}`, alt: '', draggable: 'false' }), ready = taken.get(kind)
+  if (ready) { img.src = ready; return img }
   warmDice()
-  void shots.get(kind)?.src.then((src) => { img.src = src; img.classList.remove('wait') })
+  const shot = shots.get(kind)
+  if (shot) dieGhost(img, shot.src.then((src) => { img.src = src }))
   return img
 }

@@ -1,0 +1,6 @@
+/* Рисунок ещё едет: на его месте силуэт, по нему проходит спокойный блик. Блик не бесконечный, потом силуэт просто стоит.
+   Быстрая сеть успевает раньше, чем силуэт проявится: экран не мигает. Место фона не помечено важным: его двигает блик */
+.ghost{background-image:linear-gradient(105deg,#8f6e4a 40%,#f0d3a4 50%,#8f6e4a 60%)!important;background-size:300% 100%!important;background-repeat:no-repeat!important;-webkit-mask:var(--shape) var(--at,center)/var(--of,contain) no-repeat;mask:var(--shape) var(--at,center)/var(--of,contain) no-repeat;animation:ghost .25s .12s backwards,sheen 2.4s .3s ease-in-out 8 both}
+.came{animation:ghost .3s}
+@keyframes ghost{0%{opacity:0}}
+@keyframes sheen{0%{background-position:100% 0}70%,100%{background-position:0 0}}

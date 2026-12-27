@@ -326,7 +326,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     run()
   })
 
-  warmUp()
+  warmUp(app)
 
   const places = placesOf({ app, scene, tray, offers, purse, pieces, path, hooks, seal, tools, dock: dock.el, go, again: again.el })
   return {

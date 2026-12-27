@@ -12,6 +12,7 @@
     "quick": "/srv/projects/city-builder/tools/heavy --quick node tools/shot.ts",
     "replay": "/srv/projects/city-builder/tools/heavy node tools/replay.ts",
     "thumbs": "/srv/projects/city-builder/tools/heavy node tools/thumbs.ts",
+    "ghosts": "/srv/projects/city-builder/tools/heavy --quick node tools/ghosts.ts",
     "docs": "node tools/docs.ts",
     "deploy": "bash tools/deploy.sh"
   },

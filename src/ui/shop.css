@@ -1,5 +1,5 @@
 /* Лавка */
-.shop{background-image:url("/ui/shop.webp")}
+.shop{background-image:url("/ui/shop.webp"),linear-gradient(#2a150b,#4a2714 40%,#2b160c)}
 .shop::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a0503b0,#0a050300 14%,#0a050300 62%,#0a050366);pointer-events:none}
 .shop>*{z-index:1}
 /* Полоса пути видна и в лавке: заголовок и строка о прошлом броске стоят под ней */

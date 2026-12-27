@@ -1,6 +1,7 @@
 import type { AmuletId, BuildingId, ComboId, DieKindId, GuildId, NodeId, Paint, PieceId, Pips, Rarity, RoadId, RunState, ServiceId, TrialId } from '../core/types.ts'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, PIECES, ROADS, TRIALS } from '../content/index.ts'
 import { h } from './dom.ts'
+import { pictureGhost, sheetGhost, url } from './sheets.ts'
 
 // Поиск по коду и картинки к нему. Картинки лежат листами: одна загрузка на весь набор.
 
@@ -31,12 +32,11 @@ export const openCombos = (unlocked: readonly NodeId[]) => COMBOS.filter((c) => 
 export const RARITY: Record<Rarity, string> = { common: 'Обычный', uncommon: 'Редкий', rare: 'Легендарный' }
 export const RARITY_HE = RARITY
 
-const url = (file: string) => `${import.meta.env.BASE_URL}ui/${file}`
-
 function sprite(sheet: string, cols: number, rows: number, i: number, cls = ''): HTMLElement {
   // Чего нет на листе, то показываем пустой латунной пластиной, а не чужим рисунком.
   if (i < 0) return prop('button', cls)
-  return h('i', { class: `sp ${cls}`, 'aria-hidden': 'true', style: { 'background-image': `url(${url(sheet)}.webp)`, 'background-size': `${cols * 100}% ${rows * 100}%`, 'background-position': `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } })
+  const of = `${cols * 100}% ${rows * 100}%`, at = `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`
+  return sheetGhost(h('i', { class: `sp ${cls}`, 'aria-hidden': 'true', style: { 'background-image': `url(${url(sheet)}.webp)`, 'background-size': of, 'background-position': at } }), sheet, of, at)
 }
 
 const RESOURCES = ['coin', 'stone', 'boot', 'candle', 'reroll', 'gate', 'lock', 'hourglass'] as const
@@ -73,16 +73,17 @@ export const master = (id: ServiceId, cls = '') => sprite('masters', 3, 2, MASTE
 const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'builders', 'jewellers']
 export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id), cls)
 export const house = (i: number, cls = '') => sprite('houses', 4, 3, i, cls)
-export const picture = url
 
 // Открытки земель: у новой земли картинка появляется позже правил, до этого показываем изнанку открытки.
 const cards = new Set(Object.keys(import.meta.glob('/public/ui/land-*.webp')).map((p) => p.split('/').at(-1)!.slice(5, -5)))
-export const landCard = (id: string, cls = '') => (cards.has(id) ? h('img', { class: cls, src: url(`land-${id}.webp`), alt: '', draggable: 'false' }) : h('span', { class: `card-back ${cls}` }))
+export const landCard = (id: string, cls = '') => (cards.has(id) ? pictureGhost(h('img', { class: cls, src: url(`land-${id}.webp`), alt: '', draggable: 'false' }), `land-${id}.webp`) : h('span', { class: `card-back ${cls}` }))
 
 // Снимки моделей появляются по мере готовности: чего ещё нет, то показываем знаком гильдии.
 const thumbs = new Set(Object.keys(import.meta.glob('/public/ui/thumbs/*.webp')).map((p) => p.split('/').at(-1)!.replace('.webp', '')))
+export const thumbOf = (id: string): string | null => (thumbs.has(id) ? `thumbs/${id}.webp` : null)
 export function figure(id: BuildingId | PieceId, cls = ''): HTMLElement {
-  if (thumbs.has(id)) return h('img', { class: `fig ${cls}`, src: url(`thumbs/${id}.webp`), alt: '', draggable: 'false' })
+  const file = thumbOf(id)
+  if (file) return pictureGhost(h('img', { class: `fig ${cls}`, src: url(file), alt: '', draggable: 'false' }), file)
   const def = BUILDINGS.find((b) => b.id === id)
   if (def?.guild) return crest(def.guild, `fig ${cls}`)
   return h('span', { class: `fig fig-plain ${cls}` }, def ? house([8, 9, 6, 7, 10, 5][def.name.length % 6]!) : prop('scroll'))

@@ -114,6 +114,11 @@ export default async (p: Page) => {
       await pause(1200); await p.locator('.path-turn.done').first().hover(); await pause(700)
       check('наведение на ход раскрывает его свиток', (await seen('.ledger.open')) && digits(await text('.ledger-top .whole')) === total, await text('.ledger-top')); await p.mouse.move(150, 520, { steps: 3 }); await pause(700); check('свиток сворачивается сам', !(await many('.ledger.open')))
 
+      // Забег открыт с середины раунда: разбора первого хода нет, но сыгранный сейчас раскрывается, и пластины дают всю сумму.
+      await open('?fixture=launch-rich'); await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); await p.keyboard.press('Space'); await pause(250); await p.keyboard.press('Space'); await free(); await pause(400)
+      { const plates = await p.evaluate(() => [...document.querySelectorAll('.path-turn.done b')].map((e) => Number(e.textContent!.replace(/\D/g, '')))); check('пластины ходов складываются в собранное', plates.length === 2 && plates.reduce((a, b) => a + b, 0) === (await run<number>('r.gathered')), plates) }
+      await p.locator('button.path-turn').last().hover(); await pause(600); check('у нового хода разбор есть', await seen('.ledger.open'))
+
       // Метки очереди, постоянная прибавка и дорога длиннее предела.
       await open('?fixture=launch-crowd'); check('восемь кубиков и длинное имя: ничего не вылезает из доски', await p.evaluate(() => { const box = document.querySelector('.score')!.getBoundingClientRect(); return [...document.querySelectorAll('.score-combo, .score-row, .score-help')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right }) }))
       check('восемь кубиков: бирки не вылезают из своих мест', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tag')].every((e) => e.scrollWidth <= e.clientWidth + 1))); await formula('восемь кубиков')

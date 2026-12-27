@@ -154,8 +154,8 @@ export class Path {
 
   /** Место хода: сыгранный, нынешний, будущий или оставшийся после победы. */
   private turn(run: RunState, played: readonly Account[], i: number, done: number, won: boolean, spareCoins: number): HTMLElement {
-    // Разбор мог пропасть вместе с хранилищем браузера: тогда вся сумма стоит на последнем сыгранном ходу.
-    const own = played.length === done ? played[i] : undefined, total = own?.total ?? (i === done - 1 ? run.gathered : null)
+    // Разбор первых ходов мог пропасть вместе с хранилищем браузера: всё, что они принесли, стоит на последнем из них.
+    const lost = Math.max(0, done - played.length), own = played[i - lost], total = own?.total ?? (i === lost - 1 ? run.gathered - played.reduce((n, a) => n + a.total, 0) : null)
     if (i < done) {
       const el = h('button', { class: 'path-turn done', type: 'button', 'aria-label': `Ход ${i + 1}${total === null ? '' : ` принёс ${num(total)}`}` }, total === null ? h('i', { class: 'path-tick' }) : h('b', { class: `d${digits(total)}` }, num(total)))
       if (own) this.ledger.hang(el, own, i + 1)

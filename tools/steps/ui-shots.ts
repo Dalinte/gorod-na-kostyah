@@ -8,6 +8,9 @@ type Game = { run: Record<string, unknown> | null; profile: object; setProfile(x
 interface Tools { open(query: string): Promise<void>; patch(more: string): Promise<void>; lesson(id: string): Promise<void>; profile(more: object): Promise<void>; free(): Promise<unknown>; snap(more?: string): Promise<void> }
 const DONE = { hints: NEWS.map((n) => `news:${n.id}`), lessons: LESSONS.map((l) => l.id), runs: 3 }
 
+/** Миг, когда рука подсказки нажимает или ведёт. */
+const press = (p: Page, step = 'press') => p.waitForFunction((s) => document.querySelector<HTMLElement>('.guide-hand')?.dataset.step === s, step, { timeout: 8000 })
+
 const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   // ───────── Лоток и формула ─────────
   simple: async (_, t) => { await t.open('?fixture=launch-simple'); await t.snap() },
@@ -25,8 +28,8 @@ const SHOTS: Record<string, (p: Page, t: Tools) => Promise<void>> = {
   scroll: async (p, t) => { await t.open('?fixture=launch-rich'); await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(700); await p.locator('button.path-turn').last().hover(); await p.waitForTimeout(900); await t.snap() },
   goal: async (p, t) => { await t.open('?state=build'); await t.patch('{ offers: null, picksLeft: 0 }'); await p.keyboard.press('Space'); await p.waitForTimeout(430); await t.snap(); await p.waitForTimeout(1500); await t.snap('shop') },
   // ───────── Уроки и «Новое» ─────────
-  first: async (p, t) => { await t.lesson('throw'); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(1550); await t.snap() },
-  bend: async (p, t) => { await t.lesson('bend'); await p.waitForTimeout(2600); await t.snap() },
+  first: async (p, t) => { await t.lesson('throw'); await p.keyboard.press('Space'); await t.free(); await p.waitForTimeout(900); await press(p); await t.snap() },
+  bend: async (p, t) => { await t.lesson('bend'); await p.waitForTimeout(1500); await press(p, 'move'); await p.waitForTimeout(500); await t.snap() },
   won: async (p, t) => { await t.lesson('throw'); await t.patch('{ tribute: 15 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
   lost: async (p, t) => { await t.lesson('bend'); await t.patch('{ launchesLeft: 1, launch: 3 }'); await p.keyboard.press('Space'); await t.free(); await p.keyboard.press('Space'); await p.waitForTimeout(250); await p.keyboard.press('Space'); await t.free(); await p.locator('.lesson-end.on').waitFor(); await p.waitForTimeout(2300); await t.snap() },
   news: async (p, t) => { await t.open('?state=tray'); await p.evaluate((news) => { void (window as unknown as { ui?: { announce(n: unknown): Promise<void> } }).ui?.announce(news) }, NEWS.find((n) => n.id === 'copy')!); await p.waitForTimeout(3600); await t.snap() },

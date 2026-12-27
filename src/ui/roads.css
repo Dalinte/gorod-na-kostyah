@@ -8,8 +8,10 @@
 .sign:hover{transform:rotate(-1.2deg) scale(1.025)}.sign:hover>.sp{filter:drop-shadow(0 .8rem .8rem #000c) brightness(1.13)}.sign:active{transform:scale(.99)}
 .sign-tag{width:28rem;min-height:15rem;align-content:start;justify-items:center;margin-top:-2rem;padding:.9rem 1.3rem 1.1rem;display:grid;gap:.45rem;z-index:1;--wide:25rem;--row:2rem}
 .sign-tag .card-name{font-size:max(21px,2.1rem)}.sign-tag .card-text{font-size:max(16px,1.45rem);line-height:1.22}
-.sign-goal{display:flex;align-items:center;justify-content:center;gap:1rem;min-height:3.6rem}.sign-goal>b{font-size:max(30px,3.3rem);line-height:1;color:#a3341a}
-.sign-need{display:inline-flex;align-items:center;gap:.25rem;padding:.3rem .6rem;border-radius:.5rem;background:#4fa65a2b;font-weight:800}.sign-need .sp{width:2rem}.sign-need .off{filter:grayscale(1) brightness(.55);opacity:.45}.sign-need.hard{background:#a3341a24;color:#a3341a}
+.sign-goal{font-size:max(30px,3.3rem);line-height:1;color:#a3341a}
+/* Сколько ходов и с чем: горящие кубики и слова на одной бирке. Зелёная: хватает обычного хода, золотая: нужна комбинация посильнее, красная: не хватит */
+.sign-need{display:inline-flex;align-items:center;gap:.6rem;padding:.28rem .9rem .28rem .6rem;border-radius:.6rem;background:#4fa65a33;font-size:max(16px,1.5rem);line-height:1.1}.sign-need.more{background:#e0a92e40}.sign-need.hard{background:#a3341a24;color:#a3341a}
+.sign-turns{display:flex;gap:.2rem}.sign-need .sp{width:2.1rem}.sign-need .off{filter:grayscale(1) brightness(.55);opacity:.45}
 @keyframes swing-in{0%{transform:rotate(9deg) translateY(-3rem);opacity:0}}
 
 /* Награда */

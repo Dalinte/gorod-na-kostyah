@@ -1,20 +1,25 @@
 import './roads.css'
 import type { App } from '../app/contract.ts'
 import type { Reward, RunState } from '../core/types.ts'
-import { BASE_RULES } from '../content/index.ts'
 import { amuletFace, cardTag, cardTip, dieFace } from './card.ts'
 import { houseList } from './choose.ts'
-import { h, num } from './dom.ts'
+import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
+import { planner, usualWith, WITH, type Need } from './ladder.ts'
 import { land, road, roadSign, stand, token } from './look.ts'
 import { tip } from './tip.ts'
 
-/** Сколько таких ходов уйдёт на эту цель: три места раунда, как на полосе пути, занятые горят. Больше, чем их в раунде: город надо успеть усилить. */
-function need(goal: number, worth: number): HTMLElement {
-  const n = Math.max(1, Math.ceil(goal / worth)), hard = n > BASE_RULES.launches
-  return h('span', { class: `sign-need${hard ? ' hard' : ''}`, role: 'img', 'aria-label': hard ? 'Трёх таких ходов не хватит' : `Ходов нужно: ${n}` },
-    Array.from({ length: BASE_RULES.launches }, (_, i) => token('die', i < n ? 'on' : 'off')), hard && h('b', null, 'не хватит'))
+/**
+ * Сколько ходов уйдёт на цель: места раунда, как на полосе пути, нужные горят. Рядом сказано, с какой комбинацией их хватит.
+ * Обычного хода мало: называем самую лёгкую из тех, с которыми раунд собирается. Мало и Покера: город пора усилить.
+ */
+function needed({ turns, all, combo }: Need, usual: string): HTMLElement {
+  const how = combo ? WITH[combo]! : 'усиль город', many = `${turns} ${plural(turns, 'ход', 'хода', 'ходов')}`
+  const el = h('span', { class: `sign-need${!combo ? ' hard' : how !== usual ? ' more' : ''}`, role: 'img', 'aria-label': combo ? `Нужно ${many} ${how}` : 'Не хватит и сильной комбинации: усиль город' },
+    h('span', { class: 'sign-turns' }, Array.from({ length: all }, (_, i) => token('die', i < turns ? 'on' : 'off'))), h('b', null, how))
+  tip(el, () => (combo ? { title: `${many} ${how}`, text: 'Столько нужно на эту цель.' } : { title: 'Усиль город', text: 'Сейчас не хватит и сильной комбинации.' }))
+  return el
 }
 
 /** Каким по счёту ляжет новый кубик, если в лотке уже столько: новичок думал, что он заменит один из пяти. */
@@ -35,14 +40,14 @@ export class Roads {
   update(run: RunState) {
     const next = Math.min(run.round + 1, land(run.land).tributes.length)
     // Без этого числа цель не с чем сравнить, и смелый путь похож на лотерею.
-    const worth = this.app.rules().hideForecast ? 0 : this.app.worth()
-    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [' Ход с Сетом приносит ', h('b', null, num(worth)), glyph('points')] : []))
+    const worth = this.app.rules().hideForecast ? 0 : this.app.worth(), usual = usualWith(run), plan = worth ? planner(run, worth) : null
+    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [` Ход ${usual} приносит `, h('b', null, num(worth)), glyph('points')] : []))
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
       const def = road(id)
       return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
         roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, roadFormula(def)),
           // Сама цель крупно: проценты ничего не говорят, пока не знаешь, от чего их считать.
-          h('span', { class: 'sign-goal' }, h('b', null, num(this.app.tribute(next, id))), worth > 0 && need(this.app.tribute(next, id), worth)),
+          h('b', { class: 'sign-goal' }, num(this.app.tribute(next, id))), plan && needed(plan(this.app.tribute(next, id)), usual),
           h('span', { class: 'card-text' }, def.text)))
     }))
   }

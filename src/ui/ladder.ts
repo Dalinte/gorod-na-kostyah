@@ -1,0 +1,34 @@
+import type { ComboId, RunState } from '../core/types.ts'
+import { core } from '../core/index.ts'
+import { usualRuns } from '../core/usual.ts'
+
+// С какой комбинацией хватит раунда. Город меряют шестью обычными бросками. Очки остаются те же, меняется множитель:
+// так из них же видно, сколько принесёт ход с комбинацией посильнее.
+
+/** С чем: «три хода с Каре». Есть у каждой комбинации, у закрытой тоже. */
+export const WITH: Readonly<Record<ComboId, string>> = {
+  scatter: 'без комбинации', pair: 'с Парой', twoPairs: 'с Двумя парами', three: 'с Сетом', shortRun: 'с Малым стритом', house: 'с Фулл-хаусом', four: 'с Каре',
+  longRun: 'с Большим стритом', rainbow: 'с Радугой', five: 'с Покером', snakes: 'со Всеми единицами', stairs: 'с Королевским стритом', six: 'с Большим покером', seven: 'с Королевским покером',
+}
+/** Что стоит обещать, от лёгкой к трудной. Тайных и самых редких здесь нет: на них раунд не строят. */
+const LADDER: readonly ComboId[] = ['three', 'shortRun', 'house', 'four', 'longRun', 'five']
+
+/** Что выпало в обычном броске: Сет, а когда кубиков семь и больше, Каре. */
+const usualCombo = (run: RunState): ComboId => (run.dice.length > 6 ? 'four' : 'three')
+/** «Ход с Сетом приносит…» */
+export const usualWith = (run: RunState): string => WITH[usualCombo(run)]!
+
+/** Сколько ходов нужно на цель и с какой комбинацией. `combo: null`: раунда не хватит и с самой сильной. */
+export interface Need { turns: number; all: number; combo: ComboId | null }
+
+/** Город между раундами: что нужно на эту цель. `worth`: сколько приносит обычный ход. */
+export function planner(run: RunState, worth: number): (goal: number) => Need {
+  const rolls = usualRuns(run, true), usual = usualCombo(run), all = core.rulesOf(run).launches
+  const harder = LADDER.slice(LADDER.indexOf(usual) + 1).filter((id) => rolls[0]!.mults[id])
+  // Здания поворачивают грани, и Сет нередко приезжает в казну чем-то посильнее. Меньше обычного хода трудная комбинация не принесёт.
+  const turn = (id: ComboId) => rolls.reduce((n, l) => n + Math.max(l.total, l.sum * l.mults[id]!), 0) / rolls.length
+  return (goal) => {
+    const turns = Math.max(1, Math.ceil(goal / worth))
+    return turns <= all ? { turns, all, combo: usual } : { turns: all, all, combo: harder.find((id) => turn(id) * all >= goal) ?? null }
+  }
+}

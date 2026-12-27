@@ -10,6 +10,7 @@ import { mastersOf, metMasters } from './desk.ts'
 import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, serviceFormula } from './glyph.ts'
+import { usualWith } from './ladder.ts'
 import { master } from './look.ts'
 import { sayNo } from './pop.ts'
 import type { Screens } from './screens.ts'
@@ -61,7 +62,7 @@ export class Shop {
     this.counter.replaceChildren(...here.map((id) => this.service(id, run, strangers.includes(id), come.indexOf(id))))
     // Сколько приносит город прямо сейчас: по этому числу и покупают. В первой лавке обучения его ещё не с чем сравнить.
     const worth = run.lesson || this.app.rules().hideForecast ? 0 : this.app.worth()
-    this.worth.replaceChildren(...(worth ? ['Ход с Сетом приносит ', h('b', null, num(worth)), glyph('points')] : []))
+    this.worth.replaceChildren(...(worth ? [`Ход ${usualWith(run)} приносит `, h('b', null, num(worth)), glyph('points')] : []))
     if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(

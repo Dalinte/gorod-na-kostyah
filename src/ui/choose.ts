@@ -6,6 +6,7 @@ import { cardTag, cardTip, houseFace, lift } from './card.ts'
 import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
+import { usualWith } from './ladder.ts'
 import { building, dieKind, hasFeature, pip, stand } from './look.ts'
 import type { Screens } from './screens.ts'
 import { amount } from './text.ts'
@@ -51,7 +52,7 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
   if (!list.length) return { lead: 'В городе пока нет зданий.', list: h('div', { class: 'pick-grid' }) }
   const gains = blind ? 0 : [...tried.values()].filter((p) => gainOf(p)).length
   return {
-    lead: gains ? 'Зелёным написано, сколько прибавит ход с Сетом.' : '',
+    lead: gains ? `Зелёным написано, сколько прибавит ход ${usualWith(run)}.` : '',
     list: h('div', { class: 'pick-grid' }, list.map((b) => {
       const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
       const twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), face = houseFace(b.def, next, top ? undefined : b.level, false, run)

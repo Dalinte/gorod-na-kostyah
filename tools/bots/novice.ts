@@ -1,26 +1,45 @@
-// Новичок: ставит разумное, но наугад. Не считает наперёд, порядок не трогает, только не даёт кубикам застрять.
-import { LANDS } from '../../src/content/index.ts'
+// Ученик: делает ровно то, чему научили уроки, и не больше. Перебрасывает до одинаковых, ставит дома на светлые клетки у дороги,
+// гнёт её вокруг домов, выбирает карту под город, сводит одинаковые грани рядом, покупает амулеты. Наперёд не считает.
+import { LESSONS } from '../../src/content/index.ts'
+import { combosOf } from '../../src/core/combos.ts'
 import { chance, int, pick, shuffle, type RngState } from '../../src/core/rng.ts'
+import { graphOf } from '../../src/core/board.ts'
+import { buildingDef, compiled, openOf } from '../../src/core/defs.ts'
+import { pavedAt } from '../../src/core/street.ts'
 import { outcome } from '../../src/core/tray.ts'
 import { core } from '../../src/core/index.ts'
 import { needOf } from './sense.ts'
-import type { Command, RunState } from '../../src/core/types.ts'
-import { GOALS, stay } from './dice.ts'
+import type { Command, LessonId, RunState } from '../../src/core/types.ts'
+import { GOALS, line, stay } from './dice.ts'
 import { finishRound, Game, type Bot } from './game.ts'
 import { bends, cellValues, shorter, spots } from './street.ts'
 
-/** Клетки светятся тем ярче, чем больше прибавит карта. Новичок ставит здание на одну из стольких самых ярких. */
+/** Клетки светятся тем ярче, чем больше прибавит карта. Ученик ставит здание на одну из стольких самых ярких. */
 const BRIGHT = 3
+/** Как часто ученик сравнивает карты, гнёт дорогу без подсказки и сводит одинаковые грани. */
+const WISE = 0.7, PULLS = 0.7, SORTS = 0.8
+const COPIES = (id: string) => (compiled(buildingDef(id), 1).on.pass ?? []).some((e) => e.actions.some((a) => a.op === 'twin'))
+
+/** Прибавки уже примеренных команд. Уроки проходят десятки раз подряд, и города в них повторяются. */
+const memo = new Map<string, Map<string, number | null>>()
+function memoOf(s: RunState): Map<string, number | null> {
+  if (!s.lesson) return new Map()
+  const key = JSON.stringify([s.lesson, s.seed, Game.still, s.offers, s.board, s.sample, s.amulets, s.launchesLeft, s.usedCombos.length])
+  let m = memo.get(key)
+  if (!m) memo.set(key, (m = new Map()))
+  return m
+}
 
 export class Novice implements Bot {
   private readonly g: Game
   private readonly r: RngState
-  /** Как часто сравнивает карты между собой. В обучении и Предместье никогда: этому он учится там. */
-  private readonly wise: number
-  constructor(g: Game, r: RngState) {
+  /** Чего он ещё не умеет: в уроке это всё, что будет в следующих. `without` отнимает одно умение для проверки урока. */
+  private readonly can: (skill: LessonId) => boolean
+  constructor(g: Game, r: RngState, without?: LessonId) {
     this.g = g
     this.r = r
-    this.wise = g.s.land === LANDS[0]!.id ? 0 : 0.5
+    const now = g.s.lesson ? LESSONS.findIndex((l) => l.id === g.s.lesson) : LESSONS.length
+    this.can = (skill) => skill !== without && LESSONS.findIndex((l) => l.id === skill) <= now
     g.extra = (s, launches) => finishRound(s, launches, (side) => new Novice(side, this.r))
   }
 
@@ -47,12 +66,29 @@ export class Novice implements Bot {
     return false
   }
 
+  /** Клетки, у которых нет дороги: туда ставит дома тот, кто урок о доме пропустил. */
+  private away(s: RunState, offer: number): Command[] {
+    const g = graphOf(s.land, s.board)
+    return g.land.cells.filter((_, i) => g.land.ground[i] === 'grass' && !g.paved[i] && g.buildingAt[i]! < 0 && g.land.near[i]!.every((n) => n < 0 || !g.paved[n])).map((at) => ({ type: 'take', offer, at }))
+  }
+  /** Клетка у самой казны: копия сделана, а домов впереди уже нет. */
+  private late(s: RunState, offer: number): Command[] {
+    const g = graphOf(s.land, s.board), after = Math.max(...g.cell.map((c, i) => (g.land.near[c]!.some((n) => n >= 0 && g.buildingAt[n]! >= 0) ? i : 0)))
+    return g.land.cells.filter((_, i) => g.land.ground[i] === 'grass' && !g.paved[i] && g.buildingAt[i]! < 0
+      && g.land.near[i]!.some((n) => n >= 0 && g.paved[n]) && g.land.near[i]!.every((n) => n < 0 || !g.paved[n] || g.cell.indexOf(n) >= after)).map((at) => ({ type: 'take', offer, at }))
+  }
+
   /** Подсветка клеток: города, которые выйдут, если поставить карту, от самой большой прибавки. Где кто-то застрянет, не светится. */
   private bright(s: RunState, list: readonly Command[]) {
-    const now = outcome(s), out: { c: Command; gain: number }[] = []
+    const town = memoOf(s), out: { c: Command; gain: number }[] = []
     for (const c of shuffle(this.r, list)) {
-      const next = Game.try(s, c)
-      if (typeof next !== 'string' && outcome(next).stalled <= now.stalled) out.push({ c, gain: outcome(next).total - now.total })
+      const key = JSON.stringify(c)
+      let gain = town.get(key)
+      if (gain === undefined) {
+        const next = Game.try(s, c), now = outcome(s)
+        town.set(key, (gain = typeof next !== 'string' && outcome(next).stalled <= now.stalled ? outcome(next).total - now.total : null))
+      }
+      if (gain !== null) out.push({ c, gain })
     }
     return out.sort((a, b) => b.gain - a.gain).slice(0, BRIGHT)
   }
@@ -69,14 +105,17 @@ export class Novice implements Bot {
     const own = s.board.buildings.find((b) => b.def === o.def && b.level < 3), ones = s.board.buildings.map(() => 1)
     const list: Command[] = own ? [{ type: 'take', offer, at: own.cell }]
       : spots(s, cellValues(s, ones), ones, needOf(o.def), 99).filter((x) => x.rank > 0).map((x) => ({ type: 'take', offer, at: x.at, side: x.side }))
-    const best = this.bright(s, list)
+    if (!this.can('house')) return { c: pick(this.r, this.away(s, offer)), gain: 0 }
+    if (!this.can('bend')) list.splice(0, list.length, ...list.filter((c) => c.type === 'take' && c.at && !pavedAt(s.board, c.at)))
+    const late = !own && !this.can('copy') && COPIES(o.def) ? this.late(s, offer) : []
+    const best = this.bright(s, late.length ? late : list)
     return best.length ? { c: pick(this.r, best).c, gain: best[0]!.gain } : null
   }
 
   private offer(s: RunState) {
     const cards = shuffle(this.r, s.offers!.map((_, i) => i)).flatMap((i) => this.card(s, i) ?? [])
-    // Чаще берёт что приглянулось, но иногда сравнивает карты по яркости.
-    if (chance(this.r, this.wise)) cards.sort((a, b) => b.gain - a.gain)
+    // Не всегда берёт что приглянулось, но чаще сравнивает карты по яркости.
+    if (this.can('cards') && chance(this.r, WISE)) cards.sort((a, b) => b.gain - a.gain)
     for (const { c } of cards) if (this.g.do(c)) return
     this.g.do({ type: 'skipOffer' })
   }
@@ -100,16 +139,30 @@ export class Novice implements Bot {
       const c = cuts.length ? pick(this.r, cuts).command : shorter(s, this.r, 40)[0]
       if (!c || !this.g.do(c)) break
     }
-    if (chance(this.r, 0.5)) {
-      const { s } = this.g, more = bends(s, cellValues(s, s.board.buildings.map(() => 1)), 0).filter((b) => b.gain > 0)
-      this.safe(s, more.map((b) => b.command), 4)
+    // Тянет дорогу туда, где прогноз растёт: сцена сама светит такие места.
+    for (let i = 0; i < 2 && this.can('bend') && (chance(this.r, PULLS) || this.g.s.lesson === 'bend'); i++) {
+      const { s } = this.g, now = outcome(s), better: { c: Command; gain: number }[] = []
+      for (const { command: c } of bends(s, cellValues(s, s.board.buildings.map(() => 1)), 0).filter((b) => b.gain > 0).slice(0, 8)) {
+        const next = Game.try(s, c)
+        if (typeof next !== 'string' && outcome(next).stalled <= now.stalled && outcome(next).total > now.total) better.push({ c, gain: outcome(next).total })
+      }
+      if (!better.length || !this.g.do(pick(this.r, better.sort((a, b) => b.gain - a.gain).slice(0, 2)).c)) break
     }
   }
 
   private tray(s: RunState) {
-    const dice = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!), keep = stay(GOALS.same, dice, s.tray.map((q) => q.face))
+    const dice = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!), pips = dice.map((d, i) => d.faces[s.tray[i]!.face]!.pips)
+    let keep = stay(GOALS.same, dice, s.tray.map((q) => q.face))
+    // Когда одинаковых поровну, выбирает на вкус, а не только старшие.
+    const most = Math.max(...pips.map((p) => pips.filter((x) => x === p).length)), even = [...new Set(pips.filter((p) => pips.filter((x) => x === p).length === most))]
+    if (even.length > 1 && chance(this.r, 0.4)) { const face = pick(this.r, even); keep = pips.map((p) => p === face) }
     const again = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
-    if (s.rerollsLeft > 0 && again.length && this.g.do({ type: 'reroll', dice: again })) return
+    // Готовые стрит и фулл-хаус не ломает: имя комбинации и множитель стоят перед глазами.
+    const ready = combosOf(s.tray.map((q, i) => ({ id: q.die, pips: dice[i]!.faces[q.face]!.pips, kind: dice[i]!.kind, wild: false, weight: 1 })), openOf(s.unlocked).combos, false)
+    // Собранным Сетом иногда доволен и не рискует.
+    const holds = ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2)
+    if (this.can('throw') && !holds && s.rerollsLeft > 0 && again.length && this.g.do({ type: 'reroll', dice: again })) return
+    if (this.can('order') && (s.lesson === 'order' || chance(this.r, SORTS))) this.g.do({ type: 'order', dice: line(dice, s.tray.map((q) => q.face), 'group').map((q) => q.die) })
     this.g.do({ type: 'launch' })
   }
 
@@ -126,6 +179,7 @@ export class Novice implements Bot {
 
   private shop(s: RunState) {
     const rules = core.rulesOf(s), used = s.shop!.servicesUsed, list: Command[] = []
+    if (!this.can('shop')) return void this.g.do({ type: 'leaveShop' })
     s.shop!.items.forEach((x, item) => {
       if (x.sold || x.price > s.coins) return
       if (x.kind === 'amulet' && s.amulets.length >= rules.hooks) return
@@ -134,8 +188,8 @@ export class Novice implements Bot {
       list.push(buy, ...(x.kind === 'amulet' ? [buy, buy] : []))
     })
     const low = s.board.buildings.filter((b) => b.level < 3)
-    if (low.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, low).id })
-    list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
+    if (!s.lesson && low.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, low).id })
+    if (!s.lesson) list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
     const can = list.filter((c) => c.type !== 'service' || (!used.includes(c.service) && core.priceOf(s, { service: c.service, building: c.building }) <= s.coins && !(c.service === 'joiner' && rules.trayMax >= 8)))
     if (!can.length || !this.g.do(pick(this.r, can))) this.g.do({ type: 'leaveShop' })
   }

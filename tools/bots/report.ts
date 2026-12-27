@@ -3,7 +3,7 @@ import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, SERVICE
 import type { Outcome, BotName } from './play.ts'
 import type { RoundNote } from './game.ts'
 
-export const BOT: Record<BotName, string> = { novice: 'новичок', clever: 'толковый', master: 'мастер' }
+export const BOT: Record<BotName, string> = { random: 'наугад', novice: 'ученик', clever: 'толковый', master: 'мастер' }
 const mean = (l: readonly number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0)
 const at = (l: readonly number[], q: number) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))]! : 0 }
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -30,14 +30,14 @@ const guildOf = (code: string) => { const g = BUILDINGS.find((b) => `b:${b.id}` 
 /** Победы по землям, ботам и ступеням. */
 export function wins(all: readonly Outcome[]) {
   const rows: (string | number)[][] = []
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.tutorial ? 't' : '', x.order.bot, x.order.step, x.order.open].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.tutorial ? 't' : '', x.order.bot, x.order.step, x.order.open, x.order.still ? 's' : ''].join())) {
     const { order } = list[0]!, lost = groups(list.filter((x) => x.failed !== null), (x) => String(x.failed)), last = list.flatMap((x) => (x.win ? [x.notes.at(-1)!] : []))
     const rounds = LANDS.find((l) => l.id === order.land)!.tributes.length
     const shops = list.flatMap((x) => x.notes.slice(1, -1).map((n) => n.coins))
     const won = list.flatMap((x) => x.notes.filter((n) => x.failed === null || n.round < x.failed))
     const end = (f: (n: RoundNote) => number, show = num) => (last.length ? show(mean(last.map(f))) : '')
     rows.push([
-      landName(order.land) + (order.tutorial ? ', обучение' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
+      landName(order.land) + (order.tutorial ? ', обучение' : '') + (order.still ? ', без дороги' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
       Array.from({ length: rounds }, (_, i) => pct((lost.get(String(i + 1))?.length ?? 0) / list.length).replace('%', '')).join(' '),
       num(mean(won.map((n) => n.launches))), end((n) => n.amulets), num(mean(shops)), end((n) => n.cells), end((n) => n.free, pct), end((n) => n.buildings), end((n) => n.dice),
       num(mean(list.map((x) => x.ms)) / 1000),
@@ -48,9 +48,9 @@ export function wins(all: readonly Outcome[]) {
 
 /** Сила города против дани. Полная картина бывает только в замере. */
 export function rounds(all: readonly Outcome[]) {
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, !!x.order.still].join())) {
     const { order } = list[0]!, byRound = groups(list.flatMap((x) => x.notes), (n: RoundNote) => String(n.round))
-    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}`)
+    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}${order.still ? ', без дороги' : ''}`)
     table(['Раунд', 'Дань', 'Не собрал', 'Сила: 10%', '25%', '50%', '75%', '90%', 'Запусков', 'Застряло', 'Клеток', 'Пусто', 'Зданий', 'Амулетов', 'Кубиков', 'Ход', 'Монет'], [...byRound].map(([r, n]) => {
       const p = n.map((x) => x.power), avg = (f: (x: RoundNote) => number) => num(mean(n.map(f)))
       return [

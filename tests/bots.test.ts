@@ -43,6 +43,15 @@ test('очередь для Портретиста: лишний кубик по
   assert.equal(line(s.dice.slice(0, 1), face.slice(0, 1), 'odd').length, 1)
 })
 
+test('«Наугад» доигрывает забег, а без дороги никто её не тянет и домов на неё не ставит', () => {
+  for (const land of ['suburb', 'river'] as const) assert.ok(play(order({ bot: 'random', land, open: 'some' })).notes.length >= 1)
+  for (const bot of ['random', 'novice', 'clever'] as const) for (const seed of ['a', 'b']) {
+    const x = play(order({ bot, seed, still: true, measure: true }))
+    assert.ok(x.notes.every((n) => n.cells === 7), `${bot}: ${x.notes.map((n) => n.cells)}`)
+  }
+})
+
+// Последним: числа после неё в этом процессе уже другие.
 test('примерка чисел меняет таблицу только в этом процессе', () => {
   patch('{"forge":{"a":[5,6,7]},"suburb":{"tributes":[1,2,3]}}')
   assert.deepEqual(BUILDINGS.find((b) => b.id === 'forge')!.num.a, [5, 6, 7])

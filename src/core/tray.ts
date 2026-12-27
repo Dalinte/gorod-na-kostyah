@@ -5,7 +5,7 @@ import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
 import { lessonRoll } from './lesson.ts'
 import { lessonOffers, nextOffers } from './offers.ts'
-import { int } from './rng.ts'
+import { int, makeRng } from './rng.ts'
 import { roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -24,6 +24,8 @@ export const roll: Handler<'roll'> = (s, _c, ev) => {
   const known = s.sample.flatMap((q) => s.dice.filter((d) => d.id === q.die))
   const queue = [...known, ...s.dice.filter((d) => !known.includes(d))]
   // Обучение и урок сами говорят, что выпадет: грани ложатся по очереди слева направо.
+  // У каждого хода урока свой поток: сколько бы игрок ни перебросил раньше, этот ход не изменится.
+  if (s.lesson) s.rng.roll = makeRng(s.seed, `roll-${s.round}-${s.launch}`)
   const first: readonly Pips[] = s.lesson ? lessonRoll(s) : s.tutorial && s.stats.launches === 0 ? TUTORIAL_RUN.firstRoll : []
   s.tray = queue.map((d, i): TrayDie => ({
     ...(first[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),

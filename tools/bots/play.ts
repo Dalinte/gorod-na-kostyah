@@ -6,8 +6,10 @@ import { Brain, CLEVER, MASTER } from './brain.ts'
 import { work } from './eye.ts'
 import { Game, type Bot, type RoundNote, type Tally } from './game.ts'
 import { Novice } from './novice.ts'
+import { Random } from './random.ts'
 
-export type BotName = 'novice' | 'clever' | 'master'
+/** `random` ставит наугад, `novice` это ученик: делает то, чему научили уроки. */
+export type BotName = 'random' | 'novice' | 'clever' | 'master'
 /** Что открыто в старом городе: самое начало, середина пути, всё. */
 export type OpenName = 'start' | 'some' | 'all'
 export interface Order {
@@ -20,6 +22,8 @@ export interface Order {
   tutorial?: boolean
   /** Замер: проигранный раунд не кончает забег. */
   measure?: boolean
+  /** Дорогу не тянут и домов на неё не ставят: так видно, чего стоит главная механика. */
+  still?: boolean
 }
 export interface Outcome {
   order: Order
@@ -51,12 +55,13 @@ export function opened(name: OpenName): readonly NodeId[] {
 
 export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
+  Game.still = !!o.still
   const g = new Game({
     land: o.land, step: o.step, guilds: o.tutorial ? [...TUTORIAL_RUN.guilds] as [GuildId, GuildId] : o.guilds,
     seed: o.tutorial ? `${TUTORIAL_RUN.seed}-${o.seed}` : o.seed, unlocked: opened(o.tutorial ? 'start' : o.open), tutorial: !!o.tutorial,
   }, o.measure)
   const r = makeRng(o.seed, 'bot')
-  const bot: Bot = o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)
+  const bot: Bot = o.bot === 'random' ? new Random(g, r) : o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)
   for (let i = 0; !g.over; i++) {
     if (i > 5000) throw new Error(`Забег не кончается: ${JSON.stringify(o)}, ${g.s.phase}, ${JSON.stringify(g.refused)}`)
     bot.step()

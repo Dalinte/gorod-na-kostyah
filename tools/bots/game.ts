@@ -4,6 +4,7 @@ import { launch, type Launched } from '../../src/core/launch.ts'
 import { graphOf } from '../../src/core/board.ts'
 import { core } from '../../src/core/index.ts'
 import { LANDS } from '../../src/content/index.ts'
+import { pavedAt } from '../../src/core/street.ts'
 import type { Command, NewRun, Refusal, RunState } from '../../src/core/types.ts'
 
 export interface RoundNote {
@@ -54,6 +55,8 @@ export function finishRound(s: RunState, launches: number, bot: (side: Game) => 
 export interface Bot { step(): void }
 
 export class Game {
+  /** Проверка главной механики: дорогу не тянут и домов на неё не ставят. Один на весь поток, его ставит `play`. */
+  static still = false
   s: RunState
   readonly notes: RoundNote[] = []
   readonly seen: Tally = {}
@@ -76,7 +79,7 @@ export class Game {
 
   do(c: Command): boolean {
     if (c.type === 'launch') this.beforeLaunch()
-    const was = this.s, r = core.apply(was, c)
+    const was = this.s, r = Game.still && bends(was, c) ? { ok: false as const, refusal: 'roadFixed' as const } : core.apply(was, c)
     this.commands++
     if (!r.ok) {
       add(this.refused, `${c.type}:${r.refusal}`)
@@ -91,6 +94,7 @@ export class Game {
   }
   /** Что вышло бы, но без хода. */
   static try(s: RunState, c: Command): RunState | Refusal {
+    if (Game.still && bends(s, c)) return 'roadFixed'
     const r = core.apply(s, c)
     return r.ok ? r.state : r.refusal
   }
@@ -156,6 +160,12 @@ export class Game {
     if (c.type === 'chooseRoad') add(took, `r:${was.roads![c.index]}`)
     if (c.type === 'takeReward' && c.option !== undefined) { const w = was.rewards[0]!; if ('options' in w) add(took, `${w.kind[0]}:${w.options[c.option]}`) }
   }
+}
+
+/** Команда меняет дорогу: тянет её или ставит на неё дом. */
+function bends(s: RunState, c: Command): boolean {
+  const at = c.type === 'take' ? c.at : c.type === 'moveBuilding' ? c.to : undefined
+  return c.type === 'pave' || (!!at && pavedAt(s.board, at))
 }
 
 function lifeOf(l: Launched): Life {

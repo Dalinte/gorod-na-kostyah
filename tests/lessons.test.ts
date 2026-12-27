@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core, newProfile } from '../src/core/index.ts'
 import { LESSONS } from '../src/content/index.ts'
-import type { Command, LessonId, RunState } from '../src/core/types.ts'
+import { graphOf } from '../src/core/board.ts'
+import type { Cell, Command, LessonId, RunState } from '../src/core/types.ts'
+import { tryLesson, type How } from '../tools/bots/lesson.ts'
 
 const begin = (lesson: LessonId) => core.newRun({ land: 'river', step: 4, guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], tutorial: false, lesson }).state
 const go = (s: RunState, c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r.state }
@@ -82,4 +84,59 @@ test('профиль: победа в уроке записана один ра�
   const skipped = core.applyProfile(p, { type: 'lessons', set: 'skip' }).profile
   assert.deepEqual(skipped.lessons, LESSONS.map((l) => l.id))
   assert.deepEqual(core.applyProfile(skipped, { type: 'lessons', set: 'reset' }).profile.lessons, [])
+})
+
+// ───────── Урок нельзя пройти мимо его новой вещи ─────────
+
+/** Доля побед и ходов на раунд: один игрок принимает сорок разных решений. */
+function share(id: LessonId, how: How) {
+  const all = Array.from({ length: 40 }, (_, i) => tryLesson(id, how, i)), won = all.filter((x) => x.won), turns = won.flatMap((x) => x.turns)
+  return { won: won.length / all.length, turns: turns.reduce((a, b) => a + b, 0) / Math.max(1, turns.length) }
+}
+/** Сколько побед прощаем тому, кто новую вещь обошёл. В «Картах» новое это сам выбор, и мимо него ходит «Наугад». */
+const PASS: Record<LessonId, number | null> = { throw: 0.1, house: 0.1, bend: 0.1, cards: null, order: 0.1, copy: 0.25, shop: 0.1 }
+
+for (const l of LESSONS) test(`урок «${l.name}»: с новой вещью проходят, без неё и наугад нет`, () => {
+  const now = share(l.id, 'with'), limit = PASS[l.id]
+  assert.ok(now.won >= 0.85, `с новой вещью ${now.won}`)
+  assert.ok(now.turns >= 1.5 && now.turns <= 3, `ходов на раунд ${now.turns}`)
+  if (limit !== null) { const { won } = share(l.id, 'without'); assert.ok(won <= limit, `без неё ${won}`) }
+  if (LESSONS.indexOf(l) >= 3) { const { won } = share(l.id, 'random'); assert.ok(won <= 0.15, `наугад ${won}`) }
+})
+
+/** Клетки, где карта прибавляет больше всего. */
+function brightest(s: RunState): Cell[] {
+  const cells = graphOf(s.land, s.board).land.cells.flatMap((at) => (['left', 'right'] as const).map((side) => ({ at, p: core.previewBuild(s, { type: 'take', offer: 0, at, side }) }))).filter((x) => x.p.ok)
+  const top = Math.max(...cells.map((x) => x.p.after))
+  return cells.filter((x) => x.p.after === top).map((x) => x.at)
+}
+
+test('«Бросок»: послушал подсказку, и выпала третья шестёрка', () => {
+  let s = go(begin('throw'), { type: 'roll' })
+  const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
+  s = go(s, { type: 'reroll', dice: spare })
+  assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
+  assert.ok(core.forecast(s).total >= was * 2)
+})
+
+test('«Дорога»: изгиб окупается сразу, а второй дом лучше всего встаёт на саму дорогу', () => {
+  let s = begin('bend')
+  const cells = core.bendStreet(s, 'main', [3, 2], [2, 1]) ?? core.bendStreet(s, 'main', [2, 2], [2, 1])
+  assert.ok(cells)
+  const p = core.previewBuild(s, { type: 'pave', street: 'main', cells })
+  assert.ok(p.ok && p.after > p.before && p.stalled === 0)
+  s = go({ ...go(go(s, { type: 'pave', street: 'main', cells }), { type: 'roll' }), tribute: 1e9 }, { type: 'launch' })
+  const road = new Set(s.board.streets[0]!.cells.map(String))
+  assert.ok(brightest(s).some((c) => road.has(String(c))), brightest(s).join(' '))
+})
+
+test('«Порядок»: одинаковые грани рядом поднимают прогноз хотя бы вдвое', () => {
+  const s = go(begin('order'), { type: 'roll' }), pips = pipsOf(s)
+  const sorted = [...s.tray.keys()].sort((a, b) => pips[b]! - pips[a]!).map((i) => s.tray[i]!.die)
+  assert.ok(core.totalOf(go(s, { type: 'order', dice: sorted })) >= core.totalOf(s) * 2)
+})
+
+test('«Копия»: лучшая клетка для Зеркальной мастерской ближе к воротам, чем к казне', () => {
+  const s = begin('copy'), gate = [0, 2], bank = [6, 2], far = (c: Cell, to: number[]) => Math.abs(c[0] - to[0]!) + Math.abs(c[1] - to[1]!)
+  for (const c of brightest(s)) assert.ok(far(c, gate) < far(c, bank), String(c))
 })

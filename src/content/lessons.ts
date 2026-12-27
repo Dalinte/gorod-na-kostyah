@@ -7,8 +7,8 @@ import type { LessonDef } from '../core/types.ts'
 export const LESSONS: readonly LessonDef[] = [
   {
     // Две шестёрки на столе. Перебрось остальные, и выпадет третья: сумма удвоится на глазах.
-    id: 'throw', name: 'Бросок', seed: 'throw',
-    goals: [80], turns: 3, rerolls: 2, range: 14, bend: false,
+    id: 'throw', name: 'Бросок', seed: 'throw-38',
+    goals: [100], turns: 3, rerolls: 2, range: 14, bend: false,
     rolls: [[6, 6, 4, 3, 1]],
     desk: ['rounds', 'board'],
     steps: [
@@ -22,8 +22,8 @@ export const LESSONS: readonly LessonDef[] = [
   },
   {
     // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
-    id: 'house', name: 'Дом', news: 'house', seed: 'house',
-    goals: [220], turns: 3, rerolls: 2, range: 14, bend: false,
+    id: 'house', name: 'Дом', news: 'house', seed: 'house-24',
+    goals: [350], turns: 3, rerolls: 2, range: 14, bend: false,
     cards: [['forge'], ['bakery']],
     desk: ['rounds', 'board', 'offers'],
     steps: [
@@ -33,11 +33,11 @@ export const LESSONS: readonly LessonDef[] = [
     retry: 'Ставь дома вплотную к дороге.',
   },
   {
-    // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Второй дом встаёт прямо на дорогу.
-    id: 'bend', name: 'Дорога', news: 'bend', seed: 'bend',
-    goals: [500], turns: 3, rerolls: 2, range: 13, bend: true,
+    // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.
+    id: 'bend', name: 'Дорога', news: 'bend', seed: 'bend-4',
+    goals: [800], turns: 3, rerolls: 2, range: 13, bend: true,
     houses: [{ def: 'forge', cell: [3, 1] }],
-    cards: [[], ['forge']],
+    cards: [[], ['bakery']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
       { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
@@ -47,8 +47,8 @@ export const LESSONS: readonly LessonDef[] = [
   },
   {
     // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомый дом среди карт не больше чем один.
-    id: 'cards', name: 'Карты', news: 'cards', seed: 'cards',
-    goals: [250, 1200], turns: 3, rerolls: 2, range: 13, bend: true,
+    id: 'cards', name: 'Карты', news: 'cards', seed: 'cards-5',
+    goals: [300, 1800], turns: 3, rerolls: 2, range: 13, bend: true,
     cards: [['forge', 'bakery', 'mill'], ['bakery', 'forge', 'hammer'], ['mill', 'forge', 'junkshop'], ['hammer', 'bakery', 'garden'], ['forge', 'mill', 'junkshop'], ['bakery', 'hammer', 'forge']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
@@ -58,11 +58,11 @@ export const LESSONS: readonly LessonDef[] = [
   },
   {
     // Дорога уже огибает Дом близнецов. Вразброс он молчит, рядом срабатывает почти на каждом кубике.
-    id: 'order', name: 'Порядок', news: 'order', seed: 'order',
+    id: 'order', name: 'Порядок', news: 'order', seed: 'order-27',
     goals: [600], turns: 3, rerolls: 2, range: 13, bend: false,
     houses: [{ def: 'twinhouse', cell: [3, 2] }],
     street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
-    rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3]],
+    rolls: [[6, 2, 6, 2, 6], [5, 3, 5, 3, 5], [4, 1, 4, 1, 4]],
     desk: ['rounds', 'board', 'range'],
     steps: [
       { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом.', until: 'ordered' },
@@ -70,12 +70,14 @@ export const LESSONS: readonly LessonDef[] = [
     retry: 'Перед запуском ставь одинаковые рядом.',
   },
   {
-    // Кузница стоит у казны. Копия, сделанная у ворот, проедет мимо неё и тоже соберёт очки, а сделанная в конце не успеет.
-    id: 'copy', name: 'Копия', news: 'copy', seed: 'copy',
-    goals: [900], turns: 3, rerolls: 2, range: 15, bend: true,
-    houses: [{ def: 'forge', cell: [4, 2], level: 2 }],
+    // Дом близнецов стоит у казны и платит за одинаковые грани подряд. Копия едет сразу за своим кубиком, поэтому сделанная
+    // у ворот получит всё, а сделанная в конце к нему опоздает. Разные грани в бросках: без копий дом молчит.
+    id: 'copy', name: 'Копия', news: 'copy', seed: 'copy-67',
+    goals: [1200], turns: 3, rerolls: 2, range: 15, bend: true,
+    houses: [{ def: 'twinhouse', cell: [4, 2], level: 3 }],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
-    cards: [['mirrorshop'], ['twinhouse'], ['mirrorshop']],
+    rolls: [[2, 3, 4, 5, 6], [], [1, 2, 3, 4, 5]],
+    cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
       { id: 'copy.place', when: 'offered', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Ставь у ворот: копия соберёт больше.', until: 'taken' },
@@ -83,13 +85,14 @@ export const LESSONS: readonly LessonDef[] = [
     retry: 'Копируй в начале дороги, а не в конце.',
   },
   {
-    // Первый раунд лёгкий и приносит монеты, второй рассчитан на амулет.
-    id: 'shop', name: 'Лавка', news: 'shop', seed: 'shop',
-    goals: [300, 1800], turns: 3, rerolls: 2, range: 15, bend: true,
-    houses: [{ def: 'forge', cell: [2, 2] }],
+    // Первый раунд лёгкий и приносит монеты, второй рассчитан на амулет. В нём выпадают одинаковые: рядом с Сетом оба амулета сильны.
+    id: 'shop', name: 'Лавка', news: 'shop', seed: 'shop-19',
+    goals: [3400, 5000], turns: 3, rerolls: 2, range: 15, bend: true,
+    houses: [{ def: 'forge', cell: [2, 2], level: 3 }, { def: 'bakery', cell: [4, 1], level: 2 }],
     street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]],
     cards: [['hammer', 'mirrorshop', 'bakery'], ['forge', 'twinhouse', 'mill'], ['bakery', 'mirrorshop', 'gatehouse'], ['forge', 'hammer', 'twinhouse'], ['mirrorshop', 'mill', 'bakery'], ['hammer', 'forge', 'garden']],
-    shops: [['horseshoe', 'whistle']],
+    rolls: [[], [], [], [5, 5, 5, 2, 1], [6, 6, 3, 6, 1], [4, 2, 4, 4, 1]],
+    shops: [['horseshoe', 'cherries']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo', 'pace', 'coins', 'hooks'],
     steps: [
       { id: 'shop.buy', when: 'shopOpened', at: 'shop', hand: { click: 'shopItem' }, text: 'Купи амулет на монеты.', until: 'bought' },

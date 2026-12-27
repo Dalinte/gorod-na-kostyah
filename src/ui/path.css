@@ -58,7 +58,7 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-shop{flex:none;width:1.85rem}.path-shop .sp{filter:brightness(.8)}.path-shop.here .sp{filter:drop-shadow(0 0 .5rem #ffc766) brightness(1.1)}
 .path-node{flex:none;display:grid;justify-items:center;gap:.12rem;min-width:2.7rem;color:#dcc79c}
 .path-pic{position:relative;width:2.75rem;margin-bottom:-.15rem}.path-node:not(.hard) .path-pic{width:2.3rem;margin-top:.25rem}.path-node:not(.hard) .path-pic>.sp:first-child{filter:brightness(.82)}
-.path-node b{font-size:max(14px,1.08rem)}
+.path-node b{font-size:max(14px,1.08rem)}.path-node b.d6{font-size:max(13px,.95rem)}
 .path-node .path-crown{position:absolute;left:50%;top:-.82rem;width:1.7rem;margin-left:-.85rem}
 .path-lesson{flex:none;margin-right:.2rem;padding:0 .3rem 0 .25rem;color:#f4dfae;font:800 max(16px,1.5rem)/1 "Alegreya",serif}
 

@@ -132,6 +132,14 @@ test('«Дорога»: изгиб окупается сразу, а второ�
   assert.ok(brightest(s).every((c) => road.has(String(c))), brightest(s).join(' '))
 })
 
+test('«Карты»: улучшить Кузницу выгоднее, чем поставить вторую или взять другую карту: подсказка не спорит с числами', () => {
+  const s = begin('cards'), forge = s.board.buildings[0]!, i = s.offers!.findIndex((o) => o.def === 'forge')
+  const gain = (offer: number, at: Cell, side?: 'left' | 'right') => { const p = core.previewBuild(s, { type: 'take', offer, at, ...(side && { side }) }); return p.ok && !p.stalled ? p.after - p.before : 0 }
+  const best = (offer: number) => Math.max(...graphOf(s.land, s.board).land.cells.filter((c) => String(c) !== String(forge.cell)).flatMap((c) => (['left', 'right'] as const).map((side) => gain(offer, c, side))))
+  assert.ok(i >= 0, 'такая же карта лежит уже на первом ходу')
+  for (const offer of s.offers!.keys()) assert.ok(gain(i, forge.cell) > best(offer) * 1.2, `${s.offers![offer]!.def}: ${best(offer)} против ${gain(i, forge.cell)}`)
+})
+
 test('«Порядок»: одинаковые грани рядом поднимают прогноз хотя бы вдвое', () => {
   const s = go(begin('order'), { type: 'roll' }), pips = pipsOf(s)
   const sorted = [...s.tray.keys()].sort((a, b) => pips[b]! - pips[a]!).map((i) => s.tray[i]!.die)

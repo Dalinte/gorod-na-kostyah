@@ -50,9 +50,12 @@ export const LESSONS: readonly LessonDef[] = [
     retry: 'Огибай здания дорогой: каждое касание приносит очки.',
   },
   {
-    // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомый дом среди карт не больше чем один.
-    id: 'cards', name: 'Карты', news: 'cards', seeds: ['cards-402', 'cards-18', 'cards-618'],
-    goals: [350, 1130], turns: 3, rerolls: 2, range: 13, bend: true,
+    // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомое здание среди карт не больше чем одно.
+    // Кузница уже стоит у изгиба, три касания, и такая же карта лежит среди первых трёх: здесь улучшить её выгоднее, чем поставить вторую, и подсказка не спорит с числами.
+    id: 'cards', name: 'Карты', news: 'cards', seeds: ['cards-68', 'cards-5', 'cards-77'],
+    goals: [800, 2300], turns: 3, rerolls: 2, range: 13, bend: true,
+    houses: [{ def: 'forge', cell: [3, 2] }],
+    street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
     cards: [['forge', 'bakery', 'mill'], ['bakery', 'forge', 'hammer'], ['mill', 'forge', 'junkshop'], ['hammer', 'bakery', 'garden'], ['forge', 'mill', 'junkshop'], ['bakery', 'hammer', 'forge']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [

@@ -131,6 +131,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
 
   if (parts.includes('ride')) {
     await put(ride, 700)
+    // Искра вспыхивает ровно на огоньке того касания, где сейчас кубик.
+    const off = await run<number[]>(`(() => { const S = scene.parts.signs, s = S.signs.get(1), mid = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }; return ${JSON.stringify(touchesOf(ride.board, [2, 2]))}.map((cell, i) => { S.hit(1, cell); const [x, y] = mid(s.spark), [u, v] = mid(s.dots.children[i]); return Math.hypot(x - u, y - v) }) })()`)
+    check('1. искра встаёт на свой огонёк', off.map((d) => d.toFixed(1)).join(', ') + ' точек мимо', off.length === 3 && off.every((d) => d <= 2)); await pause(450)
     const before = core.totalOf(ride), loss = (id: number) => before - core.totalOf({ ...ride, board: { ...ride.board, buildings: ride.board.buildings.filter((b) => b.id !== id) } })
     const mode = () => run<string>('document.querySelector(".scales").dataset.mode')
     check('4. до хода таблички казны нет', await mode(), await mode() === 'off')

@@ -20,6 +20,8 @@ const DEEP = 4.8
 const STRAY = 0.42
 /** Выше этой черты лежит полоса пути, в rem. */
 const ROOF = 7.9
+/** Шаг между огоньками вместе с просветом, в em: как в signs.css. */
+const LAMP = 1.12
 
 /** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. */
 export interface Note { at: THREE.Vector3; up: number; w: number; h: number }
@@ -37,6 +39,8 @@ interface Sign {
   body: HTMLElement
   plate: HTMLElement
   dots: HTMLElement
+  /** Искра над огоньком того касания, на котором дом сработал. */
+  spark: HTMLElement
   gain: HTMLElement
   size: { w: number; h: number }
   shift: { x: number; y: number }
@@ -181,7 +185,12 @@ export class Signs {
     if (!s || !this.run) return
     // В толпе дом срабатывает чаще, чем успевает упасть: новый прыжок ждёт, пока кончится взлёт прошлого.
     const early = now - s.hit < 90 / pace
-    if (!early || power === 1) s.dots.children[touchesOf(this.run.board, s.cell).findIndex((c) => same(c, cell))]?.animate([{ scale: 2.1 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }).updatePlaybackRate(pace)
+    const lamps = touchesOf(this.run.board, s.cell), lamp = lamps.findIndex((c) => same(c, cell))
+    // Сам огонёк не трогаем: искра на готовом слое вспыхивает поверх него, и табличку не приходится рисовать заново.
+    if (lamp >= 0 && (!early || power === 1)) {
+      s.spark.style.translate = `${((lamp - (lamps.length - 1) / 2) * LAMP).toFixed(2)}em 0`
+      s.spark.animate([{ opacity: 1, scale: 2.1 }, { opacity: 0, scale: 1 }], { duration: 380, easing: 'ease-out' }).updatePlaybackRate(pace)
+    }
     if (early) return
     s.hit = now
     // Растёт сам внешний слой: он и так лежит в видеокарте отдельно, и браузеру не приходится перерисовывать табличку.
@@ -215,11 +224,11 @@ export class Signs {
   // ───────── Одна табличка ─────────
 
   private make(b: Pick<Building, 'id' | 'def' | 'level' | 'cell'>): Sign {
-    const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' })
-    const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
-    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, dots, gain, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
+    const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' }), spark = h('i', { class: 'house-spark' })
+    const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain, spark)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
+    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, dots, spark, gain, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
     this.write(s, b.def, b.level)
-    if (!needsRoad(b.def)) dots.remove()
+    if (!needsRoad(b.def)) { dots.remove(); spark.remove() }
     this.root.append(el)
     return s
   }

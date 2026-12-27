@@ -11,9 +11,11 @@
 .house-flash{will-change:opacity;position:absolute;inset:0;border-radius:.62em;background:radial-gradient(closest-side,#ffd15c00 30%,#ffe08acc);box-shadow:0 0 1.1em .45em #ffc04a,inset 0 0 0 .14em #fff3c0;opacity:0;pointer-events:none}
 
 /* Второй ряд: огоньки касаний и сколько дом принёс */
-.house-row{display:flex;align-items:center;justify-content:center;gap:.4em;height:1.3em}
+.house-row{position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;height:1.3em}
 .house-dots{display:flex;gap:.24em}
 .house-dots i{width:.88em;height:.88em;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3c0,#ffc93c 46%,#e08f12);box-shadow:0 0 0 .13em #2a170a,0 0 .5em .1em #ffb52e99}
+/* Искра над сработавшим огоньком. Слой готов заранее, как и у вспышки */
+.house-spark{position:absolute;left:50%;top:50%;width:.88em;height:.88em;margin:-.44em;border-radius:50%;background:radial-gradient(#fffef2,#ffe48a);box-shadow:0 0 .6em .25em #ffd45c;opacity:0;will-change:opacity,scale;pointer-events:none}
 /* Дорога дома не касается: огонёк пустой */
 .house-dots .dark{background:#1c100899;box-shadow:inset 0 0 0 .13em #b9a888,0 0 0 .12em #1c1008}
 .house-dots .add{background:radial-gradient(circle at 38% 32%,#f2fffc,#7fe3d4 46%,#2c9d8c);box-shadow:0 0 0 .13em #0f3a34,0 0 .7em .2em #7fe3d4}

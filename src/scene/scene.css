@@ -4,7 +4,9 @@
 /* Табличка казны: говорит тем же языком, что доска у лотка. Пока кубики едут, копятся звёзды, потом по ним бьёт множитель */
 .scales{width:0;height:0;z-index:2;transition:opacity .18s}
 .scales[data-mode=off]{opacity:0}
-.scales-board{position:absolute;left:0;bottom:0;transform:translateX(-50%);min-width:11.5rem;padding:.05rem .7rem .15rem;text-align:center;color:#fff2cf;border:1.1rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.5rem / 0 stretch;filter:drop-shadow(0 .5rem .6rem #000a)}
+.scales-board{position:absolute;left:0;bottom:0;transform:translateX(-50%);min-width:11.5rem;padding:.05rem .7rem .15rem;text-align:center;color:#fff2cf;border:1.1rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.5rem / 0 stretch}
+/* Тень лежит отдельно, а не фильтром на всей табличке: числа на ней бегут, и фильтр считался бы заново каждый кадр */
+.scales-board::before{content:"";position:absolute;inset:-1rem;border-radius:.7rem;box-shadow:0 .5rem .9rem #000c;pointer-events:none}
 .scales-combo{font:800 1.5rem/1.15 "Alegreya",serif;color:#ffe2a0;text-shadow:0 .1rem .15rem #000a}
 .scales-combo:empty,.scales-total:empty{display:none}
 .scales-row{display:flex;justify-content:center;align-items:center;gap:.3rem;font-size:2.7rem;line-height:1.05;font-weight:800;text-shadow:0 .12rem .18rem #000b}

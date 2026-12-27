@@ -41,7 +41,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   }
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log((good ? 'да ' : 'НЕТ') + ' ' + what.padEnd(46), value) }
-  const plan = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ') ?? 'листка нет'`)
+  const plan = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход', '') ?? 'листка нет'`)
   /** Сколько точек яркой таблички закрыл листок. */
   const covered = () => run<number>(`(() => { const r = document.querySelector('.plan.on')?.getBoundingClientRect(); return r ? Math.max(0, ...[...document.querySelectorAll('.house-sign.live .house-body, .house-sign[data-up] .house-body')].map((el) => { const b = el.getBoundingClientRect(); return Math.min(Math.min(r.right, b.right) - Math.max(r.left, b.left), Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)) })) : 0 })()`)
   const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign:not(.ghost)')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)

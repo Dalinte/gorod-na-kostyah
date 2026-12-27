@@ -12,7 +12,7 @@ import { dragRow, moved } from './drag.ts'
 import { kinOf } from './account.ts'
 import { glyph } from './glyph.ts'
 import { PAINTS, combo, crest, dieKind, icon, master, paintDot, pip } from './look.ts'
-import { markChip, orderMarks, type OrderMark } from './marks.ts'
+import { markChips, orderMarks, type OrderMark } from './marks.ts'
 import type { OrderMove } from './order.ts'
 import type { Origins } from './origins.ts'
 import { sayNo } from './pop.ts'
@@ -506,10 +506,10 @@ export class Tray {
     seat.under = key
     const forever = h('span', { class: `forever-chip${off ? ' off' : ''}` }, h('b', null, `+${num(add)}`), glyph('forever'))
     if (add) tip(forever, () => ({ title: 'Навсегда', body: () => this.givers(seat) }), 120)
-    const chips = marks.slice(0, 2).map((m) => {
-      const el = markChip(m)
-      tip(el, () => ({ title: m.name, text: m.order === 'first' ? 'Помогает первому кубику.' : 'Помогает последнему кубику.' }), 120)
-      if (m.house !== null) { el.addEventListener('pointerenter', () => this.app.hover({ building: m.house! })); el.addEventListener('pointerleave', () => this.app.hover(null)) }
+    const chips = markChips(marks).slice(0, 2).map(({ el, of }) => {
+      const house = of.find((m) => m.house !== null)?.house ?? null
+      tip(el, () => ({ title: of[0]!.order === 'first' ? 'Первому кубику' : 'Последнему кубику', text: of.map((m) => `${m.name}${m.gain ? `: ${m.gain}` : ''}`).join('\n') }), 120)
+      if (house !== null) { el.addEventListener('pointerenter', () => this.app.hover({ building: house })); el.addEventListener('pointerleave', () => this.app.hover(null)) }
       return el
     })
     seat.foot.replaceChildren(...(add ? [forever] : []), ...chips)

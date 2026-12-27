@@ -7,19 +7,19 @@ import { numAt } from './num.ts'
 import { portrait } from './portrait.ts'
 
 /** Кому из очереди что-то положено: первому или последнему кубику помогает этот дом или амулет. */
-export interface OrderMark { order: 'first' | 'last'; by: 'building' | 'amulet'; id: string; name: string; house: number | null; gain: string; sign: GlyphId }
+export interface OrderMark { order: 'first' | 'last'; by: 'building' | 'amulet'; id: string; name: string; house: number | null; gain: string; sign: GlyphId; points: number }
 
 const listOf = (e: Effect) => (Array.isArray(e.do) ? e.do : [e.do]) as readonly Action[]
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`
 
 /** Что получит кубик: число и значок. `got`: сколько очков предмет прибавит ему на самом деле, считает прогноз. */
-function gainOf(e: Effect, table: NumTable | undefined, level: Level, got: number): Pick<OrderMark, 'gain' | 'sign'> {
+function gainOf(e: Effect, table: NumTable | undefined, level: Level, got: number): Pick<OrderMark, 'gain' | 'sign'> & { points?: number } {
   const at = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? numAt(table, v as 'a', level) : 0), list = listOf(e), find = <T extends Action['op']>(op: T) => list.find((a): a is Extract<Action, { op: T }> => a.op === op)
   const engrave = find('engrave'), coins = find('coins'), mult = find('mult'), points = find('points'), kind = find('kind')
   if (engrave) return { gain: signed(at(engrave.add)), sign: 'forever' }
   if (coins) return { gain: signed(at(coins.add)), sign: 'coin' }
   if (mult) return { gain: at(mult.add) ? signed(at(mult.add)) : '', sign: 'mult' }
-  if (points) return points.mul === undefined ? { gain: signed(got || at(points.add)), sign: 'points' } : { gain: `×${at(points.mul)}`, sign: 'points' }
+  if (points) return points.mul === undefined ? { gain: signed(got || at(points.add)), sign: 'points', points: got || at(points.add) } : { gain: `×${at(points.mul)}`, sign: 'points' }
   if (kind) return { gain: '', sign: 'fire' }
   if (find('twin')) return { gain: '', sign: 'copy' }
   if (find('face')) return { gain: '', sign: 'prev' }
@@ -39,7 +39,7 @@ export function orderMarks(app: App, run: RunState): OrderMark[] {
     if (!order) return []
     const r = runner(order), points = events.reduce((n, x) => n + (x.e === 'points' && x.runner === r && own(x, by, key) ? x.to - x.from : 0), 0)
     const works = !guess || events.some((x) => ('runner' in x && x.runner === r && (own(x, by, key) || (by === 'building' && x.e === 'act' && x.building === key))))
-    return works ? [{ order, by, id: def.id, name: def.name, house: by === 'building' ? key : null, ...gainOf(e, def.num, level, points) }] : []
+    return works ? [{ order, by, id: def.id, name: def.name, house: by === 'building' ? key : null, points: 0, ...gainOf(e, def.num, level, points) }] : []
   })
   return [
     ...run.board.buildings.filter((b) => b.id !== run.closedBuilding).flatMap((b) => marks('building', b.id, building(b.def), b.level)),
@@ -47,5 +47,9 @@ export function orderMarks(app: App, run: RunState): OrderMark[] {
   ]
 }
 
-/** Метка под кубиком: портрет помощника и прибавка. */
-export const markChip = (m: OrderMark) => h('span', { class: 'order-mark', 'data-house': m.house }, portrait(m), m.gain && h('b', null, m.gain), glyph(m.sign))
+/** Метка под кубиком: портреты помощников и прибавка. Чистые очки разных помощников складываются в одну бирку. */
+export function markChips(marks: readonly OrderMark[]): { el: HTMLElement; of: readonly OrderMark[] }[] {
+  const points = marks.filter((m) => m.points > 0), rest = marks.filter((m) => m.points <= 0), sum = points.reduce((n, m) => n + m.points, 0)
+  const chip = (of: readonly OrderMark[], gain: string, sign: GlyphId) => ({ of, el: h('span', { class: 'order-mark' }, of.slice(0, 3).map(portrait), gain && h('b', null, gain), glyph(sign)) })
+  return [...(points.length ? [chip(points, signed(sum), 'points')] : []), ...rest.map((m) => chip([m], m.gain, m.sign))]
+}

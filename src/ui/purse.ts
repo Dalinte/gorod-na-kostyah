@@ -116,7 +116,7 @@ export class Purse {
   private about(run: RunState) {
     const list = cellsOf(this.app), way = roadCells(run), range = this.app.rules().range
     return h('div', { class: 'cells-from' },
-      way > range ? h('p', { class: 'bad' }, `Дорога длиннее на ${way - range} ${plural(way - range, 'клетку', 'клетки', 'клеток')}. Кубики не доедут.`) : h('p', null, `Кубик проедет ${range} ${plural(range, 'клетку', 'клетки', 'клеток')}, дорога занимает ${way}.`),
+      way > range && h('p', { class: 'bad' }, h('b', null, `Дорога длиннее на ${way - range} ${plural(way - range, 'клетку', 'клетки', 'клеток')}.`)), h('p', null, `Кубик проедет ${range} ${plural(range, 'клетку', 'клетки', 'клеток')}.`),
       list.length > 1 && h('ul', null, list.map((x, i) => h('li', null, x.art(), h('span', null, x.name), h('b', { class: x.add < 0 ? 'bad' : '' }, i ? `${x.add < 0 ? '−' : '+'}${Math.abs(x.add)}` : String(x.add))))))
   }
 

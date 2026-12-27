@@ -1,6 +1,7 @@
 // Уроки настоящей мышью: сценарий делает то, что показывает рука, а без неё играет просто: копит одинаковые, ставит карту на лучшую клетку.
 //   LESSON=bend npm run quick -- npm run shot -- --steps tools/steps/lessons.ts --wait 0       один урок, без LESSON все по очереди
 //   HANDS=off не слушает подсказок: урок должен остаться непройденным
+//   CHAIN=2 после урока жмёт «Дальше», и следующий открывается сам: столько уроков подряд, начиная с LESSON
 import type { Page } from 'playwright-core'
 import { LESSONS } from '../../src/content/lessons.ts'
 import type { HandMove, RunState, TutorialAnchor } from '../../src/core/types.ts'
@@ -26,13 +27,15 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
     await p.mouse.move(...middle(from), { steps: 3 }); await pause(80); await p.mouse.down(); await p.mouse.move(...middle(to), { steps: 12 }); await pause(200); await p.mouse.up()
     return true
   }
-  const listens = process.env.HANDS !== 'off', only = process.env.LESSON
+  const listens = process.env.HANDS !== 'off', only = process.env.LESSON, chain = Number(process.env.CHAIN ?? 0), start = Math.max(0, LESSONS.findIndex((l) => l.id === only))
   await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   await p.evaluate("localStorage.setItem('settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))"); await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
   let bad = 0
-  for (const lesson of LESSONS.filter((l) => !only || l.id === only)) {
+  for (const lesson of chain ? LESSONS.slice(start, start + chain) : LESSONS.filter((l) => !only || l.id === only)) {
     say(`── ${lesson.name}: цель ${lesson.goals.join(', ')}`)
-    await inPage((w, id: string) => w.game.startLesson(id), lesson.id); await pause(700)
+    if (!chain || lesson === LESSONS[start]) await inPage((w, id: string) => w.game.startLesson(id), lesson.id)
+    await pause(700)
+    const open = await inPage((w) => w.game.run?.lesson ?? 'нет урока'); if (open !== lesson.id) throw new Error(`Открыт не тот урок: ${open} вместо ${lesson.id}`)
     const told = new Set<string>(); let last = '', stuck = 0, step = 0, was = ''
     for (; step < 120; step++) {
       await p.waitForFunction('!window.game.busy', undefined, { timeout: 20000 }); await pause(140)
@@ -65,6 +68,7 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
     await pause(900); await shot(`урок-${lesson.id}-конец`)
     say(`${good ? 'да ' : 'НЕТ'} ${lesson.name}: ${end.phase === 'won' ? 'пройден' : 'не пройден'}, ${end.got} из ${end.goal}, ходов ${end.turns}, слов в подсказках ${[...told].join(' ').split(/\s+/).filter(Boolean).length}`)
     const missed = lesson.steps.filter((x) => !told.has(x.text)).map((x) => x.id); if (missed.length) say('   не появились:', missed.join(', '))
+    if (chain) { const next = p.locator('.lesson-end.on .plate'); say('   экран:', (await p.locator('.lesson-end.on').innerText()).replace(/\s+/g, ' ')); await next.click(); await pause(300) }
   }
   if (bad) throw new Error(`Уроков с неверным концом: ${bad}`)
 }

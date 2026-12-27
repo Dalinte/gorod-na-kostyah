@@ -4,6 +4,7 @@ import { settings } from '../app/settings.ts'
 import { LESSONS } from '../content/index.ts'
 import type { LaunchEvent, RunState } from '../core/types.ts'
 import type { Account } from './account.ts'
+import { onReflow } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
 import type { Ledger } from './ledger.ts'
@@ -39,6 +40,8 @@ export class Path {
   private turns: HTMLElement[] = []
   private key = ''
   private round = ''
+  /** Убрать с полосы лишнее, если она шире своего места. */
+  private trim = () => {}
   /** Казна уже посчитала ход, а состояние придёт, когда доиграет сцена. */
   private landed = false
 
@@ -50,6 +53,7 @@ export class Path {
       const run = this.app.run, left = run ? run.tribute - run.gathered : 0
       return run && { title: 'Цель раунда', text: left > 0 ? `Осталось собрать ${num(left)}.` : 'Цель собрана.' }
     })
+    onReflow(() => this.trim())
   }
 
   /** `played`: сыгранные ходы раунда с разбором. `trials`: игрок уже знает об испытаниях. `coins`: и о монетах. */
@@ -120,10 +124,13 @@ export class Path {
       ...list.flatMap((n, i) => (n ? [...(list[i - 1] === 0 ? [] : links(n, i < tents)), this.node(run, n, at.all, know.trials && lesson < 0)] : [h('i', { class: 'path-gap' })])))
     // Полоса не достаёт до амулетов: лишнее уходит по одному, первыми дальние палатки, потом второй раунд впереди.
     const list = ahead(run.round, at.all)
-    paint(list, 2)
-    const wide = () => this.el.isConnected && this.el.offsetWidth > parseFloat(getComputedStyle(document.documentElement).fontSize) * 43.8
-    if (wide()) paint(list, 1)
-    if (wide() && list.length > 2) paint(list.filter((_, i) => i !== 1), 1)
+    this.trim = () => {
+      const wide = () => this.el.isConnected && this.el.offsetWidth > parseFloat(getComputedStyle(document.documentElement).fontSize) * 43.8
+      paint(list, 2)
+      if (wide()) paint(list, 1)
+      if (wide() && list.length > 2) paint(list.filter((_, i) => i !== 1), 1)
+    }
+    this.trim()
   }
 
   /** Место хода: сыгранный, нынешний, будущий или оставшийся после победы. */

@@ -16,6 +16,13 @@ export function countTo(el: HTMLElement, to: number, ms = 700, show: (n: number)
   requestAnimationFrame(step)
 }
 
+/** Позвать, когда ширина слов меняется без нас: загрузился шрифт игры или сменился размер окна. */
+export function onReflow(act: () => void) {
+  void document.fonts.ready.then(act)
+  let wait = 0
+  addEventListener('resize', () => { clearTimeout(wait); wait = window.setTimeout(act, 120) })
+}
+
 /** Текст стоит в своей рамке, каким бы длинным ни вышло число: лишнее ужимается целиком. */
 export function squeeze(el: HTMLElement, room: number) {
   el.style.setProperty('--fit', '1')

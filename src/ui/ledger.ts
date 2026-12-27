@@ -29,7 +29,7 @@ function page(a: Account, turn: number): HTMLElement {
         a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'дом', 'дома', 'домов') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
     h('section', null, h('h3', null, 'Множитель'),
       h('ul', { class: 'ledger-mult' },
-        line(h('span', { class: 'fig ledger-pips' }, first.sample.slice(0, 3).map((p) => pip(p))), [first.name], times(a.combo.mult)),
+        line(h('span', { class: 'fig ledger-pips' }, first.id === 'scatter' ? glyph('mult') : first.sample.slice(0, 3).map((p) => pip(p))), [first.name], times(a.combo.mult)),
         a.steps.map((s) => { const [what, by] = change(s); return line(portrait(s), [what], by) }),
         a.steps.length > 0 && h('li', { class: 'whole' }, h('span', null, 'Вышло'), h('b', null, times(a.mult))))),
     !!a.aid?.length && h('section', null, h('h3', null, 'Кто помог больше всех'),
@@ -63,7 +63,7 @@ export class Ledger {
   hang(el: HTMLElement, account: Account, turn: number) {
     this.hooks.push({ el, account, turn })
     el.addEventListener('pointerenter', () => { if (this.from === el) this.later(0); else this.later(this.from ? 60 : 130, () => { this.pinned = false; this.unroll(el) }) })
-    el.addEventListener('pointerleave', () => { if (!this.pinned) this.later(this.from ? 220 : 0, () => this.roll()) })
+    el.addEventListener('pointerleave', () => { if (!this.pinned) this.later(this.from ? 320 : 0, () => this.roll()) })
     el.addEventListener('focus', () => { if (el.matches(':focus-visible')) this.later(0, () => this.unroll(el)) })
     el.addEventListener('blur', () => { if (!this.pinned) this.later(0, () => this.roll()) })
     el.addEventListener('click', () => { this.later(0); if (this.from === el && this.pinned) this.close(); else { this.unroll(el); this.pinned = true } })
@@ -95,7 +95,7 @@ export class Ledger {
     // Поздний забег: прибавок так много, что свиток выше экрана. Строки становятся теснее, а если и этого мало, свиток уменьшается целиком.
     this.el.classList.remove('open', 'tight')
     this.el.style.zoom = ''
-    const at = el.getBoundingClientRect(), top = at.bottom + 10, room = innerHeight - top - 10
+    const at = el.getBoundingClientRect(), top = (el.closest('.path') ?? el).getBoundingClientRect().bottom - 4, room = innerHeight - top - 10
     if (this.el.offsetHeight > room) this.el.classList.add('tight')
     const shrink = Math.min(1, room / this.el.offsetHeight)
     if (shrink < 1) this.el.style.zoom = String(shrink)

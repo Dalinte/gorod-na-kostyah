@@ -7,7 +7,8 @@
 .end-facts li{display:grid;justify-items:center;gap:.15rem;padding:.8rem .3rem .7rem;border-radius:.6rem;background:#8a5a2a1f}.end-facts .glyph{width:2.7rem;height:2.7rem}.end-facts b{font-size:max(22px,2.3rem);line-height:1}.end-facts span{color:var(--ink-2);font-size:var(--f-small)}
 .end-best{display:flex;align-items:center;gap:1.1rem}.end-best p{display:grid;justify-items:start;font-size:max(18px,1.7rem);line-height:1.15}.end-best span{color:#1f6d34;font-weight:800}
 .end-candles{display:flex;align-items:center;justify-content:center;gap:.6rem}.end-candles>b{font-size:max(28px,3.2rem);line-height:1;color:#8a5208}
-.candle-row{display:flex;justify-content:center;gap:.1rem;min-height:4.2rem}
-.candle-row .sp{flex:0 1 4.2rem;width:4.2rem;min-width:0;align-self:center;margin:0 -.35rem;animation:light .5s var(--spring) calc(var(--i)*110ms + .8s) backwards}
+.candle-row{display:flex;justify-content:center;min-height:4.2rem;padding:0 .4rem}
+/* Свечей бывает много: ряд сжимается, но с листа не выходит */
+.candle-row .sp{flex:none;width:4.2rem;margin:0 calc((min(3.5rem,27rem/var(--n)) - 4.2rem)/2);align-self:center;animation:light .5s var(--spring) calc(var(--i)*110ms + .8s) backwards}
 @keyframes light{0%{transform:scale(.3);opacity:0}}
 .end-note>.plate{min-width:20rem;min-height:4.4rem;font-size:max(22px,2.2rem)}

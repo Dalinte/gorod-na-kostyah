@@ -2,7 +2,7 @@ import './score.css'
 import type { App } from '../app/contract.ts'
 import type { ComboId, LaunchForecast, RunState } from '../core/types.ts'
 import { accountOf, did, type Owner } from './account.ts'
-import { countTo, squeeze } from './count.ts'
+import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { combo, pip, seal } from './look.ts'
@@ -37,6 +37,7 @@ export class Score {
     this.app = app
     this.row = h('div', { class: 'score-row' }, this.sum, glyph('points'), h('i', null, '×'), this.mult, h('i', null, '='), this.total)
     this.el = h('section', { class: 'score', 'aria-label': 'Сколько принесёт бросок' }, h('div', { class: 'score-page' }, h('div', { class: 'score-fit' }, this.name), h('div', { class: 'score-fit high' }, this.row), this.help), this.bar)
+    onReflow(() => this.fit())
   }
 
   /** `rolling`: кубики ещё летят, итог открывать рано. `pale`: игрок выбирает, что перебросить. */

@@ -96,13 +96,13 @@ export class Setup {
   private card(l: LandDef, i: number) {
     const won = this.app.profile.wins[l.id], on = l.id === this.land
     return h('button', { class: `land${on ? ' on' : ''}`, type: 'button', 'aria-pressed': on, style: { '--i': i }, onclick: () => { this.land = l.id; this.step = Math.min(this.step, this.topStep); this.update() } },
-      landCard(l.id, 'land-pic'), h('span', { class: 'sheet land-tag' }, h('span', { class: 'card-name' }, l.name), h('span', { class: 'land-foot' }, `${l.tributes.length} ${plural(l.tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(l.tributes.at(-1)!))),
+      landCard(l.id, 'land-pic'), h('span', { class: 'sheet land-tag' }, h('b', { class: 'land-name' }, l.name), h('span', { class: 'land-foot' }, `${l.tributes.length} ${plural(l.tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(l.tributes.at(-1)!))),
       won !== undefined && h('span', { class: 'land-won', 'aria-label': 'Пройдена' }, token('crown'), won > 0 && h('b', null, String(won))))
   }
   /** Следующая земля: видно, что она есть и как её открыть, но не что в ней. */
   private shut(l: LandDef, i: number) {
     const gate = OLD_CITY.find((n) => n.opens.land === l.id)
-    return h('div', { class: 'land shut', style: { '--i': i } }, landCard(l.id, 'land-pic'), icon('lock', 'land-lock'), h('span', { class: 'sheet land-tag' }, h('span', { class: 'card-text' }, `Победи ${gate?.afterWin ? land(gate.afterWin).where : 'в другой земле'}`)))
+    return h('div', { class: 'land shut', style: { '--i': i } }, landCard(l.id, 'land-pic'), icon('lock', 'land-lock'), h('span', { class: 'sheet land-tag' }, h('span', null, `Победи ${gate?.afterWin ? land(gate.afterWin).where : 'в другой земле'}`)))
   }
 
   /** Знамя гильдии: герб, чем занята, три её дома и подарок. */

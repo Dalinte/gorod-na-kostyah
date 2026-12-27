@@ -28,7 +28,7 @@ export class End {
       h('p', { class: 'lead' }, won ? land(run.land).name : `${land(run.land).name}, раунд ${run.round} из ${all}`),
       h('ul', { class: 'end-facts' }, fact('points', total, 'собрано'), fact('turn', h('b', null, num(run.stats.bestLaunch)), 'лучший ход'), fact('die', h('b', null, num(run.stats.bestDie)), 'лучший кубик')),
       best?.b && h('div', { class: 'end-best' }, h('span', { class: 'pick-fig' }, stand(building(best.b.def).rarity), figure(best.b.def)), h('p', null, h('b', null, building(best.b.def).name), h('span', null, `+${num(best.less)}`, glyph('points')))),
-      candles > 0 && h('div', { class: 'end-candles' }, h('b', null, `+${candles}`), h('div', { class: 'candle-row' }, Array.from({ length: Math.min(candles, 14) }, (_, i) => { const c = icon('candle'); c.style.setProperty('--i', String(i)); return c }))),
+      candles > 0 && h('div', { class: 'end-candles' }, h('b', null, `+${candles}`), h('div', { class: 'candle-row', style: { '--n': Math.min(candles, 14) } }, Array.from({ length: Math.min(candles, 14) }, (_, i) => { const c = icon('candle'); c.style.setProperty('--i', String(i)); return c }))),
       h('button', { class: 'plate', type: 'button', autofocus: true, onclick: () => this.next() }, 'Дальше')))
     total.dataset.n = '0'
     window.setTimeout(() => countTo(total, run.stats.totalScore, 1000), 350)

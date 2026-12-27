@@ -761,7 +761,7 @@ export class Build {
   /** Числа клеток, которые сейчас видны, и сколько места они занимают. */
   private notes(): Note[] {
     const u = rem()
-    return this.numbers.filter(({ label }) => label.on).map(({ label: l, best }) => ({ at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
+    return this.numbers.filter(({ label }) => label.on).map(({ label: l, cell, best }) => ({ cell, at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
   }
   /** Прямоугольники, которые жалко закрыть: таблички, у которых что-то меняется, числа клеток, надписи. Середина, стороны и цена точки. */
   private precious() {

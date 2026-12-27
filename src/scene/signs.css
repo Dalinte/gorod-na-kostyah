@@ -30,6 +30,11 @@
 .house-gain:empty{display:none}
 .house-gain.none{color:#c9bda6}
 
+/* Звезда на поле: одно число, мельче, чем у здания, и без камней. В траве табличка спокойная, а когда дорога прошла через звезду, горит вместе с ней */
+.house-sign.star .house-badge{font-size:1.28em;gap:.14em;background:#24160cd9;color:#e3cf9f;box-shadow:0 0 0 .07em #94763a,0 .12em .26em #0008}
+.house-sign.star .glyph{width:1.2em;height:1.2em}
+.house-sign.star.lit .house-badge{background:#3a2208f2;color:#ffe58f;box-shadow:0 0 0 .1em #ffcf5c,0 0 .8em .12em #ffb84a99}
+
 /* Табличке некуда уйти с числа на клетке: уступает она, а не число */
 .house-sign.placed.under:not(.live,.wall,[data-up]){opacity:.16}
 /* Карта или дорога в руке: таблички отступают, остаются те, у кого что-то меняется */

@@ -50,6 +50,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
+  city.stars.onChange = () => { signs.star(city.stars.all); city.lights() }
   labels.avoid = () => signs.boxes()
   signs.posed = (count) => world.posed(count)
   signs.scales = scales.sign
@@ -58,6 +59,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
   const root = document.querySelector('#ui')
   let touched = performance.now(), covered = false
+  city.stars.hidden = () => covered
   const pace = () => {
     stage.speed = app.paused ? 0 : paceOf()
     ride.calm = world.still = settings.calm
@@ -105,12 +107,16 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     }, PATIENCE)
   }
   const expect = (on: boolean) => { expected = on; mind() }
+  /** Какой забег сейчас на столе: по нему видно, что начался новый. */
+  let known = ''
   /** Город после команды: дома, дорога с красным концом, таблички. */
   const settle = (run: RunState | null, animate: boolean, events: readonly GameEvent[] = []) => {
-    const ground = world.ground!
-    city.sync(run ?? DISPLAY, ground, animate, events)
+    const ground = world.ground!, fresh = !!run && run.seed !== known && run.round === 1 && !run.stats.launches && run.phase === 'build'
+    known = run?.seed ?? ''
+    city.sync(run ?? DISPLAY, ground, animate, events, fresh)
     city.paving.shade((run ? reachOf(run) : EVERYWHERE).beyond)
     signs.sync(run, ground)
+    signs.star(run ? city.stars.all : [])
   }
   /** Пустой тёмный стол: город ещё в пути или меняется земля. Табличка казны прячется вместе с казной. */
   const curtain = () => {

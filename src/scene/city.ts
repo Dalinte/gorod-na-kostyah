@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BUILDINGS } from '../content/index.ts'
+import { isStar } from '../core/stars.ts'
 import type { Building, Cell, GameEvent, PlacedPiece, RunState } from '../core/types.ts'
 import { CHIMNEYS, DUST, FLASH, HEARTS, MOTES, PEBBLES, SMOKE, STEAM, WAVE, faceOf, type Face } from './faces.ts'
 import { rnd, type Fx } from './fx.ts'
@@ -10,6 +11,7 @@ import { ease, tween } from './motion.ts'
 import { between, key, lineOf, same, SOUTH, yawTo, type Ground } from './path.ts'
 import { Turns } from './marks.ts'
 import { Paving, slabsOf } from './paving.ts'
+import { Stars } from './stars.ts'
 
 export interface House {
   id: number
@@ -55,13 +57,14 @@ export function countdown(def: string, level: number): { effect: number; of: num
   return b && effect >= 0 ? { effect, of: num(b.effects[effect]!.if!.nth, b.num, level) } : null
 }
 
-/** Всё, что игрок строит: дома, дорога и детали. Держит сцену в согласии с состоянием забега. */
+/** Всё, что игрок строит: дома, дорога и детали, и звёзды, к которым он её ведёт. Держит сцену в согласии с состоянием забега. */
 export class City {
   readonly group = new THREE.Group()
   readonly houses = new Map<number, House>()
   /** Мостовая и детали: на время примерки новой дороги призрак прячет её. */
   readonly street = new THREE.Group()
   readonly paving: Paving
+  readonly stars: Stars
   /** Удар оземь: сцена чуть вздрагивает. */
   onThud: ((power: number) => void) | null = null
   private readonly stage: Stage
@@ -88,8 +91,11 @@ export class City {
     this.paving.onLand = (at) => { fx.burst(DUST, 2, at, undefined, at.y, 0.8); fx.burst(PEBBLES, 2, at, undefined, at.y + 0.03, 0.6) }
     this.studs = new Studs()
     this.echoes = new Echoes(stage, models)
+    this.stars = new Stars(stage, fx)
+    this.stars.onThud = (power) => this.onThud?.(power)
     this.street.add(this.paving.group, this.turns.mesh)
-    this.group.add(this.street, this.studs.mesh, this.echoes.group)
+    // Звёзды лежат отдельно от мостовой: в примерке прячется она, а они разгораются.
+    this.group.add(this.street, this.stars.mesh, this.studs.mesh, this.echoes.group)
     stage.breathe((dt) => this.breathe(dt))
   }
 
@@ -99,6 +105,7 @@ export class City {
     for (const p of this.pieces.values()) { p.object.removeFromParent(); strip(p.object) }
     this.pieces.clear()
     this.paving.clear()
+    this.stars.clear()
     this.turns.mesh.visible = false
     this.streetKey = ''
     this.lights()
@@ -107,13 +114,15 @@ export class City {
   /** Лампы ворот, казны и земли добавляет мир: город собирает все огни в один список. */
   set lamps(add: () => void) { this.extra = add; this.lights() }
 
-  sync(run: RunState, ground: Ground, animate: boolean, events: readonly GameEvent[] = []) {
+  /** `fresh`: забег только что начался, и звёзды первого раунда падают на поле, как и все следующие. */
+  sync(run: RunState, ground: Ground, animate: boolean, events: readonly GameEvent[] = [], fresh = false) {
     this.ground = ground
     // В другом забеге под тем же номером стоит другой дом: сверяем и то, что это за дом.
     const alive = new Map(run.board.buildings.map((b) => [b.id, b.def]))
     for (const [id, h] of this.houses) if (alive.get(id) !== h.def) { this.houses.delete(id); this.leave(h, animate) }
     const paved = animate && events.some((e) => e.e === 'paved' || e.e === 'streetGone')
     this.pave(run, animate)
+    this.stars.sync(run, ground, animate, fresh || events.some((e) => e.e === 'roundStarted'))
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
     for (const h of this.houses.values()) { h.closed = run.closedBuilding === h.id; h.coat.dim.value = h.closed ? 0.85 : 0; h.heat = 0 }
     // Заряд прошлого хода сброшен: Горн остывает сразу, а не при следующем движении.
@@ -408,7 +417,7 @@ export class City {
     this.turns.draw(run.board.streets, this.ground)
     const left = new Set(this.pieces.keys())
     for (const p of run.board.pieces) {
-      if (p.def === 'bridge') continue
+      if (p.def === 'bridge' || isStar(p)) continue
       const id = key(p.cell), object = this.piece(p, run), was = this.pieces.get(id), mark = `${p.def}|${object.rotation.y.toFixed(2)}`
       left.delete(id)
       if (was?.key === mark) continue
@@ -451,6 +460,7 @@ export class City {
       for (const l of this.models.lamps(h.def)) this.halos.add(g.x + l.at.x, g.y + l.at.y, g.z + l.at.z, l.size, l.color)
       if (this.ready.has(h.id)) this.halos.pool(g.x, g.y + 0.09, g.z + 0.08, 2.5, READY, 0.5, true)
     }
+    for (const s of this.stars.all) if (s.lit && s.seen) { const g = this.ground.at(s.cell); this.halos.pool(g.x, g.y + 0.16, g.z, 1.7, LIT, 0.32, true) }
     this.extra?.()
     this.halos.finish()
     this.stage.invalidate()
@@ -460,6 +470,8 @@ export class City {
 const OUT = new THREE.Vector3(0, 0.9, 0.55), DRIFT = new THREE.Vector3(0.35, 1, 0.1)
 /** Свет у основания дома, который можно улучшить: золото шеврона. */
 const READY = new THREE.Color('#ffc24a')
+/** Отсвет звезды, через которую идёт дорога. */
+const LIT = new THREE.Color('#ffb52e')
 const LAZY_SMOKE = { ...SMOKE, colors: ['#8d857c', '#a39b90'], alpha: 0.3, size: 0.13, grow: 3.4, life: 3.4, speed: 0.34, spread: 0.12, gravity: -0.05, drag: 0.25, around: 0.01, rise: 0.15, spin: 0.5 }
 const LAZY_STEAM = { ...STEAM, alpha: 0.4, size: 0.16, grow: 3, life: 2.6, speed: 0.36, spread: 0.15, gravity: -0.05, drag: 0.3, around: 0.02, rise: 0.15 }
 const LAZY_EMBER = { ...MOTES, colors: ['#ff9a3c', '#ffc766'], size: 0.05, life: 1.6, speed: 0.5, spread: 0.25, gravity: -0.1, drag: 0.6, around: 0.03 }

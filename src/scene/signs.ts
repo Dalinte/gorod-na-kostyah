@@ -4,7 +4,7 @@ import { h, num } from '../ui/dom.ts'
 import { badge, glyph } from '../ui/glyph.ts'
 import type { City } from './city.ts'
 import { needsRoad, placesOf } from './here.ts'
-import { same, touchesOf, type Ground } from './path.ts'
+import { key, same, touchesOf, type Ground } from './path.ts'
 import { spread, type Box } from './spread.ts'
 import type { Stage } from './stage.ts'
 import { stones } from './stones.ts'
@@ -21,22 +21,30 @@ const ROOF = 7.9
 const STONE = 1.02
 
 /** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. `best`: место из лучших. */
-export interface Note { at: THREE.Vector3; up: number; w: number; h: number; best: boolean }
+export interface Note { cell: Cell; at: THREE.Vector3; up: number; w: number; h: number; best: boolean }
 
 /** Здания, которые поднимет карта из руки: до какого уровня и что это прибавит. `best`: лучшее из них, ему достаётся слово «Улучшить». */
 type Calls = ReadonlyMap<number, { level: number; worth: Worth | null; best: boolean }>
 
-interface Sign {
-  id: number
-  def: string
-  level: number
+/** Табличка на экране: у здания и у звезды. */
+interface Tag {
   cell: Cell
-  /** Точка на крыше, над которой стоит табличка. */
+  /** Точка сцены, над которой она стоит: крыша или дальний край плиты. */
   at: THREE.Vector3
   /** Внешний слой ездит за точкой, средний держит сдвиг от соседей, внутренний подпрыгивает. */
   el: HTMLElement
   seat: HTMLElement
   body: HTMLElement
+  size: { w: number; h: number }
+  shift: { x: number; y: number }
+  moved: string
+  /** Дом стоит, звезда упала: табличку видно. */
+  placed: boolean
+}
+interface Sign extends Tag {
+  id: number
+  def: string
+  level: number
   plate: HTMLElement
   /** Что сейчас написано на табличке. */
   says: string
@@ -46,12 +54,7 @@ interface Sign {
   spark: HTMLElement
   gain: HTMLElement
   paid: string
-  size: { w: number; h: number }
-  shift: { x: number; y: number }
   lights: string
-  moved: string
-  /** Дом стоит на земле, и табличку видно. */
-  placed: boolean
   /** Когда табличка подпрыгнула в последний раз. */
   hit: number
   jump: Animation | null
@@ -66,6 +69,8 @@ export class Signs {
   private readonly city: City
   private readonly root = h('div', { class: 'house-signs', 'aria-hidden': 'true' })
   private readonly signs = new Map<number, Sign>()
+  /** Таблички звёзд: число поменьше, чем у зданий, и без второго ряда. */
+  private readonly stars = new Map<string, Tag & { worth: number }>()
   /** Табличка призрака: дом в руке показывает, сколько касаний он получит. */
   private ghost: Sign | null = null
   private ground: Ground | null = null
@@ -117,10 +122,33 @@ export class Signs {
   }
 
   clear() {
-    for (const s of this.signs.values()) s.el.remove()
+    for (const s of [...this.signs.values(), ...this.stars.values()]) s.el.remove()
     this.signs.clear()
+    this.stars.clear()
     this.earned = null
     this.trial(null)
+  }
+
+  /** Звёзды поля. `lit`: дорога идёт через звезду, и табличка горит вместе с ней. `seen`: она уже упала. */
+  star(list: readonly { cell: Cell; worth: number; lit: boolean; seen: boolean }[]) {
+    const { ground } = this, seen = new Set(list.map((x) => key(x.cell)))
+    for (const [id, t] of this.stars) if (!seen.has(id)) { t.el.remove(); this.stars.delete(id) }
+    if (ground) for (const { cell, worth, lit, seen: placed } of list) {
+      let t = this.stars.get(key(cell))
+      if (!t) {
+        const body = h('div', { class: 'house-body' }), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign star', style: { zIndex: String(cell[1]) } }, seat)
+        t = { cell, at: new THREE.Vector3(), el, seat, body, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, moved: '', placed: false, worth: NaN }
+        this.root.append(el)
+        this.stars.set(key(cell), t)
+      }
+      t.at.copy(ground.at(cell, 0.1)).add(BACK)
+      if (t.worth !== worth) { t.worth = worth; t.body.replaceChildren(h('span', { class: 'formula house-badge' }, '+' + num(worth), glyph('points'))) }
+      t.placed = placed
+      t.el.classList.toggle('placed', placed)
+      t.el.classList.toggle('lit', lit)
+    }
+    this.stale = true
+    this.stage.invalidate()
   }
 
   // ───────── Примерка ─────────
@@ -160,6 +188,7 @@ export class Signs {
         s.el.classList.toggle('live', (needsRoad(s.def) && after !== before) || (s.says !== said && !grown))
         s.el.classList.toggle('grown', grown)
       }
+      for (const t of this.stars.values()) t.el.classList.toggle('live', !!board && paved(board, t.cell) !== paved(run.board, t.cell))
     }
     if (!ghost || !run || !board || !this.ground) { if (this.ghost) { this.ghost.el.remove(); this.ghost = null; this.stage.invalidate() } return }
     let g = this.ghost
@@ -294,7 +323,7 @@ export class Signs {
 
   /** После кадра: таблички едут за камерой. */
   private follow() {
-    if (!this.signs.size && !this.ghost) return
+    if (!this.signs.size && !this.stars.size && !this.ghost) return
     this.arrange()
     // Камера стоит, дома на местах: таблички уже там, где нужно.
     const { camera } = this.stage
@@ -303,6 +332,7 @@ export class Signs {
     this.seen.copy(camera.matrixWorldInverse)
     this.taken.length = 0
     for (const s of this.signs.values()) this.move(s)
+    for (const t of this.stars.values()) this.move(t)
     if (this.ghost) this.move(this.ghost)
   }
   /** Места пересчитаны, но таблички на них ещё не стоят. */
@@ -323,9 +353,9 @@ export class Signs {
     this.arrange()
     return [...this.signs.values(), ...(this.ghost ? [this.ghost] : [])].filter((s) => s === this.ghost || (s.placed && (s.el.classList.contains('live') || s.el.dataset.up !== undefined))).map((s) => this.box(s))
   }
-  private box(s: Sign, p = this.stage.project(s.at)): Box { const h = s.size.h * this.size; return { x: p.x + s.shift.x, y: p.y + s.shift.y - h / 2, w: s.size.w * this.size, h } }
+  private box(s: Tag, p = this.stage.project(s.at)): Box { const h = s.size.h * this.size; return { x: p.x + s.shift.x, y: p.y + s.shift.y - h / 2, w: s.size.w * this.size, h } }
   private readonly seen = new THREE.Matrix4()
-  private move(s: Sign) {
+  private move(s: Tag) {
     const p = this.stage.project(s.at), move = `${Math.round(p.x)}px ${Math.round(p.y)}px`
     if (move !== s.moved) s.el.style.translate = s.moved = move
     if (s.placed) this.taken.push(this.box(s, p))
@@ -334,7 +364,7 @@ export class Signs {
   /** Расставить заново: сменился город, окно или числа. */
   private settle() {
     this.stale = false
-    const list = [...this.signs.values()].filter((s) => s.placed), { ground } = this
+    const houses = [...this.signs.values()].filter((s) => s.placed), list: Tag[] = [...houses, ...[...this.stars.values()].filter((t) => t.placed)], { ground } = this
     if (!ground) return
     // Меряем при нынешнем размере и приводим к полному: ширина растёт вместе со шрифтом.
     for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) {
@@ -344,13 +374,13 @@ export class Signs {
     }
     const notes = this.numbers.map((n): Box => { const p = this.stage.project(n.at); return { x: p.x, y: p.y - n.up, w: n.w, h: n.h } })
     const cell = Math.abs(this.stage.project(ground.at([1, 1])).x - this.stage.project(ground.at([0, 1])).x), points = list.map((s) => this.stage.project(s.at))
-    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p, s, notes, ground), ...s.size } })
+    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + (i < houses.length ? this.sink(p, s, notes, ground) : 0), ...s.size } })
     const walls = this.walls(ground), room = { roof: ROOF * this.rem, reach: STRAY * cell }, { size, shift } = spread(want, walls, { ...room, least: Math.max(0.6, 14 / (1.5 * this.rem)) })
     if (size !== this.size) { this.size = size; this.root.style.setProperty('--size', String(size)) }
     list.forEach((s, i) => { s.shift = { x: shift[i]!.x, y: shift[i]!.y + want[i]!.y - points[i]!.y }; this.seat(s) })
     const near = list.map((s, i): Box => ({ x: points[i]!.x + s.shift.x, y: points[i]!.y + s.shift.y - (s.size.h * size) / 2, w: s.size.w * size, h: s.size.h * size }))
     // Места не хватило: число под табличкой важнее её самой, пока в руке карта, и она уходит совсем.
-    near.forEach((b, i) => list[i]!.el.classList.toggle('under', notes.some((n) => covers(b, n))))
+    near.forEach((b, i) => list[i]!.el.classList.toggle('under', notes.some((n) => covers(b, n)) || (i >= houses.length && this.numbers.some((n) => same(n.cell, list[i]!.cell)))))
     if (!this.ghost) return
     // Призрак сторонится соседей сам: чужие таблички от движения мыши не прыгают. Число соседней клетки он не закрывает, а садится ниже, на сам дом.
     const g = this.ghost, p = this.stage.project(g.at), low = this.sink(p, g, notes, ground), own: Box = { x: p.x, y: p.y + low, w: g.size.w * size, h: g.size.h * size }
@@ -359,9 +389,9 @@ export class Signs {
     g.shift = { x: by!.x, y: by!.y + low }
     this.seat(g)
   }
-  private seat(s: Sign) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
+  private seat(s: Tag) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
   /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него, но не ниже порога своего дома. */
-  private sink({ x, y }: { x: number; y: number }, s: Sign, notes: readonly Box[], ground: Ground): number {
+  private sink({ x, y }: { x: number; y: number }, s: Tag, notes: readonly Box[], ground: Ground): number {
     const usual = (this.busy ? LOW : SINK) * this.rem, w = s.size.w * this.size, tall = s.size.h * this.size
     const hidden = notes.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + usual - tall / 2)) < (n.h + tall) / 2)
     if (!hidden.length) return usual
@@ -389,6 +419,9 @@ export class Signs {
 const NOTHING: readonly Box[] = []
 /** Передний край клетки дома. */
 const DOOR = new THREE.Vector3(0, 0, 0.5)
+/** Дальний край плиты: табличка звезды стоит за ней и саму звезду не закрывает. */
+const BACK = new THREE.Vector3(0, 0, -0.42)
+const paved = (board: Board, cell: Cell) => board.streets.some((x) => x.cells.some((c) => same(c, cell)))
 /** Табличка заметно легла на число. Краешек не в счёт. */
 const covers = (a: Box, b: Box) => (a.w + b.w) / 2 - Math.abs(a.x - b.x) > 3 && (a.h + b.h) / 2 - Math.abs(a.y - b.y) > 3
 /** По этому видно, что табличку пора переписать. */

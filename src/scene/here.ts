@@ -2,8 +2,9 @@ import { graphOf, landOf } from '../core/board.ts'
 import { core } from '../core/index.ts'
 import { propsOf } from '../core/props.ts'
 import { AMULETS, BUILDINGS } from '../content/index.ts'
-import type { Action, Amount, Board, Building, BuildingDef, Counter, Effect, Level, Num, RunState, Terrain } from '../core/types.ts'
+import type { Action, Amount, Board, Building, BuildingDef, Cell, Counter, Effect, Level, Num, RunState, Terrain } from '../core/types.ts'
 import { numAt } from '../ui/num.ts'
+import { touchesOf } from './path.ts'
 
 /** Где дом стоит: что у него вокруг и сколько всего в городе. */
 interface Here {
@@ -21,6 +22,24 @@ const actions = (e: Effect) => (Array.isArray(e.do) ? e.do : [e.do]) as readonly
 
 /** Дому нужна дорога: без неё он молчит. Остальные помогают соседям или слушают весь город. */
 export const needsRoad = (def: string) => houseDef(def).effects.some((e) => e.on === 'pass' || e.on === 'stall')
+
+/**
+ * Сколько касаний идёт дому впрок. Кузница отвечает на каждом, а Зеркальная мастерская берёт каждый кубик по разу: второе касание ей ничего не даёт.
+ * Отвечают эффекты самого дома. `once` это правило забега: сколько раз за ход срабатывает «раз за ход», амулет поднимает его до двух.
+ */
+export function enough(def: string, level: Level, once = 1): number {
+  const b = houseDef(def), passes = b.effects.filter((e) => e.on === 'pass'), dyes = passes.flatMap((e) => actions(e).flatMap((a) => (a.op === 'paint' ? [a.color] : [])))
+  return Math.max(0, ...passes.map((e) => {
+    // Триумфальная арка ждёт третьего проезда: до него нужны все касания.
+    if (e.if?.visit !== undefined) return typeof e.if.visit === 'number' ? e.if.visit : numAt(b.num, e.if.visit, level)
+    // Первые кубики по разу: их число задано, и лишний проезд никого к ним не прибавит.
+    if (e.once) return e.perLaunch !== undefined && !e.if ? 1 : once
+    // Красильня красит кубик один раз, Театр один раз замечает грань, а с Погоста кубик уже не уедет.
+    return (e.if?.lacks && dyes.includes(e.if.lacks)) || e.if?.newFace || actions(e).some((a) => a.op === 'leave') ? 1 : Infinity
+  }))
+}
+/** Касания, от которых дому есть толк, по ходу движения. Лишних не рисуем, не хвалим и об их потере не говорим. */
+export const touching = (run: RunState, board: Board, b: Pick<Building, 'def' | 'level' | 'cell'>): Cell[] => touchesOf(board, b.cell).slice(0, enough(b.def, b.level, core.rulesOf(run).onceLimit))
 
 /**
  * Дома этого города на своих местах: Мельница у воды даёт 9, а не 4, Сад с тремя пустыми клетками 12, а не «за каждую 4».

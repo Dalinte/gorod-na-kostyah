@@ -3,7 +3,7 @@ import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../cor
 import { h, num } from '../ui/dom.ts'
 import { badge, glyph } from '../ui/glyph.ts'
 import type { City } from './city.ts'
-import { needsRoad, placesOf } from './here.ts'
+import { needsRoad, placesOf, touching } from './here.ts'
 import { key, same, touchesOf, type Ground } from './path.ts'
 import { spread, type Box } from './spread.ts'
 import type { Stage } from './stage.ts'
@@ -44,7 +44,7 @@ interface Tag {
 interface Sign extends Tag {
   id: number
   def: string
-  level: number
+  level: Level
   plate: HTMLElement
   /** Что сейчас написано на табличке. */
   says: string
@@ -112,7 +112,7 @@ export class Signs {
       s.cell = b.cell
       s.el.style.zIndex = String(b.cell[1] + 1)
       s.el.classList.toggle('shut', run.closedBuilding === b.id)
-      this.light(s, touchesOf(run.board, b.cell).length)
+      this.light(s, touching(run, run.board, b).length)
     }
     if (this.earned && (run.phase === 'tray' || this.earned.of !== markOf(run))) this.earned = null
     for (const s of this.signs.values()) this.pay(s, this.earned?.gains.get(s.id) ?? null, false)
@@ -181,7 +181,7 @@ export class Signs {
         const old = run.board.buildings.find((b) => b.id === s.id), next = board?.buildings.find((b) => b.id === s.id)
         if (!old) continue
         // Дом, который несут, рассказывает о себе у мыши: на старом месте его табличка молчит.
-        const now = next && same(next.cell, s.cell) ? next : old, before = touchesOf(run.board, s.cell).length, after = now === next ? touchesOf(board!, s.cell).length : before, grown = now.level !== old.level
+        const now = next && same(next.cell, s.cell) ? next : old, before = touching(run, run.board, old).length, after = now === next ? touching(run, board!, next).length : before, grown = now.level !== old.level
         this.light(s, after, before)
         const said = plateMark(was(old), old.level)
         this.write(s, now === next ? will(next) : was(old), now.level, grown)
@@ -197,7 +197,7 @@ export class Signs {
     this.write(g, placesOf(run, board)({ id: -1, ...ghost }), ghost.level)
     this.stale = true
     g.el.style.zIndex = '40'
-    this.light(g, touchesOf(board, ghost.cell).length)
+    this.light(g, touching(run, board, ghost).length)
     this.stage.invalidate()
   }
 
@@ -245,7 +245,7 @@ export class Signs {
     if (!s || !this.run) return
     // В толпе дом срабатывает чаще, чем успевает упасть: новый прыжок ждёт, пока кончится взлёт прошлого.
     const early = now - s.hit < 90 / pace
-    const lamps = touchesOf(this.run.board, s.cell), lamp = lamps.findIndex((c) => same(c, cell))
+    const lamps = touching(this.run, this.run.board, s), at = lamps.findIndex((c) => same(c, cell)), lamp = at < 0 ? lamps.length - 1 : at
     // Сам камень не трогаем: искра на готовом слое вспыхивает поверх него, и табличку не приходится рисовать заново.
     if (lamp >= 0 && (!early || power === 1)) {
       s.spark.style.translate = `${((lamp - (lamps.length - 1) / 2) * STONE).toFixed(2)}em 0`
@@ -283,7 +283,7 @@ export class Signs {
   private make(b: Pick<Building, 'id' | 'def' | 'level' | 'cell'>): Sign {
     const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' }), spark = h('i', { class: 'house-spark' })
     const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain, spark)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
-    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, says: '', dots, spark, gain, paid: '', size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
+    const s: Sign = { id: b.id, def: b.def, level: b.level, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, says: '', dots, spark, gain, paid: '', size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
     if (!needsRoad(b.def)) { dots.remove(); spark.remove() }
     this.root.append(el)
     return s

@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core } from '../src/core/index.ts'
-import { makeRng } from '../src/core/rng.ts'
+import { makeRng, rand } from '../src/core/rng.ts'
 import { AMULETS, BUILDINGS } from '../src/content/index.ts'
-import type { Building, Cell, Level, RunState } from '../src/core/types.ts'
-import { placesOf } from '../src/scene/here.ts'
+import type { Building, Cell, Level, Pips, RunState } from '../src/core/types.ts'
+import { enough, needsRoad, placesOf } from '../src/scene/here.ts'
 import { rowWords } from '../src/ui/glyphart.ts'
 import { badgeOf, type Token } from '../src/ui/glyphrow.ts'
 import { anyTown, num, town, type Town } from './play.ts'
@@ -81,4 +81,24 @@ test('в случайном городе каждая прибавка дома 
     close()
   }
   for (const id of ['mill', 'garden', 'townhall', 'pavers', 'cloister', 'gravedigger', 'forge', 'fountain', 'bakery']) assert.ok((seen.get(id) ?? 0) > 10, `${id}: проверено ${seen.get(id) ?? 0}`)
+})
+
+test('лишние касания и правда лишние: без них ход принёс бы столько же', () => {
+  // Дорога касается здания трижды, у помощников касание одно. `visitLimit` закрывает глаза на каждый проезд после n-го.
+  const street: Cell[] = [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]], r = makeRng('касания'), short: string[] = []
+  for (const b of BUILDINGS) if (needsRoad(b.id)) for (const level of [1, 2, 3] as const) {
+    const n = enough(b.id, level)
+    if (n === Infinity) continue
+    short.push(b.id)
+    for (let i = 0; i < 12; i++) {
+      const dice = Array.from({ length: 6 }, (_, k) => [i % 3 ? 'bone' : k % 2 ? 'glass' : 'wood', (1 + Math.floor(rand(r) * 6)) as Pips] as const)
+      const s = town({ street, dice, buildings: [[b.id, [2, 2], level], ['forge', [5, 1]], ['mirrorshop', [0, 3]], ...(i % 2 ? [['redDye', [6, 1]] as const] : [])] })
+      const all = core.forecast(s), some = core.forecast({ ...s, extraRules: { ...s.extraRules, visitLimit: n - 99 } })
+      assert.deepEqual([some.total, some.coins, some.runners], [all.total, all.coins, all.runners], `${b.name}, уровень ${level}: касаний нужно больше, чем ${n}`)
+    }
+  }
+  assert.ok(['mirrorshop', 'engraver', 'stable', 'chapel', 'redDye'].every((id) => short.includes(id)), 'хватает одного касания')
+  assert.ok(['forge', 'mill', 'weighhouse', 'barn', 'fountain', 'crooked'].every((id) => !short.includes(id)), 'каждое касание на счету')
+  assert.equal(enough('arch', 1), 3, 'Триумфальная арка ждёт третьего проезда')
+  assert.equal(enough('chapel', 1, 2), 2, 'с амулетом «раз за ход» срабатывает дважды')
 })

@@ -14,7 +14,7 @@ import type { City, House } from './city.ts'
 import { DUST, MOTES } from './faces.ts'
 import type { Fx } from './fx.ts'
 import { Heat, marked, SLICE, type Spot } from './heat.ts'
-import { needsRoad } from './here.ts'
+import { enough, needsRoad, touching } from './here.ts'
 import { pic, type Label, type Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
@@ -59,7 +59,7 @@ const gift = (tag: 'b' | 'span', w: Worth, g: Gift, cls = '') => h(tag, { class:
 /** Дорога отошла от дома, который уже стоит. Камни у его таблички это показывают, но новичок смотрит на новый дом и не замечает. */
 function parted(run: RunState, next: Board): string {
   const left = run.board.buildings.flatMap((b) => {
-    const now = next.buildings.find((x) => x.id === b.id), lost = now && same(now.cell, b.cell) && needsRoad(b.def) ? touchesOf(run.board, b.cell).length - touchesOf(next, b.cell).length : 0
+    const now = next.buildings.find((x) => x.id === b.id), lost = now && same(now.cell, b.cell) && needsRoad(b.def) ? touching(run, run.board, b).length - touching(run, next, b).length : 0
     return lost > 0 ? [{ def: b.def, lost }] : []
   })
   if (left.length !== 1) return left.length ? `${left.length} ${plural(left.length, 'здание потеряет', 'здания потеряют', 'зданий потеряют')} касания.` : ''
@@ -574,7 +574,8 @@ export class Build {
     const g = this.ground!, hand = this.held, out: Spot[] = [], { board } = run, { tiles } = tilesOf(board), paved = board.streets.flatMap((s) => s.cells)
     const gain = (command: Command) => {
       const p = this.app.preview(command), worth = worthOf(p), at = command.type === 'take' ? command.at : command.type === 'moveBuilding' ? command.to : null
-      return worth && at && p.board ? { ...worth, touches: touchesOf(p.board, at).length } : worth
+      const own = at && p.board?.buildings.find((b) => same(b.cell, at))
+      return worth && own ? { ...worth, touches: touching(run, p.board!, own).length } : worth
     }
     const add = (cell: Cell, sure: boolean, tries: Spot['tries'], house = false) => {
       const road = tiles.get(key(cell)), up = road?.arms.filter((d) => higher(g, cell, d)) ?? []
@@ -613,7 +614,7 @@ export class Build {
     hideTip(this)
     canvas.style.cursor = !a || !this.open ? '' : a.building !== null ? 'pointer' : road && !this.isEnd(a.cell) ? 'grab' : ''
     if (!a) return
-    if (a.building !== null) { this.touch(touchesOf(run.board, a.cell).map((cell) => ({ cell, at: a.cell })), true); return }
+    if (a.building !== null) { const b = run.board.buildings.find((x) => x.id === a.building); if (b) this.touch(touching(run, run.board, b).map((cell) => ({ cell, at: a.cell })), true); return }
     if (!road || !this.open) return
     const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
     if (def) {
@@ -661,8 +662,9 @@ export class Build {
     // Огоньки меняются на глазах: и у дома в руке, и у тех, мимо кого дорога теперь идёт иначе.
     const own = def ? p.board.buildings.find((b) => same(b.cell, a.cell)) : undefined, raised = own && run.board.buildings.some((b) => b.id === own.id && same(b.cell, own.cell))
     this.signs.trial(p.board, own && !raised ? { def: own.def, level: own.level as Level, cell: a.cell, top: this.phantom.top + 0.04 } : null, raised)
-    if (def) this.touch(touchesOf(p.board, a.cell).map((cell) => ({ cell, at: a.cell })), true)
-    else this.touch(p.board.buildings.flatMap((b) => { const was = touchesOf(run.board, b.cell); return touchesOf(p.board!, b.cell).filter((c) => !was.some((w) => same(w, c))).map((cell) => ({ cell, at: b.cell })) }), true)
+    if (def) this.touch(own ? touching(run, p.board, own).map((cell) => ({ cell, at: a.cell })) : [], true)
+    // Касаний у дома больше не стало, только сменилась клетка: хвалить дорогу не за что.
+    else this.touch(p.board.buildings.flatMap((b) => { const was = touching(run, run.board, b), now = touching(run, p.board!, b); return now.length > was.length ? now.filter((c) => !was.some((w) => same(w, c))).map((cell) => ({ cell, at: b.cell })) : [] }), true)
   }
 
   /** Карта в руке, а мышь ещё не на поле. Поднять можно только одно здание: призрак уже стоит на нём, и видно, чем всё кончится. */
@@ -705,14 +707,14 @@ export class Build {
     const twins = this.twins(this.app.hand), at = this.aim?.cell
     return !twins.length || !at ? null : twins.some((b) => same(b.cell, at)) ? 'Улучшение' : another(run, twins[0]!.def)
   }
-  /** «2 касания» и камни. У здания в руке его собственные, у дороги того, у кого прибавилось. Подъём касаний не меняет: о них молчим. */
+  /** «2 касания» и камни. У здания в руке его собственные, у дороги того, у кого прибавилось. Подъём касаний не меняет: о них молчим. Хватает одного: тоже молчим, хвалить место за него нечего. */
   private touched(run: RunState, next: Board): Node[] | null {
     const { hand } = this.app, a = this.aim, own = hand.kind === 'offer' || hand.kind === 'building'
     if (own) {
-      const house = a && next.buildings.find((b) => same(b.cell, a.cell)), n = house && needsRoad(house.def) && !run.board.buildings.some((b) => b.id === house.id && same(b.cell, house.cell)) ? touchesOf(next, house.cell).length : 0
+      const house = a && next.buildings.find((b) => same(b.cell, a.cell)), praise = house && needsRoad(house.def) && (early(run) || enough(house.def, house.level) > 1) && !run.board.buildings.some((b) => b.id === house.id && same(b.cell, house.cell)), n = praise ? touching(run, next, house).length : 0
       return n ? [h('b', null, touchWord(n)), stoneRow(n)] : null
     }
-    const up = gainer(run.board, next)
+    const up = gainer(run, next)
     // Прибавилось у нескольких: говорим, сколько у всех вместе. Длинный ряд камней раздул бы листок, хватит числа.
     if (up?.many) return [h('b', null, '+' + touchWord(up.add)), ...(up.add > 4 ? [] : [stoneRow(up.add, 0)])]
     return up && [h('b', null, touchWord(up.now)), stoneRow(up.now, up.was)]

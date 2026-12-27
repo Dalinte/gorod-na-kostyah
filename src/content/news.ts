@@ -19,9 +19,8 @@ export const NEWS: readonly NewsDef[] = [
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
   { id: 'dieKind', title: 'Особый кубик', glyph: 'die', text: 'У него своё правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
-  { id: 'choice', title: 'Две гильдии', glyph: 'house', text: 'Выбери, чьи дома будут приходить.' },
+  { id: 'gifts', title: 'Подарки гильдий', glyph: 'fresh', text: 'Они помогают с первого хода.' },
   { id: 'difficulty', title: 'Сложность', glyph: 'crown', text: 'Победа открыла игру посложнее.' },
   { id: 'piece', title: 'Деталь дороги', glyph: 'road', text: 'Положи её на любую клетку дороги.' },
-  { id: 'forever', title: 'Навсегда', glyph: 'forever', demo: 'engraver', text: 'Грань приносит больше до конца забега.' },
-  { id: 'upgrade', title: 'Улучшение', glyph: 'mult', text: 'Комбинация дороже до конца забега.' },
+  { id: 'forever', title: 'Навсегда', glyph: 'forever', demo: 'engraver', text: 'Грань приносит больше до конца игры.' },
 ]

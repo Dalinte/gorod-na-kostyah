@@ -73,5 +73,7 @@ test('таблица комбинаций показывает тот самый
   assert.deepEqual(plain, Object.fromEntries(COMBOS.filter((c) => !['six', 'seven', 'rainbow', 'stairs'].includes(c.id)).map((c) => [c.id, c.mult])))
   const sweet = core.multsOf(site({ dice: bones(5), amulets: ['cherries'] })), set = 2 + num('cherries')
   assert.equal(sweet.three, set)
-  assert.deepEqual([sweet.house, sweet.four, sweet.shortRun], [set, set, plain.shortRun], 'внутри Каре и Фулл-хауса лежит Сет: казна возьмёт его, раз он дороже')
+  // Внутри Фулл-хауса лежит Сет: казна возьмёт его, раз он дороже. Каре остаётся собой, оно и так не дешевле.
+  assert.deepEqual([sweet.house, sweet.four, sweet.shortRun], [Math.max(plain.house!, set), Math.max(plain.four!, set), plain.shortRun])
+  assert.ok(sweet.house! > plain.house!)
 })

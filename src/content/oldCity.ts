@@ -2,7 +2,7 @@ import type { LandId, NodeDef } from '../core/types.ts'
 
 /**
  * Прокачка это карта старого города. Дом зажигается за свечи, если рядом горит хотя бы один дом из `needs`.
- * Пять дорог расходятся от Фонарной площади: гильдии, кости, амулеты, казна и мостовая.
+ * От Фонарной площади расходятся четыре дороги: гильдии, кости, амулеты и мостовая. Больше четырёх домов в первый раз не разглядеть.
  */
 export const OLD_CITY: readonly NodeDef[] = [
   { id: 'lampSquare', name: 'Фонарная площадь', text: 'Отсюда начинается старый город.', cost: 0, needs: [], at: [500, 310], opens: {} },
@@ -10,8 +10,8 @@ export const OLD_CITY: readonly NodeDef[] = [
   // ───────── Гильдии ─────────
   { id: 'cheatHouse', name: 'Дом шулеров', text: 'Открывает гильдию шулеров.', cost: 4, needs: ['lampSquare'], at: [430, 210], opens: { guild: 'cheat' } },
   { id: 'roadHouse', name: 'Дом дорожников', text: 'Открывает гильдию дорожников.', cost: 8, needs: ['cheatHouse', 'signWorkshop'], at: [520, 130], opens: { guild: 'road' } },
-  { id: 'smithLoft', name: 'Кузнечный чердак', text: 'Добавляет кузнецам три дома.', cost: 5, needs: ['lampSquare'], at: [600, 215], opens: { buildings: ['mint', 'brander', 'blast'] } },
-  { id: 'mirrorLoft', name: 'Зеркальный чердак', text: 'Добавляет зеркальщикам три дома.', cost: 5, needs: ['lampSquare', 'smithLoft'], at: [690, 150], opens: { buildings: ['echo', 'hall', 'factory'] } },
+  { id: 'smithLoft', name: 'Кузнечный чердак', text: 'Добавляет кузнецам три дома.', cost: 5, needs: ['cheatHouse', 'jeweller'], at: [600, 215], opens: { buildings: ['mint', 'brander', 'blast'] } },
+  { id: 'mirrorLoft', name: 'Зеркальный чердак', text: 'Добавляет зеркальщикам три дома.', cost: 5, needs: ['smithLoft', 'antiquary'], at: [690, 150], opens: { buildings: ['echo', 'hall', 'factory'] } },
   { id: 'cheatLoft', name: 'Тайная комната', text: 'Добавляет шулерам три дома.', cost: 6, needs: ['cheatHouse'], at: [340, 130], opens: { buildings: ['filer', 'snakeeyes', 'jester'] } },
   { id: 'roadLoft', name: 'Старая застава', text: 'Добавляет дорожникам три дома.', cost: 6, needs: ['roadHouse'], at: [600, 60], opens: { buildings: ['inn', 'turntable', 'arch'] } },
 
@@ -20,18 +20,18 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'iceHouse', name: 'Ледник', text: 'Добавляет стеклянный и ледяной кубики.', cost: 4, needs: ['boneCarver'], at: [260, 280], opens: { dice: ['glass', 'ice'] } },
   { id: 'foundry', name: 'Литейная', text: 'Добавляет железный и свинцовый кубики.', cost: 4, needs: ['boneCarver'], at: [270, 390], opens: { dice: ['iron', 'lead'] } },
   { id: 'cradle', name: 'Колыбельная', text: 'Добавляет сросшийся и вёрткий кубики.', cost: 6, needs: ['iceHouse', 'foundry'], at: [160, 330], opens: { dice: ['double', 'nimble'] } },
-  { id: 'diceChest', name: 'Комод с кубиками', text: 'В начале забега заменишь один кубик особым.', cost: 8, needs: ['cradle'], at: [70, 280], opens: { feature: 'startDie' } },
+  { id: 'diceChest', name: 'Комод с кубиками', text: 'В начале игры заменишь один кубик особым.', cost: 8, needs: ['cradle'], at: [70, 280], opens: { feature: 'startDie' } },
 
   // ───────── Амулеты ─────────
   { id: 'jeweller', name: 'Ювелир', text: 'Добавляет в лавку пять амулетов.', cost: 3, needs: ['lampSquare'], at: [630, 330], opens: { amulets: ['compass', 'acorn', 'handbell', 'donkeyEar', 'piggy'] } },
   { id: 'antiquary', name: 'Антиквар', text: 'Добавляет в лавку пять амулетов.', cost: 5, needs: ['jeweller'], at: [740, 280], opens: { amulets: ['flint', 'ember', 'cork', 'twine', 'peacock'] } },
   { id: 'hermit', name: 'Дом отшельника', text: 'Добавляет в лавку три амулета.', cost: 5, needs: ['jeweller'], at: [740, 390], opens: { amulets: ['shortBoot', 'wolfTooth', 'ashes'] } },
-  { id: 'jewelBox', name: 'Шкатулка', text: 'В начале забега выберешь амулет из трёх.', cost: 8, needs: ['antiquary', 'hermit'], at: [850, 330], opens: { feature: 'startAmulet' } },
+  { id: 'jewelBox', name: 'Шкатулка', text: 'В начале игры выберешь амулет из трёх.', cost: 8, needs: ['antiquary', 'hermit'], at: [850, 330], opens: { feature: 'startAmulet' } },
   { id: 'cellar', name: 'Подземелье', text: 'Добавляет в лавку четыре легендарных амулета.', cost: 8, needs: ['antiquary', 'hermit'], at: [850, 230], opens: { amulets: ['mirrorKey', 'skeletonKey', 'jesterCap', 'crookedCrown'] } },
   { id: 'forgedRack', name: 'Кованая вешалка', text: 'Добавляет место для шестого амулета.', cost: 10, needs: ['jewelBox', 'cellar'], at: [940, 280], opens: { rules: { hooks: 1 } } },
 
   // ───────── Казна и лавка ─────────
-  { id: 'treasurer', name: 'Дом казначея', text: 'Открывает Королевский стрит и Радугу.', cost: 4, needs: ['lampSquare'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
+  { id: 'treasurer', name: 'Дом казначея', text: 'Открывает Королевский стрит и Радугу.', cost: 4, needs: ['boneCarver', 'signWorkshop'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
   { id: 'snakePit', name: 'Змеиная яма', text: 'Открывает Все единицы и Королевский покер.', cost: 6, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes', 'seven'] } },
   { id: 'bigShop', name: 'Большая лавка', text: 'В лавке лежат три амулета вместо двух.', cost: 6, needs: ['treasurer'], at: [470, 540], opens: { rules: { shopAmulets: 1 } } },
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр научится золотить грани.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },

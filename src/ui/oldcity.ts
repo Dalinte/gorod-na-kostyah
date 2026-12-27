@@ -132,8 +132,8 @@ export class OldCity {
     const can = OLD_CITY.some((d) => this.state(d, profile) === 'open' && d.cost <= profile.candles)
     const patch = (label: string, act: () => void) => h('button', { class: 'patch', type: 'button', onclick: act }, label), plate = (label: string, act: () => void) => h('button', { class: 'plate', type: 'button', onclick: act }, label)
     // Недоигранный забег ждёт на столе: большая кнопка возвращает к нему.
-    this.bar.replaceChildren(patch('На заставку', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [patch('Новый забег', this.go.play), plate('Продолжить', this.go.resume)] : [plate('Играть', this.go.play)]))
-    this.hint.textContent = can ? 'Зажги дом, и он откроет новое.' : 'Свечи приносит каждый забег.'
+    this.bar.replaceChildren(patch('На заставку', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [patch('Новая игра', this.go.play), plate('Продолжить', this.go.resume)] : [plate('Играть', this.go.play)]))
+    this.hint.textContent = can ? 'Зажги дом, и он откроет новое.' : 'Свечи приносит каждая игра.'
   }
 
   private drawStreets(profile: ProfileState, fresh: readonly NodeId[]) {

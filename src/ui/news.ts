@@ -2,11 +2,11 @@ import './news.css'
 import type { App } from '../app/contract.ts'
 import { BASE_RULES } from '../content/index.ts'
 import type { GlyphId, NewsDef } from '../core/types.ts'
-import { banners } from './banner.ts'
+import { banners, giftBanners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { combo, pip, seal, token } from './look.ts'
+import { combo, house, icon, pip, seal, token } from './look.ts'
 import type { Screens } from './screens.ts'
 
 /** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
@@ -24,11 +24,16 @@ const spared = () => h('div', { class: 'news-stage plain spared' },
   h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon'),
   [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin'))))
 
-/** Картинка карточки: у гильдий их знамёна, у монет лишние ходы, у испытания его печать, у остального сценка или значок. */
+/** Свеча зажигает дом, и он что-то открывает. */
+const lights = () => h('div', { class: 'news-stage plain spared' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))
+
+/** Картинка карточки: у гильдий их знамёна, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
 export function stageOf(app: App, news: NewsDef): HTMLElement {
   if (news.id === 'guilds') return h('div', { class: 'news-stage guilds' }, banners(app.run?.guilds ?? ['smith', 'mirror']))
+  if (news.id === 'gifts') return h('div', { class: 'news-stage guilds' }, giftBanners(news.guilds ?? []))
   if (news.id === 'coins') return spared()
-  const trial = news.glyph === 'trial' ? app.run?.trials[0] : undefined
+  if (news.id === 'oldCity') return lights()
+  const trial = news.glyph === 'trial' ? app.run?.trials[0] ?? app.run?.nextTrials[0] : undefined
   return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
 }
 

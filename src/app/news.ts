@@ -1,5 +1,5 @@
-import { BUILDINGS, DICE, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
-import type { DieKindDef, NewsDef, NewsId, NumKey, PieceDef, RunState } from '../core/types.ts'
+import { BUILDINGS, DICE, LANDS, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
+import type { DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState } from '../core/types.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
 import type { App, Ui } from './contract.ts'
@@ -11,6 +11,8 @@ const LOOK_ROUND = 1000
 const AWAY = 300
 /** Отметка в профиле: эту карточку игрок уже видел. */
 export const newsMark = (id: NewsId) => `news:${id}`
+/** А такую у каждой гильдии своя: подарок новой гильдии игрок ещё не получал. */
+const giftMark = (id: GuildId) => `gift:${id}`
 
 /** Дом, который меняет грани навсегда. */
 const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => (Array.isArray(e.do) ? e.do : [e.do]).some((a) => a.op === 'engrave'))
@@ -21,13 +23,14 @@ const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.so
  */
 const FIRST: readonly { id: NewsId; now: (run: RunState) => boolean }[] = [
   { id: 'guilds', now: (r) => r.land === 'suburb' && r.stats.launches === 0 },
-  { id: 'trial', now: (r) => r.phase === 'build' && r.trials.length > 0 && r.launch === 1 },
+  // В лавке перед своим раундом: там к испытанию ещё можно подготовиться. Дальше о нём напоминает печать.
+  { id: 'trial', now: (r) => (r.phase === 'shop' ? r.nextTrials.length > 0 && (r.round + 1) % 3 === 0 : r.phase === 'build' && r.trials.length > 0 && r.launch === 1) },
   // До выбора, а не после: иначе игрок берёт такую карту вслепую.
-  { id: 'forever', now: (r) => !!r.offers?.some((o) => o.kind === 'building' && lasts(o.def)) || r.dice.some((d) => d.faces.some((f) => f.engraved > 0)) },
+  { id: 'forever', now: (r) => !!r.offers?.some((o) => o.kind === 'building' && lasts(o.def)) },
   { id: 'shop', now: (r) => r.phase === 'shop' },
-  { id: 'dieKind', now: (r) => !!r.offers?.some((o) => o.kind === 'die') || !!r.shop?.items.some((i) => i.kind === 'die') },
+  // В лавке о товаре говорят его ценник и лента «Новое»: карточка закрыла бы полку, которую игрок ещё не рассмотрел.
+  { id: 'dieKind', now: (r) => !!r.offers?.some((o) => o.kind === 'die') },
   { id: 'piece', now: (r) => !!r.offers?.some((o) => o.kind === 'piece') },
-  { id: 'upgrade', now: (r) => !!r.shop?.items.some((i) => i.kind === 'decree') },
 ]
 
 /** Фраза предмета без разметки: числа на месте, от термина осталось слово. */
@@ -39,8 +42,8 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
   const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
   const def = id === 'dieKind' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
-  const trial = id === 'trial' ? TRIALS.find((t) => t.id === run?.trials[0]) : undefined
-  return trial ? { title: trial.name, text: trial.text } : {}
+  const trial = id === 'trial' ? TRIALS.find((t) => t.id === (run?.trials[0] ?? run?.nextTrials[0])) : undefined
+  return trial ? { title: `Испытание: ${trial.name}`, text: trial.text } : {}
 }
 
 /**
@@ -67,12 +70,12 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   let pressed = false
   const held = () => pressed || app.hand.kind !== 'empty'
 
-  const tell = async (id: NewsId) => {
+  const tell = async (id: NewsId, guilds?: readonly GuildId[]) => {
     const news = NEWS.find((n) => n.id === id)
-    if (open || !news || seen(id)) return
+    if (open || !news || (seen(id) && !guilds)) return
     open = true
-    app.sendProfile({ type: 'hint', id: newsMark(id) })
-    try { await ui.announce({ ...news, ...detail(id, app.run) }) } finally { open = false }
+    for (const mark of guilds?.map(giftMark) ?? [newsMark(id)]) app.sendProfile({ type: 'hint', id: mark })
+    try { await ui.announce({ ...news, ...detail(id, app.run), ...(guilds ? { guilds } : null) }) } finally { open = false }
     look()
   }
   const look = () => {
@@ -91,6 +94,9 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     }
     const here = `${run.seed} ${run.round} ${run.stats.launches} ${run.phase === 'shop' || run.phase === 'roads' ? run.phase : ''}`
     if (here === shown) return
+    // Подарок лежит на столе с первой минуты: пока не скажешь, откуда «+12» на шестёрках, его не поймут.
+    const gifts = run.stats.launches || run.land === LANDS[0]!.id ? [] : run.guilds.filter((g) => !app.profile.hints.includes(giftMark(g)))
+    if (gifts.length) { if (seated() && rested()) { shown = here; void tell('gifts', gifts) } return }
     const next = FIRST.find((x) => !seen(x.id) && x.now(run))
     if (next && seated() && rested()) { shown = here; void tell(next.id) }
   }

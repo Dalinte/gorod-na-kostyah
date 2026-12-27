@@ -79,7 +79,7 @@ export class RewardBox {
     }
     this.homes.replaceChildren()
     const isAmulet = reward.kind === 'amulet'
-    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, 'Он останется до конца забега.'))
+    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, 'Он останется до конца игры.'))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, run.dice.length >= this.app.rules().trayMax)
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },

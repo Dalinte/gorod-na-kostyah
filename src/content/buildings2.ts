@@ -237,7 +237,7 @@ const grave: BuildingDef[] = [
     num: { a: [1, 2, 3], b: [6, 10, 17] },
     effects: [{ on: 'pass', do: { op: 'points', add: { base: 'b', per: 'graves', times: 'a' } } }],
     text: 'Добавляет очки. За каждую [[grave|могилу]] ещё больше.',
-    tip: 'Строй пораньше: могилы копятся весь забег.',
+    tip: 'Строй пораньше: могилы копятся всю игру.',
   },
   {
     id: 'coffinmaker', name: 'Гробовщик', guild: 'grave', rarity: 'common', tags: ['trade'],
@@ -279,7 +279,7 @@ const grave: BuildingDef[] = [
     num: { a: [4, 3, 2] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
     text: '[[first|Первый кубик]] увеличивает множитель за [[grave|могилы]].',
-    tip: 'Строй в конце забега, когда могил много.',
+    tip: 'Строй в конце игры, когда могил много.',
   },
   {
     id: 'hearse', name: 'Катафалк', guild: 'grave', rarity: 'rare',

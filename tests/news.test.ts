@@ -68,7 +68,7 @@ test('испытание рассказывает своё правило', asyn
   game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()
   game.run = { ...game.run!, round: 3, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 5 } }
   game.lock(Promise.resolve()); await settle()
-  assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.title], ['trial', 'Короткий день'])
+  assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.title], ['trial', 'Испытание: Короткий день'])
 })
 
 test('экран вне забега просит карточку сам, и она тоже одна на всю жизнь', async () => {
@@ -85,7 +85,15 @@ test('лавка урока представляется, когда откры�
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.at(-1)!.id, 'shop')
   game.startRun({ land: 'river', step: 0, guilds: ['cheat', 'road'], seed: 'навсегда' }); await settle()
-  game.run = { ...game.run!, offers: [{ kind: 'building', def: 'engraver', level: 1 }] }
+  game.run = { ...game.run!, offers: [{ kind: 'building', def: 'engraver', level: 1 }], stats: { ...game.run!.stats, launches: 1 } }
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.at(-1)!.id, 'forever')
+})
+
+test('подарок каждой гильдии представлен один раз: чьи они и что дают', async () => {
+  const { game, shown } = sit(), gifts = () => shown.filter((n) => n.id === 'gifts').map((n) => n.guilds)
+  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'подарки' }); await settle()
+  assert.deepEqual(gifts(), [], 'в Предместье подарков нет')
+  for (const [i, guilds] of ([['smith', 'cheat'], ['smith', 'cheat'], ['smith', 'road']] as const).entries()) { game.startRun({ land: 'river', step: 0, guilds, seed: `подарки-${i}` }); await settle() }
+  assert.deepEqual(gifts(), [['smith', 'cheat'], ['road']])
 })

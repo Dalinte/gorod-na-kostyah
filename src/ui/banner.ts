@@ -1,10 +1,11 @@
 import './banner.css'
-import type { GuildId } from '../core/types.ts'
+import type { GuildDef, GuildId } from '../core/types.ts'
 import { BUILDINGS } from '../content/index.ts'
-import { faceTip, houseFace } from './card.ts'
+import { dieFace, faceTip, houseFace } from './card.ts'
+import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
-import { guildFormula } from './glyph.ts'
-import { crest, figure, guild } from './look.ts'
+import { glyph, guildFormula } from './glyph.ts'
+import { crest, figure, guild, pip } from './look.ts'
 import { tip } from './tip.ts'
 
 /**
@@ -20,3 +21,15 @@ export function guildFace(id: GuildId, live: boolean): HTMLElement[] {
 /** Знамёна, на которые только смотрят. */
 export const banners = (ids: readonly GuildId[], live = false): HTMLElement =>
   h('div', { class: 'flags' }, ids.map((id) => h('div', { class: 'banner fixed on', style: { '--cloth': guild(id).color } }, guildFace(id, live))))
+
+/** Подарок гильдии картинкой: кубик, деталь или прибавка к граням. */
+export function giftPicture({ gift: { dice, pieces, range, engrave, engraveAll } }: GuildDef): HTMLElement {
+  return h('span', { class: 'gift-pic' }, dice?.map((id) => dieFigure(id)), pieces?.map((id) => figure(id)), range && [h('b', null, `+${range}`), glyph('cells')],
+    engrave && [pip(engrave.pips), h('b', null, `+${engrave.add}`), glyph('points')], engraveAll && [glyph('die'), h('b', null, `+${engraveAll}`), glyph('points')])
+}
+
+/** Карточка «Подарки»: от какой гильдии, что именно и что это даёт. Особый кубик говорит своими словами. */
+export const giftBanners = (ids: readonly GuildId[]): HTMLElement => h('div', { class: 'flags gifts' }, ids.map((id) => {
+  const g = guild(id), die = g.gift.dice?.[0]
+  return h('div', { class: 'banner fixed on', style: { '--cloth': g.color } }, crest(id), h('b', { class: 'banner-name' }, g.name), giftPicture(g), h('p', { class: 'gift-say' }, die ? dieFace(die).text() : g.gift.text))
+}))

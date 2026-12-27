@@ -2,12 +2,11 @@ import './setup.css'
 import type { App } from '../app/contract.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
 import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
-import { guildFace } from './banner.ts'
+import { giftPicture, guildFace } from './banner.ts'
 import { dieFace, faceTip, pieceFace } from './card.ts'
 import { h, num, plural } from './dom.ts'
-import { dieFigure } from './dieart.ts'
-import { formula, glyph } from './glyph.ts'
-import { figure, icon, land, landCard, node, pip, token } from './look.ts'
+import { formula } from './glyph.ts'
+import { icon, land, landCard, node, token } from './look.ts'
 import { tip } from './tip.ts'
 
 const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens']) => string | undefined) => lit.map((id) => pick(node(id).opens)).filter((x): x is string => !!x)
@@ -17,11 +16,9 @@ const REAL_LANDS = LANDS.filter((l) => OPEN_FROM_START.lands.includes(l.id) || O
 /** В первой земле гильдии подарков не присылают. */
 const PLAIN_LAND = LANDS[0]!.id
 
-/** Подарок гильдии картинкой: кубик, деталь или прибавка к граням. */
+/** Подарок под знаменем: что это, скажет подпись, а подробности наведение. */
 function giftOf(g: GuildDef): HTMLElement {
-  const { dice, pieces, range, engrave, engraveAll } = g.gift, el = h('span', { class: 'guild-gift' },
-    dice?.map((id) => dieFigure(id)), pieces?.map((id) => figure(id)), range && [h('b', null, `+${range}`), glyph('cells')],
-    engrave && [pip(engrave.pips), h('b', null, `+${engrave.add}`), glyph('forever')], engraveAll && [glyph('die'), h('b', null, `+${engraveAll}`), glyph('forever')])
+  const { dice, pieces } = g.gift, el = h('span', { class: 'guild-gift' }, h('small', null, 'Подарок'), giftPicture(g))
   tip(el, () => (dice?.[0] ? faceTip(dieFace(dice[0])) : pieces?.[0] ? faceTip(pieceFace(pieces[0])) : { title: 'Подарок', text: g.gift.text }))
   return el
 }
@@ -47,7 +44,7 @@ export class Setup {
     this.app = app
     this.guard = guard
     this.go = h('button', { class: 'plate', type: 'button', onclick: () => this.start() }, 'Начать')
-    this.el = h('section', { class: 'setup place-screen', 'aria-label': 'Сборы в забег' }, this.lands, this.ask, this.guilds, this.hard,
+    this.el = h('section', { class: 'setup place-screen', 'aria-label': 'Сборы' }, this.lands, this.ask, this.guilds, this.hard,
       h('div', { class: 'setup-bar' }, h('button', { class: 'patch', type: 'button', onclick: back }, 'Назад'), this.go))
   }
 
@@ -69,7 +66,6 @@ export class Setup {
   open() {
     this.aim()
     this.update()
-    if (this.openGuilds.size > 2) this.app.news('choice')
     if (this.topStep > 0) this.app.news('difficulty')
   }
 

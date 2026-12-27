@@ -112,7 +112,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const guard = (start: () => void) => {
     if (!app.run) { start(); return }
     if (app.run.lesson || app.run.phase === 'won' || app.run.phase === 'lost') { chain(start); return }
-    confirm(screens, 'Закончить прошлый забег?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за него пока нет.', 'Начать новый', () => chain(start))
+    confirm(screens, 'Закончить прошлую игру?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за неё пока нет.', 'Начать новую', () => chain(start))
   }
   const setup = new Setup(app, () => go2(app.profile.runs ? 'city' : 'title'), guard)
   /** Большая кнопка вне забега: урок, сборы или сразу город, если выбирать не из чего. */

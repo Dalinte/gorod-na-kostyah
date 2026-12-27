@@ -24,7 +24,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Даёт ещё один переброс.',
   },
   {
-    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 5 },
+    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'score', if: { combo: ['three'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает множитель Сета.',
   },

@@ -57,7 +57,7 @@ export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh =
 /** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. */
 export function dieFace(id: DieKindId, fresh = false, full = false): Face {
   const def = dieKind(id)
-  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, ribbons: [...(fresh ? [FRESH] : []), ...(def.unique ? [UNIQUE] : []), ...(full ? [['Замена', 'quiet'] as const] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
+  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, ribbons: [...(fresh ? [FRESH] : []), ...(full ? [['Замена', 'quiet'] as const] : def.unique ? [UNIQUE] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
 }
 export function pieceFace(id: PieceId, fresh = false): Face {
   const def = piece(id)
@@ -70,7 +70,7 @@ export function amuletFace(id: AmuletId, fresh = false): Face {
 /** Улучшение комбинации: множитель до него и после. */
 export function comboFace(id: ComboId, was: number, now: number): Face {
   const def = combo(id)
-  return { id, name: def.name, rarity: 'common', figure: () => prop('scroll', 'fig'), row: () => comboFormula(def, was, now), text: () => [document.createTextNode('Множитель растёт до конца забега.')], about: '', ribbons: [['Улучшение', 'quiet']] }
+  return { id, name: def.name, rarity: 'common', figure: () => prop('scroll', 'fig'), row: () => comboFormula(def, was, now), text: () => [document.createTextNode('Множитель растёт до конца игры.')], about: '', ribbons: [['Улучшение', 'quiet']] }
 }
 
 /** Карта обещает то, что встанет на самом деле: надстроит дом, которому есть куда расти, или построит новый. */

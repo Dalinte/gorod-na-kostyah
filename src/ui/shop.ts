@@ -65,7 +65,7 @@ export class Shop {
 
   private face(item: ShopItem, run: RunState): Face {
     if (item.kind === 'amulet') return amuletFace(item.def, !!item.fresh)
-    if (item.kind === 'die') return dieFace(item.def, !!item.fresh, run.dice.length >= this.app.rules().trayMax)
+    if (item.kind === 'die') return dieFace(item.def, !!item.fresh, !item.sold && run.dice.length >= this.app.rules().trayMax)
     // Проданный свиток показывает то, что купили, а не следующее улучшение.
     const level = (run.comboLevels[item.combo] ?? 0) - Number(item.sold)
     return comboFace(item.combo, multAt(run, item.combo, level), multAt(run, item.combo, level + 1))

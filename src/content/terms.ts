@@ -13,7 +13,7 @@ export const TERMS: readonly TermDef[] = [
   { id: 'heat', name: 'Жар', glyph: 'heat', text: 'Растёт с каждым проездом и гаснет после хода.' },
   { id: 'fire', name: 'Огонь', glyph: 'fire', text: 'Горит в Кузнице, Пекарне и похожих домах.' },
   { id: 'trade', name: 'Торговля', glyph: 'coin', text: 'Рынок, Ломбард и другие дома с деньгами.' },
-  { id: 'forever', name: 'Навсегда', glyph: 'forever', text: 'Прибавка остаётся на грани до конца забега.' },
+  { id: 'forever', name: 'Навсегда', glyph: 'forever', text: 'Прибавка остаётся на грани до конца игры.' },
   { id: 'paint', name: 'Краска', glyph: 'paint', text: 'Три кубика одной краски прибавляют 1 к множителю.' },
   { id: 'wood', name: 'Деревянный кубик', glyph: 'fire', text: 'Огонь утраивает его очки и сжигает его.' },
   { id: 'glass', name: 'Стеклянный кубик', glyph: 'glass', text: 'Утраивает очки в казне и бьётся на седьмом доме.' },

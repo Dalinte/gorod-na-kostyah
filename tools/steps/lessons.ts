@@ -1,0 +1,70 @@
+// Уроки настоящей мышью: сценарий делает то, что показывает рука, а без неё играет просто: копит одинаковые, ставит карту на лучшую клетку.
+//   LESSON=bend npm run quick -- npm run shot -- --steps tools/steps/lessons.ts --wait 0       один урок, без LESSON все по очереди
+//   HANDS=off не слушает подсказок: урок должен остаться непройденным
+import type { Page } from 'playwright-core'
+import { LESSONS } from '../../src/content/lessons.ts'
+import type { HandMove, RunState, TutorialAnchor } from '../../src/core/types.ts'
+
+interface Spot { x: number; y: number; w?: number; h?: number }
+type W = { game: { run: RunState | null; busy: boolean; hand: { kind: string }; startLesson(id: string): void; leaveRun(): void; preview(c: object): { ok: boolean; after: number; before: number } }; ui: { place(a: string): Spot | null }; scene: { place(w: object): Spot | null } }
+
+export default async (p: Page, shot: (name: string) => Promise<void>) => {
+  const t0 = Date.now(), say = (...x: unknown[]) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} с`, ...x), pause = (ms: number) => p.waitForTimeout(ms)
+  const inPage = <T, A = undefined>(f: (w: W, a: A) => T, a?: A) => p.evaluate(`(${f.toString()})(window, ${JSON.stringify(a ?? null)})`) as Promise<T>
+  const spotOf = (at: TutorialAnchor) => inPage<Spot | null, string>((w, a) => w.ui.place(a), at)
+  const middle = (s: Spot) => [s.x + (s.w ?? 0) / 2, s.y + (s.h ?? 0) / 2] as const
+  const ground = (s: Spot) => [s.x + (s.w ?? 0) / 2, s.y + (s.h ?? 0) - 6] as const
+  /** Клетки поля лежат на земле, а их прямоугольник включает высоту дома. */
+  const point = (at: TutorialAnchor, s: Spot) => (at === 'warm' ? ground(s) : middle(s))
+  const click = async (x: number, y: number) => { await p.mouse.move(x, y, { steps: 4 }); await pause(60); await p.mouse.down(); await p.mouse.up() }
+  const gesture = async (hand: HandMove): Promise<boolean> => {
+    if ('click' in hand) { const s = await spotOf(hand.click); if (!s) return false; await click(...middle(s)); return true }
+    const from = await spotOf(hand.drag); if (!from) return false
+    // Карту берут щелчком, и только потом известно место: оно светится под рукой.
+    if (hand.drag === 'card') { await click(...middle(from)); await pause(350); const to = await spotOf(hand.to); if (!to) return false; await click(...point(hand.to, to)); return true }
+    const to = await spotOf(hand.to); if (!to) return false
+    await p.mouse.move(...middle(from), { steps: 3 }); await pause(80); await p.mouse.down(); await p.mouse.move(...middle(to), { steps: 12 }); await pause(200); await p.mouse.up()
+    return true
+  }
+  const listens = process.env.HANDS !== 'off', only = process.env.LESSON
+  await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
+  await p.evaluate("localStorage.setItem('settings', JSON.stringify({ speed: 4, music: 0, sfx: 0, calm: false, hints: true }))"); await p.reload(); await p.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
+  let bad = 0
+  for (const lesson of LESSONS.filter((l) => !only || l.id === only)) {
+    say(`── ${lesson.name}: цель ${lesson.goals.join(', ')}`)
+    await inPage((w, id: string) => w.game.startLesson(id), lesson.id); await pause(700)
+    const told = new Set<string>(); let last = '', stuck = 0, step = 0, was = ''
+    for (; step < 120; step++) {
+      await p.waitForFunction('!window.game.busy', undefined, { timeout: 20000 }); await pause(140)
+      const news = p.locator('.news.on .plate'); if (await news.count()) { say('   карточка:', (await p.locator('.news.on').innerText()).replace(/\s+/g, ' ')); await shot(`урок-${lesson.id}-новое`); await news.last().click(); await pause(400); continue }
+      const s = await inPage((w) => { const r = w.game.run!; return { phase: r.phase, round: r.round, launch: r.launch, got: r.gathered, goal: r.tribute, offers: !!r.offers, rerolls: r.rerollsLeft, items: r.shop?.items.length ?? 0, sold: r.shop?.items.filter((i) => i.sold).length ?? 0, key: JSON.stringify([r.phase, r.round, r.launch, r.offers?.length, r.rerollsLeft, r.tray, r.board, r.amulets.length, r.shop?.items]) } })
+      if (s.phase === 'won' || s.phase === 'lost') break
+      const now = `${s.round}.${s.launch} ${s.phase} ${s.got}`; if (now !== was) { was = now; say(`   ${now} из ${s.goal}`) }
+      const hint = await p.evaluate("document.querySelector('.hint.on p')?.innerText ?? ''") as string, plan = lesson.steps.find((x) => x.text === hint)
+      if (hint && !told.has(hint)) { told.add(hint); say('   подсказка:', hint); await shot(`урок-${lesson.id}-${told.size}`) }
+      stuck = s.key === last ? stuck + 1 : 0; last = s.key
+      if (stuck > 14) { say('   ЗАСТРЯЛ', s.phase, hint); await shot(`урок-${lesson.id}-застрял`); break }
+      if (listens && plan?.hand && await gesture(plan.hand)) { await pause(260); continue }
+      if (listens && plan?.until === 'closed') { await p.locator('.hint.on .hint-ok').click({ timeout: 800 }).catch(() => {}); continue }
+      if (s.phase === 'build' && s.offers) {
+        const best = await inPage((w) => { const r = w.game.run!; let out: { i: number; at: [number, number]; gain: number } | null = null; r.offers!.forEach((_, i) => { for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) { const v = w.game.preview({ type: 'take', offer: i, at: [x, y] }); if (v.ok && (!out || v.after - v.before > out.gain)) out = { i, at: [x, y], gain: v.after - v.before } } }); return out as { i: number; at: [number, number]; gain: number } | null })
+        if (!best) { say('   КАРТУ НЕКУДА ПОСТАВИТЬ'); break }
+        await p.locator('.card').nth(best.i).click({ timeout: 3000 }); await pause(200)
+        const to = await inPage<Spot | null, [number, number]>((w, cell) => w.scene.place({ cell }), best.at); if (to) await click(...ground(to)); await pause(300)
+        continue
+      }
+      if (s.phase === 'tray' && s.rerolls > 0 && process.env.REROLL !== 'off') {
+        const spare = await spotOf('spare')
+        if (spare) { await click(...middle(spare)); await pause(70); last = ''; continue }
+        if (await p.locator('.seat.chosen').count()) { await p.keyboard.press('KeyR'); continue }
+      }
+      await p.keyboard.press('Space'); await pause(200)
+    }
+    const end = await inPage((w) => ({ phase: w.game.run!.phase, got: w.game.run!.gathered, goal: w.game.run!.tribute, turns: w.game.run!.stats.launches })), good = (end.phase === 'won') === listens
+    if (!good) bad++
+    await pause(900); await shot(`урок-${lesson.id}-конец`)
+    say(`${good ? 'да ' : 'НЕТ'} ${lesson.name}: ${end.phase === 'won' ? 'пройден' : 'не пройден'}, ${end.got} из ${end.goal}, ходов ${end.turns}, слов в подсказках ${[...told].join(' ').split(/\s+/).filter(Boolean).length}`)
+    const missed = lesson.steps.filter((x) => !told.has(x.text)).map((x) => x.id); if (missed.length) say('   не появились:', missed.join(', '))
+  }
+  if (bad) throw new Error(`Уроков с неверным концом: ${bad}`)
+}

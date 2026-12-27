@@ -55,7 +55,9 @@ export function mountTutorial(app: App, ui: Ui): void {
       default: return lately.has(s.when) && build
     }
   }
-  const stands = (s: TutorialStep) => !!app.run && !known(s.id) && holds(s, app.run)
+  /** О выборе кубиков игра событий не шлёт: кончился ли такой шаг, видно по самому столу. */
+  const over = (s: TutorialStep, run: RunState) => s.until === 'chosen' && holds({ ...s, when: 'chosen' }, run)
+  const stands = (s: TutorialStep) => !!app.run && !known(s.id) && holds(s, app.run) && !over(s, app.run)
   const spot = (at: TutorialAnchor) => () => (app.busy ? null : ui.place(at))
 
   const guide = new Guide(() => { const id = guide.now?.id; if (id) learn(id); finish() })

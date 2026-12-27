@@ -47,7 +47,7 @@ async function open() {
   if (!shown) { mountTutorial(game, ui); mountNews(game, ui) }
   mountSound(game)
   game.start(scene, shown)
-  Object.assign(window, { game, scene })
+  Object.assign(window, { game, scene, ui })
   // Запись ядра открывает сразу город: без моделей показывать нечего.
   if (shown) { await scene.load(); reveal(); setTimeout(() => tell({ ready: true }), 600); return }
   // Заставка это картинка: открываем её, а тяжёлые модели везём следом. Нажмёт игрок раньше, город дождётся на столе.

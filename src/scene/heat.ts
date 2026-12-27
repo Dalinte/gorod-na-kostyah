@@ -22,8 +22,8 @@ export interface Spot {
   tries: readonly (() => Worth | null)[]
 }
 
-/** Сколько миллисекунд кадра можно отдать примеркам. */
-const SLICE = 4
+/** Сколько миллисекунд кадра можно отдать примеркам: пока игрок ведёт призрак по полю и пока он только смотрит на карту и на поле ничего не движется. */
+export const SLICE = { busy: 4, calm: 8 } as const
 const ROOM = 64, STRIDE = 8, SPREAD = 0.55
 /** Насколько тише светят клетки, когда рядом зовёт дом. */
 const HUSH = 0.6
@@ -74,8 +74,10 @@ export function marked(worths: readonly (Worth | null)[]): ('best' | 'good' | nu
   return worths.map((w, i) => (gainOf(w) <= 0 ? null : heat[i]! >= 0.7 || (flat && good <= CROWD) ? 'best' : 'good'))
 }
 
+/** Сколько мест уже примерено, каким по счёту способом занять следующее и что дал лучший из прежних. */
+interface Tried { gains: (Worth | null)[]; next: number; best: Worth | null }
 /** Счёт по одному предмету: какие места уже примерены и на чём остановились. */
-interface Count { key: string; city: object; weigh: boolean; spots: readonly Spot[]; gains: (Worth | null)[]; next: number; best: Worth | null }
+interface Count extends Tried { key: string; city: object; weigh: boolean; spots: readonly Spot[] }
 
 export class Heat {
   readonly mesh: THREE.Mesh
@@ -86,11 +88,13 @@ export class Heat {
   private readonly mix = { value: 0 }
   private readonly quiet = { value: 1 }
   private readonly skip = { value: new THREE.Vector2(-99, -99) }
-  /** Что посчитано для этого города: вернулся к той же карте, считать заново не надо. */
-  private known = new WeakMap<object, Map<string, (Worth | null)[]>>()
+  /** Что посчитано для этого города, хотя бы наполовину: вернулся к той же карте или взял её после наведения, и счёт идёт дальше, а не заново. */
+  private known = new WeakMap<object, Map<string, Tried>>()
   private now: Count | null = null
   private quietTo = 1
   private running = false
+  /** Доля кадра на счёт. */
+  slice: number = SLICE.busy
   /** Все места примерены. */
   onReady: (() => void) | null = null
 
@@ -119,9 +123,9 @@ export class Heat {
   show(city: object, key: string, weigh: boolean, spots: () => readonly Spot[]) {
     if (this.now && this.now.city === city && this.now.key === key && this.now.weigh === weigh) return
     const list = spots().slice(0, ROOM), memo = this.known.get(city)?.get(key)
-    this.now = { key, city, weigh, spots: list, gains: memo ?? [], next: 0, best: null }
+    this.now = { key, city, weigh, spots: list, gains: memo?.gains ?? [], next: memo?.next ?? 0, best: memo?.best ?? null }
     this.mix.value = 0
-    if (memo) this.settle(this.now)
+    if (this.now.gains.length === list.length) this.settle(this.now)
     else this.write(list.map((s) => (s.house ? 1 : 0)), this.first(list))
     this.mesh.visible = list.length > 0
     this.wake()
@@ -157,16 +161,15 @@ export class Heat {
 
   /** Порция примерок: сколько успеется за отведённую долю кадра. */
   private weigh(n: Count) {
-    const until = performance.now() + SLICE
+    const until = performance.now() + this.slice
     while (n.gains.length < n.spots.length && performance.now() < until) {
       const { tries } = n.spots[n.gains.length]!, gain = tries[n.next++]?.() ?? null
       if (gain && (!n.best || compare(gain, n.best) > 0)) n.best = gain
       if (n.next >= tries.length) { n.gains.push(n.best); n.next = 0; n.best = null }
     }
-    if (n.gains.length < n.spots.length) return
-    const memo = this.known.get(n.city) ?? new Map<string, (Worth | null)[]>()
-    this.known.set(n.city, memo.set(n.key, n.gains))
-    this.settle(n)
+    const memo = this.known.get(n.city) ?? new Map<string, Tried>()
+    this.known.set(n.city, memo.set(n.key, { gains: n.gains, next: n.next, best: n.best }))
+    if (n.gains.length === n.spots.length) this.settle(n)
   }
 
   /** Свет до примерки. Есть что поднять: дом зовёт первым, а клетки отступают, даже самые сильные. */

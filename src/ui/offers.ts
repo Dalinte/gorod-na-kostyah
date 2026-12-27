@@ -1,6 +1,7 @@
 import type { App, Hand } from '../app/contract.ts'
 import type { Offer, RunState } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
+import { peek } from '../scene/peek.ts'
 import { cardFig, cardTag, cardTip, offerFace } from './card.ts'
 import { h } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
@@ -111,7 +112,8 @@ export class Offers {
     const el = h('button', { class: `card ${face.rarity}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
       cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
     if (offer.kind === 'building') this.draggable(el, i)
-    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face)), 260)
+    const best = offer.kind === 'building' ? peek(this.app, el, i) : undefined
+    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : cardTip(face, best?.())), 260)
     return el
   }
 }

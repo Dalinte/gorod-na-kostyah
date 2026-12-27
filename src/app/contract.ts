@@ -9,6 +9,7 @@ import type {
   AmuletId, BuildPreview, Cell, CityEvent, ComboId, Command, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
   ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, TutorialMoment, RoadId,
 } from '../core/types.ts'
+import type { Worth } from '../scene/worth.ts'
 import type { Place } from '../ui/tip.ts'
 
 /**
@@ -36,8 +37,10 @@ export interface AppEvents {
   profile: ProfileState
   /** Команда не принята. Текст отказа лежит в REFUSALS. */
   refused: { refusal: Refusal; command: Command }
-  /** Игрок навёлся на здание или амулет: сцена подсвечивает, интерфейс показывает подсказку. */
+  /** Игрок навёлся на здание, амулет или карту дома: сцена подсвечивает, интерфейс показывает подсказку. */
   hover: Hover
+  /** Сцена примерила карту под мышью ко всем клеткам. `best`: что прибавит лучшая из них. null: прибавки нет нигде. */
+  weighed: { offer: number; best: Worth | null }
   /** Игрок щёлкнул по зданию в городе: интерфейс предлагает перенести его или снести. */
   pick: { building: number }
   /** Интерфейс просит звук к своей анимации. Зовётся в её начале. */
@@ -50,7 +53,8 @@ export interface AppEvents {
  * `scroll`: свиток развернулся, шорох длится полсекунды.
  */
 export type Cue = 'slide' | 'scroll'
-export type Hover = { building: number } | { cell: Cell } | null
+/** `offer`: мышь на карте дома, и город показывает её числа на клетках, будто она уже в руке. */
+export type Hover = { building: number } | { cell: Cell } | { offer: number } | null
 
 export interface App {
   /** Забег, который видит игрок. Пока идёт анимация запуска, это состояние ДО него. */
@@ -67,6 +71,8 @@ export interface App {
   undo(): boolean
   hold(hand: Hand): void
   hover(what: Hover): void
+  /** Сцена досчитала карту, на которую навёлся игрок. */
+  weighed(offer: number, best: Worth | null): void
   pick(building: number): void
   pause(on: boolean): void
   /** Подать звук движению, о котором правила не знают: предмет въехал на стол, развернулся свиток. */

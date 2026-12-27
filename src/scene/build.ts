@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { App } from '../app/contract.ts'
-import type { Board, BuildPreview, Cell, Command, Level, PlacedPiece, RunState, StreetId } from '../core/types.ts'
+import type { App, Hand } from '../app/contract.ts'
+import type { Board, BuildPreview, Cell, Command, Level, Offer, PlacedPiece, RunState, StreetId } from '../core/types.ts'
 import { LESSONS, PIECES, REFUSALS } from '../content/index.ts'
 import { core } from '../core/index.ts'
 import { roadCells } from '../ui/cells.ts'
@@ -12,7 +12,7 @@ import { hideTip, showTip } from '../ui/tip.ts'
 import type { City } from './city.ts'
 import { DUST, MOTES } from './faces.ts'
 import type { Fx } from './fx.ts'
-import { Heat, marked, type Spot } from './heat.ts'
+import { Heat, marked, SLICE, type Spot } from './heat.ts'
 import { needsRoad } from './here.ts'
 import { pic, type Label, type Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
@@ -23,7 +23,7 @@ import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesO
 import { EVERYWHERE, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
-import { compare, gainOf, giftsOf, SIGN, signed, worthOf, type Gift, type Worth } from './worth.ts'
+import { bestOf, compare, gainOf, giftsOf, SIGN, signed, worthOf, type Gift, type Worth } from './worth.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', STONE = '#fff0d2'
 const SIDES: readonly Dir[] = [NORTH, EAST, SOUTH, WEST]
@@ -36,6 +36,10 @@ const BELOW = 20.4
 const STAY = 2400
 /** Столько мышь стоит над дорогой, прежде чем листок скажет, почему её незачем тянуть. Кто ведёт мышь мимо, того не дёргаем. */
 const HOLD = 260
+/** Столько мышь стоит на карте, прежде чем город покажет её числа: проезд мимо карт ничего не зажигает. */
+const GLANCE = 150
+/** Столько числа ещё видны, когда мышь ушла: от карты к карте они сменяются без темноты между ними. */
+const LINGER = 90
 /** Выше этой доли своей высоты крыша отдаёт мышь дороге, которая идёт за домом. */
 const EAVES = 0.55
 /** Во сколько закрытых точек обходится листок посередине: угол лучше, пока он закрывает не больше. */
@@ -150,9 +154,31 @@ export class Build {
     // Esc сначала опустошает руку и только потом открывает паузу.
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && (app.hand.kind !== 'empty' || this.drag)) { e.preventDefault(); this.cancel() } }, true)
     app.on('hand', () => { this.sign = null; this.drag = null; this.refresh() })
-    app.on('state', () => { this.sign = null; this.drag = null; this.refresh() })
+    app.on('state', () => { this.sign = null; this.drag = null; if (this.peek?.of !== app.run?.offers) this.peek = null; this.refresh() })
     app.on('busy', () => this.refresh())
-    app.on('hover', (what) => city.glow(what && 'building' in what ? what.building : null))
+    app.on('hover', (what) => { city.glow(what && 'building' in what ? what.building : null); this.look(what && 'offer' in what ? what.offer : null, what ? 0 : LINGER) })
+  }
+
+  /** Карта дома под мышью. В руке её ещё нет, а город уже показывает её числа. `of`: карты, среди которых она лежит. */
+  private peek: { offer: number; of: readonly Offer[] } | null = null
+  private glance = 0
+  /** Мышь пришла на карту или ушла с неё. `wait`: сколько прежние числа ещё стоят, если мышь ушла в никуда. */
+  private look(offer: number | null, wait: number) {
+    clearTimeout(this.glance)
+    if (offer === null && !this.peek) return
+    // Наведение приходит и посреди перерисовки, поэтому меняемся всегда чуть позже.
+    this.glance = window.setTimeout(() => {
+      const of = this.app.run?.offers, now = offer !== null && of?.[offer]?.kind === 'building' ? { offer, of } : null
+      if (now?.offer === this.peek?.offer && now?.of === this.peek?.of) return
+      this.peek = now
+      this.refresh()
+    }, offer === null ? wait : GLANCE)
+  }
+  /** Что примеряем к клеткам: карту под мышью, а без неё то, что в руке. Мышь над полем: там уже своя примерка. В тумане карта молчит. */
+  private get held(): Hand {
+    const { hand, run } = this.app, { peek } = this
+    if (!peek || !this.open || this.drag || this.fog || run!.offers !== peek.of || (hand.kind !== 'empty' && (hand.kind !== 'offer' || this.aim))) return hand
+    return { kind: 'offer', offer: peek.offer }
   }
 
   /** Другой город или меню: итог прошлого изгиба уже не о нём. */
@@ -347,16 +373,16 @@ export class Build {
       if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.forget(); this.heat.hide(); this.count(); this.beckon(); this.signs.pale(false); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
       return
     }
-    const hand = this.app.hand, a = this.aim
+    const { hand } = this.app, { held } = this, a = this.aim
     if (this.drag && this.mouse && !(a && same(a.cell, this.drag.grab))) this.drag.moved = true
-    const mark = JSON.stringify([a?.cell, a?.building, hand, this.drag, this.sign])
+    const mark = JSON.stringify([a?.cell, a?.building, hand, held, this.drag, this.sign])
     if (mark !== this.last) {
       this.last = mark
       this.clear()
       this.command = this.open ? this.wish() : null
       const idle = !this.open || (hand.kind === 'empty' && !this.drag)
       this.hovered(idle && a ? (a.building !== null ? { building: a.building } : { cell: a.cell }) : null)
-      this.signs.pale(!idle)
+      this.signs.pale(!idle || held !== hand)
       if (idle) this.point()
       else this.fit()
       if (idle || !a) this.phantom.group.visible = false
@@ -379,13 +405,14 @@ export class Build {
 
   /** Осветить клетки, куда можно положить то, что в руке, или куда дотянется дорога. Прогноз скрыт: светятся одинаково. */
   private warm() {
-    const { hand, run } = this.app
+    const { run } = this.app, hand = this.held, peeks = hand !== this.app.hand
     this.beckon()
     const weigh = !this.fog
+    this.heat.slice = peeks ? SLICE.calm : SLICE.busy
     if (!this.open || !run) { this.heat.hide(); return }
     if (hand.kind === 'empty') { this.stretch(run, weigh); return }
     this.heat.show(run, JSON.stringify([hand, this.sign, weigh]), weigh, () => this.places(run, weigh))
-    this.heat.under(this.aim?.cell ?? null)
+    this.heat.under(peeks ? null : this.aim?.cell ?? null)
   }
   /** Куда дотянется дорога: клетка под мышью, захваченная клетка или та, о которой говорит подсказка. */
   private stretch(run: RunState, weigh: boolean) {
@@ -425,6 +452,9 @@ export class Build {
         label.at.copy(spot.at); label.text = text; label.still = true; label.lift = label.size * -0.18; label.bump = 0.35; label.ink = best ? 1 : 0.86
         this.numbers.push({ label, cell: spot.cell, best })
       })
+      // Подсказка карты закрывает часть поля: лучшее число она скажет сама.
+      const { held } = this
+      if (ready && held !== this.app.hand && held.kind === 'offer') this.app.weighed(held.offer, bestOf(ready.gains))
       // Числа появились позже листка: пусть он выберет место заново.
       this.corner = -1
     }
@@ -438,7 +468,7 @@ export class Build {
   /** Над дорогой нет ни одного числа: листок говорит, почему тянуть незачем, и показывает, в чём дело. */
   private tell() {
     clearTimeout(this.waiting)
-    const a = this.aim, { run, hand } = this.app, street = a && a.building === null ? this.streetAt(a.cell) : null
+    const a = this.aim, { run } = this.app, hand = this.held, street = a && a.building === null ? this.streetAt(a.cell) : null
     if (!this.open || !run || this.fixed || hand.kind !== 'empty' || !a || !street || (this.drag ? !same(a.cell, this.drag.grab) : this.pieceAt(a.cell))) return
     let text = 'Концы дороги закреплены.', show = () => {}
     if (!this.isEnd(a.cell)) {
@@ -483,7 +513,7 @@ export class Build {
 
   /** Такой же дом уже стоит: он светится весь, а над его табличкой видно, на сколько он вырастет. */
   private beckon() {
-    const { hand, run } = this.app, offer = this.open && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined
+    const { run } = this.app, hand = this.held, offer = this.open && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined
     const twins = offer?.kind === 'building' ? run!.board.buildings.filter((b) => b.def === offer.def && b.level < 3) : [], ready = this.fog ? null : this.heat.ready
     const ups = new Map(twins.map((b) => [b.id, { level: Math.min(3, b.level + (offer as { level: number }).level), worth: ready?.gains[ready.spots.findIndex((s) => s.house && same(s.cell, b.cell))] ?? null }]))
     const mark = JSON.stringify([...ups])
@@ -493,9 +523,9 @@ export class Build {
     this.signs.call(ups)
   }
 
-  /** Все места для предмета в руке и чем проверить каждое. Считает их ядро, порядок и порции держит Heat. */
+  /** Все места для предмета в руке или карты под мышью и чем проверить каждое. Считает их ядро, порядок и порции держит Heat. */
   private places(run: RunState, weigh: boolean): Spot[] {
-    const g = this.ground!, { hand } = this.app, out: Spot[] = [], { board } = run, { tiles } = tilesOf(board), paved = board.streets.flatMap((s) => s.cells)
+    const g = this.ground!, hand = this.held, out: Spot[] = [], { board } = run, { tiles } = tilesOf(board), paved = board.streets.flatMap((s) => s.cells)
     const gain = (command: Command) => worthOf(this.app.preview(command))
     const add = (cell: Cell, sure: boolean, tries: Spot['tries'], house = false) => {
       const road = tiles.get(key(cell)), up = road?.arms.filter((d) => higher(g, cell, d)) ?? []

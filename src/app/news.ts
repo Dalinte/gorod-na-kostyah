@@ -59,6 +59,9 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     return false
   }
   const queue: NewsId[] = []
+  /** Игрок держит карту, тянет дорогу или кубик: карточка не обрывает жест, а ждёт его конца. */
+  let pressed = false
+  const held = () => pressed || app.hand.kind !== 'empty'
 
   const tell = async (id: NewsId) => {
     const news = NEWS.find((n) => n.id === id)
@@ -71,7 +74,7 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   const look = () => {
     // В уроке карточка обязательна, выключатель подсказок действует только в обычном забеге.
     if (!settings.hints && !app.run?.lesson) { queue.length = 0; return }
-    if (open || app.busy) return
+    if (open || app.busy || held()) return
     const asked = queue.shift()
     if (asked) { void tell(asked); return }
     const run = app.run
@@ -89,5 +92,9 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   }
   app.on('state', ({ run }) => { const now = `${run?.seed} ${run?.phase} ${run?.round} ${run?.launch}`; if (now !== screen) { screen = now; since = performance.now() } look() })
   app.on('busy', (on) => { if (!on) look() })
+  app.on('hand', (hand) => { if (hand.kind === 'empty') look() })
+  // Щелчок приходит сразу за отпущенной кнопкой, поэтому смотрим после него.
+  globalThis.addEventListener?.('pointerdown', () => { pressed = true }, true)
+  for (const end of ['pointerup', 'pointercancel']) globalThis.addEventListener?.(end, () => { pressed = false; setTimeout(look) }, true)
   app.on('news', (id) => { if (!seen(id) && !queue.includes(id)) queue.push(id); look() })
 }

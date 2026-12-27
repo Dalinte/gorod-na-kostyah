@@ -41,6 +41,18 @@ test('в забеге не больше одной карточки между �
   assert.doesNotMatch(shown.at(-1)!.text, /\[\[|\{/, 'разметки в словах не осталось')
 })
 
+test('карточка не обрывает жест: пока карта в руке, она ждёт', async () => {
+  const { game, shown } = sit()
+  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'жест' }); await settle()
+  const before = shown.length
+  game.hold({ kind: 'offer', offer: 0 })
+  game.run = { ...game.run!, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 1 } }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.length, before, 'карта в руке')
+  game.hold({ kind: 'empty' }); await settle()
+  assert.equal(shown.at(-1)!.id, 'trial')
+})
+
 test('испытание рассказывает своё правило', async () => {
   const { game, shown } = sit()
   game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()

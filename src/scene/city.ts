@@ -109,8 +109,9 @@ export class City {
 
   sync(run: RunState, ground: Ground, animate: boolean, events: readonly GameEvent[] = []) {
     this.ground = ground
-    const alive = new Set(run.board.buildings.map((b) => b.id))
-    for (const [id, h] of this.houses) if (!alive.has(id)) { this.houses.delete(id); this.leave(h, animate) }
+    // В другом забеге под тем же номером стоит другой дом: сверяем и то, что это за дом.
+    const alive = new Map(run.board.buildings.map((b) => [b.id, b.def]))
+    for (const [id, h] of this.houses) if (alive.get(id) !== h.def) { this.houses.delete(id); this.leave(h, animate) }
     const paved = animate && events.some((e) => e.e === 'paved' || e.e === 'streetGone')
     this.pave(run, animate)
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
@@ -308,7 +309,7 @@ export class City {
 
   private place(b: Building, animate: boolean, wait: number) {
     const old = this.houses.get(b.id)
-    if (old && old.level === b.level) {
+    if (old && old.def === b.def && old.level === b.level) {
       if (!same(old.cell, b.cell)) {
         const from = old.group.position.clone(), to = this.ground.at(b.cell), h = old
         h.cell = b.cell
@@ -322,7 +323,7 @@ export class City {
       }
       return
     }
-    const grown = !!old
+    const grown = old?.def === b.def
     if (old) this.scrap(old)
     const h = this.raise(b)
     if (!animate) return

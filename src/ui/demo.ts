@@ -1,0 +1,414 @@
+import './demo.css'
+import { onSettings, settings } from '../app/settings.ts'
+import type { DemoDef } from '../content/demos.ts'
+import type { Building } from '../core/types.ts'
+import { filmOf, slabsOf, touchesOf, type Film, type Look, type Pop, type Rider } from './demofilm.ts'
+import { demoOf, play, type Played } from './demoplan.ts'
+import { DEEP, DICE_ROWS, DIE_SIDE, FIELD, HOUSE, ROADS, SLAB, TALLNESS, WIDE, spot } from './demoview.ts'
+import { h, num } from './dom.ts'
+import { glyph } from './glyph.ts'
+import { glyphSvg, type MarkId } from './glyphart.ts'
+import { amuletArt } from './look.ts'
+
+// Живая сценка: маленький город, где предмет ставят сначала как придётся, а потом с умом.
+// Поле, дома и кубики сняты с тех же моделей, что стоят на столе (`tools/demoart.ts`), очки считает ядро.
+
+/** Секунд на клетку. */
+const TICK = 0.29
+/** Тактов до первой клетки: кубик перелетает из лотка в ворота. */
+const LEAD = 1.8
+/** Столько раз сценка повторяется, потом ждёт на последнем кадре: в покое видеокарта отдыхает. */
+const LOOPS = 5
+const clamp = (k: number) => Math.max(0, Math.min(1, k))
+const smooth = (k: number) => { k = clamp(k); return k * k * (3 - 2 * k) }
+/** Падение с отскоком: вещь ложится на стол. */
+const land = (k: number) => { k = clamp(k); return k < 0.62 ? (k / 0.62) ** 2 : 1 - 0.16 * Math.sin(((k - 0.62) / 0.38) * Math.PI) }
+
+// ───────── Картинки ─────────
+const images = new Map<string, HTMLImageElement>()
+function image(src: string): HTMLImageElement {
+  let img = images.get(src)
+  if (!img) { images.set(src, (img = new Image())); img.src = src }
+  return img
+}
+const art = (name: string) => image(`${import.meta.env.BASE_URL}ui/demo/${name}.webp`)
+const sign = (id: MarkId) => image('data:image/svg+xml,' + encodeURIComponent(glyphSvg(id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ')))
+const ready = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+
+// ───────── Попытка и её время ─────────
+interface Try { played: Played; films: Film[]; slabs: ReturnType<typeof slabsOf>; touches: ReturnType<typeof touchesOf> }
+interface Part { from: number; to: number; kind: 'roll' | 'ride' | 'rest' | 'change' | 'end'; turn: 0 | 1; round: number }
+
+function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number } {
+  const one = (t: DemoDef['plain']): Try => {
+    const played = play(t, def.shows), { board } = played.run
+    return { played, films: played.rounds.map((r) => filmOf(played, r, def.shows)), slabs: slabsOf(board), touches: board.buildings.filter((b) => b.def === def.id).flatMap((b) => touchesOf(board, b.cell)) }
+  }
+  const tries: [Try, Try] = [one(def.plain), one(def.smart)], parts: Part[] = []
+  let t = 0
+  const add = (kind: Part['kind'], turn: 0 | 1, round: number, seconds: number) => { parts.push({ from: t, to: t + seconds, kind, turn, round }); t += seconds }
+  for (const turn of [0, 1] as const) {
+    if (turn) add('change', 1, 0, 1.25)
+    tries[turn].films.forEach((f, round) => {
+      add('roll', turn, round, round || !turn ? 0.75 : 0.2)
+      // Долгую поездку показываем быстрее: кольцо и так видно.
+      add('ride', turn, round, (f.length + LEAD) * TICK * (f.length > 22 ? 0.72 : 1))
+    })
+    add(turn ? 'end' : 'rest', turn, tries[turn].films.length - 1, turn ? 2.4 : 0.35)
+  }
+  return { tries, parts, length: t }
+}
+
+const rowOf = (look: Look, copy: boolean): { sheet: 'dice' | 'kinds'; row: number; ghost: boolean } => {
+  if (look.paints.length) return { sheet: 'dice', row: (DICE_ROWS.dice as readonly string[]).indexOf(look.paints.length > 1 ? 'dye:all' : `dye:${look.paints[0]}`), ghost: copy }
+  if (look.kind === 'bone') return { sheet: 'dice', row: copy ? 1 : 0, ghost: copy }
+  return { sheet: 'kinds', row: (DICE_ROWS.kinds as readonly string[]).indexOf(look.kind), ghost: copy }
+}
+
+class Player {
+  readonly canvas = h('canvas', { 'aria-hidden': 'true' })
+  private readonly c = this.canvas.getContext('2d')!
+  private readonly reel: ReturnType<typeof shoot>
+  /** Точек на клетку. */
+  private u = 1
+  private raf = 0
+  private time = 0
+  private last = 0
+  private seen = false
+  private loops = 0
+  /** Кадр, на котором сценка стоит в покое. */
+  private finish = 0
+  private readonly onTime: (turn: 0 | 1, state: Film['tally'][number], over: boolean) => void
+
+  constructor(def: DemoDef, onTime: Player['onTime']) {
+    this.reel = shoot(def)
+    this.finish = this.reel.length - 0.01
+    this.onTime = onTime
+    for (const name of ['field', 'gates', 'road', 'dice']) art(name)
+    for (const t of this.reel.tries) {
+      const { run } = t.played
+      for (const b of run.board.buildings) art(b.def)
+      for (const p of run.board.pieces) if (p.def !== 'bridge') art(p.def)
+      if (run.dice.some((d) => d.kind !== 'bone') || t.films.some((f) => f.riders.some((r) => r.looks.some((l) => l.kind !== 'bone')))) art('kinds')
+      for (const f of t.films) for (const p of f.pops) sign(p.mark)
+    }
+    new ResizeObserver(() => this.fit()).observe(this.canvas)
+    new IntersectionObserver((list) => { this.seen = list.at(-1)!.isIntersecting; this.wake() }, { threshold: 0.15 }).observe(this.canvas)
+    document.addEventListener('visibilitychange', () => this.wake())
+    this.canvas.addEventListener('pointerenter', () => { if (this.loops >= LOOPS) { this.loops = 0; this.time = 0; this.wake() } })
+    onSettings(() => this.wake())
+  }
+
+  private fit() {
+    const w = this.canvas.clientWidth
+    if (!w) return
+    const sharp = Math.min(2, devicePixelRatio || 1), k = Math.round(w * sharp)
+    if (this.canvas.width !== k) { this.canvas.width = k; this.canvas.height = Math.round((k * TALLNESS) / WIDE) }
+    this.u = this.canvas.width / WIDE
+    this.draw(settings.calm || this.loops >= LOOPS ? this.finish : this.time)
+  }
+
+  /** Сценка идёт, только пока её видно. */
+  private wake() {
+    cancelAnimationFrame(this.raf)
+    this.raf = 0
+    if (!this.seen || document.hidden || !this.canvas.isConnected) return
+    if (settings.calm || this.loops >= LOOPS) { this.settle(); return }
+    this.last = performance.now()
+    const step = (now: number) => {
+      if (!this.canvas.isConnected) { this.raf = 0; return }
+      // Пока картинки едут, часы стоят: сценка начинается с начала.
+      if (this.loaded()) this.time += Math.min(0.05, (now - this.last) / 1000)
+      this.last = now
+      if (this.time >= this.reel.length) { if (++this.loops >= LOOPS) { this.settle(); return } this.time = 0 }
+      this.draw(this.time)
+      this.raf = requestAnimationFrame(step)
+    }
+    this.raf = requestAnimationFrame(step)
+  }
+  /** Чем кончилась обычная попытка. */
+  get first() { const { films, played } = this.reel.tries[0], last = films.at(-1)!.tally.at(-1)!; return { ...last, sum: films.reduce((n, f) => n + f.tally.at(-1)!.sum, 0), coins: played.worth } }
+  /** Остановить на миге от 0 до 1: для снимков. */
+  freeze(share: number) { this.loops = LOOPS; this.finish = share * (this.reel.length - 0.01); this.wake(); this.settle(); return this.reel.length }
+  /** Последний кадр: обе попытки сыграны, числа на местах. */
+  private settle() {
+    const show = () => { if (this.loaded()) this.draw(this.finish); else setTimeout(show, 80) }
+    show()
+  }
+  private loaded() { return [...this.needs()].every((n) => ready(art(n))) }
+  private *needs() { yield* ['field', 'gates', 'road', 'dice']; for (const t of this.reel.tries) for (const b of t.played.run.board.buildings) yield b.def }
+
+  /** Нарисовать миг `time`: кадр зависит только от него. */
+  draw(time: number) {
+    const { parts, tries } = this.reel, part = parts.find((p) => time < p.to) ?? parts.at(-1)!, k = clamp((time - part.from) / (part.to - part.from))
+    const now = tries[part.turn], film = now.films[part.round]!, { c, u } = this
+    // Такт поездки: до неё он отрицательный, после больше длины.
+    const t = part.kind === 'ride' ? k * (film.length + LEAD) - LEAD : part.kind === 'rest' || part.kind === 'end' ? film.length + (time - part.from) / TICK : -9
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.imageSmoothingQuality = 'high'
+    if (ready(art('field'))) c.drawImage(art('field'), 0, 0, this.canvas.width, this.canvas.height)
+    const mix = part.kind === 'change' ? k : 1
+    this.road(tries[0], now, part.turn ? mix : 1, part.turn)
+    this.tray(part, t, k)
+    this.town(tries[0], now, part.turn ? mix : 1, part.turn, film, t)
+    if (part.kind !== 'change') for (const r of this.order(film, t)) this.rider(r, t)
+    if (ready(art('gates'))) c.drawImage(art('gates'), 0, 0, this.canvas.width, this.canvas.height)
+    this.shade(u)
+    if (part.kind !== 'change') { this.stores(now, film, t); for (const p of film.pops) this.pop(p, t) }
+    const past = now.films.slice(0, part.round).map((f) => f.tally.at(-1)!), at = film.tally.findLast((x) => x.t <= t) ?? { t: 0, sum: 0, mult: 0, coins: 0 }
+    const state = { ...at, sum: at.sum + past.reduce((n, x) => n + x.sum, 0), coins: at.coins + past.reduce((n, x) => n + x.coins, 0) }
+    this.onTime(part.turn, part.kind === 'change' ? { t: 0, sum: 0, mult: 0, coins: 0 } : state, part.kind === 'end' || (part.kind === 'rest'))
+  }
+
+  // ───────── Дорога и дома ─────────
+
+  /** `m`: насколько прошла перестройка. Старые камни тают, новые падают друг за другом. */
+  private road(old: Try, now: Try, m: number, turn: 0 | 1) {
+    const { c, u } = this, name = (s: Try['slabs'][number]) => `${s.name}|${s.x}|${s.y}`, was = new Set(turn ? old.slabs.map(name) : now.slabs.map(name)), has = new Set(now.slabs.map(name)), sheet = art('road')
+    if (!ready(sheet)) return
+    const w = sheet.naturalWidth / ROADS.length, put = (s: Try['slabs'][number], alpha: number, drop: number) => {
+      const p = spot(s.x, s.y, drop), i = (ROADS as readonly string[]).indexOf(s.name)
+      if (i < 0 || alpha <= 0) return
+      c.globalAlpha = alpha
+      c.drawImage(sheet, i * w, 0, w, sheet.naturalHeight, (p.x + SLAB.l) * u, (p.y - SLAB.t) * u, (SLAB.r - SLAB.l) * u, (SLAB.t - SLAB.b) * u)
+      c.globalAlpha = 1
+    }
+    if (turn && m < 1) for (const s of old.slabs) if (!has.has(name(s))) put(s, 1 - m * 3, 0)
+    const fresh = now.slabs.filter((s) => !was.has(name(s)))
+    for (const s of now.slabs) {
+      const i = fresh.indexOf(s), k = i < 0 ? 1 : clamp((m - 0.18 - (i / fresh.length) * 0.5) / 0.26)
+      put(s, i < 0 ? 1 : clamp(k * 3), i < 0 ? 0 : (1 - land(k)) * 0.7)
+    }
+    // Клетки, которых касается этот дом, чуть светятся: по ним и считаются срабатывания.
+    const glow = turn ? clamp((m - 0.8) / 0.2) : 1
+    for (const [x, y] of now.touches) {
+      const p = spot(x, y), g = c.createRadialGradient(p.x * u, p.y * u, 0, p.x * u, p.y * u, 0.58 * u)
+      g.addColorStop(0, `rgba(255,214,110,${0.5 * glow})`); g.addColorStop(1, 'rgba(255,190,80,0)')
+      c.fillStyle = g
+      c.save(); c.translate(0, p.y * u * (1 - DEEP)); c.scale(1, DEEP); c.fillRect((p.x - 0.6) * u, (p.y - 0.6) * u, 1.2 * u, 1.2 * u); c.restore()
+    }
+    for (const q of now.played.run.board.pieces) if (q.def !== 'bridge') {
+      const held = !turn || old.played.run.board.pieces.some((x) => x.def === q.def && String(x.cell) === String(q.cell)), k = held ? 1 : clamp((m - 0.55) / 0.35)
+      if (k > 0) this.model(q.def, q.cell[0], q.cell[1], (1 - land(k)) * 1.1, 1, clamp(k * 3))
+    }
+  }
+
+  private model(def: string, x: number, y: number, up = 0, size = 1, alpha = 1, flash = 0) {
+    const img = art(def), { c, u } = this
+    if (!ready(img) || alpha <= 0) return
+    const p = spot(x, y, up), w = (HOUSE.r - HOUSE.l) * size, tall = (HOUSE.t - HOUSE.b) * size
+    const box = [(p.x + HOUSE.l * size) * u, (p.y + 0.4 - (HOUSE.t + 0.4) * size) * u, w * u, tall * u] as const
+    c.globalAlpha = alpha
+    c.drawImage(img, ...box)
+    if (flash > 0.02) { c.globalAlpha = flash * alpha; c.globalCompositeOperation = 'lighter'; c.drawImage(img, ...box); c.globalCompositeOperation = 'source-over' }
+    c.globalAlpha = 1
+  }
+
+  private town(old: Try, now: Try, m: number, turn: 0 | 1, film: Film, t: number) {
+    const mine = now.played.run.board.buildings, was = turn ? [...old.played.run.board.buildings] : []
+    /** Тот же дом прошлой попытки: он переезжает, а не строится заново. */
+    const pair = (b: Building) => { const i = was.findIndex((x) => x.def === b.def && String(x.cell) === String(b.cell)), j = i >= 0 ? i : was.findIndex((x) => x.def === b.def && !mine.some((y) => y.def === x.def && String(y.cell) === String(x.cell))); return j >= 0 ? was.splice(j, 1)[0]! : null }
+    const items: { y: number; x: number; draw: () => void }[] = []
+    mine.forEach((b, i) => {
+      const from = turn ? pair(b) : b, [x, y] = b.cell, hit = film.acts.findLast((a) => a.house === i && a.t <= t), kick = hit ? Math.max(0, 1 - (t - hit.t) / 1.1) : 0
+      if (!from) { const k = clamp((m - 0.45) / 0.4); items.push({ y, x, draw: () => this.house(b, x, y, (1 - land(k)) * 1.6, 1, clamp(k * 3), 0) }); return }
+      const move = String(from.cell) !== String(b.cell), k = move && m < 1 ? smooth((m - 0.2) / 0.6) : 1, px = from.cell[0] + (x - from.cell[0]) * k, py = from.cell[1] + (y - from.cell[1]) * k
+      const grows = from.level < b.level && m < 1, g = grows ? clamp((m - 0.35) / 0.4) : 1
+      items.push({ y: py, x: px, draw: () => {
+        this.house(grows && g < 0.62 ? from : b, px, py, move && m < 1 ? Math.sin(k * Math.PI) * 0.9 : 0, 1 + Math.sin(kick * Math.PI) * 0.07 + (grows ? Math.sin(g * Math.PI) * 0.12 : 0), 1, kick * 0.5)
+        // Такая же карта падает на дом, и он растёт.
+        if (grows && g < 0.62) this.model(b.def, px, py, (1 - (g / 0.62) ** 2) * 1.5, 1, clamp(g * 4))
+        if (kick > 0) this.sparks(px, py, 1 - kick, i)
+      } })
+    })
+    for (const b of was) items.push({ y: b.cell[1], x: b.cell[0], draw: () => this.house(b, b.cell[0], b.cell[1], m * 0.7, 1, 1 - m * 3, 0) })
+    // Дальние строки раньше ближних, а в строке справа налево: тень ложится на соседа.
+    for (const it of items.sort((a, b) => a.y - b.y || b.x - a.x)) it.draw()
+  }
+  private house(b: Building, x: number, y: number, up: number, size: number, alpha: number, flash: number) {
+    this.model(b.def, x, y, up, size, alpha, flash)
+    if (b.level > 1 && alpha > 0.6) for (let i = 1; i < b.level; i++) this.icon('level', x - 0.36 + (i - 1) * 0.26, y, up + 0.02, 0.3, alpha)
+  }
+  private sparks(x: number, y: number, k: number, seed: number) {
+    const { c, u } = this, p = spot(x, y, 0.45)
+    c.fillStyle = '#ffd983'
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + seed * 1.7, r = 0.18 + k * 0.5
+      c.globalAlpha = (1 - k) * 0.9
+      c.beginPath(); c.arc((p.x + Math.cos(a) * r) * u, (p.y + Math.sin(a) * r * 0.7 - k * 0.16) * u, (1 - k) * 0.045 * u, 0, 7); c.fill()
+    }
+    c.globalAlpha = 1
+  }
+
+  // ───────── Кубики ─────────
+
+  /** Где кубик в такт `t`: клетка, высота прыжка и насколько он наклонён. */
+  private place(r: Rider, t: number) {
+    const i = r.track.findIndex((p) => p.t > t), b = r.track[i < 0 ? r.track.length - 1 : i]!, a = i < 0 ? b : r.track[Math.max(0, i - 1)]!
+    const at = (p: Rider['track'][number]) => {
+      // На повороте кубик держится ближе к внутреннему углу, как на столе.
+      const n = r.track.indexOf(p), q = r.track[n - 1], s = r.track[n + 1]
+      if (!q || !s || q.leap || s.leap || p.leap) return { x: p.x, y: p.y }
+      const dx = Math.sign(q.x - p.x) + Math.sign(s.x - p.x), dy = Math.sign(q.y - p.y) + Math.sign(s.y - p.y)
+      return dx && dy ? { x: p.x + dx * 0.14, y: p.y + dy * 0.14 } : { x: p.x, y: p.y }
+    }
+    const from = at(a), to = at(b), k = a === b ? 1 : smooth(1 - (b.t - t) / Math.min(1, b.t - a.t)), hop = Math.sin(clamp(k) * Math.PI)
+    return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, up: hop * (b.leap ? 0.8 : 0.13), lean: hop * (to.x === from.x ? 0 : Math.sign(to.x - from.x)) * 0.11 }
+  }
+  private order(film: Film, t: number) {
+    return film.riders.filter((r) => t >= r.born && !(r.end && r.end.how !== 'stalled' && t > r.end.t + (r.end.how === 'arrived' ? 0 : 1))).map((r) => ({ r, y: this.place(r, t).y })).sort((a, b) => a.y - b.y || Number(a.r.copy) - Number(b.r.copy)).map((x) => x.r)
+  }
+  private rider(r: Rider, t: number) {
+    const p = this.place(r, t), look = r.looks.findLast((l) => l.t <= t) ?? r.looks[0]!, before = r.looks[r.looks.indexOf(look) - 1]
+    // Копия рождается из-за спины своего кубика.
+    const birth = r.copy ? clamp((t - r.born) / 0.8) : 1, back = r.copy ? (1 - clamp((t - r.born - 1) / 0.8)) * smooth(birth) : 0
+    let alpha = 1, size = r.copy ? 0.4 + 0.6 * land(birth) : 1, up = p.up
+    if (r.end && t > r.end.t) {
+      const k = clamp(t - r.end.t)
+      if (r.end.how === 'stalled') alpha = 1 - 0.45 * k
+      else { alpha = 1 - k; size *= 1 - k * 0.4; if (r.end.how === 'left') up -= k * 0.3 }
+    } else if (r.end?.how === 'arrived') { const k = clamp((t - r.end.t + 0.45) / 0.45); size *= 1 - k * 0.35; alpha = 1 - k * 0.6 }
+    // Грань меняется: кубик подпрыгивает, сплющивается и показывает новую.
+    const flip = look.turn && before ? clamp((t - look.t) / 0.7) : 1, shown = flip < 0.5 && before ? before : look
+    const x = p.x - back * 0.3, y = p.y - back * 0.22
+    this.shadow(x, y, size * alpha)
+    this.die(shown, r.copy, x, y, up + Math.sin(flip * Math.PI) * 0.35, size, alpha, p.lean, flip < 1 ? Math.abs(Math.cos(flip * Math.PI)) : 1)
+    if (look.wild && t < (r.end?.t ?? 1e9)) this.icon('wild', x, y, up + 0.62, 0.36, alpha)
+    const mark = r.marks.findLast((m) => m.t <= t)
+    if (mark?.engraved && alpha > 0.7) this.plate(`+${mark.engraved}`, x + 0.24, y + 0.12, up + 0.04, 0.21, '#ffd970')
+  }
+  private die(look: Look, copy: boolean, x: number, y: number, up: number, size: number, alpha: number, lean = 0, squash = 1) {
+    const { sheet, row, ghost } = rowOf(look, copy), img = art(sheet), { c, u } = this
+    if (!ready(img) || alpha <= 0) return
+    // На листе ребро кубика 0,42 клетки, а картинка 0,6 клетки.
+    const side = (0.6 / 0.42) * DIE_SIDE * size * u, p = spot(x, y, DIE_SIDE / 2 + up), cell = img.naturalWidth / 6
+    c.save()
+    c.translate(p.x * u, p.y * u); c.rotate(lean); c.scale(1, squash)
+    if (ghost) { c.shadowColor = '#9fe3ff'; c.shadowBlur = 0.16 * u }
+    c.globalAlpha = alpha * (ghost ? 0.86 : 1)
+    c.drawImage(img, (look.pips - 1) * cell, row * cell, cell, cell, -side / 2, -side / 2, side, side)
+    c.restore()
+  }
+  private shadow(x: number, y: number, alpha: number) {
+    const { c, u } = this, p = spot(x + 0.09, y + 0.06)
+    c.fillStyle = `rgba(20,12,4,${0.34 * alpha})`
+    c.beginPath(); c.ellipse(p.x * u, p.y * u, 0.32 * u, 0.2 * u, 0, 0, 7); c.fill()
+  }
+
+  /** Лоток: что выпало и кто за кем поедет. Левый кубик выезжает первым. */
+  private tray(part: Part, t: number, k: number) {
+    const { c, u } = this, now = this.reel.tries[part.turn], round = now.played.rounds[part.round]!, film = now.films[part.round]!, n = round.tray.length, gap = DIE_SIDE + 0.06
+    const left = 0.1, top = TALLNESS - 0.86, w = n * gap + 0.22, tall = 0.76, seat = (i: number) => ({ x: FIELD.l + left + 0.11 + gap * (i + 0.5), y: (top + tall / 2 + 0.1 - FIELD.t) / DEEP })
+    c.fillStyle = '#4a141dF2'; c.strokeStyle = '#c9a24b'; c.lineWidth = 0.035 * u
+    c.beginPath(); c.roundRect(left * u, top * u, w * u, tall * u, 0.12 * u); c.fill(); c.stroke()
+    c.setLineDash([0.07 * u, 0.06 * u]); c.strokeStyle = '#e9c77766'; c.lineWidth = 0.018 * u
+    c.beginPath(); c.roundRect((left + 0.055) * u, (top + 0.055) * u, (w - 0.11) * u, (tall - 0.11) * u, 0.08 * u); c.stroke(); c.setLineDash([])
+    const lay = (d: (typeof round.tray)[number], x: number, y: number, up = 0, size = 0.94, squash = 1, alpha = 1) => {
+      this.die({ t: 0, kind: d.kind, pips: d.pips, paints: [], wild: false }, false, x, y, up - 0.1, size, alpha, 0, squash)
+      if (d.engraved) this.plate(`+${d.engraved}`, x + 0.2, y + 0.14, up, 0.2, '#ffd970')
+    }
+    if (part.kind === 'change') {
+      // Те же кубики меняются местами. Другие выпадают заново.
+      const was = this.reel.tries[0].played.rounds[0]!.tray, free = was.map((_, i) => i), same = (i: number, d: (typeof round.tray)[number]) => was[i]!.kind === d.kind && was[i]!.pips === d.pips
+      round.tray.forEach((d, j) => {
+        let i = free.includes(j) && same(j, d) ? j : free.find((x) => same(x, d)) ?? -1
+        if (i >= 0) free.splice(free.indexOf(i), 1)
+        const to = seat(j), m = smooth((k - 0.15) / 0.55)
+        if (i >= 0) { const from = seat(i); lay(d, from.x + (to.x - from.x) * m, to.y, i === j ? 0 : Math.sin(m * Math.PI) * 0.45); return }
+        const f = clamp((k - 0.2 - j * 0.08) / 0.45), old = was[j]
+        if (f < 0.5 && old) lay(old, to.x, to.y, Math.sin(f * Math.PI) * 0.6, 0.94, Math.abs(Math.cos(f * Math.PI)))
+        else lay(d, to.x, to.y, Math.sin(f * Math.PI) * 0.6, 0.94, Math.abs(Math.cos(f * Math.PI)), old ? 1 : clamp(f * 2))
+      })
+      return
+    }
+    round.tray.forEach((d, i) => {
+      const rider = film.riders.find((r) => r.seat === i), at = seat(i)
+      if (part.kind === 'roll') { const f = part.to - part.from < 0.5 ? 1 : clamp((k - i * 0.12) / 0.6); lay(d, at.x, at.y, (1 - land(f)) * 0.9, 0.94, 1, clamp(f * 4)); return }
+      if (!rider) { lay(d, at.x, at.y); return }
+      const go = clamp((t - rider.born + 0.9) / 0.9)
+      if (go <= 0) lay(d, at.x, at.y)
+      else if (go < 1) { const m = smooth(go); lay(d, at.x + (-1 - at.x) * m, at.y + (2 - at.y) * m, Math.sin(m * Math.PI) * 0.5, 0.94 * (1 - m * 0.2), 1, 1 - clamp((m - 0.8) / 0.2)) }
+    })
+  }
+
+  // ───────── Числа поверх поля ─────────
+
+  private icon(id: MarkId, x: number, y: number, up: number, size: number, alpha = 1) {
+    const img = sign(id), p = spot(x, y, 0), { c, u } = this
+    if (!ready(img)) return
+    c.globalAlpha = alpha
+    c.drawImage(img, (p.x - size / 2) * u, (p.y - up - size / 2) * u, size * u, size * u)
+    c.globalAlpha = 1
+  }
+  private font(size: number) { this.c.font = `800 ${(size * this.u).toFixed(1)}px "Alegreya Sans", sans-serif`; this.c.textBaseline = 'middle' }
+  private pop(p: Pop, t: number) {
+    const age = (t - p.t) / 2.5
+    if (age <= 0 || age >= 1) return
+    const { c, u } = this, grow = age < 0.12 ? 0.5 + (age / 0.12) * 0.62 : age < 0.2 ? 1.12 - ((age - 0.12) / 0.08) * 0.12 : 1, alpha = age > 0.72 ? 1 - (age - 0.72) / 0.28 : 1
+    const size = 0.36 * grow, at = spot(p.x, p.y), y = at.y - 0.62 - p.nth * 0.27 - age * 0.42, mark = p.text ? size * 1.02 : size * 1.35
+    this.font(size)
+    const wide = p.text ? c.measureText(p.text).width / u + 0.05 : 0, x = Math.max(0.1, Math.min(WIDE - wide - mark - 0.1, at.x - (wide + mark) / 2)), v = Math.max(0.2, y)
+    c.globalAlpha = alpha
+    if (p.text) {
+      c.lineJoin = 'round'; c.lineWidth = 0.1 * u; c.strokeStyle = '#24140af2'; c.strokeText(p.text, x * u, v * u)
+      c.fillStyle = p.bad ? '#ff9a84' : p.mark === 'mult' ? '#ffb39a' : p.mark === 'cells' ? '#cdeaf6' : '#fff0c4'; c.fillText(p.text, x * u, v * u)
+    }
+    const img = sign(p.mark)
+    if (ready(img)) c.drawImage(img, (x + wide) * u, (v - mark / 2 - 0.02) * u, mark * u, mark * u)
+    c.globalAlpha = 1
+  }
+  private plate(text: string, x: number, y: number, up: number, size: number, color: string) {
+    const { c, u } = this, p = spot(x, y, 0)
+    this.font(size)
+    const w = c.measureText(text).width / u + size * 0.6
+    c.fillStyle = '#24160cee'; c.strokeStyle = '#c9a24b'; c.lineWidth = 0.02 * u
+    c.beginPath(); c.roundRect((p.x - w / 2) * u, (p.y - up - size * 0.62) * u, w * u, size * 1.24 * u, size * 0.34 * u); c.fill(); c.stroke()
+    c.fillStyle = color; c.textAlign = 'center'; c.fillText(text, p.x * u, (p.y - up + size * 0.05) * u); c.textAlign = 'start'
+  }
+  /** Что дом накопил: очки последнему кубику, жар или счёт проездов. */
+  private stores(now: Try, film: Film, t: number) {
+    now.played.run.board.buildings.forEach((b, i) => {
+      const s = film.stores.findLast((x) => x.house === i && x.t <= t)
+      if (s?.text) this.plate(s.text, b.cell[0], b.cell[1], b.cell[1] > 2 ? -0.36 : 0.66, 0.24, '#fff0c4')
+    })
+  }
+  private glass: CanvasGradient | null = null
+  private glassFor = 0
+  /** Свет свечи: края темнее середины. */
+  private shade(u: number) {
+    const { c } = this, w = this.canvas.width, tall = this.canvas.height
+    if (this.glassFor !== u || !this.glass) { this.glass = c.createRadialGradient(w * 0.48, tall * 0.5, tall * 0.5, w * 0.5, tall * 0.55, w * 0.62); this.glass.addColorStop(0, 'rgba(30,14,4,0)'); this.glass.addColorStop(1, 'rgba(30,14,4,.42)'); this.glassFor = u }
+    c.fillStyle = this.glass; c.fillRect(0, 0, w, tall)
+  }
+}
+
+// ───────── Сценка целиком ─────────
+
+export const hasDemo = (id: string): boolean => demoOf(id) !== null
+
+/** Живая сценка предмета: код дома, кубика, детали, амулета или своё имя из `src/content/demos.ts`. Ширину задаёт место. */
+export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean } = {}): HTMLElement & { freeze?: (share: number) => number } {
+  const def = demoOf(id)
+  if (!def) return h('div', { class: 'demo' })
+  const mark = def.shows === 'coins' ? 'coin' : 'points'
+  const worths = [h('span', { class: 'demo-worth' }), h('span', { class: 'demo-worth' })] as const
+  const box = (i: 0 | 1) => h('div', { class: 'demo-try' }, h('span', null, (i ? def.smart : def.plain).say), worths[i]), boxes = [box(0), box(1)] as const
+  const strip = h('div', { class: 'demo-tries' }, boxes[0], h('i', { class: 'g-then' }), boxes[1])
+  const charms = h('div', { class: 'demo-charms' }, [...new Set([...(def.plain.amulets ?? []), ...(def.smart.amulets ?? [])])].map((a) => amuletArt(a)))
+  let shown = '', was = -1
+  const write = (i: 0 | 1, s: Film['tally'][number]) => {
+    const total = def.shows === 'total' && s.total !== undefined
+    worths[i].replaceChildren(...(total ? [h('small', null, `${num(s.sum)} × ${s.mult} =`), num(s.total!)] : [num(def.shows === 'coins' ? s.coins : s.sum), glyph(mark)]))
+  }
+  const player = new Player(def, (turn, s, over) => {
+    const key = `${turn}:${s.sum}:${s.coins}:${s.total ?? ''}:${over}`
+    if (key === shown) return
+    shown = key
+    boxes.forEach((b, i) => { b.classList.toggle('on', i === turn && !(over && turn)); b.classList.toggle('done', i < turn || over); b.classList.toggle('best', i === 1 && turn === 1 && over) })
+    write(turn, s)
+    if (turn !== was) { was = turn; if (turn) write(0, player.first); else worths[1].replaceChildren('…') }
+    charms.classList.toggle('on', !!(turn ? def.smart : def.plain).amulets?.length)
+  })
+  const el = h('div', { class: 'demo', role: 'img', 'aria-label': `${def.plain.say}, потом ${def.smart.say.toLowerCase()}: так получается больше` }, h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null), !options.bare && strip)
+  return Object.assign(el, { freeze: (share: number) => player.freeze(share) })
+}

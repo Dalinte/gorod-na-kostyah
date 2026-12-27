@@ -308,7 +308,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     return run.board.buildings.some((b) => b.cell[0] === x && b.cell[1] === y + 1) ? p : { ...p, side: 'bottom' }
   }
   // Подсказка о мастере встаёт на пустое место рядом с ним. Нет такого места, тогда поверх портрета: имя и цена остаются видны.
-  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), face = rect(el?.querySelector('.sp')); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w * 0.06, y: face.y, w: r.w * 1.12, h: face.h - 6 } }) } }
+  // Портрет в это время ещё может выезжать, поэтому берём место, куда он встанет.
+  const master = (id: ServiceId): Place | null => { const el = document.querySelector(`.smith[data-id=${id}]`), r = rect(el), face = el?.querySelector<HTMLElement>('.sp'); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w * 0.06, y: r.y + face.offsetTop, w: r.w * 1.12, h: face.offsetHeight - 8 } }) } }
   const places: Record<TutorialAnchor, () => Place | null> = {
     tray: () => around(tray.el, tray.el.querySelector('.tray-combo.on')), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) }, queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, rollButton: () => beside(go), launchButton: () => beside(go), street, scales: () => ledger.place() ?? around(document.querySelector('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),

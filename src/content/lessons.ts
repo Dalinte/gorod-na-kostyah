@@ -59,7 +59,7 @@ export const LESSONS: readonly LessonDef[] = [
     cards: [['forge', 'bakery', 'mill'], ['bakery', 'forge', 'hammer'], ['mill', 'forge', 'junkshop'], ['hammer', 'bakery', 'garden'], ['forge', 'mill', 'junkshop'], ['bakery', 'hammer', 'forge']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
-      { id: 'cards.round', when: 'nextRound', at: 'rounds', text: 'Раунд пройден! Теперь цель больше.', until: 'closed' },
+      { id: 'cards.round', when: 'nextRound', at: 'rounds', text: 'Теперь цель больше.', until: 'closed' },
       { id: 'cards.same', when: 'sameCard', at: 'sameCard', hand: { drag: 'sameCard', to: 'sameHouse' }, text: 'Перетащи карту на такое же здание: оно улучшится.', until: 'taken' },
     ],
     retry: 'Бери здания, которым подходят твои кубики.',

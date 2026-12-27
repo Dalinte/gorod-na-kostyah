@@ -6,7 +6,7 @@ import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './def
 import { lessonOf } from './lesson.ts'
 import { meet, newTo, pickAmulets, pickDice, pickWares } from './offers.ts'
 import { chance, pick, weighted } from './rng.ts'
-import { giveReward, roundsIn, startRound } from './round.ts'
+import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
 import type { AmuletId, Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './types.ts'
@@ -54,8 +54,9 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   s.phase = 'shop'
   s.coins += rules.roundCoins
   ev.push({ e: 'money', coins: rules.roundCoins, why: 'round' })
-  const spare = rules.spareCoins * s.launchesLeft
-  if (spare) { s.coins += spare; ev.push({ e: 'money', coins: spare, why: 'spare' }) }
+  // У сохранений, где раунд выигран до обновления игры, эта плата ещё впереди.
+  paySpared(s, ev)
+  delete s.spared
   moreRule(s, ev, 'range', rules.roundRange)
   roundEnd(s, ev)
 

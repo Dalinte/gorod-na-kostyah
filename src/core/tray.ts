@@ -3,10 +3,10 @@ import { RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
-import { lessonRoll } from './lesson.ts'
+import { lessonOf, lessonRoll } from './lesson.ts'
 import { lessonOffers, nextOffers } from './offers.ts'
 import { int, makeRng } from './rng.ts'
-import { roundsIn, strike } from './round.ts'
+import { paySpared, roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { usual, usualRuns } from './usual.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -138,6 +138,8 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
       ev.push({ e: 'runWon' })
       return
     }
+    // В уроке монеты есть, только если за раундом лавка.
+    if (!s.lesson || lessonOf(s)?.shops?.[s.round - 1]) paySpared(s, ev)
   } else if (s.launchesLeft <= 0) {
     s.phase = 'lost'
     ev.push({ e: 'runLost', missing: s.tribute - s.gathered })

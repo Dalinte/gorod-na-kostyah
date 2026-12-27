@@ -64,6 +64,16 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   else if (round > 1) nextOffers(s, ev, 1)
 }
 
+/** Плата за сбережённые ходы. Приходит один раз, в миг победы: видно, за что она, и её можно потратить ещё до лавки. */
+export function paySpared(s: Draft, ev: Events) {
+  if (s.spared) return
+  s.spared = true
+  const coins = rulesNow(s).spareCoins * s.launchesLeft
+  if (!coins) return
+  s.coins += coins
+  ev.push({ e: 'money', coins, why: 'spare' })
+}
+
 /** «Забастовка»: закрывается здание, которое в прошлом запуске сработало чаще всех, при равенстве старшее. */
 export function strike(s: Draft, ev: Events) {
   s.closedBuilding = null

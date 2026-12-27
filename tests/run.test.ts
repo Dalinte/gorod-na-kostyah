@@ -89,13 +89,15 @@ const LONG = [[0, 1], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2], [6
 test('после раунда приходят деньги, ход растёт, награды ждут до лавки', () => {
   let s: RunState = { ...replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }]), tribute: 1, round: 3, road: 'jewellers' }
   const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state; return r.events }
-  go({ type: 'launch' })
+  const before = s.coins, money = go({ type: 'launch' }).flatMap((e) => (e.e === 'money' ? [[e.why, e.coins]] : []))
+  // За каждый лишний ход две монеты сразу, в миг победы.
+  assert.deepEqual([s.coins - before, money], [4, [['spare', 4]]])
   assert.equal(s.picksLeft, 1, 'два лишних хода, две карты')
   assert.equal(core.apply(s, { type: 'openShop' }).ok, false)
   for (let i = 0; i < 2; i++) go({ type: 'skipOffer' })
   const { coins } = s, range = core.rulesOf(s).range
   go({ type: 'openShop' })
-  assert.equal(s.coins, coins + 5 + 4)
+  assert.equal(s.coins, coins + 5, 'второй раз за лишние ходы лавка не платит')
   assert.equal(core.rulesOf(s).range, range + BASE_RULES.roundRange)
   assert.deepEqual(s.rewards.map((r) => r.kind), ['amulet', 'amulet'])
   assert.equal(core.apply(s, { type: 'leaveShop' }).ok, false)
@@ -170,4 +172,15 @@ test('в уроке заново начинается только проигр�
   const once = lose()
   go({ type: 'replayRound' }); assert.equal(at(), before); assert.equal(s.amulets.length, 1)
   assert.notEqual(lose(), once, 'кубики другие')
+})
+
+test('сохранение, где раунд выигран по прежним правилам, получает плату за лишние ходы в лавке', () => {
+  let s: RunState = { ...replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }]), tribute: 1 }
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  go({ type: 'launch' })
+  while (s.offers) go({ type: 'skipOffer' })
+  const { spared: _, ...old } = s, { coins } = s
+  s = { ...old, coins: coins - 4 }
+  go({ type: 'openShop' })
+  assert.equal(s.coins, coins + 5)
 })

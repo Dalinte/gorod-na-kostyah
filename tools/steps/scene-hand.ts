@@ -13,7 +13,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.waitForTimeout(260)
   }
   const click = async () => { await page.mouse.down(); await page.mouse.up() }
-  await run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], tutorial: false, seed: "proba" }); document.querySelectorAll(".hint, .screen").forEach(e => e.remove())')
+  await run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" }); document.querySelectorAll(".hint, .screen").forEach(e => e.remove())')
   await page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
   await page.waitForTimeout(700)
   await run('document.querySelectorAll(".screen").forEach(e => e.remove())')

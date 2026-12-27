@@ -9,7 +9,7 @@ import { makeRng } from '../src/core/rng.ts'
 
 /** Что знает игрок после уроков. */
 const NOVICE = ['bone', 'forge', 'bakery', 'mill', 'junkshop', 'garden', 'gatehouse', 'hammer', 'mirrorshop', 'twinhouse', 'horseshoe', 'whistle']
-const setup = (seed: string, more: Partial<NewRun> = {}): NewRun => ({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed, unlocked: ['lampSquare'], tutorial: false, known: NOVICE, ...more })
+const setup = (seed: string, more: Partial<NewRun> = {}): NewRun => ({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed, unlocked: ['lampSquare'], known: NOVICE, ...more })
 
 /** Случайный забег; `watch` видит каждое состояние вместе с прошлым. */
 function wander(start: NewRun, watch: (before: RunState | null, after: RunState) => void) {

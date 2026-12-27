@@ -1,5 +1,5 @@
 // Раунд: дань, испытания, развилка, конец забега.
-import { TRIALS, TUTORIAL_RUN } from '../content/index.ts'
+import { TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, pickAmulets, pickDice } from './offers.ts'
@@ -10,13 +10,12 @@ import type { Reward, RoadId, RunState, TrialId } from './types.ts'
 
 export const roundsIn = (s: RunState) => goalsOf(s).length
 
-/** Дань каждого раунда без прибавок: у урока и обучения она своя. */
-const goalsOf = (s: Pick<RunState, 'tutorial' | 'land' | 'lesson'>): readonly number[] => lessonOf(s)?.goals ?? (s.tutorial ? TUTORIAL_RUN.tributes : landDef(s.land).tributes)
+/** Цель каждого раунда без прибавок: у урока она своя. */
+const goalsOf = (s: Pick<RunState, 'land' | 'lesson'>): readonly number[] => lessonOf(s)?.goals ?? landDef(s.land).tributes
 
 /** Испытания раунда. Весь список известен зерну с начала забега, поэтому не повторяется. */
 export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   if (s.lesson || !isTrialRound(round) || round > roundsIn(s)) return []
-  if (s.tutorial) return [TUTORIAL_RUN.trial]
   const r = makeRng(s.seed, 'trials'), here = landDef(s.land).trials, used: TrialId[] = [], last = roundsIn(s)
   const twice = stepsUpTo(s.step).some((x) => x.doubleLastTrial)
   for (let k = 3; ; k += 3) {
@@ -32,7 +31,7 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   }
 }
 
-const tributeFor = (s: Pick<RunState, 'tutorial' | 'land' | 'lesson'>, round: number, road: RoadId | null, pct: number) => {
+const tributeFor = (s: Pick<RunState, 'land' | 'lesson'>, round: number, road: RoadId | null, pct: number) => {
   const base = goalsOf(s)[round - 1]!
   return Math.round((base * (100 + pct + (road ? roadDef(road).tributePct : 0))) / 1000) * 10
 }
@@ -82,7 +81,7 @@ export function giveReward(s: Draft, ev: Events, reward: Reward) {
 /** Подарки старого города в самом начале забега. */
 export function startRewards(s: Draft, ev: Events) {
   const has = openOf(s.unlocked).features
-  if (s.tutorial || s.lesson) return
+  if (s.lesson) return
   if (has.has('startDie')) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.offers, 3) })
   if (has.has('startAmulet')) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.offers, 3) })
 }

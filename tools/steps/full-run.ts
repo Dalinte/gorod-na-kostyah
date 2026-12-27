@@ -1,17 +1,16 @@
 // Полный забег настоящими нажатиями: клики по картам, клеткам, кубикам и кнопкам, клавиши. Правил не знает, клетку выбирает по прогнозу игры.
-// RUN="tutorial" или RUN="river smith road" npm run shot -- --steps tools/steps/full-run.ts --wait 1500
+// RUN="river smith road" npm run shot -- --steps tools/steps/full-run.ts --wait 1500       без RUN Предместье; уроки проходит lessons.ts
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T = unknown>(code: string) => page.evaluate(code) as Promise<T>
   const idle = async () => { await page.waitForFunction('!game.busy', undefined, { timeout: 25000 }); await page.waitForTimeout(140) }
-  const [land = 'tutorial', a = 'smith', b = 'mirror'] = (process.env.RUN ?? 'tutorial').split(' '), seen = new Set<string>(), t0 = Date.now()
+  const [land = 'suburb', a = 'smith', b = 'mirror'] = (process.env.RUN ?? 'suburb').split(' '), seen = new Set<string>(), t0 = Date.now()
   const first = async (name: string) => { if (!seen.has(name)) { seen.add(name); await page.waitForTimeout(450); await shot(`run-${land}-${name}`) } }
   const say = async (what: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}с ${what} | ${await run('game.run ? `${game.run.phase} р${game.run.round} з${game.run.launch} ${game.run.gathered}/${game.run.tribute} мон${game.run.coins} кл${game.rules().range} зд${game.run.board.buildings.length} куб${game.run.dice.length} ам${game.run.amulets.length}` : "вне забега"')}`)
 
-  if (land === 'tutorial') await page.getByRole('button', { name: 'Начать игру' }).click()
-  else await run(`game.startRun({ land: '${land}', step: 0, guilds: ['${a}', '${b}'], tutorial: false, seed: 'полный-${land}' })`)
-  if (land !== 'tutorial') await page.getByRole('button', { name: /Продолжить/ }).click().catch(() => {})
+  await run(`game.startRun({ land: '${land}', step: 0, guilds: ['${a}', '${b}'], seed: 'полный-${land}' })`)
+  await page.getByRole('button', { name: /Продолжить/ }).click({ timeout: 1500 }).catch(() => {})
   await page.waitForTimeout(900)
   await page.keyboard.press('f'); await page.keyboard.press('f')
   let stuck = 0, last = ''

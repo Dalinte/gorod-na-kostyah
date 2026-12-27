@@ -9,7 +9,7 @@ const profileSlot = slot<ProfileState>('kosti.profile', 2, fromFirst)
 const runSlot = slot<RunState>('kosti.run', 2)
 
 export const newProfile = (): ProfileState => ({
-  version: 2, candles: 0, lit: ['lampSquare'], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new', lessons: [],
+  version: 2, candles: 0, lit: ['lampSquare'], wins: {}, runs: 0, seen: [], hints: [], lessons: [],
   best: { launch: 0, die: 0, arrived: 0 },
 })
 
@@ -139,7 +139,7 @@ export class Game implements App {
     this.emit('state', { run: state, events })
   }
 
-  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], tutorial: false, lesson: id }) }
+  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], lesson: id }) }
   nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
   candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run }).candles : 0 }

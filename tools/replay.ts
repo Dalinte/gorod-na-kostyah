@@ -24,7 +24,7 @@ class Taped extends Game {
 const [land = 'hill', pair = 'smith+mirror', step = '0'] = process.argv.slice(2), guilds = pair.split('+') as [GuildId, GuildId], lit = opened('all')
 // Минуты хватает на десяток забегов: если победы нет, поменяй гильдии или землю.
 for (let n = 0; n < 24 && performance.now() < 60000; n++) {
-  const seed = `replay-${n}`, game = new Taped({ land: land as LandId, step: Number(step), guilds, seed, unlocked: lit as never, tutorial: false })
+  const seed = `replay-${n}`, game = new Taped({ land: land as LandId, step: Number(step), guilds, seed, unlocked: lit as never })
   const bot = new Brain(game, makeRng(seed, 'bot'), MASTER)
   for (let i = 0; !game.over && i < 6000; i++) bot.step()
   console.log(`${seed}: ${game.s.phase}, раунд ${game.s.round}, ходов ${game.moves.length}, очков ${game.s.stats.totalScore}`)

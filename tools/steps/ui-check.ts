@@ -106,7 +106,7 @@ export default async (first: Page) => {
     await p.keyboard.press('Space'); await p.waitForTimeout(500); check('пробел уводит из лавки', (await run(p, 'r.phase')) !== 'shop')
     // Второй забег: мастера приходят по одному, с третьего все на месте. Профиль и номер раунда подменяем.
     const counter = async (runs: number, round: number) => {
-      await p.evaluate(([n, r]) => { const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game; g.setProfile({ ...g.profile, tutorial: 'done', runs: n, hints: ['architect', 'mason', 'engraver', ...['joiner', 'buyer'].slice(0, (r as number) - 1)] }); g.run = { ...g.run, round: r }; g.emit('state', { run: g.run, events: [{ e: 'shopOpened' }] }) }, [runs, round])
+      await p.evaluate(([n, r]) => { const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game; g.setProfile({ ...g.profile, runs: n, hints: ['architect', 'mason', 'engraver', ...['joiner', 'buyer'].slice(0, (r as number) - 1)] }); g.run = { ...g.run, round: r }; g.emit('state', { run: g.run, events: [{ e: 'shopOpened' }] }) }, [runs, round])
       return p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id + (e.classList.contains('comes') ? '+' : '')).join())
     }
     await open(p, 'shop')

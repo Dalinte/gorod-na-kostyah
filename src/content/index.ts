@@ -17,4 +17,3 @@ export {
 export { STEPS } from './steps.ts'
 export { TERMS } from './terms.ts'
 export { TRIALS } from './trials.ts'
-export { TUTORIAL, TUTORIAL_RUN } from './tutorial.ts'

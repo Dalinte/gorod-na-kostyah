@@ -494,19 +494,7 @@ export interface TermDef {
 /** Шаг обучения: его показывают, пока верно `when`. Кончается, когда игрок сделал `until` или прочитал и пошёл дальше. */
 export interface TutorialStep {
   id: string
-  /** Забег, в котором появляется: 1 это обучение, 2 и 3 следующие забеги. У шага урока этого поля нет. */
-  run?: 1 | 2 | 3
   when: TutorialMoment
-  /** Говорит о заранее известном броске или карте: в обычном забеге её слова были бы неправдой. */
-  scripted?: true
-  /** Показать, только если этот предмет есть у игрока. */
-  has?: string
-  /** Говорит о мастере, который впервые пришёл в лавку. */
-  master?: ServiceId
-  /** Предметы, которые ждут этой подсказки и въезжают на стол вместе с ней. */
-  brings?: readonly DeskItem[]
-  /** Показать, только если среди карт лежит одна из этих. Её имя встанет в тексте на место {карта}. */
-  cards?: readonly string[]
   /** Прочесть мало: подсказка возвращается, пока игрок не сделает сам. */
   insists?: true
   /** Предмет, рядом с которым стоит подсказка. */
@@ -724,7 +712,6 @@ export interface RunState {
   guilds: readonly [GuildId, GuildId]
   /** Что открыто на карте старого города на миг начала забега. */
   unlocked: readonly NodeId[]
-  tutorial: boolean
   /** Урок, если это урок. */
   lesson?: LessonId
   /** Всё, что игрок уже видел: среди всех карт раунда и на полке не больше одной вещи не из этого списка. Нет поля: известно всё. */
@@ -805,7 +792,6 @@ export interface ProfileState {
   seen: readonly string[]
   /** Показанные подсказки обучения. */
   hints: readonly string[]
-  tutorial: 'new' | 'done' | 'skipped'
   /** Пройденные уроки. Пропустил обучение: здесь все. */
   lessons: readonly LessonId[]
   best: { launch: number; die: number; arrived: number }
@@ -858,7 +844,6 @@ export type ProfileCommand =
   | { type: 'hint'; id: string }
   /** Игрок встретил предметы: справочник их открывает. */
   | { type: 'seen'; ids: readonly string[] }
-  | { type: 'tutorial'; state: 'done' | 'skipped' | 'new' }
   /** Пропустить все уроки или пройти их заново. */
   | { type: 'lessons'; set: 'skip' | 'reset' }
 
@@ -868,7 +853,6 @@ export interface NewRun {
   guilds: readonly [GuildId, GuildId]
   seed: string
   unlocked: readonly NodeId[]
-  tutorial: boolean
   /** Урок берёт из своей записи землю, гильдии, зерно и всё остальное: прочие поля для него не важны. */
   lesson?: LessonId
   /** Всё, что игрок уже видел. Нет поля: известно всё. */

@@ -14,7 +14,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     let last = 0; const tick = (t) => { if (game.busy && last) frames.push(t - last); last = game.busy ? t : 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick)
   })()`)
   await page.keyboard.press('f'); await page.keyboard.press('f')
-  await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)}, tutorial: 'done' }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, tutorial: false, seed: tape.seed })}) })()`)
+  await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)} }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })}) })()`)
   await page.waitForTimeout(700)
   if (await page.getByRole('button', { name: 'Продолжить забег' }).count()) await page.getByRole('button', { name: 'Продолжить забег' }).click()
   await page.waitForTimeout(500)

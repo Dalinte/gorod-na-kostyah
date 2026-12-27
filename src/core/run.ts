@@ -1,5 +1,5 @@
 // Забег: начало и приём команд.
-import { LANDS, RUN, TUTORIAL_RUN } from '../content/index.ts'
+import { LANDS, RUN } from '../content/index.ts'
 import { moveBuilding, razeBuilding, refreshOffers, skipOffer, take } from './build.ts'
 import { guildDef, landDef, lessonDef, stepsUpTo } from './defs.ts'
 import { setTable } from './lesson.ts'
@@ -15,7 +15,7 @@ import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from 
 
 /** Урок всегда один и тот же: его земля, гильдии и зерно заданы. */
 const lessonRun = (setup: NewRun): NewRun => (setup.lesson
-  ? { ...setup, land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: lessonDef(setup.lesson).seed, unlocked: [], tutorial: false }
+  ? { ...setup, land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: lessonDef(setup.lesson).seed, unlocked: [] }
   : setup)
 
 export function newRun(asked: NewRun): { state: RunState; events: readonly GameEvent[] } {
@@ -24,7 +24,7 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   const s: Draft = {
     version: 2, seed,
     rng: { roll: makeRng(seed, 'roll'), offers: makeRng(seed, 'offers'), shop: makeRng(seed, 'shop'), roads: makeRng(seed, 'roads') },
-    land: setup.land, step: setup.step, guilds: setup.guilds, unlocked: setup.unlocked, tutorial: setup.tutorial,
+    land: setup.land, step: setup.step, guilds: setup.guilds, unlocked: setup.unlocked,
     ...(setup.lesson ? { lesson: setup.lesson } : null), ...(setup.known ? { known: setup.known } : null),
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: lesson ? 0 : RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
@@ -40,7 +40,7 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   let count: number = RUN.startDice, range = 0
   for (const x of steps) { count = x.start?.dice ?? count; range += x.start?.range ?? 0 }
   // В уроках и в Предместье подарков нет: новичок сначала узнаёт сами гильдии.
-  const gifts = setup.tutorial || setup.land === LANDS[0]!.id ? [] : setup.guilds.map((id) => guildDef(id).gift)
+  const gifts = setup.land === LANDS[0]!.id ? [] : setup.guilds.map((id) => guildDef(id).gift)
   const special = gifts.flatMap((g) => g.dice ?? [])
   const dice = Array.from({ length: count }, (_, i) => makeDie(s, special[count - 1 - i] ?? 'bone'))
   s.dice = dice.map((d) => ({
@@ -57,7 +57,7 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   startRound(s, events, 1, null)
   s.rerollsLeft = rulesNow(s).rerolls
   startRewards(s, events)
-  if (!lesson) nextOffers(s, events, setup.tutorial ? TUTORIAL_RUN.startPicks : RUN.startPicks)
+  if (!lesson) nextOffers(s, events, RUN.startPicks)
   return { state: s, events }
 }
 

@@ -70,7 +70,7 @@ const DIE_REM = 6
 export function lying(run: RunState): readonly TrayDie[] {
   if (run.tray.length) return run.tray
   // Первый бросок урока задан, и образец лежит теми же гранями. Кладём другие, чтобы бросок было видно.
-  if ((run.lesson || run.tutorial) && !run.stats.launches) return run.dice.map((d, i) => ({ die: d.id, face: i % 6, freeRerollsLeft: 0 }))
+  if (run.lesson && !run.stats.launches) return run.dice.map((d, i) => ({ die: d.id, face: i % 6, freeRerollsLeft: 0 }))
   const known = run.sample.filter((t) => run.dice.some((d) => d.id === t.die))
   return [...known, ...run.dice.filter((d) => !known.some((t) => t.die === d.id)).map((d) => ({ die: d.id, face: 5, freeRerollsLeft: 0 }))]
 }

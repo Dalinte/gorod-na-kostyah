@@ -2,7 +2,7 @@
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = (code: string) => page.evaluate(code)
-  await run('localStorage.clear(); game.startRun({ land: "river", step: 0, guilds: ["smith", "mirror"], tutorial: false, seed: "proba" })')
+  await run('localStorage.clear(); game.startRun({ land: "river", step: 0, guilds: ["smith", "mirror"], seed: "proba" })')
   await page.waitForTimeout(700)
   console.log('фаза', await run('game.run.phase'), 'карты', await run('JSON.stringify(game.run.offers)'))
   const spot = async (x: number, y: number, dx = 0, dy = 0) => {

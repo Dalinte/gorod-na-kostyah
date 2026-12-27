@@ -1,5 +1,5 @@
 // Один забег от начала до конца по заказу. Заказ и ответ это простые данные: они ходят между потоками.
-import { OLD_CITY, TUTORIAL_RUN } from '../../src/content/index.ts'
+import { OLD_CITY } from '../../src/content/index.ts'
 import { makeRng } from '../../src/core/rng.ts'
 import type { GuildId, LandId, NodeId } from '../../src/core/types.ts'
 import { Brain, CLEVER, MASTER } from './brain.ts'
@@ -19,7 +19,6 @@ export interface Order {
   guilds: readonly [GuildId, GuildId]
   seed: string
   open: OpenName
-  tutorial?: boolean
   /** Замер: проигранный раунд не кончает забег. */
   measure?: boolean
   /** Дорогу не тянут и домов на неё не ставят: так видно, чего стоит главная механика. */
@@ -57,8 +56,7 @@ export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
   Game.still = !!o.still
   const g = new Game({
-    land: o.land, step: o.step, guilds: o.tutorial ? [...TUTORIAL_RUN.guilds] as [GuildId, GuildId] : o.guilds,
-    seed: o.tutorial ? `${TUTORIAL_RUN.seed}-${o.seed}` : o.seed, unlocked: opened(o.tutorial ? 'start' : o.open), tutorial: !!o.tutorial,
+    land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open),
   }, o.measure)
   const r = makeRng(o.seed, 'bot')
   const bot: Bot = o.bot === 'random' ? new Random(g, r) : o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)

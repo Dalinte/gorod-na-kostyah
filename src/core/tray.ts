@@ -1,5 +1,5 @@
 // Лоток: бросок, перебросы, очередь и запуск.
-import { RUN, TUTORIAL_RUN } from '../content/index.ts'
+import { RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
@@ -26,7 +26,7 @@ export const roll: Handler<'roll'> = (s, _c, ev) => {
   // Обучение и урок сами говорят, что выпадет: грани ложатся по очереди слева направо.
   // У каждого хода урока свой поток: сколько бы игрок ни перебросил раньше, этот ход не изменится.
   if (s.lesson) s.rng.roll = makeRng(s.seed, `roll-${s.round}-${s.launch}`)
-  const first: readonly Pips[] = s.lesson ? lessonRoll(s) : s.tutorial && s.stats.launches === 0 ? TUTORIAL_RUN.firstRoll : []
+  const first: readonly Pips[] = s.lesson ? lessonRoll(s) : []
   s.tray = queue.map((d, i): TrayDie => ({
     ...(first[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),
   }))

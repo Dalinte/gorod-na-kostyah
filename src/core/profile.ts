@@ -16,7 +16,7 @@ function lightFree(p: ProfileState): ProfileState {
 
 export function newProfile(): ProfileState {
   return lightFree({
-    version: 2, candles: 0, lit: [], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new', lessons: [], best: { launch: 0, die: 0, arrived: 0 },
+    version: 2, candles: 0, lit: [], wins: {}, runs: 0, seen: [], hints: [], lessons: [], best: { launch: 0, die: 0, arrived: 0 },
   })
 }
 
@@ -64,7 +64,6 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
         ...profile, candles: profile.candles + candles, runs: profile.runs + 1,
         wins: run.phase === 'won' ? { ...profile.wins, [run.land]: Math.max(profile.wins[run.land] ?? 0, run.step) } : profile.wins,
         seen,
-        tutorial: run.tutorial && profile.tutorial === 'new' ? 'done' : profile.tutorial,
         best: {
           launch: Math.max(profile.best.launch, stats.bestLaunch), die: Math.max(profile.best.die, stats.bestDie),
           arrived: Math.max(profile.best.arrived, stats.mostArrived),
@@ -78,6 +77,5 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
     }
     case 'hint': return { profile: profile.hints.includes(command.id) ? profile : { ...profile, hints: [...profile.hints, command.id] }, candles: 0 }
     case 'lessons': return { profile: { ...profile, lessons: command.set === 'skip' ? LESSONS.map((l) => l.id) : [] }, candles: 0 }
-    case 'tutorial': return { profile: { ...profile, tutorial: command.state, hints: command.state === 'new' ? [] : profile.hints }, candles: 0 }
   }
 }

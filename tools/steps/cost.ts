@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core'
 export default async (page: Page) => {
   await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
   if (process.env.CITY !== 'rich') {
-    await page.evaluate('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], tutorial: true, seed: "first-dice" })')
+    await page.evaluate('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "first-dice" })')
     await page.getByRole('button', { name: 'Продолжить забег' }).click().catch(() => {})
   }
   await page.waitForTimeout(2500)

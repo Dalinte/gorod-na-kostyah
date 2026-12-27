@@ -1,12 +1,12 @@
 // Предложения: что выпадает на картах.
 import {
-  AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS, TUTORIAL_RUN,
+  AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonCards } from './lesson.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
-import { actOf, roundIsWon, type Draft, type Events } from './state.ts'
+import { actOf, type Draft, type Events } from './state.ts'
 import type { AmuletId, BuildingDef, DieKindId, GuildId, Level, Offer, Rarity, RngState } from './types.ts'
 
 const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare']
@@ -152,10 +152,6 @@ function drawCards(s: Draft): readonly Offer[] {
   const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, s.metIn === s.round) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
-  if (s.tutorial && s.round === 1 && s.offerRefreshes === 0) {
-    const known = TUTORIAL_RUN.offers[roundIsWon(s) ? rules.picks - 1 - s.picksLeft : s.launch - 2]
-    if (known) return known.map(namedCard)
-  }
   if (s.stats.launches === 0) {
     const guild = s.guilds[s.picksLeft > 0 ? 0 : 1]!
     for (let i = 0; i < rules.offerCards; i++) add(buildingCard(s, [guild], ctx))

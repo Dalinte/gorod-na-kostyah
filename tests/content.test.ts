@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PAINT_SETS, PIECES, REFUSALS, ROADS, STEPS, TERMS,
-  TRIALS, TUTORIAL, TUTORIAL_RUN,
+  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, HINTS, LANDS, LESSONS, NEWS, OLD_CITY, OPEN_FROM_START, PAINT_SETS, PIECES, REFUSALS, ROADS, STEPS, TERMS,
+  TRIALS,
 } from '../src/content/index.ts'
 import type { Action, Effect, NumTable, Text } from '../src/core/types.ts'
 
@@ -38,8 +38,11 @@ test('объём содержимого совпадает с замыслом',
   assert.equal(STEPS.length, 10)
 })
 
+/** Всё, что игра говорит новичку: шаги уроков, подсказки забега, карточки «Новое», совет после неудачи. */
+const said = [...LESSONS.flatMap((l) => [...l.steps.map((x) => x.text), l.retry]), ...HINTS.map((x) => x.text), ...NEWS.map((x) => x.text)]
+
 test('коды не повторяются', () => {
-  for (const list of [BUILDINGS, DICE, PIECES, AMULETS, COMBOS, TRIALS, LANDS, ROADS, OLD_CITY, TERMS, GUILDS, TUTORIAL]) {
+  for (const list of [BUILDINGS, DICE, PIECES, AMULETS, COMBOS, TRIALS, LANDS, ROADS, OLD_CITY, TERMS, GUILDS, LESSONS, NEWS, [...HINTS, ...LESSONS.flatMap((l) => l.steps)]]) {
     const ids = list.map((x) => x.id)
     assert.equal(new Set(ids).size, ids.length, ids.join(' '))
   }
@@ -104,7 +107,7 @@ test('тексты для игрока: законченные фразы без
   const all = [
     ...BUILDINGS.map((x) => x.tip), ...DICE.map((x) => x.tip), ...PIECES.map((x) => x.tip), ...TRIALS.map((x) => x.text),
     ...STEPS.map((x) => x.text), ...ROADS.map((x) => x.text), ...OLD_CITY.map((x) => x.text), ...TERMS.map((x) => x.text),
-    ...LANDS.map((x) => x.text), ...TUTORIAL.map((x) => x.text), ...Object.values(REFUSALS),
+    ...LANDS.map((x) => x.text), ...said, ...Object.values(REFUSALS),
     ...GUILDS.flatMap((x) => [x.motto, x.gift.text]),
   ]
   for (const t of all) {
@@ -163,17 +166,17 @@ test('карты земель собраны верно', () => {
   }
 })
 
-test('обучение ссылается на настоящие предметы', () => {
-  const ids = new Set<string>(things.map((x) => x.id))
-  for (const o of TUTORIAL_RUN.offers) for (const id of o) assert.ok(ids.has(id), id)
-  assert.ok(TRIALS.some((t) => t.id === TUTORIAL_RUN.trial))
+test('уроки ссылаются на настоящие предметы и карточки', () => {
+  const ids = new Set<string>(things.map((x) => x.id)), news = new Set(NEWS.map((x) => x.id))
+  for (const l of LESSONS) {
+    for (const id of [...(l.cards ?? []).flat(), ...(l.shops ?? []).flat(), ...(l.houses ?? []).map((h) => h.def)]) assert.ok(ids.has(id), `${l.name}: ${id}`)
+    assert.equal(!!l.news, l !== LESSONS[0], `${l.name}: карточка новой вещи`)
+    if (l.news) assert.ok(news.has(l.news), l.news)
+  }
 })
 
-test('подсказки о заданном броске и первой карте живут только в обучающем забеге', () => {
-  const free = TUTORIAL.filter((s) => !s.scripted).map((s) => s.text).join(' ')
-  // Обучающий забег начинается с Пары шестёрок и Кузницы. Вне его такие слова сбивают с толку.
-  assert.doesNotMatch(free, /Две шестёрки|Кузниц/)
-  assert.ok(TUTORIAL.find((s) => s.when === 'runStart')?.scripted, 'обычный забег начинается со стройки, а не с броска')
+test('подсказки и карточки коротки: до восьми слов', () => {
+  for (const t of said) assert.ok(t.split(/\s+/).length <= 8, `${t.split(/\s+/).length}: ${t}`)
 })
 
 test('амулет не предлагают в земле, где его условие невыполнимо', () => {

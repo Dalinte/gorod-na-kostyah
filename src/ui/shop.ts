@@ -51,7 +51,7 @@ export class Shop {
     this.stood = new Set(here)
     this.counter.replaceChildren(...COUNTER.map((id) => here.includes(id) ? this.service(id, run, come.indexOf(id)) : this.vacancy(id)))
     // Сколько приносит город прямо сейчас: по этому числу и покупают. В первой лавке обучения его ещё не с чем сравнить.
-    const worth = (run.tutorial && run.round === 1) || this.app.rules().hideForecast ? 0 : this.app.worth()
+    const worth = run.lesson || this.app.rules().hideForecast ? 0 : this.app.worth()
     this.worth.replaceChildren(...(worth ? ['Прошлый бросок сейчас принёс бы ', h('b', null, num(worth))] : []))
     if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')

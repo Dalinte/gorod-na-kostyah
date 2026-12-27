@@ -13,7 +13,7 @@ export type How = 'with' | 'without' | 'random'
 /** Один проход урока. `i` это другие решения того же игрока: сам урок всегда один и тот же. */
 export function tryLesson(lesson: LessonId, how: How, i: number, goals?: readonly number[]) {
   Game.still = false
-  const g = new Game(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], tutorial: false, lesson }).state)
+  const g = new Game(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson }).state)
   const r = makeRng(`${lesson}-${i}`, how), bot = how === 'random' ? new Random(g, r) : new Novice(g, r, how === 'without' ? lesson : undefined)
   const reach = () => { if (goals && !g.over && g.s.tribute !== goals[g.s.round - 1]) g.s = { ...g.s, tribute: goals[g.s.round - 1]! } }
   for (let k = 0; !g.over && k < 400; k++) { reach(); bot.step() }

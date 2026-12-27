@@ -21,7 +21,7 @@ test('полный забег случайными командами не па�
 
 // Без подарков в начале забега: первым идёт предложение.
 const PLAIN = ALL_NODES.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
-const setup: NewRun = { land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN, tutorial: false }
+const setup: NewRun = { land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN }
 const replay = (s: NewRun, commands: readonly Command[], between: (x: RunState) => RunState = (x) => x) => {
   let { state } = core.newRun(s)
   for (const c of commands) {
@@ -126,25 +126,6 @@ test('испытания видны заранее, не повторяются,
     assert.equal(new Set(seen).size, 4)
     assert.equal(seen[0], state.nextTrials[0])
   }
-})
-
-test('обучение: известный бросок, одна карта, свои предложения и «Горбатый мост»', () => {
-  let s: RunState = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'first-dice', unlocked: ['lampSquare'], tutorial: true }).state
-  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, c.type); s = r.state }
-  const offers = () => s.offers
-  assert.equal(offers(), null)
-  assert.equal(s.tribute, 150)
-  assert.deepEqual(s.nextTrials, ['humpback'])
-  go({ type: 'roll' })
-  assert.deepEqual(s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips), [6, 6, 4, 3, 1])
-  go({ type: 'launch' })
-  assert.equal(s.gathered, 20, 'две шестёрки ещё не комбинация')
-  assert.deepEqual(s.offers, [{ kind: 'building', def: 'forge', level: 1 }])
-  go({ type: 'take', offer: 0, at: [3, 2] })
-  go({ type: 'roll' })
-  go({ type: 'launch' })
-  assert.equal(offers()!.length, 3)
-  assert.ok(offers()!.every((o) => o.kind === 'building'))
 })
 
 test('лавка улучшает только комбинации, на которые хватит кубиков', () => {

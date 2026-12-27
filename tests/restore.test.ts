@@ -16,7 +16,7 @@ test('сохранённый забег продолжается, пока иг�
 })
 
 test('профиль первой версии переезжает целиком, уроков в нём ещё нет', () => {
-  const old = { version: 1, candles: 9, lit: ['lampSquare', 'cheatHouse'], wins: { suburb: 2 }, runs: 7, seen: ['forge'], hints: ['roll'], tutorial: 'done', best: { launch: 900, die: 60, arrived: 8 } }
+  const old = { version: 1, candles: 9, lit: ['lampSquare', 'cheatHouse'], wins: { suburb: 2 }, runs: 7, seen: ['forge'], hints: ['roll'], best: { launch: 900, die: 60, arrived: 8 } }
   assert.deepEqual(fromFirst(old, 1), { ...old, version: 2, lessons: [] })
   assert.equal(fromFirst(old, 0), null)
 })

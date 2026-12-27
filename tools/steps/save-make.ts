@@ -15,13 +15,13 @@ export default async (page: Page) => {
   await ready()
   // Обучение: посреди первой стройки.
   await run('localStorage.setItem("settings", JSON.stringify({ speed: 4, hints: true, music: 0, sfx: 0 }))'); await page.reload(); await ready()
-  await run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], tutorial: true, seed: "first-dice" })'); await idle()
+  await run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "first-dice" })'); await idle()
   for (const type of ['roll', 'launch']) { await idle(); await run(`game.send({ type: "${type}" })`); await page.waitForTimeout(120); await run('scene.skip()'); await idle() }
   await keep('lesson')
   // Обычный забег с профилем, в котором есть что терять.
-  await run(`localStorage.removeItem('kosti.run'); localStorage.setItem('kosti.profile', JSON.stringify({ v: 1, data: { version: 1, candles: ${PROFILE.candles}, lit: ${JSON.stringify(tape.lit)}, wins: ${JSON.stringify(PROFILE.wins)}, runs: ${PROFILE.runs}, seen: [], hints: [], tutorial: 'done', best: { launch: 0, die: 0, arrived: 0 } } }))`)
+  await run(`localStorage.removeItem('kosti.run'); localStorage.setItem('kosti.profile', JSON.stringify({ v: 1, data: { version: 1, candles: ${PROFILE.candles}, lit: ${JSON.stringify(tape.lit)}, wins: ${JSON.stringify(PROFILE.wins)}, runs: ${PROFILE.runs}, seen: [], hints: [], best: { launch: 0, die: 0, arrived: 0 } } }))`)
   await page.reload(); await ready()
-  await run(`game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, tutorial: false, seed: tape.seed })})`)
+  await run(`game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })})`)
   const want: Record<string, string> = {
     build: 'game.run.phase === "build" && game.run.round === 2 && !!game.run.offers && game.run.launch > 1 || game.run.phase === "build" && game.run.round === 3 && !!game.run.offers',
     tray: 'game.run.phase === "tray" && game.run.round >= 2', shop: 'game.run.phase === "shop" && !game.run.rewards.length', reward: 'game.run.rewards.length > 0 && game.run.round >= 3', roads: 'game.run.phase === "roads"',

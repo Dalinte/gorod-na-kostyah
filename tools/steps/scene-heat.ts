@@ -61,7 +61,7 @@ export default async (first: Page) => {
   }
   const lesson = async () => {
     const p = await open('')
-    await p.run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], tutorial: true, seed: "a" })')
+    await p.run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "a" })')
     await p.page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
     await p.run('document.querySelectorAll(".place-screen").forEach((e) => e.remove()); game.send({ type: "roll" })')
     // Бросок занимает лоток на секунду с лишним: запуск раньше не примут.
@@ -73,7 +73,7 @@ export default async (first: Page) => {
     await take(p.run, '{ kind: "offer", offer: 0 }', 'обучение, первое здание')
     await p.shot('lesson')
     // До первого броска все клетки одинаковы.
-    await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], tutorial: false, seed: "proba" })')
+    await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" })')
     await p.page.waitForFunction('game.run.land === "river" && !!scene.place("gate")', undefined, { timeout: 20000 })
     await p.page.waitForTimeout(900)
     await take(p.run, '{ kind: "offer", offer: 0 }', 'броска ещё не было')

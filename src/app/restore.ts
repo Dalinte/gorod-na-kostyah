@@ -14,8 +14,11 @@ export function itemsOf(run: RunState): Set<string> {
 const known = new Set<string>([AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, TRIALS].flatMap((list) => (list as readonly { id: string }[]).map((x) => x.id)))
 
 /** Профиль первой версии: свечи, дома, победы и рекорды целы, уроков в нём ещё не было. */
-export const fromFirst = (old: unknown, from: number): ProfileState | null =>
-  from === 1 ? { ...(old as Omit<ProfileState, 'version' | 'lessons'>), version: 2, lessons: [] } : null
+export function fromFirst(old: unknown, from: number): ProfileState | null {
+  if (from !== 1) return null
+  const { tutorial: _, ...kept } = old as Omit<ProfileState, 'version' | 'lessons'> & { tutorial?: string }
+  return { ...kept, version: 2, lessons: [] }
+}
 
 /** Можно ли продолжить сохранённый забег: после обновления игра обязана знать в нём каждый предмет. */
 export function intact(run: RunState): boolean {

@@ -117,5 +117,5 @@ export class Setup {
 
   /** Третья гильдия вытесняет ту, что выбрана раньше. */
   private toggle(id: GuildId) { this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-2); this.update() }
-  start() { if (this.pair.length === 2) this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!], tutorial: false })) }
+  start() { if (this.pair.length === 2) this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!] })) }
 }

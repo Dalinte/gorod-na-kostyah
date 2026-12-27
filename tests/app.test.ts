@@ -10,7 +10,8 @@ const quiet: Scene = { show() {}, async play() {}, skip() {}, place: () => null 
 const begin = (scene = quiet) => {
   const game = new Game(core, false)
   game.start(scene)
-  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], tutorial: true, seed: 'приложение' })
+  // В первом уроке карт нет: сразу можно бросать.
+  game.startLesson('throw')
   return game
 }
 /** Ошибки в этих тестах нарочные: в вывод они не нужны. */

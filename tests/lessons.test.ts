@@ -7,7 +7,7 @@ import { graphOf } from '../src/core/board.ts'
 import type { Cell, Command, LessonId, RunState } from '../src/core/types.ts'
 import { tryLesson, type How } from '../tools/bots/lesson.ts'
 
-const begin = (lesson: LessonId) => core.newRun({ land: 'river', step: 4, guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], tutorial: false, lesson }).state
+const begin = (lesson: LessonId) => core.newRun({ land: 'river', step: 4, guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], lesson }).state
 const go = (s: RunState, c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r.state }
 const refuse = (s: RunState, c: Command, why: string) => { const r = core.apply(s, c); assert.equal(r.ok ? 'ok' : r.refusal, why, c.type) }
 const pipsOf = (s: RunState) => s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips)

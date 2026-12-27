@@ -117,7 +117,7 @@ const pipsOf = (d: DemoDie) => (typeof d === 'number' ? d : d.pips)
 const CELLS = 30
 
 function cityOf(t: DemoTry): RunState {
-  const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [], tutorial: false })
+  const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [] })
   const dice: Die[] = t.dice.map((d, i) => {
     const o = typeof d === 'number' ? { pips: d } : d, kind = ('kind' in o && o.kind) || 'bone', list = DICE.find((x) => x.id === kind)!.faces ?? ([1, 2, 3, 4, 5, 6] as const)
     const at = list.indexOf(o.pips)

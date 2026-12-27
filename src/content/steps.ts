@@ -4,8 +4,8 @@ import type { StepDef } from '../core/types.ts'
 export const STEPS: readonly StepDef[] = [
   {
     step: 1, name: 'Тяжёлая дань',
-    text: 'Каждый раунд требует на 25% больше дани.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
+    text: 'Каждый раунд требует на 30% больше дани.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 30 } }],
   },
   {
     step: 2, name: 'Скупая лавка',
@@ -14,8 +14,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 3, name: 'Худая мостовая',
-    text: 'Ты начинаешь с 3 булыжниками меньше, а раунд приносит на 1 меньше.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'roundStones', add: -1 } }],
+    text: 'Ты начинаешь с 3 булыжниками меньше, раунд приносит на 1 меньше, а дань растёт ещё на 25%.',
+    effects: [{ on: 'always', do: [{ op: 'rule', rule: 'roundStones', add: -1 }, { op: 'rule', rule: 'tributePct', add: 25 }] }],
     start: { stones: -3 },
   },
   {
@@ -26,8 +26,8 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 5, name: 'Двойное испытание',
-    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 65%.',
-    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 65 } }],
+    text: 'В последнем раунде действуют сразу два испытания, а дань растёт ещё на 35%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 35 } }],
     doubleLastTrial: true,
   },
   {

@@ -2,7 +2,11 @@
 //   REPLAY=.shots/replay-hill.json npm run shot -- --steps tools/steps/replay.ts --wait 500
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { AMULETS, BUILDINGS, DICE, PIECES } from '../../src/content/index.ts'
 import type { Replay } from '../replay.ts'
+
+/** Бот знает все вещи, поэтому и игроку показываем всё знакомым: иначе карты пойдут по правилу «не больше одной незнакомой за раунд». */
+const ALL = [...BUILDINGS, ...DICE, ...PIECES, ...AMULETS].map((x) => x.id)
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const tape = JSON.parse(readFileSync(process.env.REPLAY ?? '.shots/replay-hill.json', 'utf8')) as Replay, t0 = Date.now()
@@ -14,7 +18,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     let last = 0; const tick = (t) => { if (game.busy && last) frames.push(t - last); last = game.busy ? t : 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick)
   })()`)
   await page.keyboard.press('f'); await page.keyboard.press('f')
-  await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)} }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })}) })()`)
+  await run(`(() => { game.profile = { ...game.profile, lit: ${JSON.stringify(tape.lit)}, seen: ${JSON.stringify(ALL)} }; game.startRun(${JSON.stringify({ land: tape.land, step: tape.step, guilds: tape.guilds, seed: tape.seed })}) })()`)
   await page.waitForTimeout(700)
   if (await page.getByRole('button', { name: 'Продолжить' }).count()) await page.getByRole('button', { name: 'Продолжить' }).click()
   await page.waitForTimeout(500)

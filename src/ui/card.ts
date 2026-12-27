@@ -51,7 +51,7 @@ export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh =
   return {
     id, level, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), best: def.tip,
     marks: marksOf(id, run),
-    ribbons: [...(fresh ? [FRESH] : []), ...(!was && run?.board.buildings.some((b) => b.def === id) ? [['Ещё один', 'quiet'] as const] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
+    ribbons: [...(fresh ? [FRESH] : []), ...(was || level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
   }
 }
 /** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. */
@@ -78,7 +78,9 @@ export function offerFace(offer: Offer, run: RunState | null, trayMax: number): 
   switch (offer.kind) {
     case 'building': {
       const grow = (run?.board.buildings ?? []).filter((b) => b.def === offer.def && b.level < 3).sort((a, b) => b.level - a.level)[0]
-      return houseFace(offer.def, Math.min(3, (grow?.level ?? 0) + offer.level) as Level, grow?.level, !!offer.fresh, run)
+      const face = houseFace(offer.def, Math.min(3, (grow?.level ?? 0) + offer.level) as Level, grow?.level, !!offer.fresh, run)
+      // Такой дом уже вырос до предела: эта карта ставит второй, а не ухудшает первый.
+      return grow || !run?.board.buildings.some((b) => b.def === offer.def) ? face : { ...face, ribbons: [['Ещё один', 'quiet'], ...face.ribbons] }
     }
     case 'die': return dieFace(offer.def, !!offer.fresh, !!run && run.dice.length >= trayMax)
     case 'piece': return pieceFace(offer.def, !!offer.fresh)

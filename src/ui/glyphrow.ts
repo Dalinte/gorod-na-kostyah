@@ -41,7 +41,7 @@ const COUNTED: Record<Counter, MarkId> = {
 }
 /** Что меняет правило, если это просто «на столько больше или меньше». */
 const RULED: Partial<Record<RuleId, MarkId>> = {
-  range: 'cells', rerolls: 'reroll', freeRerolls: 'reroll', launches: 'turn', trayMax: 'die', hooks: 'amulet', shopAmulets: 'amulet',
+  range: 'cells', rerolls: 'reroll', freeRerolls: 'reroll', launches: 'turn', trayMax: 'blank', hooks: 'amulet', shopAmulets: 'amulet',
 }
 /** Предел больше этого значит «сколько угодно». */
 const ENDLESS = 90
@@ -349,7 +349,8 @@ export function serviceRow(id: ServiceId, amount = 0): Token[] {
     case 'architect': return [mark('house'), { is: 'then' }, mark('level')]
     case 'engraver': return [mark('die'), { is: 'then' }, signed(amount), mark('points'), mark('forever')]
     case 'mason': return [signed(amount), mark('cells')]
-    case 'joiner': return [signed(amount), mark('die')]
+    // Пустое место, а не кубик: сам кубик игрок купит отдельно.
+    case 'joiner': return [signed(amount), mark('blank')]
     case 'buyer': return [mark('die'), { is: 'then' }, signed(amount), mark('coin')]
   }
 }

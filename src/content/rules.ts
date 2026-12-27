@@ -101,7 +101,7 @@ export const SERVICES: Record<ServiceId, {
   architect: { name: 'Зодчий', text: 'Поднимает дом на уровень.', price: 5, priceUp: 3 },
   engraver: { name: 'Гравёр', text: 'Меняет одну грань навсегда.', price: 3, amount: 20 },
   mason: { name: 'Каменотёс', text: 'Кубики проедут дальше.', price: 4, priceUp: 2, amount: 2 },
-  joiner: { name: 'Краснодеревщик', text: 'Добавляет место для кубика.', price: 6, priceUp: 4, amount: 1 },
+  joiner: { name: 'Краснодеревщик', text: 'Добавляет пустое место в лоток.', price: 6, priceUp: 4, amount: 1 },
   buyer: { name: 'Скупщик', text: 'Покупает твой кубик.', price: 0, amount: 2 },
 }
 

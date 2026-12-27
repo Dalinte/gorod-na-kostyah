@@ -193,6 +193,7 @@ export class Signs {
   /** Кубики поехали или доехали. Табличка казны растёт вместе с суммой, и соседние расступаются дальше. */
   launch(on: boolean) {
     this.busy = on
+    this.root.classList.toggle('riding', on)
     this.stale = true
     const board = document.querySelector('.scales-board')
     if (on && board) this.grows.observe(board); else this.grows.disconnect()

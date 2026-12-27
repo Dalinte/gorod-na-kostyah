@@ -2,7 +2,7 @@ import './glyph.css'
 import type { ComboDef, GuildId, Level, RoadDef, ServiceId } from '../core/types.ts'
 import { h } from './dom.ts'
 import { EXTRA_NAMES, GLYPH_NAMES, glyphSvg, rowHtml, rowWords, type MarkId } from './glyphart.ts'
-import { GUILD_ROWS, badgeOf, comboRow, roadRow, rowOf, serviceRow, widthOf, type Rowed, type Token } from './glyphrow.ts'
+import { GUILD_ROWS, badgeParts, comboRow, roadRow, rowOf, serviceRow, widthOf, type Rowed, type Token } from './glyphrow.ts'
 
 const drawn = new Map<MarkId, SVGElement>(), NAMES: Record<MarkId, string> = { ...GLYPH_NAMES, ...EXTRA_NAMES }
 
@@ -32,8 +32,12 @@ function row(tokens: readonly Token[], cls: string): HTMLElement {
 
 /** Строка значков предмета: «условие ▸ что будет». С `was` видно, что изменит надстройка: «4 → 10». */
 export const formula = (def: Rowed, level: Level = 1, was?: Level): HTMLElement => row(rowOf(def, level, was), 'formula')
-/** То же одной табличкой над домом в городе: главный значок и число. */
-export const badge = (def: Rowed, level: Level = 1): HTMLElement => row(badgeOf(def, level), 'formula house-badge')
+/** То же одной табличкой над домом в городе: главный значок и число. Условие лежит отдельно: пока едут кубики, его прячут, и табличка не закрывает дорогу. */
+export function badge(def: Rowed, level: Level = 1): HTMLElement {
+  const { when, does } = badgeParts(def, level), el = row([...when, ...does], 'formula house-badge')
+  if (when.length && does.length) el.innerHTML = `<span class="when">${rowHtml(when)}</span>${rowHtml(does)}`
+  return el
+}
 /** Развилка: «цель +20% ▸ 6 монет». */
 export const roadFormula = (def: RoadDef): HTMLElement => row(roadRow(def), 'formula')
 /** Чем занята гильдия. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { COMBOS } from '../content/index.ts'
+import { COMBOS, IDLE_PAIR } from '../content/index.ts'
 import type { LaunchEvent } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
@@ -169,7 +169,8 @@ export class Scales {
     if (e.e === 'combo') {
       this.sum = this.shown = e.sum
       this.left.textContent = num(e.sum); this.multiply(e.mult)
-      this.combo.textContent = nameOf(e.combo)
+      const own = this.heap.filter((r) => !r.twin).map((r) => r.pips)
+      this.combo.textContent = e.combo === 'scatter' && new Set(own).size < own.length ? IDLE_PAIR : nameOf(e.combo)
       this.weigh(1 + Math.min(2, Math.floor(e.mult / 6)), skipped)
       if (skipped) return
       this.beat(this.combo, 1.7); this.beat(this.times, 1.8)

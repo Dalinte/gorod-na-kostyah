@@ -23,3 +23,6 @@ export const COMBOS: readonly ComboDef[] = [
   { id: 'six', name: 'Большой покер', needs: '6 одинаковых', sample: [5, 5, 5, 5, 5, 5], mult: 20, up: 5, shape: { same: 6 } },
   { id: 'seven', name: 'Королевский покер', needs: '7 одинаковых', sample: [3, 3, 3, 3, 3, 3, 3], mult: 30, up: 6, shape: { same: 7 }, hidden: true },
 ]
+
+/** Одинаковые грани, за которые ничего не дают. Так говорят и доска у лотка, и казна. */
+export const IDLE_PAIR = 'Пара не считается'

@@ -1,5 +1,6 @@
 import './score.css'
 import type { App } from '../app/contract.ts'
+import { IDLE_PAIR } from '../content/index.ts'
 import type { ComboId, LaunchForecast, Pips, RunState } from '../core/types.ts'
 import { accountOf, did, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
@@ -68,7 +69,7 @@ export class Score {
     const faces = guess.events.find((e) => e.e === 'combo'), pips = faces?.e === 'combo' ? faces.runners.map((id) => guess.runners.find((r) => r.runner === id)!.pips).sort((x, y) => y - x) : []
     // Собрал одну или две пары и ждёшь множителя: доска говорит прямо, что за них не платят.
     const pairs = plain ? pairsOf(guess) : []
-    this.name.replaceChildren(h('span', null, pairs.length ? 'Пара не считается' : def.name), h('span', { class: `score-faces${pairs.length ? ' idle' : ''}` }, (pairs.length ? pairs : pips).slice(0, 8).map((p) => pip(p))))
+    this.name.replaceChildren(h('span', null, pairs.length ? IDLE_PAIR : def.name), h('span', { class: `score-faces${pairs.length ? ' idle' : ''}` }, (pairs.length ? pairs : pips).slice(0, 8).map((p) => pip(p))))
     this.name.classList.toggle('plain', plain)
     // Новая комбинация выскакивает, прежняя просто стоит.
     if (guess.combo !== this.made && !plain) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.add('made') }

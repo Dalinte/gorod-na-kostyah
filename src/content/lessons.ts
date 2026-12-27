@@ -14,7 +14,7 @@ export const LESSONS: readonly LessonDef[] = [
     desk: ['rounds', 'board'],
     steps: [
       { id: 'throw.roll', when: 'runStart', at: 'rollButton', hand: { click: 'rollButton' }, text: 'Брось кубики.', until: 'rolled' },
-      { id: 'throw.spare', when: 'rolled', at: 'tray', hand: { click: 'spare' }, text: 'Выбери все, кроме шестёрок.', until: 'chosen' },
+      { id: 'throw.spare', when: 'rolled', at: 'tray', hand: { click: 'spare' }, text: 'Собираем шестёрки: выбери остальные кубики.', until: 'chosen' },
       { id: 'throw.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, text: 'Перебрось их.', until: 'rerolled' },
       { id: 'throw.launch', when: 'rerolled', at: 'launchButton', hand: { click: 'launchButton' }, text: 'Запусти кубики в казну.', until: 'launched' },
       { id: 'throw.goal', when: 'scored', at: 'rounds', text: 'Дойди до цели за три хода.', until: 'closed' },
@@ -45,7 +45,7 @@ export const LESSONS: readonly LessonDef[] = [
     steps: [
       { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
       { id: 'bend.range', when: 'bent', at: 'range', text: 'Кубик проедет максимум 13 клеток.', until: 'closed' },
-      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом прямо на дорогу.', until: 'taken' },
+      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом на дорогу: она обогнёт его.', until: 'taken' },
     ],
     retry: 'Огибай дома дорогой: каждое касание приносит очки.',
   },

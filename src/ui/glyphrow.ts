@@ -305,16 +305,17 @@ export function rowOf(def: Rowed, level: Level = 1, was?: Level): Token[] {
 }
 const key2 = (t: Token) => key([t])
 
-/** Табличка над домом: главное действие без стрелки. Просто «каждый кубик» не пишем. */
-export function badgeOf(def: Rowed, level: Level = 1): Token[] {
+/** Табличка над домом: главное действие без стрелки. Просто «каждый кубик» не пишем. `when` это условие, `does` то, что дом даёт. */
+export function badgeParts(def: Rowed, level: Level = 1): { when: Token[]; does: Token[] } {
   const c = partsOf(def, level)[0]
-  if (!c) return []
+  if (!c) return { when: [], does: [] }
   const when = c.when.length === 1 && c.when[0]!.is === 'mark' && c.when[0]!.id === 'die' ? [] : c.when, does: Token[] = []
   let left = Math.max(1, 4 - Math.min(3, size(when)))
   for (const t of c.does) { if (drawn(t) && left-- <= 0) break; does.push(t) }
   while (does.length && does.at(-1)!.is === 'n' && c.does[does.length] && drawn(c.does[does.length]!)) does.pop()
-  return [...when, ...does]
+  return { when, does }
 }
+export const badgeOf = (def: Rowed, level: Level = 1): Token[] => { const { when, does } = badgeParts(def, level); return [...when, ...does] }
 
 /** Развилка: на сколько выше цель и что за это дают. */
 export function roadRow(def: RoadDef): Token[] {

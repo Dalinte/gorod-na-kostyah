@@ -1,6 +1,6 @@
 export { AMULETS } from './amulets.ts'
 export { BUILDINGS } from './buildings.ts'
-export { COMBOS, PAINT_SETS } from './combos.ts'
+export { COMBOS, IDLE_PAIR, PAINT_SETS } from './combos.ts'
 export { DICE } from './dice.ts'
 export { GUILDS } from './guilds.ts'
 export { HINTS } from './hints.ts'

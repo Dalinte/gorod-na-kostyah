@@ -630,7 +630,7 @@ export class Build {
     const lines: (Node | string)[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
     // Испытание «Туман»: прогноза нет, листок говорит только о дороге.
     if (!this.fog) {
-      if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'за ход с Сетом')); lines.push(line) }
+      if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'за ход,', h('br'), 'если выпадет Сет')); lines.push(line) }
       else lines.push(this.idle(p.board!) ? 'Дорога сюда не доходит.' : 'Прибавки не будет.')
       if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
     }
@@ -679,11 +679,15 @@ export class Build {
   }
   /** Место, где листок не ляжет на таблички, у которых что-то меняется, на числа клеток и на надпись о месте. При равных углы лучше: они не закрывают саму клетку. */
   private clearest(): number {
-    const w = this.plan.offsetWidth, tall = this.plan.offsetHeight, call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
+    const w = this.plan.offsetWidth, tall = this.plan.offsetHeight
     /** Прямоугольники, которые жалко закрыть: середина, стороны и цена точки. */
     const busy = this.signs.vivid().map((box) => ({ ...box, cost: 2 }))
     for (const n of this.notes()) { const p = this.stage.project(n.at); busy.push({ x: p.x, y: p.y - n.up, w: n.w, h: n.h, cost: n.best ? 3 : 1 }) }
-    if (call) busy.push({ x: call.x + call.width / 2, y: call.y + call.height / 2, w: call.width, h: call.height, cost: 2 })
+    // Полоса пути лежит поверх листка: под ней его не прочесть. Подсказку урока и надпись о месте просто жалко.
+    for (const [what, cost] of [['.path', 4], ['.aim-note.on', 2], ['.hint.on', 2]] as const) {
+      const r = document.querySelector(what)?.getBoundingClientRect()
+      if (r?.width) busy.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, cost })
+    }
     const hidden = Array.from({ length: 14 }, (_, i) => { const [x, y] = this.stand(i); return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), (i % 7 > 3 ? CENTRE : 0) + (i > 6 ? FARTHER : 0)) })
     return hidden.indexOf(Math.min(...hidden))
   }

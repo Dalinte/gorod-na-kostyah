@@ -4,38 +4,36 @@ import { numAt } from './num.ts'
 import type { Aid } from './aid.ts'
 import { makerOf } from './who.ts'
 
-// Разбор запуска: откуда взялись очки и множитель. Всё берётся из журнала, интерфейс сам ничего не считает заново.
+// Разбор хода: откуда взялись очки и множитель. Всё берётся из журнала, интерфейс сам ничего не считает заново.
+// Годится и для прогноза: его журнал тот же, что будет у хода.
 
 export type Fate = 'stalled' | 'broken' | 'left' | 'gate'
 /** Чья картинка стоит рядом. */
 export type Owner = 'amulet' | 'building' | 'die' | 'paint' | 'decree' | 'piece' | 'pips' | 'engraved' | 'kept' | 'twins' | 'other'
-export interface Step {
-  by: Owner
-  id: string
-  name: string
+interface Who { by: Owner; id: string; name: string }
+export interface Step extends Who {
   /** add прибавил к множителю, mul умножил его. */
   how: 'add' | 'mul'
   amount: number
   /** Каким множитель стал после этого шага. */
   to?: number
 }
-/** Одна строка суммы: сколько очков пришло от точек, здания, амулета, гравировки или самого кубика. */
-export interface Share { by: Owner; id: string; name: string; amount: number; acts: number }
+/** Одна строка суммы: сколько очков пришло от точек, дома, амулета, постоянной прибавки или самого кубика. */
+export interface Share extends Who { amount: number; acts: number }
 export interface Account {
   /** Кубики игрока, которые доехали, по очереди. `pays`: сколько очков казна зачла. */
   loads: readonly { kind: DieKindId; pips: Pips; points: number; pays: number }[]
   twins: { count: number; points: number }
   lost: readonly { kind: DieKindId; pips: Pips; fate: Fate }[]
-  /** Очки, которые казна получила без кубика. Вместе с кубиками это ровно `sum`. */
+  /** Очки, которые казна получила без кубика, и от кого. Вместе с кубиками это ровно `sum`. */
   direct: number
+  gifts: readonly Share[]
   /** Из чего сложились очки: точки первыми, дальше от большего к меньшему. Сумма строк и остатка ровно `sum`. */
   shares: readonly Share[]
   /** Мелкие вклады, которым не хватило места: одной строкой. */
   rest: { count: number; amount: number; houses: boolean } | null
-  /** Кто помог больше всех: насколько меньше принёс бы запуск без него. Считает ядро, см. aid.ts. */
+  /** Кто помог больше всех: насколько меньше принёс бы ход без него. Считает ядро, см. aid.ts. */
   aid?: readonly Aid[]
-  /** Зданию было чем помочь: в обучении свиток появляется только с этого запуска. */
-  helped: boolean
   combo: { id: ComboId; mult: number }
   steps: readonly Step[]
   sum: number
@@ -50,7 +48,7 @@ const ROWS = 6
 const isLaunch = (e: GameEvent): e is LaunchEvent => 't' in e
 const near = (n: number) => Math.round(n * 100) / 100
 
-export function accountOf(before: RunState, events: readonly GameEvent[], after: RunState): Account | null {
+export function accountOf(before: RunState, events: readonly GameEvent[]): Account | null {
   const all = events.filter(isLaunch), end = all.findIndex((e) => e.e === 'total'), total = all[end]
   if (total?.e !== 'total') return null
   const journal = all.slice(0, end)
@@ -59,10 +57,10 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
   /** `parts`: чей вклад в очки этого кубика. Их сумма всегда равна `points`. */
   interface Rider { die: number | null; kind: DieKindId; pips: Pips; points: number; pays: number; fate: Fate | 'arrived' | null; parts: Map<string, number> }
   const riders = new Map<number, Rider>()
-  const names = new Map<string, Omit<Share, 'amount' | 'acts'>>()
-  const key = (who: Omit<Share, 'amount' | 'acts'>) => { const k = `${who.by}:${who.id}`; names.set(k, who); return k }
-  const PIPS = key({ by: 'pips', id: '', name: 'Точки на гранях' }), CUT = key({ by: 'engraved', id: '', name: 'Гравировка' }), KEPT = key({ by: 'kept', id: '', name: 'Очки с прошлого запуска' }), TWINS = key({ by: 'twins', id: '', name: 'Двойники' })
-  const whose = (s: Source): Omit<Share, 'amount' | 'acts'> => makerOf(before, s, (runner) => riders.get(runner)?.kind ?? 'bone')
+  const names = new Map<string, Who>()
+  const key = (who: Who) => { const k = `${who.by}:${who.id}`; names.set(k, who); return k }
+  const PIPS = key({ by: 'pips', id: '', name: 'Точки на гранях' }), CUT = key({ by: 'engraved', id: '', name: 'Навсегда' }), KEPT = key({ by: 'kept', id: '', name: 'С прошлого хода' }), TWINS = key({ by: 'twins', id: '', name: 'Копии' })
+  const whose = (s: Source): Who => makerOf(before, s, (runner) => riders.get(runner)?.kind ?? 'bone')
   /** Во сколько раз этот предмет умножает при подсчёте. null: он прибавляет. Число берём у предмета: итог казна округляет вниз. */
   const factor = (s: Source): number | null => {
     const w = whose(s), def = w.by === 'amulet' ? AMULETS.find((a) => a.id === w.id) : w.by === 'building' ? BUILDINGS.find((b) => b.id === w.id) : undefined
@@ -74,7 +72,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
     return null
   }
 
-  const steps: Step[] = [], gifts = new Map<string, number>()
+  const steps: Step[] = [], gifts = new Map<string, number>(), acts = new Map<string, number>()
   const plus = (m: Map<string, number>, k: string, n: number) => { if (n) m.set(k, (m.get(k) ?? 0) + n) }
   const give = (id: number, k: string, to: number) => { const r = riders.get(id)!; plus(r.parts, k, to - r.points); r.points = to }
   /** Одинаковые прибавки одного предмета складываются в одну строку. */
@@ -85,13 +83,14 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
   for (const e of journal) {
     switch (e.e) {
       case 'depart': {
-        // Выезжает с точками грани, её гравировкой и тем, что сберёг с прошлого запуска.
+        // Выезжает с точками грани, её постоянной прибавкой и тем, что сберёг с прошлого хода.
         const seat = before.tray.find((t) => t.die === e.die), cut = rain ? 0 : before.dice.find((d) => d.id === e.die)?.faces[seat?.face ?? 0]?.engraved ?? 0, over = e.points - e.pips, carved = Math.max(0, Math.min(over, cut))
         const parts = new Map<string, number>(); plus(parts, PIPS, e.pips); plus(parts, CUT, carved); plus(parts, KEPT, over - carved)
         riders.set(e.runner, { die: e.die, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts })
         break
       }
-      // Всё, что привёз двойник, идёт одной строкой: раздели её по зданиям, и мастерская, которая его сделала, выглядела бы бесполезной.
+      case 'act': plus(acts, `building:${houses.get(e.building) ?? ''}`, 1); break
+      // Всё, что привезла копия, идёт одной строкой: раздели её по домам, и мастерская, которая её сделала, выглядела бы бесполезной.
       case 'twin': riders.set(e.runner, { die: null, kind: e.kind, pips: e.pips, points: e.points, pays: 0, fate: null, parts: new Map() }); break
       case 'twinMerged': give(e.runner, key(whose(e.source)), riders.get(e.runner)!.points + e.points); break
       case 'points': give(e.runner, key(whose(e.source)), e.to); break
@@ -115,9 +114,9 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
         break
     }
   }
-  // Указы входят в множитель комбинации: показываем их отдельной строкой, если сложение сходится.
+  // Улучшения входят в множитель комбинации: показываем их отдельной строкой, если сложение сходится.
   const def = COMBOS.find((c) => c.id === combo.id)!, level = before.comboLevels[combo.id] ?? 0
-  if (level && combo.mult === def.mult + def.up * level) { steps.unshift({ by: 'decree', id: combo.id, name: 'Указ', how: 'add', amount: def.up * level }); combo.mult = def.mult }
+  if (level && combo.mult === def.mult + def.up * level) { steps.unshift({ by: 'decree', id: combo.id, name: 'Улучшение', how: 'add', amount: def.up * level }); combo.mult = def.mult }
   let so = combo.mult
   for (const s of steps) so = s.to ??= near(so + s.amount)
 
@@ -128,17 +127,15 @@ export function accountOf(before: RunState, events: readonly GameEvent[], after:
 
   const sums = new Map(gifts)
   for (const r of home) if (r.pays) { if (r.die === null) plus(sums, TWINS, r.pays); else for (const [k, n] of r.parts) plus(sums, k, n) }
-  const acts = new Map<string, number>()
-  for (const [id, d] of houses) plus(acts, `building:${d}`, (after.stats.byBuilding[id]?.acts ?? 0) - (before.stats.byBuilding[id]?.acts ?? 0))
-  const rows = [...sums].filter(([, n]) => n !== 0).map(([k, amount]) => ({ ...names.get(k)!, amount, acts: acts.get(k) ?? 0 })).sort((a, b) => Number(b.by === 'pips') - Number(a.by === 'pips') || b.amount - a.amount)
+  const lines = (m: ReadonlyMap<string, number>): Share[] => [...m].filter(([, n]) => n !== 0).map(([k, amount]) => ({ ...names.get(k)!, amount, acts: acts.get(k) ?? 0 }))
+  const rows = lines(sums).sort((a, b) => Number(b.by === 'pips') - Number(a.by === 'pips') || b.amount - a.amount)
   const tail = rows.length > ROWS ? rows.splice(ROWS - 1) : []
   return {
     loads: mine.filter((r) => r.fate === 'arrived').map(({ kind, pips, points, pays }) => ({ kind, pips, points, pays })),
     twins: { count: twins.length, points: twins.reduce((n, r) => n + r.pays, 0) },
     lost: [...mine.filter((r) => r.fate !== 'arrived').map((r) => ({ kind: r.kind, pips: r.pips, fate: (r.fate ?? 'stalled') as Fate })), ...waited],
-    direct: [...gifts.values()].reduce((n, x) => n + x, 0),
+    direct: [...gifts.values()].reduce((n, x) => n + x, 0), gifts: lines(gifts),
     shares: rows, rest: tail.length ? { count: tail.length, amount: tail.reduce((n, x) => n + x.amount, 0), houses: tail.every((x) => x.by === 'building') } : null,
-    helped: [...rows, ...tail].some((x) => x.by === 'building' || x.by === 'twins'),
     combo, steps, sum: total.sum, mult: total.mult, total: total.total, gathered: total.gathered, tribute: total.tribute,
   }
 }

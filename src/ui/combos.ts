@@ -1,15 +1,27 @@
+import './combos.css'
 import type { App } from '../app/contract.ts'
-import type { ComboId, NodeId } from '../core/types.ts'
+import { diceFor } from '../core/index.ts'
+import type { ComboDef, ComboId, RunState } from '../core/types.ts'
 import { h, num } from './dom.ts'
-import { COMBOS, OLD_CITY } from '../content/index.ts'
 import { dieFigure } from './dieart.ts'
-import { combo, icon, openCombos, pip } from './look.ts'
+import { combo, dieKind, openCombos, pip } from './look.ts'
 import { tip } from './tip.ts'
 
 /** Образец комбинации. Радуге важны не точки, а шесть разных видов кубиков: их и рисуем. */
-const sample = (id: ComboId) => id === 'rainbow' ? h('span', { class: 'combo-dice kinds' }, (['bone', 'wood', 'gold', 'jade', 'iron', 'mirror'] as const).map((kind) => dieFigure(kind))) : h('span', { class: 'combo-dice' }, combo(id).sample.map((p) => pip(p)))
+export const comboSample = (id: ComboId) => id === 'rainbow' ? h('span', { class: 'combo-dice kinds' }, (['bone', 'wood', 'gold', 'jade', 'iron', 'mirror'] as const).map((kind) => dieFigure(kind))) : h('span', { class: 'combo-dice' }, combo(id).sample.map((p) => pip(p)))
 
-/** Доска комбинаций. В забеге видны множители с учётом указов, нынешняя комбинация горит. */
+/** Сросшийся кубик в комбинации идёт за два. */
+const weightOf = (kind: string) => 1 + dieKind(kind).effects.reduce((n, e) => n + (Array.isArray(e.do) ? e.do : [e.do]).reduce((m, a) => m + (a.op === 'rule' && a.rule === 'comboWeight' && typeof a.add === 'number' ? a.add : 0), 0), 0)
+/** Комбинации, которые казна признаёт и на которые хватает кубиков в лотке. Об остальных не говорим нигде. */
+export function possible(run: RunState): readonly ComboDef[] {
+  const dice = run.dice.reduce((n, d) => n + weightOf(d.kind), 0)
+  return openCombos(run.unlocked).filter((c) => c.id !== 'scatter' && diceFor(c) <= dice)
+}
+
+/** Больше стольких строк в один столбец не встаёт. */
+const COLUMN = 6
+
+/** Таблица комбинаций: имя, грани картинкой, множитель. Нынешняя комбинация горит. */
 export class ComboBoard {
   readonly el: HTMLElement
   private readonly grid = h('div', { class: 'combo-grid' })
@@ -18,25 +30,20 @@ export class ComboBoard {
 
   constructor(cls = '') { this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
 
-  /** `lesson`: в обучении на доске только открытые строки. `note`: первые два броска на свободном месте приколота записка, зачем доска нужна. */
-  update(unlocked: readonly NodeId[], levels: Partial<Record<ComboId, number>>, used: readonly ComboId[] = [], once = false, lesson = false, note = false) {
-    const key = JSON.stringify([unlocked, levels, used, once, lesson, note])
+  /** `once`: испытание не платит за комбинацию второй раз за раунд. */
+  update(run: RunState, once: boolean) {
+    const list = possible(run), key = JSON.stringify([list.map((c) => c.id), run.comboLevels, once && run.usedCombos])
     if (key === this.key) return
     this.key = key
-    const list = openCombos(unlocked)
     this.rows.clear()
+    const wide = list.length > COLUMN
+    this.el.classList.toggle('two', wide)
+    this.grid.style.setProperty('--rows', String(wide ? Math.ceil(list.length / 2) : Math.max(COLUMN, list.length)))
     this.grid.replaceChildren(...list.map((c) => {
-      const level = levels[c.id] ?? 0, spent = once && used.includes(c.id)
-      const row = h('div', { class: `combo-row${level ? ' raised' : ''}${spent ? ' spent' : ''}` },
-        h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs),
-        sample(c.id), h('b', null, `× ${num(spent ? 1 : c.mult + c.up * level)}`))
-      tip(row, () => ({ title: c.name, body: () => sample(c.id), text: `${c.needs}.${spent ? ' В этом раунде она уже была.' : ''}` }), 200)
+      const level = run.comboLevels[c.id] ?? 0, spent = once && run.usedCombos.includes(c.id), mult = spent ? 1 : c.mult + c.up * level
+      const row = h('div', { class: `combo-row${level ? ' raised' : ''}${spent ? ' spent' : ''}` }, h('span', { class: 'combo-name' }, c.name), comboSample(c.id), h('b', null, `× ${num(mult)}`))
+      tip(row, () => ({ title: c.name, body: () => comboSample(c.id), text: `${c.needs}.${level ? ` Улучшено на ${num(c.up * level)}.` : ''}${spent ? ' В этом раунде уже была.' : ''}` }), 200)
       this.rows.set(c.id, row)
-      return row
-    }), ...(lesson && note ? [h('p', { class: 'sheet combo-note' }, 'Казна сама берёт лучшую комбинацию.')] : []), ...COMBOS.filter((c) => !lesson && !list.includes(c)).map((c) => {
-      const row = h('div', { class: 'combo-row shut' }, h('span', { class: 'combo-name' }, c.name), h('span', { class: 'combo-needs' }, c.needs), h('b', null, icon('lock')))
-      const opens = OLD_CITY.find((n) => n.opens.combos?.includes(c.id))
-      if (opens) tip(row, () => ({ title: c.name, text: `Казна пока не признаёт эту комбинацию. Её открывает ${opens.name} в старом городе.` }))
       return row
     }))
   }

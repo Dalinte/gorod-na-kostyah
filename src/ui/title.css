@@ -1,0 +1,10 @@
+/* Заставка: название и одна большая кнопка */
+.title{background-image:url("/ui/title.webp")}
+.title-side{position:absolute;left:7.4rem;top:50%;width:36rem;transform:translateY(-50%);display:grid;gap:2.2rem;justify-items:start}
+.title.on .title-side>*{animation:rise .7s var(--soft) backwards}.title.on .title-side>:nth-child(2){animation-delay:.16s}
+.title h1{display:grid;font-size:max(64px,8.6rem);line-height:.86;letter-spacing:-.01em;text-shadow:none;filter:drop-shadow(0 .12rem 0 #6b4212) drop-shadow(0 .5rem .7rem #000c)}
+.title h1 span,.title h1 small{background:linear-gradient(#fff3cc 12%,#efc566 52%,#b57a26 88%);background-clip:text;-webkit-background-clip:text;color:transparent;padding-bottom:.12em}
+.title h1 small{font-size:.44em;margin:-.1em 0 -.12em .15em}
+.title-menu{display:grid;gap:.75rem;justify-items:stretch;width:22rem}.title-menu .plate{min-height:4.8rem;font-size:max(24px,2.5rem)}.title-menu .patch{min-height:3.1rem;font-size:max(17px,1.45rem)}
+.title-note{text-align:center;color:#ecd9b0;font-size:max(16px,1.35rem);margin-top:-.2rem;text-shadow:0 .1rem .2rem #000}
+.title-links{display:flex;justify-content:space-between;margin-top:.6rem;text-shadow:0 .1rem .25rem #000}

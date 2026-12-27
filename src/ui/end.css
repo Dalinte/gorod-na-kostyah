@@ -1,0 +1,13 @@
+/* Итог забега: что собрал, кто помог, сколько свечей */
+.end{background-image:url("/ui/defeat.webp");transition-duration:.8s}.end.won{background-image:url("/ui/victory.webp")}
+.end-note{position:absolute;right:4rem;top:50%;width:42rem;transform:translateY(-50%);padding:.8rem 1.4rem .6rem;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:1.1rem;text-align:center;filter:drop-shadow(0 1rem 1.6rem #000c)}
+.end.on .end-note{animation:rise .7s var(--soft) .25s backwards}
+.end-note h1{color:var(--ink);text-shadow:none;font-size:max(30px,3.6rem)}.end-note .lead{margin-top:-.7rem;color:var(--ink-2)}
+.end-facts{width:100%;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+.end-facts li{display:grid;justify-items:center;gap:.15rem;padding:.8rem .3rem .7rem;border-radius:.6rem;background:#8a5a2a1f}.end-facts .glyph{width:2.7rem;height:2.7rem}.end-facts b{font-size:max(22px,2.3rem);line-height:1}.end-facts span{color:var(--ink-2);font-size:var(--f-small)}
+.end-best{display:flex;align-items:center;gap:1.1rem}.end-best p{display:grid;justify-items:start;font-size:max(18px,1.7rem);line-height:1.15}.end-best span{color:#1f6d34;font-weight:800}
+.end-candles{display:flex;align-items:center;justify-content:center;gap:.6rem}.end-candles>b{font-size:max(28px,3.2rem);line-height:1;color:#8a5208}
+.candle-row{display:flex;justify-content:center;gap:.1rem;min-height:4.2rem}
+.candle-row .sp{flex:0 1 4.2rem;width:4.2rem;min-width:0;align-self:center;margin:0 -.35rem;animation:light .5s var(--spring) calc(var(--i)*110ms + .8s) backwards}
+@keyframes light{0%{transform:scale(.3);opacity:0}}
+.end-note>.plate{min-width:20rem;min-height:4.4rem;font-size:max(22px,2.2rem)}

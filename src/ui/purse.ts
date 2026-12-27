@@ -1,87 +1,141 @@
+import './purse.css'
 import type { App, Hand } from '../app/contract.ts'
-import { graphOf } from '../core/board.ts'
-import type { CityEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
-import { countTo } from './abacus.ts'
-import { h, plural } from './dom.ts'
+import { settings } from '../app/settings.ts'
+import type { CityEvent, GameEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { TERMS } from '../content/index.ts'
+import { cellsOf, roadCells } from './cells.ts'
+import { countTo } from './count.ts'
+import { h, num, plural } from './dom.ts'
+import { glyph } from './glyph.ts'
 import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
-import { coinsFor, fill, plain } from './text.ts'
+import { describe, plain } from './text.ts'
 import { tip } from './tip.ts'
 
-/** Запас: монеты и ход лежат на столе слева. */
+type Kind = 'coins' | 'range' | 'graves'
+/** Одна награда раунда: сколько, куда и откуда вылетает. */
+interface Prize { kind: 'coins' | 'range'; add: number; from: Element }
+
+/** Запас слева сверху: монеты и дорога «9 / 14 клеток». */
 export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
   readonly coins: HTMLElement
   private readonly app: App
   private readonly notes = h('div', { class: 'gains', role: 'status' })
-  /** Длина улицы в ходах: игрок сравнивает её с запасом хода и не считает клетки пальцем. */
-  private readonly way = h('small', { class: 'way' })
-  private readonly rows: Record<'coins' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
+  /** Длина дороги: игрок сравнивает её с тем, сколько проедет кубик, и не считает клетки пальцем. */
+  private readonly way = h('b', { class: 'way' })
+  private readonly rows: Record<Kind, { row: HTMLElement; n: HTMLElement }>
+  /** Награды ещё летят: числа растут по одной, а не прыгают сразу к итогу. */
+  private flying = false
 
   constructor(app: App) {
     this.app = app
-    const row = (kind: 'coin' | 'boot' | 'grave', title: string, text: string) => {
-      const n = h('b'), word = h('span'), el = h('div', { class: `res res-${kind}`, tabindex: '0' }, kind === 'grave' ? amuletArt('skull') : icon(kind), h('div', null, n, word))
-      tip(el, () => ({ title, text }))
-      return { row: el, n, word }
-    }
+    const row = (kind: 'coin' | 'boot' | 'grave', pic: HTMLElement, ...kids: Node[]) => h('div', { class: `res res-${kind}`, tabindex: '0' }, pic, h('div', { class: 'res-n' }, kids))
+    const coins = h('b'), range = h('b'), graves = h('b'), word = h('small', null, 'клеток')
     this.rows = {
-      coins: row('coin', 'Монеты', 'За них торгует лавка. Монеты приносят пройденные раунды, неистраченные запуски и отказ от карт.'),
-      range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Ниже написано, сколько ходов займёт улица от ворот до казны. Если хода не хватит, кубик застрянет и не принесёт очков.'),
-      graves: row('grave', 'Могилы', plain(TERMS.find((t) => t.id === 'grave')?.text ?? '')),
+      coins: { row: row('coin', icon('coin'), coins), n: coins },
+      range: { row: row('boot', icon('boot'), this.way, h('i', null, '/'), range, word), n: range },
+      graves: { row: row('grave', amuletArt('skull'), graves), n: graves },
     }
     this.range = this.rows.range.row
-    this.range.querySelector('div')!.append(this.way)
     this.coins = this.rows.coins.row
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.range.row, this.rows.graves.row, this.notes)
+    tip(this.coins, () => ({ title: 'Монеты', text: 'На них покупают в лавке.' }))
+    tip(this.range, () => this.app.run && { title: 'Дорога', body: () => this.about(this.app.run!) })
+    tip(this.rows.graves.row, () => ({ title: 'Могилы', text: plain(TERMS.find((t) => t.id === 'grave')?.text ?? '') }))
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.coins, this.range, this.rows.graves.row, this.notes)
   }
 
   update(run: RunState) {
-    const range = this.app.rules().range
-    this.set('coins', run.coins, plural(run.coins, 'монета', 'монеты', 'монет'))
-    this.set('range', range, plural(range, 'ход', 'хода', 'ходов'))
-    // Сколько ходов съест дорога от ворот до казны: горка стоит два, спуск ничего, ухаб дороже. Из двух ворот берём дальние.
-    const graph = graphOf(run.land, run.board), way = 1 + Math.max(0, ...graph.gates.map((g) => graph.dist[g]!))
-    this.way.textContent = Number.isFinite(way) ? `улица ${way}` : ''
-    this.way.classList.toggle('long', way > range)
+    const range = this.app.rules().range, way = roadCells(run), long = way > range
+    if (!this.flying) { this.set('coins', run.coins); this.set('range', range) }
+    this.way.textContent = Number.isFinite(way) ? String(way) : '?'
+    this.range.classList.toggle('long', long)
+    this.range.setAttribute('aria-label', `Дорога ${way} из ${range} клеток`)
     // Могилы видны, когда от них есть толк: играют могильщики или есть вещь, которая их считает.
-    const graves = run.graves ?? 0, counts = run.guilds.includes('grave') || run.amulets.some((a) => /grave|buried/.test(JSON.stringify(amulet(a.id).effects))) || run.board.buildings.some((b) => /grave|buried/.test(JSON.stringify(building(b.def).effects)))
+    const counts = run.guilds.includes('grave') || run.amulets.some((a) => /grave|buried/.test(JSON.stringify(amulet(a.id).effects))) || run.board.buildings.some((b) => /grave|buried/.test(JSON.stringify(building(b.def).effects)))
     this.rows.graves.row.classList.toggle('hide', !counts)
-    this.set('graves', graves, plural(graves, 'могила', 'могилы', 'могил'))
+    this.set('graves', run.graves ?? 0)
   }
 
-  /** Во время запуска монеты прибывают сразу, как их заработали. */
-  beat(event: LaunchEvent) {
-    if (event.e === 'coins') this.set('coins', event.to, plural(event.to, 'монета', 'монеты', 'монет'))
-  }
+  /** Во время хода монеты прибывают сразу, как их заработали. */
+  beat(event: LaunchEvent) { if (event.e === 'coins') this.set('coins', event.to) }
 
-  /** Откуда пришли монеты: строка всплывает рядом с запасом и гаснет. */
+  /** Монеты вне раунда: строка всплывает рядом с запасом и гаснет. */
   note(event: Extract<CityEvent, { e: 'money' }>) {
-    const why = { round: 'за раунд', spare: 'за неистраченные запуски', road: 'за дорогу', skip: 'вместо карты', amulet: 'от амулета', buy: '' }[event.why]
-    if (!why || event.coins <= 0) return
-    const line = h('p', null, h('b', null, `+ ${coinsFor(event.coins)}`), ` ${why}`)
+    if (event.coins <= 0 || event.why !== 'skip') return
+    const line = h('p', null, h('b', null, `+${event.coins}`), glyph('coin'))
     this.notes.append(line)
-    window.setTimeout(() => line.remove(), 3600)
+    window.setTimeout(() => line.remove(), 2400)
   }
 
-  private set(kind: 'coins' | 'range' | 'graves', n: number, word: string) {
-    const { row, n: el, word: label } = this.rows[kind], old = el.dataset.n
-    label.textContent = word
+  /**
+   * Награды раунда летят в запас по одной, весь полёт короче полутора секунд.
+   * Возвращает `skip`, который доводит числа до конца сразу.
+   */
+  cash(events: readonly GameEvent[], from: { flag: Element; spare: readonly Element[]; amulets: Element }): { done: Promise<void>; skip: () => void } | null {
+    const prizes = this.prizes(events, from)
+    if (!prizes.length || settings.calm) return null
+    this.flying = true
+    const step = Math.min(270, 960 / prizes.length), timers: number[] = [], copies = new Set<HTMLElement>()
+    let finish = () => {}
+    const done = new Promise<void>((ok) => { finish = () => { for (const t of timers) clearTimeout(t); for (const c of copies) c.remove(); this.flying = false; if (this.app.run) this.update(this.app.run); ok() } })
+    prizes.forEach((p, i) => timers.push(window.setTimeout(() => {
+      const copy = this.throw(p.kind, p.add, p.from, 400)
+      copies.add(copy.el)
+      void copy.landed.then(() => { copies.delete(copy.el); if (this.flying) this.set(p.kind, Number(this.rows[p.kind].n.dataset.n ?? 0) + p.add); if (i === prizes.length - 1) timers.push(window.setTimeout(finish, 120)) })
+    }, i * step)))
+    return { done, skip: () => finish() }
+  }
+
+  /** Что раунд дал в запас, по одной награде: за сам раунд, за каждый лишний ход, за путь, от амулетов, клетки. */
+  private prizes(events: readonly GameEvent[], from: Parameters<Purse['cash']>[1]): Prize[] {
+    let range = Number(this.rows.range.n.dataset.n ?? 0)
+    return events.flatMap((e): Prize[] => {
+      if (e.e === 'ruleGained' && e.rule === 'range') { const add = e.to - range; range = e.to; return add ? [{ kind: 'range', add, from: from.flag }] : [] }
+      if (e.e !== 'money' || e.coins <= 0 || e.why === 'skip') return []
+      if (e.why === 'spare' && from.spare.length) return from.spare.map((el) => ({ kind: 'coins', add: e.coins / from.spare.length, from: el }))
+      return [{ kind: 'coins', add: e.coins, from: e.why === 'amulet' ? from.amulets : from.flag }]
+    })
+  }
+
+  /** Прибавка «+2» прилетает к своему числу. */
+  throw(kind: 'coins' | 'range', add: number, from: Element, ms = 520): { el: HTMLElement; landed: Promise<void> } {
+    const a = from.getBoundingClientRect(), b = this.rows[kind].row.getBoundingClientRect()
+    const el = h('div', { class: `prize prize-${kind}` }, h('b', null, `${add < 0 ? '−' : '+'}${num(Math.abs(add))}`), kind === 'coins' ? icon('coin') : icon('boot'))
+    document.body.append(el)
+    const x = a.left + a.width / 2, y = a.top + a.height / 2, dx = b.left + b.width * 0.42 - x, dy = b.top + b.height / 2 - y
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px` })
+    const move = el.animate([
+      { transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: 0.22 },
+      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 34}px)) scale(1.05)`, opacity: 1, offset: 0.62 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: 0.9 },
+    ], { duration: ms, easing: 'cubic-bezier(.4,0,.5,1)' })
+    return { el, landed: move.finished.then(() => {}, () => {}).finally(() => el.remove()) }
+  }
+
+  /** Из чего сложились клетки. */
+  private about(run: RunState) {
+    const list = cellsOf(this.app), way = roadCells(run), range = this.app.rules().range
+    return h('div', { class: 'cells-from' },
+      way > range ? h('p', { class: 'bad' }, `Дорога длиннее на ${way - range} ${plural(way - range, 'клетку', 'клетки', 'клеток')}. Кубики не доедут.`) : h('p', null, `Кубик проедет ${range} ${plural(range, 'клетку', 'клетки', 'клеток')}, дорога занимает ${way}.`),
+      list.length > 1 && h('ul', null, list.map((x, i) => h('li', null, x.art(), h('span', null, x.name), h('b', { class: x.add < 0 ? 'bad' : '' }, i ? `${x.add < 0 ? '−' : '+'}${Math.abs(x.add)}` : String(x.add))))))
+  }
+
+  private set(kind: Kind, n: number) {
+    const { row, n: el } = this.rows[kind], old = el.dataset.n
     countTo(el, n, 420)
     if (old === undefined || Number(old) === n) return
     row.classList.remove('up', 'down'); void row.offsetWidth; row.classList.add(Number(old) < n ? 'up' : 'down')
   }
 }
 
-/** Ящик дорожника: детали, которые ждут места на улице. */
+/** Ящик дорожника: детали, которые ждут места на дороге. */
 export class PieceBox {
   readonly el: HTMLElement
   private readonly app: App
   private readonly cells = h('div', { class: 'cells' })
   private key = ''
 
-  constructor(app: App) { this.app = app; this.el = h('section', { class: 'piecebox', 'aria-label': 'Детали улицы' }, this.cells) }
+  constructor(app: App) { this.app = app; this.el = h('section', { class: 'piecebox', 'aria-label': 'Детали дороги' }, this.cells) }
 
   update(run: RunState, hand: Hand) {
     const key = JSON.stringify([run.pieceBox, run.phase, this.app.busy, hand.kind === 'piece' && hand.piece])
@@ -96,7 +150,7 @@ export class PieceBox {
       const def = piece(id), held = hand.kind === 'piece' && hand.piece === id
       const el = h('button', { class: `piece${held ? ' held' : ''}`, type: 'button', 'aria-label': def.name, disabled: !usable, onclick: () => this.app.hold(held ? { kind: 'empty' } : { kind: 'piece', piece: id }) },
         figure(id), count > 1 && h('b', null, String(count)))
-      tip(el, () => ({ title: def.name, text: fill(def), foot: held ? 'Выбери клетку улицы. Правая кнопка вернёт деталь в ящик.' : 'Щёлкни, чтобы взять деталь.' }))
+      tip(el, () => ({ title: def.name, body: () => h('p', null, describe(def)), about: def.text, foot: held ? 'Выбери клетку дороги.' : undefined }))
       return el
     }))
   }

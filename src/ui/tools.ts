@@ -10,7 +10,7 @@ const ICONS = {
   board: '<rect x="4" y="5" width="18" height="16" rx="2"/><path d="M4 10.3h18M4 15.7h18M13 5v16"/>',
   menu: '<path d="M5 8h16M5 13h16M5 18h16"/>',
 } as const
-const glyph = (name: keyof typeof ICONS) => { const el = h('span', { class: 'glyph' }); el.innerHTML = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`; return el }
+const sign = (name: keyof typeof ICONS) => { const el = h('span', { class: 'knob-sign' }); el.innerHTML = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`; return el }
 
 /** Круглые латунные кнопки у правого края: отмена, скорость, пауза, комбинации, меню. */
 export class Tools {
@@ -29,11 +29,11 @@ export class Tools {
       return el
     }
     const speed = h('span', { class: 'speed' })
-    this.undo = button('Отменить', 'Z', glyph('undo'), () => app.undo(), 'Возвращает прошлый шаг стройки или лавки. Бросок и запуск отменить нельзя.')
-    this.pause = button('Пауза', 'P', glyph('pause'), () => this.togglePause(), 'Останавливает кубики на улице.')
-    this.speed = button('Скорость', 'F', speed, () => this.nextSpeed(), 'Меняет скорость запуска.')
-    this.board = button('Комбинации', 'Tab', glyph('board'), open.board, 'Открывает доску со всеми комбинациями и их множителями.')
-    this.el = h('section', { class: 'tools', 'aria-label': 'Управление' }, this.undo, this.speed, this.pause, this.board, button('Меню', 'Esc', glyph('menu'), open.menu))
+    this.undo = button('Отменить', 'Z', sign('undo'), () => app.undo(), 'Вернёт прошлый шаг.')
+    this.pause = button('Пауза', 'P', sign('pause'), () => this.togglePause(), 'Останавливает кубики.')
+    this.speed = button('Скорость', 'F', speed, () => this.nextSpeed(), 'Как быстро едут кубики.')
+    this.board = button('Комбинации', 'Tab', sign('board'), open.board, 'Все комбинации и множители.')
+    this.el = h('section', { class: 'tools', 'aria-label': 'Управление' }, this.undo, this.speed, this.pause, this.board, button('Меню', 'Esc', sign('menu'), open.menu))
     onSettings((s) => { speed.textContent = `×${s.speed}` })
     app.on('paused', () => this.update())
     this.update()
@@ -44,7 +44,7 @@ export class Tools {
 
   update() {
     this.undo.disabled = !this.app.canUndo
-    this.pause.querySelector('.glyph')!.replaceWith(glyph(this.app.paused ? 'play' : 'pause'))
+    this.pause.querySelector('.knob-sign')!.replaceWith(sign(this.app.paused ? 'play' : 'pause'))
     this.pause.setAttribute('aria-pressed', String(this.app.paused))
   }
 }

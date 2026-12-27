@@ -14,10 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, '../../public/ui'))
 
 # имя: ширина в игре (вещь занимает её целиком)
-SINGLE = {'tray': 1500, 'offerbox': 1700, 'abacus': 900, 'rack': 1400, 'piecebox': 700, 'combos': 1400}
+SINGLE = {'tray': 1500, 'offerbox': 1700, 'abacus': 900, 'rack': 1400, 'piecebox': 700, 'combos': 1400, 'ribbon': 900}
 # имя: столбцы, строки, клетка в пикселях, доля клетки под предмет
 SHEET = {
-    'props': (4, 2, 256, .94), 'amulets_1': (4, 4, 224, .96), 'amulets_2': (4, 3, 224, .96), 'amulets_3': (4, 4, 224, .96), 'trials_2': (2, 2, 224, .96), 'guilds': (4, 2, 288, .96),
+    'props': (4, 2, 256, .94), 'path': (4, 2, 256, .96), 'amulets_1': (4, 4, 224, .96), 'amulets_2': (4, 3, 224, .96), 'amulets_3': (4, 4, 224, .96), 'trials_2': (2, 2, 224, .96), 'guilds': (4, 2, 288, .96),
     'resources': (4, 2, 160, .96), 'masters': (3, 2, 420, 1), 'roads': (3, 2, 460, .98), 'trials': (4, 2, 224, .96), 'houses': (4, 3, 320, .98),
 }
 # листы пластин: каждая пластина отдельным файлом, их тянет border-image

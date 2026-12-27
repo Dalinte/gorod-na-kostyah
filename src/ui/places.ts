@@ -1,0 +1,76 @@
+import type { App, Scene } from '../app/contract.ts'
+import type { RunState, ServiceId, TutorialAnchor } from '../core/types.ts'
+import type { Hooks } from './hooks.ts'
+import { warmestCell } from './heatspot.ts'
+import type { Offers } from './offers.ts'
+import { bestMove, spareDice } from './order.ts'
+import type { Path } from './path.ts'
+import type { PieceBox, Purse } from './purse.ts'
+import type { Place } from './tip.ts'
+import type { Tools } from './tools.ts'
+import type { Tray } from './tray.ts'
+import type { TrialSeal } from './trialseal.ts'
+
+const rect = (el: Element | null | undefined): Place | null => { const r = el?.checkVisibility({ visibilityProperty: true }) ? el.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
+/** Несколько вещей одним прямоугольником: подсказка встанет над всеми и ничего из них не закроет. */
+const around = (...list: (Element | null)[]): Place | null => {
+  const all = list.map(rect).filter((r) => r !== null)
+  if (!all.length) return null
+  const x = Math.min(...all.map((r) => r.x)), y = Math.min(...all.map((r) => r.y))
+  return { x, y, w: Math.max(...all.map((r) => r.x + (r.w ?? 0))) - x, h: Math.max(...all.map((r) => r.y + (r.h ?? 0))) - y }
+}
+const on = (query: string) => document.querySelector(query)
+
+export interface Things { app: App; scene: Scene; tray: Tray; offers: Offers; purse: Purse; pieces: PieceBox; path: Path; hooks: Hooks; seal: TrialSeal; tools: Tools; dock: HTMLElement; go: HTMLElement; again: HTMLElement }
+
+/** Где на экране предмет, о котором говорит подсказка. null: сейчас его не видно. */
+export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> {
+  const { app, scene, tray, offers } = o
+  /** Подсказка о дороге встаёт с той стороны, где нет дома: он только что построен, и смотреть надо на него. */
+  const street = (): Place | null => {
+    const p = scene.place('street'), run = app.run
+    if (!p || !run) return null
+    const cells = run.board.streets[0]!.cells, [x, y] = cells[Math.floor(cells.length / 2)]!
+    return run.board.buildings.some((b) => b.cell[0] === x && b.cell[1] === y + 1) ? p : { ...p, side: 'bottom' }
+  }
+  /**
+   * За какую клетку тянуть. Пока сцена это считает, подсказка ждёт, а пока дорога в руке, стоит где стояла. Выгодного изгиба нет: показываем дорогу.
+   * Тянут дорогу к домам, поэтому подсказка встаёт с другой стороны от ближайшего: клетки, куда вести мышь, остаются видны.
+   */
+  let pull: Place | null = null, pullOf: RunState | null = null, asked = 0
+  const bend = (): Place | null => {
+    const p = scene.place('bend'), run = app.run, now = performance.now()
+    if (p && run) {
+      if (!pull || pullOf !== run || Math.hypot(p.x - pull.x, p.y - pull.y) > 2) {
+        const mid = (r: Place) => [r.x + (r.w ?? 0) / 2, r.y + (r.h ?? 0) / 2] as const, [x, y] = mid(p)
+        const near = run.board.buildings.map((b) => scene.place({ building: b.id })).filter((r) => r !== null).map(mid).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]
+        pull = near && near[1] < y ? { ...p, side: 'bottom' } : p
+        pullOf = run
+      }
+      return pull
+    }
+    if (app.hand.kind !== 'empty') return pull ?? street()
+    if (pullOf !== run) { pullOf = run; pull = null; asked = now }
+    return pull ?? (now - asked > 1500 ? street() : null)
+  }
+  // Подсказка о мастере встаёт на пустое место рядом с ним. Нет такого места, тогда поверх портрета: имя и цена остаются видны.
+  // Портрет в это время ещё может выезжать, поэтому берём место, куда он встанет.
+  const master = (id: ServiceId): Place | null => { const el = on(`.smith[data-id=${id}]`), r = rect(el), face = el?.querySelector<HTMLElement>('.sp'); return r && { ...r, side: 'right', ...(face && { on: { x: r.x - r.w! * 0.06, y: r.y + face.offsetTop, w: r.w! * 1.12, h: face.offsetHeight - 8 } }) } }
+  const side = (el: Element | null | undefined, where: 'left' | 'right' | 'bottom'): Place | null => { const r = rect(el); return r && { ...r, side: where } }
+  const path = () => side(o.path.el, 'bottom')
+  return {
+    tray: () => rect(tray.el), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) },
+    queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, queueTo: () => rect(tray.target),
+    spare: () => { const id = app.run?.phase === 'tray' ? spareDice(app.run).find((die) => !tray.chosen.has(die)) : undefined; return id === undefined ? null : rect(tray.seat(id)) },
+    // Кубики над кнопкой закрывать нельзя, поэтому подсказка о броске стоит справа от неё.
+    rollButton: () => side(o.go, 'right'), launchButton: () => rect(o.go), rerollButton: () => side(o.again, 'right'),
+    // Карту уже взяли: рука показывает только место, куда её нести.
+    card: () => (app.hand.kind === 'empty' ? rect(offers.el.querySelector('.card')) : null), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
+    street, bend, bendTo: () => scene.place('bendTo'), scales: () => around(on('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
+    comboTable: () => rect(o.dock.classList.contains('in') ? o.dock : o.tools.el), rounds: path, abacus: path, range: () => rect(o.purse.range),
+    hooks: () => rect(o.hooks.el), trial: () => side(o.seal.el, 'left'), pieceBox: () => (app.run?.pieceBox.length ? rect(o.pieces.el) : null),
+    shop: () => rect(on('.shelf')), shopItem: () => rect(on('.shelf .ware')), roads: () => around(...document.querySelectorAll('.sign')),
+    oldCity: () => rect(on('.home.open:not(.poor)') ?? on('.city-candles')),
+    architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), joiner: () => master('joiner'), buyer: () => master('buyer'),
+  }
+}

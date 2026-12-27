@@ -119,12 +119,11 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   let ready: Promise<void> = Promise.resolve()
 
   const guess = () => {
-    const f = app.run?.phase === 'tray' ? app.forecast() : null
     // Готовим кубики чуть позже броска: он идёт в лотке в этот же миг, и заминка была бы видна.
     clearTimeout(warm)
     if (app.run?.phase === 'tray') warm = window.setTimeout(() => { if (app.run?.phase === 'tray' && !app.busy) ride.prepare(app.run) }, 800)
-    if (f && !app.rules().hideForecast) scales.forecast(f)
-    else scales.hide()
+    // Прогноз живёт на доске у лотка: табличка казны говорит только во время хода.
+    scales.hide()
     stage.invalidate()
   }
   app.on('state', guess)

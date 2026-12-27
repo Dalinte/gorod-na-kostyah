@@ -1,15 +1,22 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Die, GameEvent, LaunchForecast, RunState, TrayDie } from '../core/types.ts'
+import type { Die, GameEvent, LaunchForecast, Pips, RunState, TrayDie } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
+import { REFUSALS } from '../content/index.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
 import { ease, tween } from '../scene/motion.ts'
 import { Stage } from '../scene/stage.ts'
-import { h, num, plural } from './dom.ts'
+import './tray.css'
+import { h, num } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
 import { kinOf } from './account.ts'
-import { PAINTS, combo, dieKind, icon, paintDot, pip } from './look.ts'
+import { glyph } from './glyph.ts'
+import { PAINTS, combo, crest, dieKind, icon, master, paintDot, pip } from './look.ts'
+import { markChip, orderMarks, type OrderMark } from './marks.ts'
 import type { OrderMove } from './order.ts'
+import type { Origins } from './origins.ts'
+import { sayNo } from './pop.ts'
+import { portrait } from './portrait.ts'
 import { hideTip, tip } from './tip.ts'
 import { FACES, FACES_WHOM, describe } from './text.ts'
 import { makerOf } from './who.ts'
@@ -24,6 +31,8 @@ interface Seat {
   halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   el: HTMLButtonElement
   tag: HTMLElement
+  /** Полоска под кубиком: постоянная прибавка грани и помощники первого и последнего. */
+  foot: HTMLElement
   /** Где предмет сейчас и куда едет: x и z по дну, y вверх, s размер. */
   at: { x: number; y: number; z: number; s: number }
   yaw: number
@@ -35,8 +44,9 @@ interface Seat {
   lit: boolean
   /** Подпрыгнул от радости: высота сверх обычной. */
   hop: number
-  /** Что сейчас написано на бирке: не меняется, значит и трогать её незачем. */
+  /** Что сейчас написано на бирке и под кубиком: не меняется, значит и трогать незачем. */
   note: string
+  under: string
   worth: number
 }
 
@@ -59,8 +69,8 @@ const DIE_REM = 6
 /** Что лежит в лотке. До броска он пуст в правилах, но кубики игрока никуда не делись: они лежат так, как легли в прошлый раз. */
 export function lying(run: RunState): readonly TrayDie[] {
   if (run.tray.length) return run.tray
-  // Первый бросок обучения задан, и образец лежит теми же гранями. Кладём другие, чтобы бросок было видно.
-  if (run.tutorial && !run.stats.launches) return run.dice.map((d, i) => ({ die: d.id, face: i % 6, freeRerollsLeft: 0 }))
+  // Первый бросок урока задан, и образец лежит теми же гранями. Кладём другие, чтобы бросок было видно.
+  if ((run.lesson || run.tutorial) && !run.stats.launches) return run.dice.map((d, i) => ({ die: d.id, face: i % 6, freeRerollsLeft: 0 }))
   const known = run.sample.filter((t) => run.dice.some((d) => d.id === t.die))
   return [...known, ...run.dice.filter((d) => !known.some((t) => t.die === d.id)).map((d) => ({ die: d.id, face: 5, freeRerollsLeft: 0 }))]
 }
@@ -77,9 +87,8 @@ export class Tray {
   private readonly stage: Stage
   private readonly canvas = h('canvas', { class: 'tray-dice', 'aria-hidden': 'true' })
   private readonly row = h('div', { class: 'seats' })
-  private readonly sign = h('div', { class: 'tray-combo', role: 'status' })
-  /** Золотая скоба под левым местом: этот кубик выедет первым. */
-  private readonly first = h('div', { class: 'tray-first', 'aria-hidden': 'true' }, 'первый')
+  /** Просьба над лотком: выбрать кубик, который уступит место новому. */
+  private readonly sign = h('div', { class: 'tray-ask', role: 'status' })
   /** Куда нести кубик, о котором говорит подсказка. */
   private readonly goalMark = h('div', { class: 'tray-goal', 'aria-hidden': 'true' })
   private leading: OrderMove | null = null
@@ -90,15 +99,16 @@ export class Tray {
   private moving = false
   private perUnit = 1
   private size = 1
-  private made = ''
+  private readonly origins: Origins
   private asking: { text: string; done: (id: number | null) => void } | null = null
 
-  constructor(app: App) {
+  constructor(app: App, origins: Origins) {
     this.app = app
+    this.origins = origins
     this.el = h('section', { class: 'tray', 'aria-label': 'Лоток с кубиками' },
       h('div', { class: 'tray-body' }), h('div', { class: 'tray-gate' }, icon('gate')), this.canvas, this.row, this.sign, this.bar)
-    this.row.append(this.first, this.goalMark)
-    tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик выедет из ворот первым. Перетащи кубики, чтобы поменять порядок.' }))
+    this.row.append(this.goalMark)
+    tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик едет первым. Перетащи их, чтобы поменять местами.' }))
     this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305' }))
     floor.receiveShadow = true
@@ -106,7 +116,7 @@ export class Tray {
     floor.position.y = -0.012
     this.stage.scene.add(floor)
     this.stage.onResize((_, height) => { this.frame(height); this.settle(true) })
-    // Гравировка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
+    // Постоянная прибавка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
     void document.fonts.load('800 36px "Alegreya Sans"', '+0123456789').then(() => { for (const s of this.seats.values()) if (s.die.faces.some((f) => f.engraved)) this.remake(s) })
   }
 
@@ -205,10 +215,10 @@ export class Tray {
   }
 
   private make(die: Die, face: number): Seat {
-    const tag = h('span', { class: 'tag' })
-    const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), h('span', { class: 'free' }))
+    const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' })
+    const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), foot, h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false }))
-    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, hop: 0, note: '', worth: 0 }
+    const seat: Seat = { id: die.id, die, face, view: this.cast(die), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, hop: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     this.seats.set(die.id, seat)
     this.stage.scene.add(halo, seat.view.object)
@@ -256,10 +266,19 @@ export class Tray {
 
   private drop(seat: Seat) { this.seats.delete(seat.id); seat.view.dispose(); seat.halo.removeFromParent(); seat.halo.geometry.dispose(); seat.halo.material.dispose(); seat.el.remove(); this.stage.invalidate() }
 
+  /** Есть чем перебросить эти кубики: переброс в запасе или свой бесплатный, если кубик один. */
+  canReroll(dice: readonly number[]): boolean {
+    const run = this.app.run
+    return !!run && (run.rerollsLeft > 0 || (dice.length === 1 && (run.tray.find((t) => t.die === dice[0])?.freeRerollsLeft ?? 0) > 0))
+  }
+
   private toggle(seat: Seat) {
     if (this.asking) { this.answer(seat.id); return }
     if (this.app.busy || this.app.run?.phase !== 'tray') return
-    if (!this.chosen.delete(seat.id)) this.chosen.add(seat.id)
+    if (!this.chosen.delete(seat.id)) {
+      if (!this.app.run.rerollsLeft && !this.canReroll([seat.id])) { sayNo(REFUSALS.noRerolls); return }
+      this.chosen.add(seat.id)
+    }
     this.paint(); this.wake(); this.onChoice()
   }
 
@@ -341,9 +360,6 @@ export class Tray {
   private placeButtons() {
     const list = this.preview ?? this.order
     list.forEach((id, i) => { this.seats.get(id)?.el.style.setProperty('--x', `${Math.round(this.held?.id === id ? this.held.x * this.perUnit - this.shift : this.slotPx(i, list.length))}px`) })
-    this.first.classList.toggle('on', list.length > 1)
-    this.first.style.setProperty('--x', `${Math.round(this.slotPx(0, list.length))}px`)
-    this.first.style.width = `${Math.round(this.stepPx(list.length) * 0.86)}px`
     // Рамка стоит вокруг самого места: где она, туда кубик и ляжет.
     const move = this.leading, n = list.length
     this.goalMark.classList.toggle('on', !!move && !this.app.busy)
@@ -414,7 +430,7 @@ export class Tray {
     return guess.events.flatMap((e) => {
       if (e.e !== 'face' || e.runner !== runner) return []
       const { name } = makerOf(run, e.source, (r) => kinds.get(r) ?? 'bone')
-      return [{ text: `${name} ${kinOf(name) === 'pl' ? 'перерисуют' : 'перерисует'} ${FACES_WHOM[e.from]} в ${FACES_WHOM[e.to]}.`, building: e.source.by === 'building' ? e.source.id : null }]
+      return [{ text: `${name} ${kinOf(name) === 'pl' ? 'превратят' : 'превратит'} ${FACES_WHOM[e.from]} в ${FACES_WHOM[e.to]}.`, building: e.source.by === 'building' ? e.source.id : null }]
     })
   }
 
@@ -422,57 +438,87 @@ export class Tray {
   private paint() {
     const run = this.app.run
     if (!run) return
-    const rules = this.app.rules(), foggy = rules.hideForecast > 0
-    const guess = run.phase === 'tray' && !this.app.busy && !foggy ? this.app.forecast() : null
-    const inCombo = guess ? comboDice(guess) : new Set<number>()
-    const showCombo = guess && combo(guess.combo).id !== 'scatter'
+    const rules = this.app.rules(), foggy = rules.hideForecast > 0, tray = run.phase === 'tray', idle = !tray || foggy
+    const guess = tray && !this.app.busy && !foggy ? this.app.forecast() : null
+    const lit = guess && combo(guess.combo).id !== 'scatter' ? comboDice(guess) : new Set<number>()
+    const marks = tray && !this.app.busy ? orderMarks(this.app, run) : []
     this.el.classList.toggle('asking', !!this.asking)
-    this.el.classList.toggle('live', run.phase === 'tray')
+    this.el.classList.toggle('live', tray)
     this.el.classList.toggle('many', this.order.length > 6)
+    // Самое длинное число ряда задаёт размер всех бирок: одинаковые бирки проще складывать глазами.
+    this.el.dataset.digits = String(Math.max(0, ...(guess?.runners ?? []).filter((r) => r.die !== null).map((r) => String(r.pays).length)))
+    /** Плюс стоит между двумя бирками, которые складываются: не доехавший кубик в сумму не входит. */
+    let adds = false
     this.order.forEach((id, i) => {
       const seat = this.seats.get(id)
       if (!seat) return
-      const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, t = run.tray.find((x) => x.die === id)
-      const fate = guess?.runners.find((r) => r.die === id)
-      const free = t && t.freeRerollsLeft > 0 && run.phase === 'tray'
-      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${showCombo && inCombo.has(id) ? ' combo' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
-      seat.lit = !!showCombo && inCombo.has(id)
-      let says = ''
-      const idle = run.phase !== 'tray' || foggy
+      const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, t = run.tray.find((x) => x.die === id), fate = guess?.runners.find((r) => r.die === id), home = fate?.fate === 'arrived'
+      const free = t && t.freeRerollsLeft > 0 && tray, plus = home && adds
+      adds ||= home
+      seat.lit = lit.has(id)
+      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ' combo' : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
       gift.classList.toggle('on', !!free)
-      const note = JSON.stringify([idle, !!guess, fate?.fate, fate?.pips, fate?.points, fate?.pays, fate?.burns, fate?.paints, face.pips]), same = note === seat.note
-      seat.note = note
-      if (idle) seat.tag.replaceChildren()
-      else if (!fate) { says = guess ? 'Не выедет: ворота узкие.' : ''; if (!same) seat.tag.replaceChildren(...(guess ? [h('span', { class: 'bad' }, 'не выедет')] : [])) }
-      else if (fate.fate === 'stalled') { says = 'Застрянет, не хватит хода.'; if (!same) seat.tag.replaceChildren(icon('boot', 'cross'), h('span', { class: 'bad' }, 'застрянет')) }
-      else if (fate.fate === 'broken') { says = 'Разобьётся.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'разобьётся')) }
-      else if (fate.fate === 'left') { says = 'Останется у здания и до казны не доедет.'; if (!same) seat.tag.replaceChildren(h('span', { class: 'bad' }, 'останется')) }
-      else {
-        const paints = fate.paints ?? [], turned = fate.pips !== face.pips, worthless = fate.points > 0 && fate.pays === 0
-        says = `Доедет: ${turned ? `${FACES[face.pips]} станет ${FACES[fate.pips]}` : FACES[fate.pips]}, очков ${fate.pays}.${worthless ? ` Ещё ${fate.points} казна не зачтёт.` : ''}${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после запуска.' : ''}`
-        if (!same) seat.tag.replaceChildren(...(turned ? [pip(face.pips), h('i', { class: 'turn' }, '→'), pip(fate.pips, 'new')] : [pip(fate.pips)]), ...(worthless ? [h('s', null, num(fate.points))] : []), h('b', { class: seat.worth && seat.worth !== fate.pays ? 'bump' : '' }, num(fate.pays)), ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && h('span', { class: 'fire' }, 'сгорит'))] : []))
-        seat.worth = fate.pays
-      }
-      seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && fate.fate !== 'arrived' ? ' lost' : ''}${fate?.fate === 'arrived' && fate.pips !== face.pips ? ' turned' : ''}${fate?.fate === 'arrived' && fate.points > 0 && fate.pays === 0 ? ' void' : ''}`
+      const note = JSON.stringify([idle, !!guess, fate?.fate, fate?.pips, fate?.points, fate?.pays, fate?.burns, fate?.paints, face.pips]), says = idle ? '' : this.fateWords(face.pips, guess, fate)
+      if (note !== seat.note) { seat.note = note; seat.tag.replaceChildren(...(idle ? [] : this.label(seat, face.pips, guess, fate))) }
+      if (home) seat.worth = fate.pays
+      seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && !home ? ' lost' : ''}${home && fate.pips !== face.pips ? ' turned' : ''}${home && fate.points > 0 && fate.pays === 0 ? ' void' : ''}`
+      const own = marks.filter((m) => (m.order === 'first' ? i === 0 : i === this.order.length - 1))
+      this.under(seat, own, run)
       seat.el.setAttribute('aria-pressed', String(chosen))
-      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
+      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
-    if (this.asking) this.sign.replaceChildren(h('span', null, this.asking.text))
-    else if (guess) {
-      const set = guess.events.find((e) => e.e === 'paintSet'), twins = guess.runners.filter((r) => r.die === null && r.fate === 'arrived').length
-      this.sign.replaceChildren(h('span', null, combo(guess.combo).name), h('b', null, `× ${num(comboMult(guess))}`), ...(set?.e === 'paintSet' ? [h('span', { class: 'paint-set' }, paintDot(set.color), `+ ${num(set.add)}`)] : []),
-        ...(twins ? [h('small', null, `и ${num(twins)} ${plural(twins, 'двойник', 'двойника', 'двойников')}`)] : []))
-    }
-    else if (foggy && run.phase === 'tray') this.sign.replaceChildren(h('span', null, 'Туман скрыл прогноз'))
-    // Новая комбинация выскакивает, прежняя просто стоит.
-    const now = guess ? guess.combo : ''
-    if (now && now !== this.made) { this.sign.classList.remove('fresh'); void this.sign.offsetWidth; this.sign.classList.add('fresh') }
-    this.made = now
-    this.sign.classList.toggle('on', !!this.asking || !!guess || (foggy && run.phase === 'tray' && !this.app.busy))
-    this.sign.classList.toggle('plain', !!guess && !showCombo)
+    if (this.asking) this.sign.replaceChildren(this.asking.text)
+    this.sign.classList.toggle('on', !!this.asking)
     this.wake()
+  }
+
+  /** Бирка: какой гранью кубик доедет и сколько привезёт. Не доедет: перечёркнутый сапог. */
+  private label(seat: Seat, was: Pips, guess: LaunchForecast | null, fate: LaunchForecast['runners'][number] | undefined): Node[] {
+    if (!guess) return []
+    if (!fate) return [icon('gate', 'cross')]
+    if (fate.fate === 'stalled') return [icon('boot', 'cross')]
+    if (fate.fate === 'broken') return [glyph('glass', 'cross')]
+    if (fate.fate === 'left') return [glyph('house')]
+    const paints = fate.paints ?? [], turned = fate.pips !== was, worthless = fate.points > 0 && fate.pays === 0
+    return [
+      ...(turned ? [pip(was), h('i', { class: 'turn' }), pip(fate.pips, 'new')] : [pip(fate.pips)]), ...(worthless ? [h('s', null, num(fate.points))] : []),
+      h('b', { class: seat.worth && seat.worth !== fate.pays ? 'bump' : '' }, num(fate.pays)),
+      ...(paints.length || fate.burns ? [h('span', { class: 'tag-foot' }, paints.map((c) => paintDot(c)), fate.burns && glyph('fire'))] : []),
+    ]
+  }
+  /** То же словами: для подсказки и чтения вслух. */
+  private fateWords(was: Pips, guess: LaunchForecast | null, fate: LaunchForecast['runners'][number] | undefined): string {
+    if (!guess) return ''
+    if (!fate) return 'Не выедет: ворота узкие.'
+    if (fate.fate === 'stalled') return 'Не доедет: не хватит клеток.'
+    if (fate.fate === 'broken') return 'Разобьётся.'
+    if (fate.fate === 'left') return 'Останется у дома.'
+    const paints = fate.paints ?? []
+    return `Доедет: ${fate.pips !== was ? `${FACES[was]} станет ${FACES[fate.pips]}` : FACES[fate.pips]}, очков ${fate.pays}.${fate.points > 0 && !fate.pays ? ` Ещё ${fate.points} казна не зачтёт.` : ''}${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после хода.' : ''}`
+  }
+
+  /** Полоска под кубиком: `+12` со знаком «навсегда» и портреты тех, кто помогает первому или последнему. */
+  private under(seat: Seat, marks: readonly OrderMark[], run: RunState) {
+    const add = seat.die.faces[seat.face]!.engraved, off = run.trials.includes('rain'), key = JSON.stringify([add, off, marks])
+    if (key === seat.under) return
+    seat.under = key
+    const forever = h('span', { class: `forever-chip${off ? ' off' : ''}` }, h('b', null, `+${num(add)}`), glyph('forever'))
+    if (add) tip(forever, () => ({ title: 'Навсегда', body: () => this.givers(seat) }), 120)
+    const chips = marks.slice(0, 2).map((m) => {
+      const el = markChip(m)
+      tip(el, () => ({ title: m.name, text: m.order === 'first' ? 'Помогает первому кубику.' : 'Помогает последнему кубику.' }), 120)
+      if (m.house !== null) { el.addEventListener('pointerenter', () => this.app.hover({ building: m.house! })); el.addEventListener('pointerleave', () => this.app.hover(null)) }
+      return el
+    })
+    seat.foot.replaceChildren(...(add ? [forever] : []), ...chips)
+    seat.foot.classList.toggle('on', seat.foot.childNodes.length > 0)
+  }
+  /** Кто дал грани постоянную прибавку. */
+  private givers(seat: Seat) {
+    const run = this.app.run
+    return h('ul', { class: 'givers' }, (run ? this.origins.of(run, seat.id, seat.face) : []).map((x) => h('li', null, x.by === 'guild' ? crest(x.id as 'smith') : x.by === 'master' ? master('engraver') : portrait({ by: x.by, id: x.id }), h('span', null, x.name), h('b', null, `+${num(x.add)}`))))
   }
 }
 
@@ -482,9 +528,8 @@ function comboDice(guess: LaunchForecast): Set<number> {
   const runners = event?.e === 'combo' ? event.runners : []
   return new Set(runners.map((r) => guess.runners.find((x) => x.runner === r)?.die).filter((id): id is number => id !== null && id !== undefined))
 }
-const comboMult = (guess: LaunchForecast): number => { const e = guess.events.find((x) => x.e === 'combo'); return e?.e === 'combo' ? e.mult : guess.mult }
 
-/** Подсказка кубика: вид, что он умеет, и все шесть граней с гравировкой. */
+/** Подсказка кубика: вид, что он умеет, и все шесть граней с постоянными прибавками. */
 export function dieTip(die: Die, face?: number) {
   const def = dieKind(die.kind)
   return {
@@ -492,6 +537,6 @@ export function dieTip(die: Die, face?: number) {
     body: () => h('div', null,
       h('p', null, describe(def)),
       h('div', { class: 'faces' }, die.faces.map((f, i) => h('span', { class: i === face ? 'now' : '' }, pip(f.pips, f.gold ? 'gold' : ''), f.engraved ? `+${f.engraved}` : '\u00a0'))),
-      die.kept ? h('p', null, `Сохранил очки с прошлого запуска: ${num(die.kept)}.`) : null),
+      die.kept ? h('p', null, `Везёт с прошлого хода: ${num(die.kept)}.`) : null),
   }
 }

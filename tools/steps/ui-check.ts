@@ -152,7 +152,7 @@ export default async (first: Page) => {
   }
   // Разбор запуска складывается ровно в те числа, которые посчитала казна. Браузер для этого не нужен.
   for (const name of ['simple', 'rich', 'crowd', 'rare', 'wave2']) {
-    const tape = JSON.parse(readFileSync(`tests/fixtures/launch-${name}.json`, 'utf8')), a = accountOf(tape.before, tape.events, tape.after)
+    const tape = JSON.parse(readFileSync(`tests/fixtures/launch-${name}.json`, 'utf8')), a = accountOf(tape.before, tape.events)
     const sum = a ? rowsOf(a) : 0, dice = a ? a.loads.reduce((n, d) => n + d.pays, 0) + a.twins.points + a.direct : 0
     const mult = a ? a.steps.reduce((m, s) => (s.how === 'mul' ? Math.floor(m * s.amount) : m + s.amount), a.combo.mult) : 0
     check(`разбор ${name}: очки и множитель сходятся с казной`, a && sum === a.sum && dice === a.sum && Math.abs(mult - a.mult) < 0.02, a && [sum, dice, a.sum, mult, a.mult])
@@ -160,7 +160,7 @@ export default async (first: Page) => {
   // То же на случайных забегах: строки свитка складываются ровно в сумму казны, что бы ни случилось по дороге.
   let launches = 0, wrong = 0
   for (let i = 0; i < 120; i++) anyRun(`свиток-${i}`, (before, command) => {
-    const done = command.type === 'launch' ? core.apply(before, command) : null, a = done?.ok ? accountOf(before, done.events, done.state) : null
+    const done = command.type === 'launch' ? core.apply(before, command) : null, a = done?.ok ? accountOf(before, done.events) : null
     if (a) { launches++; if (rowsOf(a) !== a.sum) wrong++ }
   }, i % 2 ? 6 : 0)
   check(`свиток сходится в случайных забегах, запусков ${launches}`, launches > 300 && !wrong, wrong)

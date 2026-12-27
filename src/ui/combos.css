@@ -1,0 +1,21 @@
+/* Таблица комбинаций: рядом с лотком, пока в нём кубики, и крупно по Tab */
+.combos{color:var(--cream);border:1.15rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.75rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000b)}
+.combo-grid{height:100%;display:grid;grid-template-rows:repeat(var(--rows,6),1fr)}
+.combo-row{display:grid;grid-template-columns:minmax(0,1fr) auto 4.2rem;align-items:center;column-gap:.5rem;padding:0 .7rem 0 .8rem;border-radius:.35rem;white-space:nowrap;border-bottom:.08rem solid #00000059;box-shadow:0 .08rem 0 #7a552b4d;transition:background .2s,color .2s}
+.combo-row:last-child{border-bottom:0;box-shadow:none}
+.combo-name{font-size:max(15px,1.3rem);line-height:1}.combo-row>b{justify-self:end;color:var(--mult);font:800 max(16px,1.4rem)/1 "Alegreya Sans",sans-serif}
+.combo-dice{display:flex;gap:.2rem;justify-self:start}.combo-dice .pip{width:1.42rem;height:1.42rem;vertical-align:0}
+.combo-row.raised>b{color:#ffd970}.combo-row.spent{opacity:.45}
+.combo-row.now{background:linear-gradient(90deg,#ffc7663d,#ffc76614);color:#fff3cf;border-bottom-color:#0000;box-shadow:inset 0 0 0 .13rem #f0c057,0 0 .9rem #ffb84a44}
+.dock{right:1rem;bottom:.35rem;width:32.9rem;height:16.6rem;transform:translateY(21rem);transition:transform .45s var(--soft);visibility:hidden}
+.dock.in{transform:none;visibility:visible}
+.dock .combo-row{grid-template-columns:minmax(0,1fr) 9.4rem 4.2rem}
+/* Больше шести комбинаций: два столбца, грани уходят под имя */
+.dock.two .combo-grid{grid-auto-flow:column;grid-template-columns:1fr 1fr;column-gap:.5rem}
+.dock.two .combo-row{grid-template-columns:minmax(0,1fr) auto;padding:0 .5rem}
+.dock.two .combo-name{font-size:max(13px,1.08rem)}.dock.two .combo-dice{grid-row:2;gap:.14rem}.dock.two .combo-dice .pip{width:1.02rem;height:1.02rem}.dock.two .combo-row>b{grid-row:1/3;grid-column:2;font-size:max(15px,1.3rem)}
+.combo-dice.kinds{display:inline-flex}.combo-dice.kinds .fig{width:1.5rem;height:1.5rem;margin:-.1rem}.dock.two .combo-dice.kinds .fig{width:1.2rem;height:1.2rem}
+.tip .combo-dice{display:flex;gap:.2rem;margin:.15rem 0 .35rem;font-size:1.25em}
+.big.combos{width:52rem;border-width:1.7rem;border-image-width:2.4rem}
+.big .combo-grid{display:grid;grid-template-rows:none;grid-auto-rows:3.6rem}.big .combo-row{grid-template-columns:minmax(0,1fr) auto 6rem;padding:0 1.4rem}
+.big .combo-name{font:800 max(19px,1.8rem)/1 "Alegreya",serif}.big .combo-dice .pip{width:2rem;height:2rem}.big .combo-row>b{font-size:max(20px,2.1rem)}.big .combo-dice.kinds .fig{width:2.3rem;height:2.3rem}

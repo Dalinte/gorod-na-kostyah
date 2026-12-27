@@ -1,0 +1,184 @@
+import './path.css'
+import type { App } from '../app/contract.ts'
+import { settings } from '../app/settings.ts'
+import { LESSONS } from '../content/index.ts'
+import type { LaunchEvent, RunState } from '../core/types.ts'
+import type { Account } from './account.ts'
+import { h, num, plural } from './dom.ts'
+import { glyph } from './glyph.ts'
+import type { Ledger } from './ledger.ts'
+import { land, seal, token, trial } from './look.ts'
+import { coins } from './text.ts'
+import { tip } from './tip.ts'
+import { playedOf } from './turns.ts'
+
+/** Место нынешнего хода: сюда прилетает итог казны и здесь остаётся. */
+export const turnSpot = () => document.querySelector<HTMLElement>('.path-turn.now')
+
+/** Раунды впереди, которым хватает места: два ближних и последний. Ноль это пропуск между ними. */
+const ahead = (now: number, all: number): number[] => {
+  const near = [now + 1, now + 2].filter((n) => n <= all)
+  return all <= now + 2 ? near : [...near, ...(all > now + 3 ? [0] : []), all]
+}
+/** Длинное число пишется мельче: места у пластин одинаковые. */
+const digits = (n: number) => String(Math.round(n)).length
+
+/**
+ * Полоса пути: ходы нынешнего раунда, цель, лавка и раунды впереди.
+ * Здесь и только здесь видно, сколько собрано и сколько ходов осталось.
+ */
+export class Path {
+  readonly el: HTMLElement
+  private readonly app: App
+  private readonly ledger: Ledger
+  private readonly line = h('div', { class: 'path-line' })
+  private readonly gold = h('i', { class: 'path-gold' })
+  private readonly pale = h('i', { class: 'path-pale' })
+  private readonly goal = h('b', { class: 'path-sum' })
+  private readonly flag = h('div', { class: 'path-goal' })
+  private turns: HTMLElement[] = []
+  private key = ''
+  private round = ''
+  /** Казна уже посчитала ход, а состояние придёт, когда доиграет сцена. */
+  private landed = false
+
+  constructor(app: App, ledger: Ledger) {
+    this.app = app
+    this.ledger = ledger
+    this.el = h('section', { class: 'path', 'aria-label': 'Путь' }, this.line)
+    tip(this.flag, () => {
+      const run = this.app.run, left = run ? run.tribute - run.gathered : 0
+      return run && { title: 'Цель раунда', text: left > 0 ? `Осталось собрать ${num(left)}.` : 'Цель собрана.' }
+    })
+  }
+
+  /** `played`: сыгранные ходы раунда с разбором. `trials`: игрок уже знает об испытаниях. `coins`: и о монетах. */
+  update(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean }) {
+    this.landed = false
+    const all = this.rounds(run), done = playedOf(run), places = done + run.launchesLeft, won = run.gathered >= run.tribute
+    const key = JSON.stringify([run.seed, run.lesson, run.round, all, done, places, won, run.phase === 'lost', played.map((a) => a.total), run.gathered, run.tribute, know])
+    if (key !== this.key) {
+      this.key = key
+      this.draw(run, played, know, { all, done, places, won })
+      const round = `${run.seed} ${run.round}`
+      if (this.round && this.round !== round && !settings.calm) this.play('fold')
+      this.round = round
+    }
+    this.guess(run)
+  }
+
+  /** Прогноз броска: бледное число на месте нынешнего хода и бледная полоса в жёлобе. */
+  guess(run: RunState, hidden = false) {
+    const now = this.turns[playedOf(run)], f = run.phase === 'tray' && !hidden && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast() : null
+    this.fill(run.gathered, run.gathered + (f?.total ?? 0), run.tribute)
+    this.el.classList.toggle('enough', !!f?.enough || run.gathered >= run.tribute)
+    if (!now?.classList.contains('now')) return
+    now.classList.toggle('guess', !!f)
+    now.replaceChildren(f ? h('b', { class: `d${digits(f.total)}` }, num(f.total)) : token('die'))
+  }
+
+  /** Казна назвала итог: он встаёт на место хода золотой пластиной. */
+  beat(event: LaunchEvent) {
+    if (event.e !== 'total' || this.landed) return
+    this.landed = true
+    const now = turnSpot()
+    now?.classList.remove('guess', 'now')
+    now?.classList.add('done', 'land')
+    now?.replaceChildren(h('b', { class: `d${digits(event.total)}` }, num(event.total)))
+    this.fill(event.gathered, event.gathered, event.tribute)
+    this.el.classList.toggle('enough', event.gathered >= event.tribute)
+  }
+
+  /** Цель собрана: флаг падает, на его месте остаётся отметка. */
+  feast() { if (!settings.calm) this.play('feast') }
+
+  /** Откуда вылетают награды раунда: флаг и ходы, которые остались. */
+  get prize(): Element { return this.flag }
+  get spare(): readonly Element[] { return this.turns.filter((t) => t.classList.contains('spare')) }
+
+  private play(name: 'fold' | 'feast') { this.el.classList.remove(name); void this.el.offsetWidth; this.el.classList.add(name) }
+  private rounds(run: RunState) { return LESSONS.find((l) => l.id === run.lesson)?.goals.length ?? land(run.land).tributes.length }
+
+  private draw(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean }, at: { all: number; done: number; places: number; won: boolean }) {
+    const lesson = LESSONS.findIndex((l) => l.id === run.lesson), shops = lesson < 0 || !!LESSONS[lesson]!.shops
+    const spareCoins = know.coins && shops && at.won ? this.app.rules().spareCoins : 0
+    this.ledger.clear()
+    this.turns = Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spareCoins))
+    this.goal.textContent = num(run.tribute)
+    this.goal.className = `path-sum d${digits(run.tribute)}`
+    this.flag.replaceChildren(at.won ? h('i', { class: 'path-check' }) : token('flag', 'red'), token('flagWon', 'gold'), this.goal)
+    this.el.classList.toggle('won', at.won)
+    this.el.classList.toggle('lost', run.phase === 'lost')
+    const now = h('div', { class: 'path-now' },
+      at.all > 1 && h('span', { class: 'path-name' }, `Раунд ${run.round}`),
+      h('div', { class: 'path-turns' }, this.turns.flatMap((t, i) => (i ? [h('i', { class: `path-plus${at.won && i >= at.done ? ' off' : ''}` }, '+'), t] : [t])), h('i', { class: 'path-then' }), this.flag),
+      h('div', { class: 'path-trough' }, this.pale, this.gold))
+    const links = (n: number, near: boolean) => shops && near ? [h('i', { class: 'path-link' }), this.shop(run, n), h('i', { class: 'path-link' })] : [h('i', { class: 'path-link long' })]
+    const paint = (list: readonly number[], tents: number) => this.line.replaceChildren(
+      ...(lesson >= 0 ? [h('span', { class: 'path-lesson' }, `Урок ${lesson + 1}`)] : []),
+      ...(run.round > 1 ? [this.past(run), h('i', { class: 'path-link' })] : []), now,
+      ...list.flatMap((n, i) => (n ? [...(list[i - 1] === 0 ? [] : links(n, i < tents)), this.node(run, n, at.all, know.trials && lesson < 0)] : [h('i', { class: 'path-gap' })])))
+    // Полоса не достаёт до амулетов: лишнее уходит по одному, первыми дальние палатки, потом второй раунд впереди.
+    const list = ahead(run.round, at.all)
+    paint(list, 2)
+    const wide = () => this.el.isConnected && this.el.offsetWidth > parseFloat(getComputedStyle(document.documentElement).fontSize) * 43.8
+    if (wide()) paint(list, 1)
+    if (wide() && list.length > 2) paint(list.filter((_, i) => i !== 1), 1)
+  }
+
+  /** Место хода: сыгранный, нынешний, будущий или оставшийся после победы. */
+  private turn(run: RunState, played: readonly Account[], i: number, done: number, won: boolean, spareCoins: number): HTMLElement {
+    // Разбор мог пропасть вместе с хранилищем браузера: тогда вся сумма стоит на последнем сыгранном ходу.
+    const own = played.length === done ? played[i] : undefined, total = own?.total ?? (i === done - 1 ? run.gathered : null)
+    if (i < done) {
+      const el = h('button', { class: 'path-turn done', type: 'button', 'aria-label': `Ход ${i + 1}${total === null ? '' : ` принёс ${num(total)}`}` }, total === null ? h('i', { class: 'path-tick' }) : h('b', { class: `d${digits(total)}` }, num(total)))
+      if (own) this.ledger.hang(el, own, i + 1)
+      return el
+    }
+    if (won) {
+      const el = h('span', { class: 'path-turn spare' }, spareCoins ? [h('b', { class: 'coins' }, `+${spareCoins}`), glyph('coin')] : token('die'))
+      if (spareCoins) tip(el, () => ({ title: 'Лишний ход', text: `Принесёт ${coins(spareCoins)}.` }))
+      return el
+    }
+    const now = i === done && run.phase !== 'lost', el = h('span', { class: `path-turn ${now ? 'now' : 'next'}` }, token('die'))
+    tip(el, () => ({ title: `Ход ${i + 1}`, text: now ? (this.app.run?.phase === 'tray' ? 'Столько принесёт этот бросок.' : 'Брось кубики.') : `Осталось ${this.app.run!.launchesLeft} ${plural(this.app.run!.launchesLeft, 'ход', 'хода', 'ходов')}.` }))
+    return el
+  }
+
+  private past(run: RunState) {
+    const n = run.round - 1, el = h('span', { class: 'path-past', role: 'img', 'aria-label': 'Пройденные раунды' }, n > 1 && h('b', null, String(n)))
+    tip(el, () => ({ title: n > 1 ? `Пройдено ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}` : 'Раунд 1 пройден' }))
+    return el
+  }
+
+  private shop(run: RunState, next: number) {
+    const el = h('span', { class: `path-shop${run.phase === 'shop' && next === run.round + 1 ? ' here' : ''}`, role: 'img', 'aria-label': 'Лавка' }, token('tent'))
+    tip(el, () => ({ title: 'Лавка', text: 'Открывается после раунда.' }))
+    return el
+  }
+
+  /** Раунд впереди: флаг с целью, печать испытания, корона последнего. */
+  private node(run: RunState, n: number, all: number, trials: boolean) {
+    const hard = trials && n % 3 === 0, last = n === all, sum = this.app.tribute(n)
+    const el = h('span', { class: `path-node${hard ? ' hard' : ''}${last ? ' last' : ''}` }, h('span', { class: 'path-pic' }, token(hard ? 'skull' : 'flag'), last && !run.lesson && token('crown', 'path-crown')), h('b', { class: `d${digits(sum)}` }, num(sum)))
+    tip(el, () => ({ title: `Раунд ${n}`, body: () => this.about(run, n, hard) }))
+    return el
+  }
+
+  /** Что ждёт в раунде: цель, награда и правило испытания. Правило дальнего испытания ещё не известно. */
+  private about(run: RunState, n: number, hard: boolean) {
+    const rules = this.app.rules(), known = hard && n === Math.ceil(run.round / 3) * 3 ? run.nextTrials : []
+    return h('div', { class: 'path-about' },
+      h('p', null, token('flag'), 'Цель ', h('b', null, num(this.app.tribute(n)))),
+      !run.lesson && h('p', null, glyph('coin'), 'Награда ', h('b', null, `+${rules.roundCoins}`), rules.roundRange > 0 && [glyph('cells'), h('b', null, `+${rules.roundRange}`)], hard && n < land(run.land).tributes.length && [glyph('amulet'), 'на выбор']),
+      known.map((id) => h('div', { class: 'path-rule' }, seal(id), h('p', null, h('b', null, trial(id).name), trial(id).text))),
+      hard && !known.length && h('p', null, token('skull'), 'Испытание меняет одно правило'))
+  }
+
+  private fill(got: number, soon: number, goal: number) {
+    const part = (n: number) => `${Math.min(100, Math.max(0, (n / Math.max(1, goal)) * 100)).toFixed(1)}%`
+    this.gold.style.width = part(got)
+    this.pale.style.width = part(soon)
+    this.el.style.setProperty('--full', got >= goal ? '1' : '0')
+  }
+}

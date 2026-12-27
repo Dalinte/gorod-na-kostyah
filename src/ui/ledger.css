@@ -1,0 +1,21 @@
+/* Свиток казначея: раскрывается вниз из пластины сыгранного хода */
+#ui>.desk>.ledger{position:fixed;width:31rem;display:grid;pointer-events:none;visibility:hidden;transition:visibility 0s .22s;filter:drop-shadow(0 .9rem 1.3rem #000d);z-index:12}
+#ui>.desk>.ledger.open{pointer-events:auto;visibility:visible;transition:none}
+.ledger-window{overflow:hidden;margin:-.55rem 1rem}
+.ledger-page{padding:1.5rem 1.6rem 1.4rem;color:var(--ink);background:linear-gradient(90deg,#8a5a2a55,#0000 7%,#0000 93%,#8a5a2a55),url("/ui/paper.webp") center/100% 100%;display:grid;gap:.75rem;transform:translateY(-101%);transition:transform .2s ease-in}
+.ledger.open .ledger-page{transform:none;transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+.rod{display:block;position:relative;z-index:1;height:1.4rem;border-radius:.75rem;background:linear-gradient(#c98f55,#8a5427 45%,#4d2b14);box-shadow:0 .2rem .4rem #0009}
+.rod::before,.rod::after{content:"";position:absolute;top:-.15rem;width:1.2rem;height:1.7rem;border-radius:.45rem;background:linear-gradient(#f0cd79,#b98631 55%,#75501a)}.rod::before{left:-.5rem}.rod::after{right:-.5rem}
+.rod.low{transform:translateY(calc(2.4rem - var(--tall,30rem)));transition:transform .2s ease-in}.ledger.open .rod.low{transform:none;transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+.ledger-top{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;border-bottom:.14rem solid #8a643d88;padding-bottom:.3rem}
+.ledger-top p{display:flex;align-items:baseline;gap:.35rem;font-size:max(16px,1.4rem);white-space:nowrap}.ledger-top i{font-style:normal}.ledger-top .glyph{align-self:center}.ledger-top .whole{font-size:1.5em;line-height:1}
+.ledger h2{font-size:max(20px,1.9rem)}.ledger h3{font-size:max(16px,1.4rem)}
+.ledger section{display:grid;gap:.35rem}
+.ledger-dice{display:flex;flex-wrap:wrap;gap:.35rem .4rem}.load{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .55rem .15rem .25rem;border-radius:.4rem;background:#8a5a2a22;font-size:var(--f-body)}.load .pip{width:1.5rem;height:1.5rem}.load.lost{color:#8f2a16;background:#8f2a161f}.load.lost .pip,.load.void .pip{opacity:.55}.load.void s{color:var(--ink-2)}.load.void b{color:#8f2a16}
+.ledger ul{margin:0;padding:0;list-style:none;display:grid;gap:.05rem}.ledger li{display:grid;grid-template-columns:2.8rem 1fr auto;align-items:center;gap:.6rem;min-height:2.6rem}.ledger li>b{font-size:max(16px,1.35rem)}.ledger li .fig{width:2.6rem;height:2.5rem;object-fit:contain;justify-self:center;filter:drop-shadow(0 .15rem .15rem #5a341a88)}
+.ledger li .fig-mark{display:grid;place-items:center;filter:none}.fig-mark .glyph{width:1.8rem;height:1.8rem}.fig-mark .pip{width:1.7rem;height:1.7rem}.fig-mark .paint{width:1.7rem;height:1.7rem}
+.ledger li small{margin-left:.5rem;color:var(--ink-2);font-size:var(--f-small)}
+.ledger-mult b{color:#a3341a}.ledger-mult .whole{grid-template-columns:1fr auto;margin-top:.1rem;border-top:.1rem solid #8a643d55;font-weight:800}.ledger-mult .whole b{font-size:max(18px,1.6rem)}
+.ledger-aid b{color:#1f6d34}
+.ledger.tight .ledger-page{gap:.45rem;padding-block:1.05rem .9rem}.ledger.tight li{min-height:2.05rem}.ledger.tight li .fig{height:2.05rem}
+.ledger-pips{display:flex!important;align-items:center;justify-content:center;gap:.05rem;filter:none!important}.ledger-pips .pip{width:1.05rem;height:1.05rem}

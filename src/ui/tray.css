@@ -1,0 +1,66 @@
+/* Лоток: бирки складываются, кубики под ними, внизу перебросы */
+.tray{left:1rem;bottom:.35rem;width:56.5rem;height:17rem}
+.tray-body{position:absolute;inset:0;border:solid transparent;border-width:0 5.8rem;border-image:url("/ui/tray.webp") 0 209 fill / 0 5.8rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000c)}
+.tray-dice{position:absolute;left:-4rem;top:-6.35rem;width:calc(100% + 8rem);height:30rem;pointer-events:none}
+.tray-gate{position:absolute;left:3.1rem;top:7rem;width:3.4rem;opacity:.95;filter:drop-shadow(0 .2rem .25rem #000a)}
+.tray-gate::after{content:"";position:absolute;left:100%;top:50%;width:.9rem;height:.9rem;margin:-.45rem 0 0 .1rem;border:solid #e9c777;border-width:0 0 .22rem .22rem;rotate:45deg}
+.seats{position:absolute;left:8rem;right:4.6rem;top:1.15rem;height:12.4rem}
+/* Подсказка о порядке: светится кубик и край места, куда его нести */
+.tray-goal{position:absolute;left:50%;top:2.9rem;height:7.9rem;transform:translateX(calc(var(--x) - 50%));border:.24rem dashed #ffd76a;border-radius:1.1rem;box-shadow:0 0 1.1rem .1rem #ffb84a88,inset 0 0 1rem #ffb84a66;opacity:0;pointer-events:none;z-index:3}
+.tray-goal::before{content:"";position:absolute;left:50%;top:-1.5rem;margin-left:-1rem;border:solid transparent;border-width:1.25rem 1rem 0;border-top-color:#ffd76a;filter:drop-shadow(0 0 .3rem #ffb84a)}
+.tray-goal.on{opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.busy .tray-goal{opacity:0}
+.seat.lead::after{content:"";position:absolute;inset:2.95rem .1rem .55rem;border-radius:1rem;box-shadow:0 0 0 .22rem #ffd76a,0 0 1.3rem .2rem #ffb84a;pointer-events:none;opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.dragging .seat.lead::after{display:none}
+.seat{position:absolute;left:50%;top:0;width:var(--seat);height:100%;margin-left:calc(var(--seat)/-2);transform:translateX(var(--x));transition:transform .2s var(--soft);cursor:default;touch-action:none}
+.tray.live .seat,.tray.asking .seat{cursor:pointer}.seat.held .tag{opacity:0}.seat.held{transition:none;z-index:2;cursor:grabbing!important}
+.tray.busy .seat{cursor:default}
+.seat:focus-visible{outline-offset:-.3rem}.tray.busy .seat:focus-visible{outline-color:transparent}
+
+/* Бирка: грань и сколько привезёт кубик. Между бирками, которые складываются, стоит плюс */
+.tag{position:absolute;left:.62rem;right:.62rem;top:0;display:flex;align-items:center;justify-content:center;gap:.4rem;height:2.7rem;color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;border-radius:.3rem;box-shadow:0 .2rem .4rem #0009,inset 0 -.12rem .3rem #a06a2a55;transition:opacity .15s,transform .2s var(--spring);pointer-events:none;white-space:nowrap}
+.tag b{display:inline-block;font:800 max(17px,1.7rem)/1 "Alegreya Sans",sans-serif}.tag .pip{width:1.6rem;height:1.6rem}
+.seat.plus::before{content:"+";position:absolute;left:0;top:0;height:2.7rem;width:1.2rem;margin-left:-.6rem;display:grid;place-items:center;color:#ffe2a0;font:800 max(16px,1.7rem)/1 "Alegreya Sans",sans-serif;text-shadow:0 .1rem .15rem #000;transition:opacity .15s;pointer-events:none}
+.tray.dragging .seat::before,.tray.busy .seat::before{opacity:0}
+.tag .pip.new rect{fill:#ffe1a0;stroke:#b4482f;stroke-width:2.2}
+/* Грань изменится по дороге: «было, стало». Бирка сама говорит, кто это сделает */
+.tag.turned{left:.42rem;right:.42rem;pointer-events:auto;gap:.18rem;box-shadow:0 .2rem .4rem #0009,0 0 0 .14rem #b4482f}.tag.turned .pip{width:1.4rem;height:1.4rem}.tag.turned b{margin-left:.15rem;font-size:max(16px,1.5rem)}
+.tag .turn{width:.45rem;height:.7rem;background:#b4482f;clip-path:polygon(0 0,100% 50%,0 100%)}
+.tag.void b{color:#a3341a}.tag s{font-size:max(13px,1.05rem);color:var(--ink-2);text-decoration-thickness:.12em;text-decoration-color:#a3341a}
+.tag.lost{background:#4a2019;box-shadow:0 .2rem .4rem #0009,inset 0 0 0 .1rem #a4513f}.tag.lost .sp{width:2.1rem;filter:grayscale(.4)}.tag.lost .glyph{width:1.8rem;height:1.8rem}
+.tag-foot{position:absolute;left:50%;top:calc(100% - .25rem);transform:translateX(-50%);display:flex;align-items:center;gap:.18rem;padding:.12rem .45rem;border-radius:0 0 .5rem .5rem;background:#e2c48d;box-shadow:0 .15rem .25rem #0008}.tag-foot .glyph{width:1.2rem;height:1.2rem}
+/* Шесть кубиков и больше, длинные числа: бирки теснее, но ни одна не вылезает */
+.tray[data-digits="4"] .tag b{font-size:max(15px,1.45rem)}.tray[data-digits="5"] .tag b,.tray[data-digits="6"] .tag b{font-size:max(14px,1.28rem)}.tray[data-digits="5"] .tag{gap:.2rem}
+.many .tag{left:.42rem;right:.42rem;gap:.2rem}.many .tag b{font-size:max(15px,1.4rem)}.many .tag .pip{width:1.3rem;height:1.3rem}.many .seat.plus::before{font-size:max(14px,1.35rem);width:.9rem;margin-left:-.45rem}
+.many .tag.turned{left:.32rem;right:.32rem;gap:.1rem}.many .tag.turned .pip{width:1.1rem;height:1.1rem}.many .tag.turned b{font-size:max(13px,1.12rem)}.many .tag .turn{width:.32rem}
+.many[data-digits="4"] .tag b{font-size:max(13px,1.18rem)}.many[data-digits="4"] .tag:not(.turned) .pip{width:1.1rem;height:1.1rem}
+.many[data-digits="5"] .tag b,.many[data-digits="6"] .tag b{font-size:max(13px,1.15rem)}.many[data-digits="5"] .tag .pip,.many[data-digits="5"] .tag .turn,.many[data-digits="6"] .tag .pip,.many[data-digits="6"] .tag .turn{display:none}
+.many .paint{width:.8rem;height:.8rem}
+.paint{display:inline-block;width:.95rem;height:.95rem}.paint svg{display:block;width:100%;height:100%;overflow:visible;stroke:#2a1a10;stroke-width:1.3}.paint-red{fill:#d2452f}.paint-blue{fill:#4f93d2}.paint-yellow{fill:#ecc23d}
+.tag.none,.tray.busy .tag{opacity:0;transform:translateY(.4rem)}
+.seat.combo .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
+.tag .bump{animation:bump .34s var(--spring)}
+@keyframes bump{40%{transform:scale(1.32)}}
+.mark{position:absolute;left:50%;top:.1rem;width:2.7rem;margin-left:-1.35rem;opacity:0;transform:scale(.4) rotate(-90deg);transition:opacity .15s,transform .25s var(--spring);pointer-events:none;filter:drop-shadow(0 .2rem .25rem #000a)}
+.seat.chosen .tag{opacity:0;transform:translateY(-.5rem)}.seat.chosen .mark{opacity:1;transform:none}.seat.chosen::before{opacity:0}
+.tray.asking .seat:hover{background:radial-gradient(closest-side,#ffd76a44,#ffd76a00)}
+
+/* Под кубиком: постоянная прибавка грани и помощник первого или последнего */
+.seat-foot{position:absolute;left:50%;top:10.15rem;transform:translate(-50%,.3rem);display:flex;gap:.25rem;opacity:0;transition:opacity .15s,transform .2s var(--soft);z-index:2;pointer-events:none}
+.seat-foot.on{opacity:1;transform:translate(-50%,0)}.seat-foot.on>*{pointer-events:auto}.tray.busy .seat-foot,.seat.chosen .seat-foot,.seat.held .seat-foot{opacity:0}
+.forever-chip,.order-mark{display:flex;align-items:center;gap:.12rem;height:2.15rem;padding:0 .45rem;border-radius:1.1rem;background:#24120af5;box-shadow:0 0 0 .1rem #c9a24b,0 .2rem .4rem #000b;white-space:nowrap}
+.forever-chip b,.order-mark b{font:800 max(14px,1.22rem)/1 "Alegreya Sans",sans-serif;color:#ffe2a0}.forever-chip .glyph,.order-mark .glyph{width:1.45rem;height:1.45rem}
+.forever-chip{box-shadow:0 0 0 .1rem #d86a3c,0 .2rem .4rem #000b}.forever-chip.off{opacity:.55}.forever-chip.off b{text-decoration:line-through}
+.order-mark{padding-left:.1rem}.order-mark .fig{width:2.1rem;height:2.1rem;object-fit:contain}.order-mark:hover{background:#4a2d17}
+.many .forever-chip b,.many .order-mark b{font-size:max(13px,1.05rem)}.many .forever-chip,.many .order-mark{height:1.9rem;padding-right:.3rem}.many .order-mark .fig{width:1.8rem;height:1.8rem}.many .forever-chip .glyph,.many .order-mark .glyph{width:1.2rem;height:1.2rem}
+/* Бесплатные перебросы вёрткого кубика */
+.free{position:absolute;right:.1rem;top:7.7rem;display:flex;align-items:center;gap:.05rem;padding:0 .5rem 0 .1rem;border-radius:1rem;background:#1a0f08f0;color:#ffe2a0;box-shadow:0 0 0 .1rem var(--brass);font-size:max(13px,1.05rem);font-weight:800;line-height:1.5;opacity:0;transform:scale(.6);transition:opacity .15s,transform .2s var(--spring);pointer-events:none}.free .sp{width:1.45rem}.free.on{opacity:1;transform:none}.tray.busy .free{opacity:0}
+
+.tray-ask{position:absolute;left:50%;top:-1.8rem;transform:translate(-50%,.6rem);height:2.9rem;padding:.42rem 1.5rem 0;white-space:nowrap;color:var(--points);background:linear-gradient(#4a2d1b,#2a1a10);border-radius:.5rem;box-shadow:0 0 0 .14rem var(--brass),0 .3rem .6rem #000a;opacity:0;transition:opacity .2s,transform .25s var(--spring);font:800 max(17px,1.65rem)/1.2 "Alegreya",serif;pointer-events:none}.tray-ask.on{opacity:1;transform:translate(-50%,0)}
+
+.tray-bar{position:absolute;left:0;right:0;bottom:-.1rem;height:3.9rem;display:flex;align-items:center;justify-content:center;gap:1.1rem;pointer-events:none}.tray-bar>*{pointer-events:auto}
+.rerolls{display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .2rem .5rem;border-radius:2rem;background:#1a0a0cb3;color:var(--cream);white-space:nowrap;transition:opacity .2s}
+.rerolls .sp{width:2.1rem;transition:filter .3s}.rerolls .off{filter:grayscale(1) brightness(.45)}.rerolls span{margin-left:.35rem}.rerolls.dim{opacity:.55}
+.go{min-width:15rem;min-height:3.9rem;font-size:max(20px,1.95rem)}
+.go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:calc(.95*var(--pulse,1));will-change:opacity}
+.again.patch{min-width:12.5rem;min-height:3rem}.again.plate{min-width:17rem;min-height:3.9rem;font-size:max(19px,1.85rem);animation:made .3s var(--spring)}
+.tray.thud .tray-body{animation:thud .22s var(--soft)}
+@keyframes thud{35%{transform:translateY(.22rem)}}

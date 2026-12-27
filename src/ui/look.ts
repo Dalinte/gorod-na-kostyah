@@ -28,8 +28,8 @@ export const hasFeature = (run: RunState, feature: string) => run.unlocked.some(
 /** Комбинации, которые казна признаёт в этом забеге. */
 export const openCombos = (unlocked: readonly NodeId[]) => COMBOS.filter((c) => !c.hidden || unlocked.some((id) => node(id).opens.combos?.includes(c.id)))
 
-export const RARITY: Record<Rarity, string> = { common: 'Простое', uncommon: 'Знатное', rare: 'Легендарное' }
-export const RARITY_HE: Record<Rarity, string> = { common: 'Простой', uncommon: 'Знатный', rare: 'Легендарный' }
+export const RARITY: Record<Rarity, string> = { common: 'Обычный', uncommon: 'Редкий', rare: 'Легендарный' }
+export const RARITY_HE = RARITY
 
 const url = (file: string) => `${import.meta.env.BASE_URL}ui/${file}`
 
@@ -44,6 +44,9 @@ export const icon = (name: (typeof RESOURCES)[number], cls = '') => sprite('reso
 
 const PROPS = ['wood', 'silver', 'gold', 'bead', 'darkBead', 'hook', 'button', 'scroll'] as const
 export const prop = (name: (typeof PROPS)[number], cls = '') => sprite('props', 4, 2, PROPS.indexOf(name), cls)
+const TOKENS = ['flag', 'flagWon', 'tent', 'crown', 'skull', 'die', 'hand', 'medal'] as const
+/** Предметы полосы пути, рука подсказки и медаль за урок. */
+export const token = (name: (typeof TOKENS)[number], cls = '') => sprite('path', 4, 2, TOKENS.indexOf(name), cls)
 export const stand = (rarity: Rarity) => prop(({ common: 'wood', uncommon: 'silver', rare: 'gold' } as const)[rarity], 'stand')
 
 const AMULET_ART: readonly AmuletId[] = [

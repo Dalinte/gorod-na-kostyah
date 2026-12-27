@@ -1,0 +1,27 @@
+/* Запас слева сверху: монеты и дорога */
+.purse{left:1.1rem;top:.75rem;display:grid;gap:.55rem;justify-items:start}
+.res{position:relative;display:flex;align-items:center;gap:.6rem;padding:.05rem 1.1rem .05rem .1rem;border-radius:2.4rem;background:linear-gradient(90deg,#1a0f08c4,#1a0f0877 65%,#1a0f0800);cursor:default}
+.res>.sp{width:4.2rem;filter:drop-shadow(0 .25rem .25rem #000a);transition:transform .2s var(--spring)}
+.res:hover>.sp{transform:scale(1.07) rotate(-3deg)}
+.res-n{display:flex;flex-wrap:wrap;align-items:baseline;line-height:1;color:#dcd0ae}
+.res-n b{font:800 max(22px,2.35rem)/1 "Alegreya Sans",sans-serif;color:#fff0c4}
+.res-coin b{color:#ffd970}
+.res-boot .way{color:#bfe9f7}.res-boot .way~i,.res-boot .way~b{font:800 max(16px,1.45rem)/1 "Alegreya Sans",sans-serif;color:#cfdcd6}.res-boot i{margin:0 .1rem}
+.res-boot small{flex-basis:100%;font-size:max(14px,1.05rem);line-height:1.1}
+/* Дорога длиннее, чем проедет кубик */
+.res-boot.long .way{color:#ff8a70}.res-boot.long>.sp{filter:grayscale(.55) drop-shadow(0 .25rem .25rem #000a)}
+.res-boot.long>.sp::after,.sp.cross::after,.glyph.cross::after{content:"";position:absolute;left:-4%;top:44%;width:108%;height:12%;border-radius:1rem;background:#dc3a26;box-shadow:0 0 0 .1em #2a1008;rotate:-45deg}
+.res-boot.long>.sp,.sp.cross,.glyph.cross{position:relative}
+.res.up b{animation:gain .5s var(--spring)}.res.down b{animation:loss .4s}.res-boot.up .way,.res-boot.down .way{animation:none}
+@keyframes gain{40%{transform:scale(1.32);color:#fff}}@keyframes loss{30%{transform:translateX(-.2rem);color:var(--bad)}60%{transform:translateX(.2rem)}}
+.res b{display:inline-block}
+.gains{position:absolute;left:calc(100% + .4rem);top:.6rem;display:grid;gap:.3rem;justify-items:start;pointer-events:none}
+.gains p{display:flex;align-items:center;gap:.2rem;padding:.3rem .8rem .25rem;border-radius:.5rem;background:#1a0f08eb;box-shadow:0 .2rem .5rem #0008;animation:gain-note 2.4s var(--soft) forwards}.gains b{font-size:max(17px,1.5rem);color:#ffd970}
+@keyframes gain-note{0%{opacity:0;transform:translateX(-1.5rem)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}
+/* Награда в полёте */
+.prize{position:fixed;z-index:66;display:flex;align-items:center;gap:.15rem;padding:.2rem .9rem .15rem 1rem;border-radius:2rem;background:#1a0f08f2;box-shadow:0 0 0 .13rem #e0b65a,0 0 1.4rem #ffb84a88;pointer-events:none;will-change:transform}
+.prize b{font:800 max(22px,2.2rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}.prize-range b{color:#bfe9f7}.prize .sp{width:2.9rem;margin:-.3rem -.3rem -.3rem 0}
+/* Из чего сложились клетки */
+.cells-from{min-width:17rem}.cells-from ul,.givers{margin:.5rem 0 0;padding:0;list-style:none;display:grid;gap:.15rem}
+.cells-from li,.givers li{display:grid;grid-template-columns:2.4rem 1fr auto;align-items:center;gap:.6rem;min-height:2.3rem}.cells-from li>:first-child,.givers li>:first-child{width:2.4rem;height:2.4rem;object-fit:contain}
+.cells-from li b,.givers li b{font-size:1.15em}.cells-from .bad{color:#a5301b}

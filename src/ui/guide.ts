@@ -1,4 +1,7 @@
+import './guide.css'
 import { h } from './dom.ts'
+import { token } from './look.ts'
+import { onStep } from './pulse.ts'
 import { boxAt, boxesOf, costOf, findSpot, type Box, type Side, type Spot } from './room.ts'
 import { rich, type Place } from './tip.ts'
 
@@ -19,6 +22,60 @@ export interface Hint {
 const mouse = { x: -1, y: -1, moved: 0 }
 addEventListener('pointermove', (e) => { mouse.moved += Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y); mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
 
+/** Когда игрок последний раз нажал кнопку мыши: рука ему не мешает. */
+let pressed = -Infinity, down = false
+addEventListener('pointerdown', () => { down = true; pressed = performance.now() }, { passive: true, capture: true })
+for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { down = false; pressed = performance.now() }, { passive: true, capture: true })
+
+/** Шаги руки в миллисекундах от начала круга: подошла, нажала, повела, отпустила, ушла. Потом пауза до конца круга. */
+const CLICK = { over: 260, press: 620, move: Infinity, lift: 860, gone: 1240, round: 2500 }, DRAG = { over: 260, press: 560, move: 760, lift: 1720, gone: 2060, round: 3300 }
+/** Столько рука ждёт после того, как игрок что-то нажал сам. */
+const POLITE = 2600
+
+/**
+ * Рука показывает движение: щёлкает по месту или ведёт от места к месту. Идёт шагами от часов pulse.ts,
+ * между шагами её двигают короткие переходы CSS, поэтому сцене она ничего не стоит.
+ */
+class Hand {
+  private readonly el = h('div', { class: 'guide-hand', 'aria-hidden': 'true' }, h('i', { class: 'touch' }), token('hand'))
+  private readonly trail = h('div', { class: 'guide-trail', 'aria-hidden': 'true' })
+  private move: NonNullable<Hint['hand']> | null = null
+  private start = 0
+  private step = ''
+  private stop = () => {}
+
+  show(move: Hint['hand']) {
+    this.hide()
+    if (!move) return
+    this.move = move
+    this.start = performance.now() + 450
+    document.body.append(this.trail, this.el)
+    this.stop = onStep((now) => this.tick(now))
+  }
+  hide() { this.stop(); this.stop = () => {}; this.move = null; this.set('gone'); }
+
+  private set(step: string) { if (step === this.step) return; this.step = step; this.el.dataset.step = step; this.trail.classList.toggle('on', step === 'move') }
+
+  private tick(now: number) {
+    const a = this.move?.from() ?? null, b = this.move?.to?.() ?? null, polite = down || now - pressed < POLITE
+    // Начало пути игрок уже взял в руку: осталось показать, куда нести.
+    const from = a ?? b, to = a && b ? b : null
+    if (!from || polite) { this.set('gone'); this.start = Math.max(this.start, now + (polite ? 0 : 300)); return }
+    if (now < this.start) return
+    const plan = to ? DRAG : CLICK, t = (now - this.start) % plan.round, mid = (p: Place) => ({ x: p.x + (p.w ?? 0) * 0.52, y: p.y + (p.h ?? 0) * 0.55 }), p = mid(from), q = to ? mid(to) : p
+    const step = t >= plan.gone ? 'gone' : t >= plan.lift ? 'lift' : t >= plan.move ? 'move' : t >= plan.press ? 'press' : t >= plan.over ? 'over' : 'near'
+    const at = step === 'move' || (to && (step === 'lift' || step === 'gone')) ? q : p
+    this.el.style.setProperty('--hx', `${Math.round(at.x)}px`)
+    this.el.style.setProperty('--hy', `${Math.round(at.y)}px`)
+    this.el.classList.toggle('drag', !!to)
+    if (to) {
+      this.trail.style.left = `${p.x}px`; this.trail.style.top = `${p.y}px`
+      this.trail.style.width = `${Math.hypot(q.x - p.x, q.y - p.y)}px`; this.trail.style.rotate = `${Math.atan2(q.y - p.y, q.x - p.x)}rad`
+    }
+    this.set(step)
+  }
+}
+
 export class Guide {
   /** Что сказано прямо сейчас. */
   now: Hint | null = null
@@ -28,6 +85,7 @@ export class Guide {
   private last = 0
   private readonly bubble = h('div', { class: 'hint', role: 'status' })
   private readonly ring = h('div', { class: 'spot' })
+  private readonly hand = new Hand()
   private readonly closed: () => void
 
   /** `closed` зовётся, когда игрок нажал «Понятно». */
@@ -48,6 +106,7 @@ export class Guide {
       onpointerdown: (e: PointerEvent) => (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId),
     }, 'Понятно', h('kbd', null, 'Пробел'))] : []))
     document.body.append(this.ring, this.bubble)
+    this.hand.show(hint.hand)
     this.follow()
   }
 
@@ -56,6 +115,7 @@ export class Guide {
     cancelAnimationFrame(this.frame)
     this.bubble.classList.remove('on')
     this.ring.classList.remove('on')
+    this.hand.hide()
   }
 
   private follow = () => {
@@ -119,8 +179,8 @@ export class Guide {
 
 const GAP = 26
 /** Чего подсказка не закрывает: сначала то, из чего выбирают, потом остальные вещи стола. */
-const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .tray-combo.on, .dock.in, .scales:not([data-mode=off]) .scales-board, .ledger-place.on .tally:not(.under), .shop-side>*'
-const THINGS = '.tray, .abacus, .rounds, .res:not(.gone), .knob:not(.gone), .hooks:not(.gone), .box.in, .piecebox:not(.empty)'
+const CHOICES = '.ware, .smith, .card, .charm, .gift, .sign, .headline>*, .shop-title, .trial-card, .box-tools:not(.away)>*, .aim-note.on, .tray-bar>button:not(.hide), .tray-ask.on, .score.in, .scales:not([data-mode=off]) .scales-board, .shop-side>*'
+const THINGS = '.tray, .path:not(.gone), .res:not(.gone), .knob:not(.gone), .hooks:not(.gone), .box.in, .dock.in, .piecebox:not(.empty)'
 function blocksOf(at: Box): { box: Box; weight: number }[] {
   const inside = (a: Box, b: Box) => a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2
   // Сам предмет подсказки считается отдельно, поэтому вещи внутри него пропускаем. И вещь, на которой он лежит, тоже: кнопка стоит на лотке.

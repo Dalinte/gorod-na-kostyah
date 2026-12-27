@@ -26,6 +26,8 @@ export class Turns {
   private base: Record<string, number> = {}
   private readonly app: App
   private past: RunState | null = null
+  /** Сколько отказов было к этому состоянию: отмена возвращает его же, и счёт отступает вместе с ним. */
+  private readonly refused = new WeakMap<RunState, number>()
   private readonly box = slot<Kept>('kosti.ledger', 5)
 
   constructor(app: App) { this.app = app }
@@ -34,7 +36,7 @@ export class Turns {
     const past = this.past
     this.past = run
     if (!run) { this.list = []; this.rolls = []; this.helped = this.base = {}; this.skips = 0; return }
-    if (events.some((e) => e.e === 'money' && e.why === 'skip')) this.skips++
+    this.skips = this.refused.get(run) ?? this.skips + Number(events.some((e) => e.e === 'money' && e.why === 'skip'))
     const played = past && events.some((e) => e.e === 'total') ? accountOf(past, events) : null
     if (played) {
       const aid = aidOf(this.app, past!), helped = { ...this.helped }
@@ -55,6 +57,7 @@ export class Turns {
       this.base = here ? here.base ?? {} : this.helped
       this.skips = here?.skips ?? 0
     } else if (run.round !== past.round) { this.list = []; this.rolls = []; this.base = this.helped; this.skips = 0 }
+    this.refused.set(run, this.skips)
   }
 
   private save(run: RunState) { this.box.save({ seed: run.seed, launches: run.stats.launches, round: run.round, list: this.list, helped: this.helped, base: this.base, skips: this.skips }) }

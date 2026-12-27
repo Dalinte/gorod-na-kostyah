@@ -46,7 +46,6 @@ test('тысяча случайных городов: каждый запуск 
     const a = run(s), b = run(without)
     if (a.total !== b.total || a.coins !== b.coins || JSON.stringify(a.runners) !== JSON.stringify(b.runners)) worked.add(id)
     else if (JSON.stringify(launch(s, s.tray).dice) !== JSON.stringify(launch(without, without.tray).dice)) worked.add(id)
-    else if (launch(s, s.tray).stones !== launch(without, without.tray).stones) worked.add(id)
   }
   for (let i = 0; i < 1000; i++) {
     const s = anyTown(r, everything), f = run(s), last = f.events.at(-1)!
@@ -124,11 +123,10 @@ test('«однажды» действует и на повторы, поэтом
   assert.equal(events({ ...s, amulets: [{ id: 'skeletonKey', charge: 0 }] }, 'range').length, 2)
 })
 
-test('невозможное действие ничего не тратит: двойника не считают Рынок и Артель', () => {
-  const s = town({ street: LINE, buildings: [['mirrorshop', [1, 1]], ['market', [3, 1]], ['pavers', [4, 1]]], dice: bones(6, 5) })
+test('невозможное действие ничего не тратит: двойника не считает Рынок', () => {
+  const s = town({ street: LINE, buildings: [['mirrorshop', [1, 1]], ['market', [3, 1]]], dice: bones(6, 5) })
   const counts = events(s, 'counter')
   assert.deepEqual(counts.filter((e) => e.building === s.board.buildings[1]!.id).map((e) => e.to), [1, 2])
-  assert.deepEqual(counts.filter((e) => e.building === s.board.buildings[2]!.id).map((e) => e.to), [1, 2])
   // Портретист перерисовывает одного последнего, а за совпавшие грани платит каждому.
   const art = run(town({ street: LINE, buildings: [['portraitist', [3, 1]]], dice: bones(5, 5, 2, 1) })).runners
   assert.deepEqual(art.map((r) => [r.pips, r.points]), [[5, 5], [5, 5 + num('portraitist')], [2, 2], [2, 2 + num('portraitist')]])

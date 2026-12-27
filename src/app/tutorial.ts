@@ -41,8 +41,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'offered': return !!run.offers && (!s.scripted || cards === 0)
       case 'warmHand': return build && !!warmestCell(app)
       case 'taken': return build && cards > 0
-      // Новая клетка улицы берёт булыжник: пока запас пуст, учить изгибу рано.
-      case 'takenAgain': return build && cards > 1 && run.stones > 0
+      case 'takenAgain': return build && cards > 1
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length
       case 'roadsShown': return run.phase === 'roads'
       // Порядок амулетов важен, когда их хотя бы два.

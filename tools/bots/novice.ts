@@ -100,7 +100,7 @@ export class Novice implements Bot {
       const c = cuts.length ? pick(this.r, cuts).command : shorter(s, this.r, 40)[0]
       if (!c || !this.g.do(c)) break
     }
-    if (this.g.s.stones >= 2 && chance(this.r, 0.5)) {
+    if (chance(this.r, 0.5)) {
       const { s } = this.g, more = bends(s, cellValues(s, s.board.buildings.map(() => 1)), 0).filter((b) => b.gain > 0)
       this.safe(s, more.map((b) => b.command), 4)
     }
@@ -135,7 +135,7 @@ export class Novice implements Bot {
     })
     const low = s.board.buildings.filter((b) => b.level < 3)
     if (low.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, low).id })
-    list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'wax' }, { type: 'service', service: 'joiner' })
+    list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
     const can = list.filter((c) => c.type !== 'service' || (!used.includes(c.service) && core.priceOf(s, { service: c.service, building: c.building }) <= s.coins && !(c.service === 'joiner' && rules.trayMax >= 8)))
     if (!can.length || !this.g.do(pick(this.r, can))) this.g.do({ type: 'leaveShop' })
   }

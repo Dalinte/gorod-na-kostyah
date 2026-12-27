@@ -78,7 +78,7 @@ export class HandSound {
       case 'amuletHung': s.hit('chain', { gain: 0.17 }); break
       case 'decree': s.hit('page', { gain: 0.09 }); s.hit('thump', { gain: 0.4, at: 0.17 }); s.hit('wood', { gain: 0.12, at: 0.175, rate: 0.75 }); s.note('brass', penta(3), { gain: 0.11, at: 0.24 }); break
       case 'ruleGained': s.hit('thump', { gain: 0.22 }); s.note('town', penta(4), { gain: 0.17, at: 0.06 }); break
-      case 'money': this.purse(e.coins, e.stones); break
+      case 'money': this.purse(e.coins); break
       case 'roundWon': [0, 2, 3, 5].forEach((n, i) => s.note('lute', penta(n + 2), { gain: 0.24, at: i * 0.13, rank: 2 })); s.note('brass', penta(5), { gain: 0.12, at: 0.39 }); break
       case 'roundStarted': s.hit('rim', { gain: 0.24 }); s.hit('drum', { gain: 0.34, at: 0.2 }); s.note('lute', penta(0), { gain: 0.2, at: 0.2 }); s.note('lute', penta(3), { gain: 0.18, at: 0.23 }); break
       case 'shopOpened': s.hit('chain', { gain: 0.08, rate: 1.1 }); s.hit('wood', { gain: 0.14, at: 0.03, rate: 0.8 }); break
@@ -91,11 +91,10 @@ export class HandSound {
   }
 
   /** Деньги. Пришли: монеты сыплются. Ушли: одна легла на прилавок. */
-  private purse(coins: number, stones: number) {
+  private purse(coins: number) {
     const s = this.s
     if (coins > 0) { const n = Math.min(6, 1 + Math.ceil(coins / 2)); for (let i = 0; i < n; i++) s.hit('coin', { gain: 0.105 * (1 - i * 0.09), at: i * 0.07 + Math.random() * 0.015, rate: 0.95 + Math.random() * 0.12 }) }
     if (coins < 0 && this.free('pay', 0.1)) { s.hit('coin', { gain: 0.11, rate: 0.86 }); s.hit('wood', { gain: 0.09, at: 0.035 }) }
-    if (stones > 0) for (let i = 0; i < Math.min(4, stones); i++) s.hit('cobble', { gain: 0.16, at: 0.05 + i * 0.07 })
   }
 
   /** Бросок: кубики вылетают из руки, падают на сукно, подскакивают дважды и катятся, задевая друг друга. */

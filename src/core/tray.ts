@@ -94,7 +94,6 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   for (const e of l.events) ev.push(e)
   s.dice = l.dice
   s.coins = l.coins
-  s.stones = l.stones
   s.graves = l.graves
   s.amulets = l.amulets
   s.board = { ...s.board, buildings: s.board.buildings.map((b, i) => (same(b.counters, l.counters[i]!) ? b : { ...b, counters: l.counters[i]! })) }

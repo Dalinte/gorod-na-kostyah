@@ -5,8 +5,8 @@ import { kinOf } from './account.ts'
 import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
-import { RARITY, RARITY_HE, building, dieKind, figure, guild, hasFeature, icon, piece, stand } from './look.ts'
-import { RANKED, coinsFor, describe, stonesFor } from './text.ts'
+import { RARITY, RARITY_HE, building, dieKind, figure, guild, hasFeature, piece, stand } from './look.ts'
+import { RANKED, coinsFor, describe } from './text.ts'
 import { tip, type Tip } from './tip.ts'
 import type { Tray } from './tray.ts'
 
@@ -38,7 +38,6 @@ function offerFace(offer: Offer, run: RunState | null, trayMax: number): Face {
     }
     case 'die': { const def = dieKind(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: RARITY_HE[def.rarity], figure: () => dieFigure(def.id), tip: def.tip, kind: 'Кубик в лоток', note: run ? placeOf(run, trayMax) : undefined } }
     case 'piece': { const def = piece(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: { common: 'Простая', uncommon: 'Знатная', rare: 'Легендарная' }[def.rarity], figure: () => figure(def.id), tip: def.tip, kind: 'Деталь улицы' } }
-    case 'stones': return { name: 'Мешок булыжников', text: () => [document.createTextNode(`Добавляет в запас ${stonesFor(offer.amount)}. Улицу можно удлинить.`)], about: '', rarity: 'common', rank: 'Простой', figure: () => icon('stone', 'fig'), kind: 'Запас' }
   }
 }
 
@@ -128,10 +127,10 @@ export class Offers {
     })
   }
 
-  /** Кубик, деталь и булыжники сразу перелетают туда, где теперь лежат. */
+  /** Кубик и деталь сразу перелетают туда, где теперь лежат. */
   private take(i: number, swap?: number) {
     const offer = this.app.run!.offers![i]!, art = this.cards.children[i]?.querySelector('.fig') ?? null, from = art?.getBoundingClientRect()
-    if (this.app.send({ type: 'take', offer: i, ...(swap === undefined ? {} : { swap }) })) fly(art, from, offer.kind === 'die' ? this.spots.tray() : offer.kind === 'piece' ? this.spots.pieces() : this.spots.stones())
+    if (this.app.send({ type: 'take', offer: i, ...(swap === undefined ? {} : { swap }) })) fly(art, from, offer.kind === 'die' ? this.spots.tray() : this.spots.pieces())
   }
 
   private card(offer: Offer, i: number, run: RunState) {

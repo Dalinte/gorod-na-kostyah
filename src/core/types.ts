@@ -222,7 +222,6 @@ export type Action =
   | { op: 'sum'; add: Amount }
   | { op: 'mult'; add?: Amount; mul?: Num }
   | { op: 'coins'; add: Amount }
-  | { op: 'stones'; add: Num }
   /** Помощь зданиям: каждая их добавка очков кубику больше на столько. */
   | { op: 'boost'; add: Num; tag?: BuildingTag }
   /** Помощь зданиям: каждое n-е срабатывание повторяется ещё раз. */
@@ -244,7 +243,7 @@ export interface Effect {
 
 /** Правило забега это число. Итог равен основе из `src/content/rules.ts` плюс все прибавки. */
 export type RuleId =
-  | 'range'            // запас хода каждого кубика
+  | 'range'            // сколько клеток проедет каждый кубик
   | 'rerolls'          // перебросы на запуск
   | 'launches'         // запуски на раунд
   | 'departMax'        // сколько кубиков выезжает за запуск
@@ -256,8 +255,7 @@ export type RuleId =
   | 'shopPrice'        // прибавка к каждой цене
   | 'freeRefreshes'    // бесплатных обновлений лавки за посещение
   | 'roundCoins'       // монет за пройденный раунд
-  | 'roundStones'      // булыжников за пройденный раунд
-  | 'roundRange'       // прибавка к запасу хода за пройденный раунд
+  | 'roundRange'       // на сколько клеток дальше едут кубики после каждого пройденного раунда
   | 'spareCoins'       // монет за неистраченный запуск
   | 'tributePct'       // прибавка к дани в процентах
   | 'onceLimit'        // сколько раз срабатывает «однажды»
@@ -398,7 +396,8 @@ export interface GuildDef {
     text: string
     dice?: readonly DieKindId[]                 // заменяют костяные кубики
     pieces?: readonly PieceId[]
-    stones?: number
+    /** На столько клеток дальше едут кубики. */
+    range?: number
     engrave?: { pips: Pips; add: number }       // на всех стартовых кубиках
     engraveAll?: number                         // на каждой их грани
   }
@@ -425,10 +424,8 @@ export interface LandDef {
   /** Земля с двумя воротами: улица от вторых ворот до клетки, где она вливается в главную. */
   second?: { cells: readonly Cell[]; into: Cell }
   bridges?: readonly Cell[]
-  /** Прибавка к базовому запасу хода. */
+  /** Прибавка к базовому числу клеток, которые проедет кубик. */
   range: number
-  /** Булыжники в запасе сверх начальной улицы. */
-  stones: number
   tributes: readonly number[]
 }
 
@@ -438,7 +435,7 @@ export interface StepDef {
   text: string
   effects: readonly Effect[]
   /** Чего нельзя выразить правилом. */
-  start?: { dice?: number; stones?: number }
+  start?: { dice?: number; range?: number }
   doubleLastTrial?: true
 }
 
@@ -448,7 +445,7 @@ export interface RoadDef {
   name: string
   text: string
   tributePct: number
-  reward: { coins?: number; stones?: number; amulets?: number; dice?: number; upgrade?: number }
+  reward: { coins?: number; range?: number; amulets?: number; dice?: number; upgrade?: number }
   weight: number
 }
 
@@ -587,7 +584,7 @@ export interface NewsDef {
 export type HandMove = { click: TutorialAnchor } | { drag: TutorialAnchor; to: TutorialAnchor }
 
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
-export type DeskItem = 'board' | 'rounds' | 'offers' | 'stones' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
+export type DeskItem = 'board' | 'rounds' | 'offers' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
 export type TutorialMoment =
   /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. */
   | 'chosen' | 'bendPays' | 'sameCard'
@@ -688,7 +685,6 @@ export type Offer =
   | { kind: 'building'; def: BuildingId; level: Level; fresh?: true }
   | { kind: 'die'; def: DieKindId; fresh?: true }
   | { kind: 'piece'; def: PieceId; fresh?: true }
-  | { kind: 'stones'; amount: number }
 
 /** Награда на выбор. Кубик в начале забега ложится вместо костяного. `upgrade` поднимает одно здание. */
 export type Reward =
@@ -702,7 +698,7 @@ export type ShopItem =
   | { kind: 'decree'; combo: ComboId; price: number; sold: boolean }
 
 /** Мастера: у каждого одна работа за посещение. */
-export type ServiceId = 'architect' | 'engraver' | 'mason' | 'wax' | 'joiner' | 'buyer'
+export type ServiceId = 'architect' | 'engraver' | 'mason' | 'joiner' | 'buyer'
 
 export interface Shop {
   items: readonly ShopItem[]
@@ -717,7 +713,7 @@ export type RngStream = 'roll' | 'offers' | 'shop' | 'roads'
 export type RngState = [number, number, number, number]
 
 export interface RunState {
-  version: 1
+  version: 2
   /** Зерно забега. Лишний переброс не меняет лавку: потоки независимы. */
   seed: string
   rng: Record<RngStream, RngState>
@@ -744,11 +740,10 @@ export interface RunState {
   launchesLeft: number
 
   coins: number
-  stones: number                     // булыжники в запасе, без тех, что лежат на улице
   /** Могилы за забег: см. счётчик `graves`. */
   graves?: number
-  extraRules: Partial<Rules>         // куплено навсегда: воск, места в лотке
-  /** Сколько работ мастер сделал за забег: от этого растёт цена воска и мест в лотке. */
+  extraRules: Partial<Rules>         // куплено и подарено навсегда: клетки, места в лотке
+  /** Сколько работ мастер сделал за забег: от этого растёт цена клеток и мест в лотке. */
   servicesDone?: Partial<Record<ServiceId, number>>
 
   dice: readonly Die[]
@@ -797,7 +792,7 @@ export interface RunStats {
 // ─────────────────────────────────────────────────────────────
 
 export interface ProfileState {
-  version: 1
+  version: 2
   candles: number
   lit: readonly NodeId[]
   /** Наибольшая пройденная ступень в каждой земле. Нет записи: победы не было. */
@@ -809,7 +804,7 @@ export interface ProfileState {
   hints: readonly string[]
   tutorial: 'new' | 'done' | 'skipped'
   /** Пройденные уроки. Пропустил обучение: здесь все. */
-  lessons?: readonly LessonId[]
+  lessons: readonly LessonId[]
   best: { launch: number; die: number; arrived: number }
 }
 
@@ -875,7 +870,7 @@ export interface NewRun {
 
 /** Почему команда не принята. Состояние при этом не меняется. */
 export type Refusal =
-  | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'notEnoughStones' | 'noRerolls'
+  | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'noRerolls'
   | 'cellTaken' | 'streetEnd' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
   | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet'
 
@@ -937,7 +932,6 @@ export type LaunchEvent = { t: number } & (
   /** Казна во время запуска: копятся очки и множитель. */
   | { e: 'treasury'; sum: number; mult: number; source: Source }
   | { e: 'coins'; add: number; to: number; source: Source }
-  | { e: 'stones'; add: number; to: number; source: Source }
   // подсчёт
   | { e: 'combo'; combo: ComboId; runners: readonly number[]; sum: number; mult: number }
   | { e: 'scoreStep'; source: Source; sum: number; mult: number }
@@ -959,9 +953,8 @@ export type CityEvent =
   | { e: 'raised'; building: number; level: Level }
   | { e: 'moved'; building: number; from: Cell; to: Cell }
   | { e: 'razed'; building: number; coins: number }
-  /** `stones` здесь и в `streetGone`: сколько булыжников теперь в запасе. */
-  | { e: 'paved'; street: Street; stones: number }
-  | { e: 'streetGone'; street: StreetId; stones: number }
+  | { e: 'paved'; street: Street }
+  | { e: 'streetGone'; street: StreetId }
   | { e: 'pieceLaid'; piece: PlacedPiece }
   | { e: 'pieceBack'; piece: PieceId; cell: Cell }
   | { e: 'pieceGained'; piece: PieceId }
@@ -972,8 +965,8 @@ export type CityEvent =
   | { e: 'amuletSold'; index: number; coins: number }
   | { e: 'decree'; combo: ComboId; level: number }
   | { e: 'ruleGained'; rule: RuleId; to: number }
-  /** Прибавка со знаком: сколько монет и булыжников пришло или ушло. */
-  | { e: 'money'; coins: number; stones: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' }
+  /** Прибавка со знаком: сколько монет пришло или ушло. */
+  | { e: 'money'; coins: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' }
   | { e: 'roundWon'; round: number; launchesSpared: number }
   | { e: 'shopOpened'; shop: Shop }
   | { e: 'roadsShown'; roads: readonly RoadId[] }
@@ -1019,7 +1012,6 @@ export interface BuildPreview {
   /** Клетки улицы, которые касаются здания, или здания, которых касается новая улица. */
   touches: readonly { cell: Cell; building: number }[]
   streetCells: number
-  stonesLeft: number
   /** Сколько кубиков прошлого броска застрянет. */
   stalled: number
   before: number

@@ -159,7 +159,6 @@ export class LaunchSound {
       case 'wild': if (taps.big.open(now)) for (let i = 0; i < 4; i++) s.note('mirror', penta(4 + i), { gain: 0.07, at: i * 0.05, pan: this.placeOf(e.source) }); break
       case 'engrave': if (taps.big.open(now)) s.hit('chisel', { gain: 0.2, pan: this.placeOf(e.source) }); break
       case 'coins': if (e.add > 0 && taps.coin.open(now)) { s.hit('coin', { gain: 0.13, pan: this.placeOf(e.source) }); if (e.add > 1) s.hit('coin', { gain: 0.1, at: 0.08, pan: this.placeOf(e.source) }) } break
-      case 'stones': if (e.add > 0 && taps.small.open(now)) s.hit('cobble', { gain: 0.24, pan: this.placeOf(e.source) }); break
       case 'burn': if (taps.big.open(now)) s.hit('flame', { gain: 0.24, pan: this.placeOf(e.source) }); break
       case 'break': {
         const kind = this.kinds.get(e.runner)

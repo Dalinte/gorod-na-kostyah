@@ -30,7 +30,7 @@ function middle(): RunState {
 
 type G = { run: import('../../src/core/types.ts').RunState; busy: boolean; hand: { kind: string }; preview(c: object): { ok: boolean; after: number } }
 const THINGS: Record<string, string> = {
-  доска: '.dock.in, .knob[aria-label=Комбинации]', раунды: '.rounds', коробка: '.box.in', отказ: '.box.in .box-tools .patch', булыжники: '.res-stone', отмена: '.knob[aria-label=Отменить]',
+  доска: '.dock.in, .knob[aria-label=Комбинации]', раунды: '.rounds', коробка: '.box.in', отказ: '.box.in .box-tools .patch', отмена: '.knob[aria-label=Отменить]',
   скорость: '.knob[aria-label=Скорость]', пауза: '.knob[aria-label=Пауза]', ход: '.res-boot', монеты: '.res-coin', крючки: '.hooks', испытание: '.trial',
 }
 
@@ -136,20 +136,20 @@ export default async (p: Page) => {
     await reload('03-казна')
     await p.keyboard.press('Space'); await step('04-раунды', 'За три запуска собери дань', ['доска', 'раунды'])
     await reload('04-раунды')
-    await p.keyboard.press('Space'); await step('05-кузница', 'Возьми Кузницу', ['доска', 'раунды', 'коробка', 'булыжники'])
+    await p.keyboard.press('Space'); await step('05-кузница', 'Возьми Кузницу', ['доска', 'раунды', 'коробка'])
     await reload('05-кузница')
     // Первую карту ведём мышью прямо на улицу, как в любой карточной игре.
     const card = (await p.locator('.card').first().boundingBox())!, street = await spot([3, 2])
     await p.mouse.move(card.x + card.width / 2, card.y + card.height / 2); await p.mouse.down(); await p.mouse.move(card.x + card.width / 2 - 40, card.y - 60, { steps: 5 }); await p.mouse.move(street.x, street.y, { steps: 8 }); await p.waitForTimeout(200); await p.mouse.up(); await p.waitForTimeout(500)
     check('карту можно перетащить на улицу', (await game((g) => g.run.board.buildings.length)) === 1 && (await game((g) => g.hand.kind)) === 'empty'); if (await game((g) => !!g.run.offers)) await take(0, [3, 2])
-    await step('06-отмена', 'Улица касается Кузницы', ['доска', 'раунды', 'булыжники', 'отмена'])
+    await step('06-отмена', 'Улица касается Кузницы', ['доска', 'раунды', 'отмена'])
     await reload('06-отмена')
-    await p.keyboard.press('Space'); await idle(); await step('07-скорость', null, ['доска', 'раунды', 'булыжники', 'отмена', 'скорость', 'пауза'])
+    await p.keyboard.press('Space'); await idle(); await step('07-скорость', null, ['доска', 'раунды', 'отмена', 'скорость', 'пауза'])
     await reload('07-скорость')
     // Дань собрана: на счётах печать, стол молчит около секунды, карты приезжают после.
     await p.keyboard.press('Space'); await p.waitForTimeout(700); await p.keyboard.press('Space'); await idle(); await p.waitForTimeout(330)
     check('миг победы: печать на счётах', (await p.locator('.abacus-stamp.on').textContent().catch(() => '')) === 'Дань собрана'); check('миг победы: карты ещё едут', !(await seen()).includes('коробка')); await p.waitForTimeout(260); await p.screenshot({ path: `.shots/lesson-07-дань-собрана-${width}.png` })
-    await step('08-вторые-карты', 'Наведи курсор на табличку казны', ['доска', 'раунды', 'коробка', 'булыжники', 'отмена', 'скорость', 'пауза'])
+    await step('08-вторые-карты', 'Наведи курсор на табличку казны', ['доска', 'раунды', 'коробка', 'отмена', 'скорость', 'пауза'])
     // Разбор: наведение разворачивает свиток, числа в нём сходятся с запуском, подсказка о нём уходит.
     // Табличка весов уходит через три секунды, и бирка встаёт на своё место: ждём её, чтобы не целиться в движущуюся вещь.
     await p.waitForFunction(() => !document.querySelector('.scales:not([data-mode=off])')); await p.waitForTimeout(250)
@@ -163,10 +163,10 @@ export default async (p: Page) => {
     await p.mouse.move(width * 0.3, p.viewportSize()!.height * 0.62, { steps: 4 }); await p.waitForTimeout(700); check('свиток свернулся, когда мышь ушла', !(await p.locator('.ledger.open').count()))
     await p.keyboard.press('KeyE'); await p.waitForTimeout(700); check('E разворачивает свиток', await p.locator('.ledger.open').isVisible())
     await p.keyboard.press('Escape'); await p.waitForTimeout(350); check('Esc сворачивает свиток и не открывает паузу', !(await p.locator('.ledger.open').count()) && !(await p.locator('.menu').count()))
-    // Мешок булыжников берётся одним щелчком: это вторая карта, после неё очередь изгиба.
+    // Это вторая карта, после неё очередь изгиба.
     await take(2)
     const cards = await game((g) => !!g.run.offers)
-    await step('09-изгиб', 'Потяни улицу', ['доска', 'раунды', ...(cards ? ['коробка'] : []), 'булыжники', 'отмена', 'скорость', 'пауза', 'ход'])
+    await step('09-изгиб', 'Потяни улицу', ['доска', 'раунды', ...(cards ? ['коробка'] : []), 'отмена', 'скорость', 'пауза', 'ход'])
     await reload('09-изгиб')
     await pulls('в уроке')
     const a = await spot([1, 2]), b = await spot([1, 1])
@@ -176,20 +176,20 @@ export default async (p: Page) => {
     check('разбор ждёт до следующего броска', await p.locator('.tally').isVisible())
     const first = await finish(); check('первый раунд пройден', first === 'shop', first)
     if (first === 'shop') {
-      await step('10-лавка', 'Зодчий поднимает', ['доска', 'булыжники', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки'].filter((x) => x !== 'раунды'))
+      await step('10-лавка', 'Зодчий поднимает', ['доска', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки'].filter((x) => x !== 'раунды'))
       check('за прилавком один Зодчий', (await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id).join())) === 'architect')
       await ok(); check('подсказка о покупке', await wait('Купи амулет')); await frame('11-полка')
       const ware = p.locator('.ware:not(.dear):not(:disabled)').first(); if (await ware.count()) { await ware.click(); await p.waitForTimeout(900); check('при одном амулете о порядке молчим', !(await hint())?.includes('Казна читает'), await hint()); await frame('12-амулет') }
       await p.keyboard.press('Space'); await p.waitForTimeout(600)
       const second = await finish(); check('второй раунд пройден', second === 'shop', second)
       if (second === 'shop') {
-        await step('13-вторая-лавка', 'Каждый третий раунд', ['доска', 'булыжники', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки', 'испытание'])
+        await step('13-вторая-лавка', 'Каждый третий раунд', ['доска', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки', 'испытание'])
         const who = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id).join())
         check('правило испытания видно без наведения', (await p.locator('.trial-note p').textContent())!.includes('Запас хода'))
         check('пока вышел один Каменотёс', (await who()) === 'architect,mason', await who())
         await ok(); check('он говорит о себе', await wait('Каменотёс')); check('совет о нём не закрывает имён, цен и товаров', !(await hidden()).length, await hidden()); const stood = await places(); check('мест за прилавком шесть', stood.split(',').length === 6, stood); await frame('13-каменотёс'); await ok(); check('второй мастер ждал первого', await wait('Гравёр')); check('и вышел после него', (await who()) === 'architect,engraver,mason', await who()); check('никто не сдвинулся', (await places()) === stood, [stood, await places()]); check('совет о втором тоже ничего не закрывает', !(await hidden()).length, await hidden()); await frame('13-гравёр'); await ok()
         await p.keyboard.press('Space'); await p.waitForTimeout(700)
-        await step('14-испытание', null, ['доска', 'раунды', ...((await game((g) => !!g.run.offers)) ? ['коробка', 'отказ'] : []), 'булыжники', 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки', 'испытание'])
+        await step('14-испытание', null, ['доска', 'раунды', ...((await game((g) => !!g.run.offers)) ? ['коробка', 'отказ'] : []), 'отмена', 'скорость', 'пауза', 'ход', 'монеты', 'крючки', 'испытание'])
       }
   }
   console.log(ordered ? `подсказка о порядке пришла прямо в обучении, запуск вырос в ${ordered.toFixed(2)} раза` : 'в этом обучении переставлять было незачем')
@@ -200,11 +200,11 @@ export default async (p: Page) => {
     const mid = middle()
     // Второй забег: за прилавком прибавляется по одному мастеру, и каждый говорит о себе. Лавку берём из записи состояний, профиль подменяем.
     const shop = JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')).shop, told = TUTORIAL.filter((s) => s.run === 1).map((s) => s.id)
-    for (const [round, id, says] of [[1, 'wax', 'Мастер по воску'], [2, 'joiner', 'Краснодеревщик'], [3, 'buyer', 'Скупщик']] as const) {
+    for (const [round, id, says] of [[1, 'joiner', 'Краснодеревщик'], [2, 'buyer', 'Скупщик']] as const) {
       await p.evaluate(([run, hints]) => {
         const g = (window as unknown as { game: { profile: object; run: object; setProfile(x: object): void; emit(e: string, v: unknown): void } }).game
         g.setProfile({ ...g.profile, tutorial: 'done', runs: 1, hints }); g.run = run; g.emit('state', { run, events: [{ e: 'shopOpened' }] })
-      }, [{ ...shop, round, tutorial: false }, [...told, 'offRoad', ...(round > 1 ? ['wax'] : []), ...(round > 2 ? ['joiner'] : [])]] as [object, string[]])
+      }, [{ ...shop, round, tutorial: false }, [...told, 'offRoad', ...(round > 1 ? ['joiner'] : [])]] as [object, string[]])
       check(`второй забег, лавка ${round}: подсказка о новом мастере`, await wait(says), await hint())
       const here = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.smith')].map((e) => e.dataset.id)); check(`второй забег, лавка ${round}: пришёл только ${says}`, here.length === round + 3 && here.includes(id), here); await p.waitForTimeout(500); check(`второй забег, лавка ${round}: совет не на имени и цене`, !(await hidden()).length, await hidden())
       await frame(`${14 + round}-${says.split(' ').at(-1)!.toLowerCase()}`)
@@ -214,10 +214,9 @@ export default async (p: Page) => {
     const w = window as unknown as { game: { profile: object; run: unknown; setProfile(x: object): void; emit(e: string, v: unknown): void }; scene: { show(r: unknown): void } }
     w.game.setProfile({ ...w.game.profile, hints, ...(x as object) }); w.game.run = r; w.scene.show(r); w.game.emit('state', { run: r, events: [{ e: 'test' }] })
   }, [run, TUTORIAL.map((s) => s.id).filter((id) => !except.includes(id)), more] as [unknown, string[], object])
-  await put({ ...mid, stones: 0 }, ['bend'], { tutorial: 'new', runs: 0 }); await p.waitForTimeout(900); check('булыжников нет: об изгибе молчим', !(await hint())?.includes('Потяни улицу'), await hint())
-  await put({ ...mid, stones: 1 }, ['bend'], { tutorial: 'new', runs: 0 }); check('есть один: подсказка об изгибе пришла', await wait('Потяни улицу'))
+  await put(mid, ['bend'], { tutorial: 'new', runs: 0 }); check('подсказка об изгибе пришла', await wait('Потяни улицу'))
   // Прямая улица идёт мимо Кузницы: сцена знает, за что тянуть, и рамка стоит там, даже пока улица в руке.
-    await put({ ...mid, stones: 5, offers: null, picksLeft: 0, board: { ...mid.board, streets: [{ id: 'main', cells: [0, 1, 2, 3, 4, 5, 6].map((x) => [x, 2]) }], buildings: mid.board.buildings.map((b) => ({ ...b, cell: [3, 1] })) } }, ['bend'], { tutorial: 'new', runs: 0 })
+    await put({ ...mid, offers: null, picksLeft: 0, board: { ...mid.board, streets: [{ id: 'main', cells: [0, 1, 2, 3, 4, 5, 6].map((x) => [x, 2]) }], buildings: mid.board.buildings.map((b) => ({ ...b, cell: [3, 1] })) } }, ['bend'], { tutorial: 'new', runs: 0 })
     await wait('Потяни улицу'); await pulls('Кузница в стороне', true); await frame('24-изгиб')
     const clear = await p.evaluate(() => { const w = window as unknown as { scene: { parts: { build: { shown: { to: [number, number] } } }; place(what: object): { x: number; y: number; w: number; h: number } } }, t = w.scene.place({ cell: w.scene.parts.build.shown.to }), b = document.querySelector('.hint.on')!.getBoundingClientRect(); return t.x + t.w < b.left || t.x > b.right || t.y + t.h < b.top || t.y > b.bottom }); check('подсказка не закрывает клетку, куда тянуть', clear)
     const grab = (await p.locator('.spot.on').boundingBox())!, to = await p.evaluate(() => { const w = window as unknown as { scene: { parts: { build: { shown: { to: [number, number] } } }; place(what: object): { x: number; y: number; w: number; h: number } } }, t = w.scene.place({ cell: w.scene.parts.build.shown.to }); return [t.x + t.w / 2, t.y + t.h] as const })
@@ -225,7 +224,7 @@ export default async (p: Page) => {
     const held = await p.locator('.spot.on').boundingBox(); check('улица в руке: рамка не убежала', !!held && Math.hypot(held.x - grab.x, held.y - grab.y) < 8, [grab, held]); await p.mouse.up(); await p.waitForTimeout(900); check('улицу потянули за указанную клетку: подсказка ушла', !(await hint())?.includes('Потяни улицу'), await hint())
   await put({ ...shop, amulets: shop.amulets.slice(0, 2), tutorial: false }, ['hooks'], { tutorial: 'done', runs: 4 }); check('при двух амулетах говорим о порядке и зачем он', await wait('Ставь левее те, что прибавляют'), await hint())
     // Опасный щелчок: мышь идёт к «Понятно», дом под подсказкой открывает своё пояснение, а подсказка стоит на месте. Щелчок закрывает её и дома не касается.
-    await put({ ...mid, tutorial: false, stones: 3, offers: null, amulets: shop.amulets.slice(0, 2) }, ['hooks'], { tutorial: 'done', runs: 4 }); await wait('Ставь левее'); await still()
+    await put({ ...mid, tutorial: false, offers: null, amulets: shop.amulets.slice(0, 2) }, ['hooks'], { tutorial: 'done', runs: 4 }); await wait('Ставь левее'); await still()
     const button = (await p.locator('.hint-ok').boundingBox())!, was = (await p.locator('.hint.on').boundingBox())!; await p.mouse.move(button.x - 90, button.y + 40); await p.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 8 }); await p.waitForTimeout(900)
     const now = (await p.locator('.hint.on').boundingBox())!; check('подсказка не уходит из-под мыши', Math.hypot(now.x - was.x, now.y - was.y) < 3, [was, now]); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); check('щелчок закрыл её и не открыл окно дома', !(await hint())?.includes('Ставь левее') && !(await p.locator('.slip').count()))
   // Порядок кубиков: подсказка называет ход, перетаскивание его делает и поднимает запуск хотя бы на четверть.

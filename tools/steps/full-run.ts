@@ -7,7 +7,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const idle = async () => { await page.waitForFunction('!game.busy', undefined, { timeout: 25000 }); await page.waitForTimeout(140) }
   const [land = 'tutorial', a = 'smith', b = 'mirror'] = (process.env.RUN ?? 'tutorial').split(' '), seen = new Set<string>(), t0 = Date.now()
   const first = async (name: string) => { if (!seen.has(name)) { seen.add(name); await page.waitForTimeout(450); await shot(`run-${land}-${name}`) } }
-  const say = async (what: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}с ${what} | ${await run('game.run ? `${game.run.phase} р${game.run.round} з${game.run.launch} ${game.run.gathered}/${game.run.tribute} мон${game.run.coins} кам${game.run.stones} зд${game.run.board.buildings.length} куб${game.run.dice.length} ам${game.run.amulets.length}` : "вне забега"')}`)
+  const say = async (what: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}с ${what} | ${await run('game.run ? `${game.run.phase} р${game.run.round} з${game.run.launch} ${game.run.gathered}/${game.run.tribute} мон${game.run.coins} кл${game.rules().range} зд${game.run.board.buildings.length} куб${game.run.dice.length} ам${game.run.amulets.length}` : "вне забега"')}`)
 
   if (land === 'tutorial') await page.getByRole('button', { name: 'Начать игру' }).click()
   else await run(`game.startRun({ land: '${land}', step: 0, guilds: ['${a}', '${b}'], tutorial: false, seed: 'полный-${land}' })`)
@@ -39,7 +39,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       const best = await run<{ offer: number; kind: string; at?: [number, number]; after: number } | null>(`(() => {
         const r = game.run; let best = null
         r.offers.forEach((o, offer) => {
-          if (o.kind !== 'building') { const after = o.kind === 'die' && r.dice.length < game.rules().trayMax ? 1e9 / (r.round + 6) : o.kind === 'stones' && r.stones < 3 ? 900 : 1; if (!best || after > best.after) best = { offer, kind: o.kind, after }; return }
+          if (o.kind !== 'building') { const after = o.kind === 'die' && r.dice.length < game.rules().trayMax ? 1e9 / (r.round + 6) : 1; if (!best || after > best.after) best = { offer, kind: o.kind, after }; return }
           const land = [9, 6]
           for (let y = 0; y < land[1]; y++) for (let x = 0; x < land[0]; x++) { const p = game.preview({ type: 'take', offer, at: [x, y], side: 'left' }); if (p.ok && !p.stalled && (!best || p.after > best.after)) best = { offer, kind: 'building', at: [x, y], after: p.after } }
         })

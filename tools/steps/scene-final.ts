@@ -41,7 +41,7 @@ export default async (first: Page) => {
     await page.waitForTimeout(800)
     await run('game.hold({ kind: "offer", offer: 0 })')
     await spot(6, 2, -14, 0)
-    console.log('стройка: зданий', await run('game.run.board.buildings.length'), 'булыжников', await run('game.run.stones'), 'в руке', await run('game.hand.kind'))
+    console.log('стройка: зданий', await run('game.run.board.buildings.length'), 'в руке', await run('game.hand.kind'))
     await page.waitForTimeout(500)
     await page.screenshot({ path: `${out}/scene-build.png` })
     // Изгиб: здание ставим, лишние карты отпускаем, улицу тянем к новому дому.

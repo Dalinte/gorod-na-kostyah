@@ -11,9 +11,8 @@ export interface Plan { goal: Goal; order: Order }
 export interface Look {
   /** Среднее за запуск. */
   mean: number
-  /** Сколько монет и булыжников приносит запуск. */
+  /** Сколько монет приносит запуск. */
   coins: number
-  stones: number
   /** Сколько кубиков застревает за запуск. */
   stalled: number
   /** Сколько кубиков пропадает за запуск. */
@@ -44,7 +43,7 @@ export function after(s: RunState, l: Launched, grow: number): RunState {
     board = { ...board, buildings: board.buildings.map((b, i) => ({ ...b, counters: l.counters[i]! })) }
   }
   return {
-    ...s, dice, board, graves: Math.round(more(s.graves ?? 0, l.graves)), coins: l.coins, stones: l.stones,
+    ...s, dice, board, graves: Math.round(more(s.graves ?? 0, l.graves)), coins: l.coins,
     amulets: l.amulets.map((a, i) => (a === s.amulets[i] ? a : { ...a, charge: more(s.amulets[i]!.charge, a.charge) })),
     usedCombos: [...s.usedCombos, l.combo],
   }
@@ -53,7 +52,7 @@ export function after(s: RunState, l: Launched, grow: number): RunState {
 /** Город на `n` пробных бросках. `grow` 0: броски независимы, иначе запуски идут цепочкой. */
 export function look(s: RunState, plan: Plan, th: Throws, n: number, grow = 0): Look {
   const rules = rulesOf(s), all = Math.max(1, rules.launches)
-  let now = s, sum = 0, coins = 0, stones = 0, stalled = 0, lost = 0, graves = 0
+  let now = s, sum = 0, coins = 0, stalled = 0, lost = 0, graves = 0
   for (let k = 0; k < n; k++) {
     const { face, used } = probe(now.dice, th, k, plan.goal, rules.rerolls), left = all - (k % all)
     const st: RunState = {
@@ -62,13 +61,12 @@ export function look(s: RunState, plan: Plan, th: Throws, n: number, grow = 0): 
     const l = run(st, line(st.dice, face, plan.order))
     sum += l.total
     coins += l.coins - st.coins
-    stones += l.stones - st.stones
     stalled += l.stalled
     lost += l.lost.length
     graves += l.graves - (st.graves ?? 0)
     if (grow) now = after(st, l, grow)
   }
-  return { mean: sum / n, coins: coins / n, stones: stones / n, stalled: stalled / n, lost: lost / n, graves: graves / n }
+  return { mean: sum / n, coins: coins / n, stalled: stalled / n, lost: lost / n, graves: graves / n }
 }
 
 /** Сколько раз улица касается каждого здания. */

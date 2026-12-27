@@ -45,7 +45,6 @@ const Text0 = globalThis.Text
 export const coins = (n: number) => `${num(n)} ${plural(n, 'монета', 'монеты', 'монет')}`
 /** Кого или чего: «за 1 монету». */
 export const coinsFor = (n: number) => `${num(n)} ${plural(n, 'монету', 'монеты', 'монет')}`
-export const stonesFor = (n: number) => `${num(n)} ${plural(n, 'булыжник', 'булыжника', 'булыжников')}`
 export const points = (n: number) => `${num(n)} ${plural(n, 'очко', 'очка', 'очков')}`
 export const candlesFor = (n: number) => `${num(n)} ${plural(n, 'свечу', 'свечи', 'свечей')}`
 export const FACES = ['', 'единица', 'двойка', 'тройка', 'четвёрка', 'пятёрка', 'шестёрка'] as const

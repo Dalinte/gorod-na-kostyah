@@ -6,7 +6,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = (code: string) => page.evaluate(code) as Promise<unknown>
   await page.setViewportSize({ width: size[0], height: size[1] })
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
-  const state = async (what: string) => console.log(what.padEnd(26), 'зданий', await run('game.run.board.buildings.length'), 'клеток', await run('game.run.board.streets.map(s => s.cells.length).join("+")'), 'булыжников', await run('game.run.stones'), 'деталей', await run('game.run.board.pieces.length'))
+  const state = async (what: string) => console.log(what.padEnd(26), 'зданий', await run('game.run.board.buildings.length'), 'клеток', await run('game.run.board.streets.map(s => s.cells.length).join("+")'), 'деталей', await run('game.run.board.pieces.length'))
   const spot = async (x: number, y: number, dx = 0, dy = 0, steps = 6) => {
     const p = (await run(`(() => { const p = scene.place({ cell: [${x}, ${y}] }); return [p.x + p.w / 2, p.y + p.h] })()`)) as [number, number]
     await page.mouse.move(p[0] + dx, p[1] + dy, { steps })

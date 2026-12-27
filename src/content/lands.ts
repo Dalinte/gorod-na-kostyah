@@ -19,8 +19,7 @@ export const LANDS: readonly LandDef[] = [
     gates: [[0, 2]],
     treasuries: [[6, 2]],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]],
-    range: 0,
-    stones: 4,
+    range: -3,
     tributes: [600, 3000, 6000],
   },
   {
@@ -39,8 +38,7 @@ export const LANDS: readonly LandDef[] = [
     treasuries: [[7, 4]],
     street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4]],
     bridges: [[4, 1]],
-    range: 4,
-    stones: 5,
+    range: 2,
     tributes: [1200, 4000, 7000, 16000, 32000, 48000],
   },
   {
@@ -66,8 +64,7 @@ export const LANDS: readonly LandDef[] = [
     gates: [[0, 1]],
     treasuries: [[8, 4]],
     street: [[0, 1], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 3], [6, 3], [7, 3], [7, 4], [8, 4]],
-    range: 4,
-    stones: 6,
+    range: 3,
     tributes: [1200, 5000, 9000, 22000, 50000, 85000, 190000, 390000, 510000],
   },
   {
@@ -88,7 +85,6 @@ export const LANDS: readonly LandDef[] = [
     /** Улица от вторых ворот до слияния с главной. */
     second: { cells: [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [5, 3], [5, 2]], into: [6, 2] },
     range: 4,
-    stones: 7,
     tributes: [1300, 4600, 8000, 20000, 43000, 62000, 150000, 280000, 340000],
   },
 ]

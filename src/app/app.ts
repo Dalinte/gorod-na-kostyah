@@ -1,13 +1,14 @@
 import type { Command, CoreApi, LaunchForecast, NewRun, ProfileState, RunState } from '../core/types.ts'
 import type { App, AppEvents, Cue, Hand, Scene } from './contract.ts'
-import { intact, itemsOf } from './restore.ts'
+import { fromFirst, intact, itemsOf } from './restore.ts'
 import { slot } from './save.ts'
 
-const profileSlot = slot<ProfileState>('kosti.profile', 1)
-const runSlot = slot<RunState>('kosti.run', 1)
+const profileSlot = slot<ProfileState>('kosti.profile', 2, fromFirst)
+// Забеги первой версии шли по другим правилам: продолжить их нельзя.
+const runSlot = slot<RunState>('kosti.run', 2)
 
 export const newProfile = (): ProfileState => ({
-  version: 1, candles: 0, lit: ['lampSquare'], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new',
+  version: 2, candles: 0, lit: ['lampSquare'], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new', lessons: [],
   best: { launch: 0, die: 0, arrived: 0 },
 })
 

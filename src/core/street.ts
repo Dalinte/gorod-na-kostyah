@@ -4,7 +4,6 @@ import { landDef, pieceDef } from './defs.ts'
 import type { Draft, Events, Handler } from './state.ts'
 import type { Board, Cell, LandId, PlacedPiece, Refusal, RunState, Street } from './types.ts'
 
-const sizeOf = (board: Board) => new Set(board.streets.flatMap((s) => s.cells.map(String))).size
 export const isBridge = (p: PlacedPiece) => !!pieceDef(p.def).bridge
 export const pavedAt = (board: Board, c: Cell) => board.streets.some((s) => s.cells.some((x) => same(x, c)))
 
@@ -273,22 +272,19 @@ function tidy(land: Land, board: Board): { board: Board; back: PlacedPiece[]; go
   return { board: { ...board, streets, pieces }, back, gone }
 }
 
-/** Принять новый город: проверить улицы, посчитать булыжники, вернуть лишние детали. */
+/** Принять новый город: проверить улицы, вернуть лишние детали. */
 export function changeBoard(s: Draft, ev: Events, next: Board): Refusal | void {
   const land = landOf(s.land), { board, back, gone } = tidy(land, next)
   const bad = checkStreets(s.land, board)
   if (bad) return bad
-  const stones = s.stones + sizeOf(s.board) - sizeOf(board)
-  if (stones < 0) return 'notEnoughStones'
   const old = new Map(s.board.streets.map((x) => [x.id, x]))
   s.board = board
-  s.stones = stones
   s.pieceBox = [...s.pieceBox, ...back.map((p) => p.def)]
   for (const x of board.streets) {
     const was = old.get(x.id)
-    if (!was || was.cells.length !== x.cells.length || was.cells.some((c, i) => !same(c, x.cells[i]!)) || (x.into && !same(x.into, was.into!))) ev.push({ e: 'paved', street: x, stones })
+    if (!was || was.cells.length !== x.cells.length || was.cells.some((c, i) => !same(c, x.cells[i]!)) || (x.into && !same(x.into, was.into!))) ev.push({ e: 'paved', street: x })
   }
-  for (const x of gone) if (old.has(x.id)) ev.push({ e: 'streetGone', street: x.id, stones })
+  for (const x of gone) if (old.has(x.id)) ev.push({ e: 'streetGone', street: x.id })
   for (const p of back) ev.push({ e: 'pieceBack', piece: p.def, cell: p.cell })
 }
 

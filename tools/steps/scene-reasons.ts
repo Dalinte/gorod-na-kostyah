@@ -16,7 +16,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log((good ? 'да ' : 'НЕТ') + ' ' + what.padEnd(46), value) }
 
   // 8. Каждую клетку улицы тянем на каждую клетку города: либо улица идёт, либо листок говорит почему.
-  await put({ ...after, picksLeft: 0, offers: null, stones: 1 })
+  await put({ ...after, picksLeft: 0, offers: null })
   const said = await run<Record<string, number>>(`(() => {
     const b = scene.parts.build, out = {}, street = game.run.board.streets[0], map = b.ground.land.map
     for (const grab of street.cells) for (let y = 0; y <= map.length; y++) for (let x = 0; x < map[0].length; x++) {

@@ -14,9 +14,9 @@ export const STEPS: readonly StepDef[] = [
   },
   {
     step: 3, name: 'Худая мостовая',
-    text: 'Ты начинаешь с 3 булыжниками меньше, раунд приносит на 1 меньше, а дань растёт ещё на 25%.',
-    effects: [{ on: 'always', do: [{ op: 'rule', rule: 'roundStones', add: -1 }, { op: 'rule', rule: 'tributePct', add: 25 }] }],
-    start: { stones: -3 },
+    text: 'Кубики проедут на 2 клетки меньше, а дань растёт ещё на 25%.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'tributePct', add: 25 } }],
+    start: { range: -2 },
   },
   {
     step: 4, name: 'Пустой карман',

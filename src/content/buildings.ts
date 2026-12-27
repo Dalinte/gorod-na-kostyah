@@ -384,13 +384,10 @@ const road: BuildingDef[] = [
   },
   {
     id: 'pavers', name: 'Мостовая артель', guild: 'road', rarity: 'common',
-    num: { a: [4, 3, 2], b: [8, 6, 4] },
-    effects: [
-      { on: 'pass', do: { op: 'points', add: { per: 'streetCells', each: 'a' } } },
-      { on: 'pass', if: { nth: 'b' }, do: { op: 'stones', add: 1 } },
-    ],
-    text: 'Добавляет по 1 очку за каждые {a} клетки улицы. Каждый {b}-й проезд приносит булыжник.',
-    tip: 'Сама кормит себя: булыжники удлиняют улицу, а длинная улица приносит больше очков.',
+    num: { a: [4, 3, 2], b: 2 },
+    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'streetCells', each: 'a', times: 'b' } } }],
+    text: 'Добавляет по {b} очка за каждые {a} клетки улицы.',
+    tip: 'Тяни улицу: каждый новый изгиб поднимает её очки.',
   },
   {
     id: 'fountain', name: 'Фонтан', guild: 'road', rarity: 'uncommon',

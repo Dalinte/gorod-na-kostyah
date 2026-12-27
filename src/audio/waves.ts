@@ -118,7 +118,7 @@ export function wood(seed: number): Wave {
   return finish(out)
 }
 
-/** Булыжник лёг на землю. */
+/** Камень мостовой лёг на землю. */
 export function cobble(seed: number): Wave {
   const r = dice(seed + 131), out = blank(0.2), f = 380 + r() * 150
   strike(out, [[f, 1, 0.017], [f * 1.63, 0.6, 0.012], [f * 2.7, 0.3, 0.008], [150 + r() * 30, 0.8, 0.028]], 0, 1, 0.0005)

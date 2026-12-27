@@ -15,11 +15,11 @@ import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from 
 export function newRun(setup: NewRun): { state: RunState; events: readonly GameEvent[] } {
   const land = landDef(setup.land), seed = setup.seed
   const s: Draft = {
-    version: 1, seed,
+    version: 2, seed,
     rng: { roll: makeRng(seed, 'roll'), offers: makeRng(seed, 'offers'), shop: makeRng(seed, 'shop'), roads: makeRng(seed, 'roads') },
     land: setup.land, step: setup.step, guilds: setup.guilds, unlocked: setup.unlocked, tutorial: setup.tutorial,
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
-    coins: RUN.startCoins, stones: land.stones, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
+    coins: RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
     board: {
       streets: [{ id: 'main', cells: land.street }, ...(land.second ? [{ id: 'second', cells: land.second.cells, into: land.second.into }] : [])], buildings: [],
       pieces: (land.bridges ?? []).map((cell) => ({ def: 'bridge', cell, fixed: true as const })),
@@ -29,8 +29,8 @@ export function newRun(setup: NewRun): { state: RunState; events: readonly GameE
     stats: { bestLaunch: 0, totalScore: 0, launches: 0, arrived: 0, bestDie: 0, mostArrived: 0, roundsWon: 0, byBuilding: {} },
   }
   const steps = stepsUpTo(setup.step)
-  let count: number = RUN.startDice
-  for (const x of steps) { count = x.start?.dice ?? count; s.stones += x.start?.stones ?? 0 }
+  let count: number = RUN.startDice, range = 0
+  for (const x of steps) { count = x.start?.dice ?? count; range += x.start?.range ?? 0 }
   // В обучении подарков нет: шестёрка с гравировкой и зеркальный кубик сбили бы первые подсказки.
   const gifts = setup.tutorial ? [] : setup.guilds.map((id) => guildDef(id).gift)
   const special = gifts.flatMap((g) => g.dice ?? [])
@@ -39,7 +39,8 @@ export function newRun(setup: NewRun): { state: RunState; events: readonly GameE
     ...d, faces: d.faces.map((f) => ({ ...f, engraved: gifts.reduce((n, g) => n + (g.engraveAll ?? 0) + (g.engrave?.pips === f.pips ? g.engrave.add : 0), 0) })),
   }))
   s.pieceBox = gifts.flatMap((g) => g.pieces ?? [])
-  for (const g of gifts) s.stones += g.stones ?? 0
+  for (const g of gifts) range += g.range ?? 0
+  if (range) s.extraRules = { range }
   s.sample = firstSample(s.dice)
 
   const events: Events = []

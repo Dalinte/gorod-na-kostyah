@@ -64,7 +64,8 @@ const GUILD_ART: readonly GuildId[] = ['smith', 'mirror', 'cheat', 'road', 'pain
 export const crest = (id: GuildId, cls = '') => sprite('guilds', 4, 2, GUILD_ART.indexOf(id), cls)
 const TRIAL_ART: readonly TrialId[] = ['collector', 'humpback', 'fog', 'shortDay', 'narrowGate', 'strike', 'auditor', 'glaze', 'heavyHand', 'rain', 'feud', 'paleMoon']
 export const seal = (id: TrialId, cls = '') => { const i = TRIAL_ART.indexOf(id); return i < 8 ? sprite('trials', 4, 2, i, cls) : sprite('trials-2', 2, 2, i - 8, cls) }
-const MASTER_ART: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
+// Четвёртое место на листе пустует: этого мастера в игре больше нет.
+const MASTER_ART: readonly (ServiceId | null)[] = ['architect', 'engraver', 'mason', null, 'joiner', 'buyer']
 export const master = (id: ServiceId, cls = '') => sprite('masters', 3, 2, MASTER_ART.indexOf(id), cls)
 const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'builders', 'jewellers']
 export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id), cls)

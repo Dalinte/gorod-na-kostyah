@@ -25,7 +25,6 @@ interface Plan {
   amulets: readonly (readonly [id: string, charge?: number])[]
   range?: number
   coins?: number
-  stones?: number
   gathered?: number
   launch?: number
 }
@@ -45,7 +44,7 @@ function plan(p: Plan): RunState {
   return {
     ...state, round: p.round, phase: 'tray', offers: null, picksLeft: 0, rewards: [], launch, launchesLeft: 4 - launch, gathered: p.gathered ?? 0,
     tribute: LANDS.find((l) => l.id === p.land)!.tributes[p.round - 1]!,
-    extraRules: p.range ? { range: p.range } : {}, coins: p.coins ?? 6, stones: p.stones ?? 2, dice, tray, sample: tray,
+    extraRules: p.range ? { range: p.range } : {}, coins: p.coins ?? 6, dice, tray, sample: tray,
     rerollsLeft: 0, rerollsUsed: 2, amulets: p.amulets.map(([a, charge]) => ({ id: a, charge: charge ?? 0 })),
     board: {
       streets: [{ id: 'main', cells: p.street }, ...state.board.streets.slice(1), ...(p.sides ?? [])], buildings,
@@ -79,7 +78,7 @@ const simple = record('launch-simple', plan({
 if (simple.total !== 320) throw new Error(`Пример из GDD даёт ${simple.total}, а должен 320`)
 
 record('launch-rich', plan({
-  land: 'hill', guilds: ['smith', 'mirror'], round: 6, range: 5, coins: 9, stones: 3, launch: 2, gathered: 9400,
+  land: 'hill', guilds: ['smith', 'mirror'], round: 6, range: 6, coins: 9, launch: 2, gathered: 9400,
   street: [[0, 1], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 3], [6, 3], [7, 3], [7, 4], [8, 4]],
   sides: [
     { id: 's1', cells: [[5, 2], [5, 1], [4, 1]], from: [5, 3], into: [3, 1] },
@@ -96,7 +95,7 @@ record('launch-rich', plan({
 }))
 
 record('launch-crowd', plan({
-  land: 'river', guilds: ['mirror', 'road'], round: 6, range: 5, coins: 14, stones: 1, launch: 3, gathered: 21000,
+  land: 'river', guilds: ['mirror', 'road'], round: 6, range: 7, coins: 14, launch: 3, gathered: 21000,
   street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4]],
   buildings: [
     ['mirrorshop', [0, 2], 3], ['mirrorshop', [1, 0], 3], ['mirrorshop', [1, 2], 3], ['mirrorshop', [2, 0], 3], ['mirrorshop', [2, 2], 3],
@@ -109,7 +108,7 @@ record('launch-crowd', plan({
 
 // Вторая волна: две красильни, стекло на один запуск бьётся, последний кубик остаётся на Алтаре, двое ворот.
 record('launch-wave2', plan({
-  land: 'harbor', guilds: ['painter', 'glass'], round: 5, range: 4, coins: 8, stones: 4, launch: 2, gathered: 7000,
+  land: 'harbor', guilds: ['painter', 'glass'], round: 5, range: 4, coins: 8, launch: 2, gathered: 7000,
   street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [7, 2], [8, 2]],
   buildings: [
     ['hermitage', [1, 0]], ['redDye', [2, 0], 2], ['glassworks', [1, 2], 2], ['candleshop', [3, 0]], ['forge', [2, 2]], ['dryer', [3, 2], 2],
@@ -123,7 +122,7 @@ record('launch-wave2', plan({
 // Редкие события: свинцовый кубик застревает у Постоялого двора, Поворотный круг возвращает назад, Погост хоронит,
 // деревянный сгорает от Кузницы, а Склеп возвращает его в лоток.
 record('launch-rare', plan({
-  land: 'river', guilds: ['grave', 'road'], round: 3, range: -3, coins: 7, stones: 2, launch: 2, gathered: 3000,
+  land: 'river', guilds: ['grave', 'road'], round: 3, range: -1, coins: 7, launch: 2, gathered: 3000,
   street: [[0, 1], [1, 1], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [5, 2], [5, 3], [6, 3], [6, 4], [7, 4]],
   buildings: [['forge', [0, 2], 2], ['turntable', [3, 0]], ['tavern', [6, 0], 2], ['inn', [5, 4], 2], ['graveyard', [7, 3], 2], ['crypt', [2, 0], 2]],
   dice: [['wood', 6], ['lead', 5], ['bone', 6, 3], ['jade', 4], ['bone', 2]],

@@ -16,7 +16,7 @@ function lightFree(p: ProfileState): ProfileState {
 
 export function newProfile(): ProfileState {
   return lightFree({
-    version: 1, candles: 0, lit: [], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new', best: { launch: 0, die: 0, arrived: 0 },
+    version: 2, candles: 0, lit: [], wins: {}, runs: 0, seen: [], hints: [], tutorial: 'new', lessons: [], best: { launch: 0, die: 0, arrived: 0 },
   })
 }
 

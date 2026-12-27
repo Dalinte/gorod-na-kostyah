@@ -17,7 +17,6 @@ export interface RoundNote {
   power: number
   /** Запас, с которым игрок уходит из лавки. */
   coins: number
-  stones: number
   cells: number
   /** Доля свободной травы. */
   free: number
@@ -86,7 +85,7 @@ export class Game {
     this.s = r.state
     this.count(was, c)
     if (c.type === 'launch') this.afterLaunch(was)
-    if (c.type === 'leaveShop') Object.assign(this.notes.at(-1)!, { coins: was.coins, stones: was.stones })
+    if (c.type === 'leaveShop') Object.assign(this.notes.at(-1)!, { coins: was.coins })
     this.look(was)
     return true
   }
@@ -129,7 +128,7 @@ export class Game {
     this.notes.push({
       round: was.round, tribute: this.short ?? s.tribute, base: LANDS.find((l) => l.id === was.land)!.tributes[was.round - 1]!, gathered: s.gathered, launches: was.launch,
       power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
-      coins: s.coins, stones: s.stones, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
+      coins: s.coins, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
       amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life,
     })
     this.short = null
@@ -141,15 +140,15 @@ export class Game {
   /** Записать новые карты, полки и награды. */
   private look(was: RunState | null) {
     const { s } = this
-    if (s.offers && s.offers !== was?.offers) for (const o of s.offers) add(this.seen, o.kind === 'stones' ? 'p:stones' : `${o.kind[0]}:${o.def}`)
+    if (s.offers && s.offers !== was?.offers) for (const o of s.offers) add(this.seen, `${o.kind[0]}:${o.def}`)
     if (s.shop && (!was?.shop || s.shop.refreshes !== was.shop.refreshes)) for (const i of s.shop.items) add(this.seen, i.kind === 'decree' ? `c:${i.combo}` : `${i.kind === 'die' ? 'd' : 'a'}:${i.def}`)
     if (s.rewards[0] && s.rewards[0] !== was?.rewards[0] && 'options' in s.rewards[0]) for (const id of s.rewards[0].options) add(this.seen, `${s.rewards[0].kind[0]}:${id}`)
     if (s.roads && s.roads !== was?.roads) for (const id of s.roads) add(this.seen, `r:${id}`)
-    if (s.phase === 'shop' && was?.phase !== 'shop') for (const id of ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']) add(this.seen, `s:${id}`)
+    if (s.phase === 'shop' && was?.phase !== 'shop') for (const id of ['architect', 'engraver', 'mason', 'joiner', 'buyer']) add(this.seen, `s:${id}`)
   }
   private count(was: RunState, c: Command) {
     const { took } = this
-    if (c.type === 'take') { const o = was.offers![c.offer]!; add(took, o.kind === 'stones' ? 'p:stones' : `${o.kind[0]}:${o.def}`) }
+    if (c.type === 'take') { const o = was.offers![c.offer]!; add(took, `${o.kind[0]}:${o.def}`) }
     if (c.type === 'skipOffer') add(took, 'skip')
     if (c.type === 'refreshOffers' || c.type === 'refreshShop') add(took, c.type)
     if (c.type === 'buy') { const i = was.shop!.items[c.item]!; add(took, i.kind === 'decree' ? `c:${i.combo}` : `${i.kind === 'die' ? 'd' : 'a'}:${i.def}`) }

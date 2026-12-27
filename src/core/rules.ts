@@ -22,7 +22,6 @@ export function rulesNow(state: RunState): Rules {
   for (const b of state.board.buildings) if (b.id !== state.closedBuilding) addRules(rules, compiled(buildingDef(b.def), b.level))
   rules.launches = Math.max(1, rules.launches)
   rules.rerolls = Math.max(0, rules.rerolls)
-  rules.roundStones = Math.max(0, rules.roundStones)
   rules.trayMax = Math.min(RUN.trayLimit, rules.trayMax)
   return rules
 }

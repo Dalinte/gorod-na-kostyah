@@ -79,8 +79,8 @@ test('описания с числами на каждом уровне чита
     assert.ok(/^[А-ЯЁ0-9]/.test(text), text)
     assert.ok(!/\d [А-ЯЁ]/.test(text), `большая буква после числа: ${text}`)
     assert.ok(!/[a-z{}[\]|]/.test(text), `осталась разметка: ${text}`)
-    assert.ok(!/(^|[^\d.])[234] (могил|кубиков|очков|раз|клеток|монет|ходов|двойников|булыжников)(?![а-яё])/.test(text), `склонение: ${text}`)
-    assert.ok(!/(^|[^\d.])[5-9] (могилы|кубика|очка|раза|клетки|монеты|хода|двойника|булыжника)(?![а-яё])/.test(text), `склонение: ${text}`)
+    assert.ok(!/(^|[^\d.])[234] (могил|кубиков|очков|раз|клеток|монет|ходов|двойников)(?![а-яё])/.test(text), `склонение: ${text}`)
+    assert.ok(!/(^|[^\d.])[5-9] (могилы|кубика|очка|раза|клетки|монеты|хода|двойника)(?![а-яё])/.test(text), `склонение: ${text}`)
   }
 })
 
@@ -164,7 +164,7 @@ test('карты земель собраны верно', () => {
 })
 
 test('обучение ссылается на настоящие предметы', () => {
-  const ids = new Set<string>([...things.map((x) => x.id), 'stones'])
+  const ids = new Set<string>(things.map((x) => x.id))
   for (const o of TUTORIAL_RUN.offers) for (const id of o) assert.ok(ids.has(id), id)
   assert.ok(TRIALS.some((t) => t.id === TUTORIAL_RUN.trial))
 })

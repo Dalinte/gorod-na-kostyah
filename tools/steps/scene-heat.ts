@@ -88,7 +88,7 @@ export default async (first: Page) => {
     await p.page.mouse.move(330, 775)
     await take(p.run, `{ kind: "offer", offer: ${card} }`, 'богатый, здание')
     await p.shot('rich')
-    await p.run('game.hold({ kind: "empty" }); game.run = { ...game.run, stones: 6, pieceBox: ["bump", "signLoop"] }')
+    await p.run('game.hold({ kind: "empty" }); game.run = { ...game.run, pieceBox: ["bump", "signLoop"] }')
     await take(p.run, '{ kind: "piece", piece: "bump" }', 'богатый, Ухаб')
     await p.shot('bump')
     await p.run('game.hold({ kind: "empty" })')

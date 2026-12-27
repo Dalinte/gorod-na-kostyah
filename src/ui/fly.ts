@@ -1,7 +1,7 @@
 import { settings } from '../app/settings.ts'
 
 /** Куда прилетают вещи: места на столе отдаёт index.ts. */
-export interface Spots { tray: () => Element; pieces: () => Element; stones: () => Element; hooks: () => Element; board: () => Element }
+export interface Spots { tray: () => Element; pieces: () => Element; range: () => Element; hooks: () => Element; board: () => Element }
 
 /** Вещь перелетает дугой туда, где теперь лежит. Снимок положения берут до команды: после неё карты уже нет. */
 export function fly(art: Element | null, from: DOMRect | undefined, to: Element) {

@@ -11,12 +11,11 @@ import type { Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './typ
 
 // ───────── Деньги после раунда ─────────
 
-/** «После раунда» у амулетов и зданий: монеты, булыжники и заряд. */
+/** «После раунда» у амулетов и зданий: монеты и заряд. */
 function roundEnd(s: Draft, ev: Events) {
-  const give = (coins: number, stones: number) => {
+  const give = (coins: number) => {
     s.coins += coins
-    s.stones += stones
-    if (coins || stones) ev.push({ e: 'money', coins, stones, why: 'amulet' })
+    if (coins) ev.push({ e: 'money', coins, why: 'amulet' })
   }
   const count = (per: string, charge: number) =>
     per === 'coins' ? s.coins : per === 'charge' ? charge : per === 'buildings' ? s.board.buildings.length : 0
@@ -24,8 +23,7 @@ function roundEnd(s: Draft, ev: Events) {
     for (const e of effects.on.roundEnd ?? []) for (const a of e.actions) {
       const n = typeof a.amount === 'number' ? a.amount
         : Math.floor(Math.min(a.amount.max, a.amount.base + Math.floor(count(a.amount.per, charge) / a.amount.each) * a.amount.times))
-      if (a.op === 'coins') give(n, 0)
-      if (a.op === 'stones') give(0, n)
+      if (a.op === 'coins') give(n)
       if (a.op === 'charge') charge += n
       if (a.op === 'discharge') charge = 0
     }
@@ -38,28 +36,31 @@ function roundEnd(s: Draft, ev: Events) {
   for (const b of s.board.buildings) run(compiled(buildingDef(b.def), b.level), 0)
 }
 
+/** Прибавка к правилу до конца забега: клетки, места в лотке. */
+function moreRule(s: Draft, ev: Events, rule: 'range' | 'trayMax', add: number) {
+  if (!add) return
+  s.extraRules = { ...s.extraRules, [rule]: (s.extraRules[rule] ?? 0) + add }
+  ev.push({ e: 'ruleGained', rule, to: rulesNow(s)[rule] })
+}
+
 export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   if (s.phase !== 'build' || !roundIsWon(s)) return 'wrongPhase'
   if (s.offers || s.rewards.length) return 'offerWaiting'
   const rules = rulesNow(s)
   s.phase = 'shop'
   s.coins += rules.roundCoins
-  s.stones += rules.roundStones
-  ev.push({ e: 'money', coins: rules.roundCoins, stones: rules.roundStones, why: 'round' })
+  ev.push({ e: 'money', coins: rules.roundCoins, why: 'round' })
   const spare = rules.spareCoins * s.launchesLeft
-  if (spare) { s.coins += spare; ev.push({ e: 'money', coins: spare, stones: 0, why: 'spare' }) }
-  if (rules.roundRange) {
-    s.extraRules = { ...s.extraRules, range: (s.extraRules.range ?? 0) + rules.roundRange }
-    ev.push({ e: 'ruleGained', rule: 'range', to: rules.range + rules.roundRange })
-  }
+  if (spare) { s.coins += spare; ev.push({ e: 'money', coins: spare, why: 'spare' }) }
+  moreRule(s, ev, 'range', rules.roundRange)
   roundEnd(s, ev)
 
   const reward = s.road ? roadDef(s.road).reward : {}
-  if (reward.coins || reward.stones) {
-    s.coins += reward.coins ?? 0
-    s.stones += reward.stones ?? 0
-    ev.push({ e: 'money', coins: reward.coins ?? 0, stones: reward.stones ?? 0, why: 'road' })
+  if (reward.coins) {
+    s.coins += reward.coins
+    ev.push({ e: 'money', coins: reward.coins, why: 'road' })
   }
+  moreRule(s, ev, 'range', reward.range ?? 0)
   if (reward.dice) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.shop, reward.dice) })
   if (reward.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, reward.amulets) })
   for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade' })
@@ -90,7 +91,7 @@ function makeShelves(s: Draft): ShopItem[] {
 const shopReady = (s: Draft): Refusal | null => (s.phase !== 'shop' || !s.shop ? 'wrongPhase' : s.rewards.length ? 'offerWaiting' : null)
 const pay = (s: Draft, ev: Events, price: number) => {
   s.coins -= price
-  if (price) ev.push({ e: 'money', coins: -price, stones: 0, why: 'buy' })
+  if (price) ev.push({ e: 'money', coins: -price, why: 'buy' })
 }
 
 function hang(s: Draft, ev: Events, id: string): Refusal | void {
@@ -142,23 +143,15 @@ export const service: Handler<'service'> = (s, c, ev) => {
   const price = servicePrice(s, id, c.building)
   if (s.coins < price) return 'notEnoughCoins'
   const amount = def.amount ?? 0
-  const rule = (name: 'range' | 'trayMax') => {
-    s.extraRules = { ...s.extraRules, [name]: (s.extraRules[name] ?? 0) + amount }
-    ev.push({ e: 'ruleGained', rule: name, to: rulesNow(s)[name] })
-  }
   pay(s, ev, price)
   let refusal: Refusal | void = undefined
   switch (id) {
     case 'architect': refusal = raise(s, ev, c.building ?? -1, 1); break
     case 'engraver': refusal = engrave(s, ev, c, amount); break
-    case 'mason':
-      s.stones += amount
-      ev.push({ e: 'money', coins: 0, stones: amount, why: 'buy' })
-      break
-    case 'wax': rule('range'); break
+    case 'mason': moreRule(s, ev, 'range', amount); break
     case 'joiner':
       if (rulesNow(s).trayMax >= RUN.trayLimit) return 'wrongPhase'
-      rule('trayMax')
+      moreRule(s, ev, 'trayMax', amount)
       break
     case 'buyer': {
       if (!s.dice.some((d) => d.id === c.die)) return 'noSuchThing'

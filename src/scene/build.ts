@@ -523,7 +523,7 @@ export class Build {
     if (!p) return
     const old = run.board.buildings.find((b) => same(b.cell, a.cell)), grown = old && p.board?.buildings.find((b) => b.id === old.id)
     const held = hand.kind === 'building' ? run.board.buildings.find((b) => b.id === hand.building) : undefined
-    this.explain(p, run.board, run.stones, { level: grown && grown.level > old.level ? grown.level : 0, at: def ? a.cell : null, from: held?.cell ?? null })
+    this.explain(p, run.board, { level: grown && grown.level > old.level ? grown.level : 0, at: def ? a.cell : null, from: held?.cell ?? null })
     // Улице не обойти это место: показываем, что ей мешает.
     if (p.refusal === 'streetBroken') for (const c of walls(run.board, g, a.cell)) { this.frames.add(g.at(c, 0.1), NO, 1.4); this.tag(this.roof(c), 'мешает', '#ff7a5c', 1.7) }
     if (!p.ok || !p.board) return
@@ -545,10 +545,10 @@ export class Build {
   }
 
   /** Что изменит команда. Чего она не меняет, о том листок молчит. */
-  private explain(p: BuildPreview, old: Board, stones: number, about: { level: number; at: Cell | null; from: Cell | null }) {
+  private explain(p: BuildPreview, old: Board, about: { level: number; at: Cell | null; from: Cell | null }) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
     // Испытание «Туман»: прогноз не виден, поэтому ни очков, ни застрявших листок не называет.
-    const spent = stones - p.stonesLeft, lines: (string | Node)[] = [], fog = this.fog
+    const lines: (string | Node)[] = [], fog = this.fog
     if (p.before !== p.after && !fog) {
       lines.push(h('div', { class: 'plan-score ' + (p.after > p.before ? 'up' : 'down') }, num(p.before), h('i', null, '→'), h('b', null, num(p.after))))
       lines.push(h('div', { class: 'plan-row small' }, this.app.run!.stats.launches ? 'Прошлый бросок в новом городе' : 'Пробный бросок в новом городе'))
@@ -561,7 +561,6 @@ export class Build {
     if (now !== was) lines.push(h('div', { class: 'plan-row' }, ...(was ? [`${was} →`] : []), h('b', null, String(now)), plural(now, 'проезд', 'проезда', 'проездов')))
     const own = about.at && p.board?.buildings.find((b) => same(b.cell, about.at!))
     if (own && now) for (const text of later(own, p.before === p.after)) lines.push(h('div', { class: 'plan-row' }, text))
-    if (spent) lines.push(h('div', { class: 'plan-row' }, icon('stone'), h('b', null, (spent > 0 ? '−' : '+') + Math.abs(spent)), `останется ${p.stonesLeft}`))
     if (p.board) for (const text of orphans(old, p.board, about.at)) lines.push(h('div', { class: 'plan-row bad' }, text))
     if (p.stalled && !fog) lines.push(h('div', { class: 'plan-row bad' }, icon('boot'), `${p.stalled} ${plural(p.stalled, 'кубик застрянет', 'кубика застрянут', 'кубиков застрянут')}`))
     // Призрак без единого слова выглядит как поломка: говорим и о том, что толку не будет.

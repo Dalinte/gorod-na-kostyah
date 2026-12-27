@@ -5,7 +5,6 @@ export const REFUSALS: Record<Refusal, string> = {
   wrongPhase: 'Сейчас это сделать нельзя.',
   noSuchThing: 'Этого здесь уже нет.',
   notEnoughCoins: 'Не хватает монет.',
-  notEnoughStones: 'Не хватает булыжников. Сократи улицу в другом месте.',
   noRerolls: 'Перебросы кончились. Запускай кубики.',
   cellTaken: 'Эта клетка занята.',
   streetEnd: 'Начало и конец улицы закреплены: у ворот и у казны.',

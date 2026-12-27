@@ -17,8 +17,7 @@ export const BASE_RULES: Rules = {
   shopPrice: 0,
   freeRefreshes: 0,
   roundCoins: 5,
-  roundStones: 2,
-  roundRange: 1,
+  roundRange: 2,
   spareCoins: 2,
   tributePct: 0,
   onceLimit: 1,
@@ -62,7 +61,6 @@ export const RUN = {
   skipCoins: 1,
   moveBuildingCoins: 2,
   razeCoins: 1,
-  bagOfStones: 5,
 } as const
 
 /** Раунды 1–3, 4–6 и 7–9 это три круга сложности: вес редкостей и уровней в предложениях. */
@@ -81,7 +79,7 @@ export const OFFER_LEVEL_WEIGHTS: readonly [PerLevel, PerLevel, PerLevel] = [
  * Как собирается предложение из трёх карт:
  * 1) здание одной из двух гильдий; 2) любое открытое здание; 3) жребий по этим весам.
  */
-export const THIRD_CARD_WEIGHTS = { die: 40, piece: 30, stones: 10, building: 20 } as const
+export const THIRD_CARD_WEIGHTS = { die: 45, piece: 30, building: 25 } as const
 /** Здание, которое уже стоит в городе, выпадает чаще, пока не дошло до третьего уровня. */
 export const OWNED_WEIGHT = 2
 
@@ -103,8 +101,7 @@ export const SERVICES: Record<ServiceId, {
 }> = {
   architect: { name: 'Зодчий', text: 'Поднимает здание на уровень выше.', price: 5, priceUp: 3 },
   engraver: { name: 'Гравёр', text: 'Меняет одну грань: вырезает другие точки или гравирует 20 очков.', price: 3, amount: 20 },
-  mason: { name: 'Каменотёс', text: 'Продаёт 4 булыжника.', price: 3, amount: 4 },
-  wax: { name: 'Мастер по воску', text: 'Натирает улицу воском: запас хода больше на 1 до конца забега.', price: 4, priceUp: 2, amount: 1 },
+  mason: { name: 'Каменотёс', text: 'Кубики проедут на 2 клетки дальше.', price: 4, priceUp: 2, amount: 2 },
   joiner: { name: 'Краснодеревщик', text: 'Добавляет в лоток место для ещё одного кубика. Всего их бывает не больше 8.', price: 6, priceUp: 4, amount: 1 },
   buyer: { name: 'Скупщик', text: 'Забирает один кубик и платит 2 монеты.', price: 0, amount: 2 },
 }

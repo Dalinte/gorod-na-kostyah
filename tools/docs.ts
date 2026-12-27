@@ -1,7 +1,7 @@
 // Собирает docs/CONTENT.md из src/content: npm run docs
 import { writeFileSync } from 'node:fs'
 import {
-  AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, SERVICES, STEPS, TERMS, TRIALS,
+  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, SERVICES, STEPS, TERMS, TRIALS,
 } from '../src/content/index.ts'
 import type { NumTable, Rarity, Text } from '../src/core/types.ts'
 
@@ -51,8 +51,8 @@ write('Город на костях', [
     COMBOS.map((c) => [c.name, `\`${c.id}\``, c.needs, c.mult, `+${c.up}`, c.hidden ? OLD_CITY.find((n) => n.opens.combos?.includes(c.id))?.name ?? 'нет' : 'сразу'])),
   section('Гильдии', ['Гильдия', 'Код', 'Чем занимается', 'Подарок'],
     GUILDS.map((g) => [g.name, `\`${g.id}\``, g.motto, g.gift.text])),
-  section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Ход', 'Булыжники', 'Дань'],
-    LANDS.map((l) => [l.name, `\`${l.id}\``, l.size.join('×'), l.tributes.length, `+${l.range}`, l.stones, l.tributes.map((t) => t.toLocaleString('ru-RU')).join(', ')])),
+  section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Клеток', 'Дань'],
+    LANDS.map((l) => [l.name, `\`${l.id}\``, l.size.join('×'), l.tributes.length, BASE_RULES.range + l.range, l.tributes.map((t) => t.toLocaleString('ru-RU')).join(', ')])),
   section('Испытания', ['Испытание', 'Код', 'Правило', 'С круга'], TRIALS.map((t) => [t.name, `\`${t.id}\``, t.text, t.fromAct])),
   section('Развилка', ['Дорога', 'Код', 'Что даёт', 'Вес'], ROADS.map((r) => [r.name, `\`${r.id}\``, r.text, r.weight])),
   section('Мастера', ['Мастер', 'Работа', 'Цена', 'Дорожает на'], Object.values(SERVICES).map((s) => [s.name, s.text, s.price, s.priceUp ?? ''])),

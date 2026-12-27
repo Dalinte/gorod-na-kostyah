@@ -46,7 +46,6 @@ export function bends(s: RunState, value: readonly number[], lengthPrice: number
         for (let k = dropLeft ? i : i + 1; k <= (dropRight ? j : j - 1); k++) gain -= value[L[k]!]!
         const line = [...L.slice(0, dropLeft ? i : i + 1), ...L.slice(from, to + 1).map((c) => c + d), ...L.slice(dropRight ? j + 1 : j)]
         const more = line.length - n
-        if (more > s.stones) continue
         out.push({
           command: { type: 'pave', street: street.id, cells: line.slice(head.length, line.length - tail.length).map((c) => land.cells[c]!) },
           gain: gain - more * lengthPrice, more,
@@ -102,7 +101,7 @@ export function snakes(s: RunState, streetId: string, worth: Worth, slack: numbe
     for (let b = 0; b < base.length; b++) if (count[b]) v += (base[b] ? count[b]! : count[b]! - 1) * worth.next[b]! + (base[b] ? 0 : worth.first[b]!)
     return v
   }
-  const maxLength = start.length + s.stones, maxCost = climbs(start) + Math.max(0, slack)
+  const maxCost = climbs(start) + Math.max(0, slack)
   const mark = new Uint8Array(wall.length), back = new Int16Array(wall.length)
   /** Кратчайшая дорога мимо занятых клеток, без первой клетки. Стороны каждый раз в другом порядке. */
   const route = (a: number, b: number, limit: number): number[] | null => {
@@ -148,7 +147,7 @@ export function snakes(s: RunState, streetId: string, worth: Worth, slack: numbe
     const two = route(goal, path[b]!, 9)
     if (!two) continue
     const line = [...path.slice(0, a + 1), ...one, ...two, ...path.slice(b + 1)]
-    if (line.length > maxLength || climbs(line) > maxCost) continue
+    if (climbs(line) > maxCost) continue
     const v = value(line) - price * line.length
     if (v > best + 1e-6) {
       best = v
@@ -175,7 +174,7 @@ export function branches(s: RunState, piece: PieceId, value: readonly number[], 
       for (let b = 0; b < n; b++) {
         if (b === a || (loop && b > a) || Math.abs(a - b) > 12) continue
         const path = core.sideStreet(s, cells[a]!, cells[b]!)
-        if (!path || path.length > s.stones) continue
+        if (!path) continue
         const side = path.reduce((v, c) => v + value[at(c)]!, 0), main = Math.abs(sum[a + 1]! - sum[b]!)
         const lap = path.length + 1 + Math.abs(a - b)
         const laps = Math.min(12, Math.floor(slack / lap))
@@ -191,7 +190,7 @@ export interface Spot { at: Cell; side?: 'left' | 'right'; rank: number; place: 
 export interface Need { road: boolean; neighbours: boolean; water: boolean; alone: boolean; empty: boolean; anywhere: boolean; weight: number }
 
 const ways = new WeakMap<RunState['board'], Map<number, { side: 'left' | 'right'; more: number }[]>>()
-/** Где улица сумеет обойти здание и сколько булыжников это возьмёт. От карты не зависит, поэтому считается раз на город. */
+/** Где улица сумеет обойти здание и на сколько клеток она станет длиннее. От карты не зависит, поэтому считается раз на город. */
 function detours(s: RunState) {
   let out = ways.get(s.board)
   if (!out) {
@@ -226,8 +225,8 @@ export function spots(s: RunState, value: readonly number[], w: readonly number[
     }
     const extra = (need.neighbours ? help * 0.5 + near : 0) + (need.water && water ? 6 : 0) - (need.alone ? near * 4 : 0) + (need.empty ? empty : 0)
     if (g.paved[c]) {
-      // Улица обойдёт здание: три касания за два булыжника.
-      if (need.road) for (const { side, more } of round.get(c) ?? []) if (more <= s.stones) {
+      // Улица обойдёт здание: три касания за две клетки.
+      if (need.road) for (const { side, more } of round.get(c) ?? []) {
         onStreet.push({ at: cell, side, rank: 3 * need.weight - value[c]! * 0.5 - more + extra, place: order.get(c)! / g.cell.length })
       }
       return

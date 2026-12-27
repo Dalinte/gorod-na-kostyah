@@ -8,7 +8,7 @@ const base = JSON.parse(readFileSync('tests/fixtures/launch-simple.json', 'utf8'
 const house = (id: number, def: string, cell: Cell, level: 1 | 2 = 1) => ({ id, def, cell, level, counters: [] })
 /** Город новичка: Кузница второго уровня, Молотобойня, улица огибает обе. */
 const town: RunState = {
-  ...base, stones: 4, nextId: 50, picksLeft: 1,
+  ...base, nextId: 50, picksLeft: 1,
   board: { streets: [{ id: 'main', cells: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [6, 2]] }], pieces: [], buildings: [house(1, 'forge', [3, 2], 2), house(2, 'hammer', [4, 1])] },
   offers: [{ kind: 'building', def: 'portraitist', level: 1 }, { kind: 'building', def: 'forge', level: 1 }, { kind: 'building', def: 'mill', level: 1 }],
 }

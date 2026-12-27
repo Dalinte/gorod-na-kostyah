@@ -53,7 +53,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const pieces = new PieceBox(app), tray = new Tray(app), dock = new ComboBoard('dock')
   new BuildingCard(app, scene)
   const tools = new Tools(app, { board: () => toggleBoard(), menu: () => screens.onEscape() })
-  const spots: Spots = { tray: () => tray.el, pieces: () => pieces.el, stones: () => purse.stones, hooks: () => hooks.newest, board: () => tools.el }
+  const spots: Spots = { tray: () => tray.el, pieces: () => pieces.el, range: () => purse.range, hooks: () => hooks.newest, board: () => tools.el }
   const offers = new Offers(app, tray, spots), ledger = new Ledger(app, scene)
   ledger.onOpen = () => lesson?.explained()
 
@@ -78,7 +78,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     here = new Set([...onDesk(run)].filter((item) => !held?.has(item)))
     const put = (el: HTMLElement, item: DeskItem, from: 'left' | 'right' | 'top', label?: string) => arrivals.set(el, here.has(item), from, still, label)
     put(rounds.el, 'rounds', 'top'); put(hooks.el, 'hooks', 'top', 'Здесь повиснут купленные амулеты'); put(seal.el, 'trial', 'right')
-    put(purse.coins, 'coins', 'left', 'Ими платят в лавке'); put(purse.stones, 'stones', 'left', 'Из них сложена улица'); put(purse.range, 'range', 'left', 'Столько клеток проедет кубик')
+    put(purse.coins, 'coins', 'left', 'Ими платят в лавке'); put(purse.range, 'range', 'left', 'Столько клеток проедет кубик')
     put(tools.undo, 'undo', 'right', 'Вернёт прошлый шаг'); put(tools.speed, 'pace', 'right', 'Ускорит кубики'); put(tools.pause, 'pace', 'right', 'Остановит кубики'); put(tools.board, 'board', 'right')
   }
   /** Дань только что собрана: около секунды стол молчит, карты и подсказки ждут. Пробел обрывает миг. */
@@ -344,7 +344,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     card: () => rect(offers.el.querySelector('.card')), bendTo: () => scene.place('bendTo'), queueTo: () => rect(tray.target), rerollButton: () => beside(again), shopItem: () => rect(document.querySelector('.shelf .ware')),
     comboTable: () => rect(dock.el.classList.contains('in') ? dock.el : tools.el), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null), abacus: () => rect(abacus.el), rounds: () => rect(rounds.el), shop: () => rect(document.querySelector('.shelf')),
     hooks: () => rect(hooks.el), trial: () => { const r = rect(seal.el); return r && { ...r, side: 'left' } }, roads: () => around(...document.querySelectorAll('.sign')), pieceBox: () => (app.run?.pieceBox.length ? rect(pieces.el) : null), range: () => rect(purse.range), oldCity: () => rect(document.querySelector('.home.open:not(.poor)') ?? document.querySelector('.city-candles')),
-    architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), wax: () => master('wax'), joiner: () => master('joiner'), buyer: () => master('buyer'),
+    architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }
   // Пока открыта доска поверх стола или развёрнут свиток, подсказки обучения ждут.
   return {

@@ -20,7 +20,7 @@ export const GUILDS: readonly GuildDef[] = [
   {
     id: 'road', name: 'Дорожники', wave: 1, color: '#C99A3B',
     motto: 'Удлиняют улицу, пускают кубики по кругу и платят за каждый поворот.',
-    gift: { text: 'Ты начинаешь с указателем «По кругу» и четырьмя лишними булыжниками.', pieces: ['signLoop'], stones: 4 },
+    gift: { text: 'Ты начинаешь с указателем «По кругу», а кубики едут на 2 клетки дальше.', pieces: ['signLoop'], range: 2 },
     pieceWeight: 2,
   },
   {

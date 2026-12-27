@@ -84,7 +84,7 @@
 .res:hover .sp{transform:scale(1.1) rotate(-4deg)}
 .res div{display:grid;line-height:1}.res b{font-size:max(21px,2.05rem);color:#fff0c4}.res span{font-size:var(--f-small);color:#e4d3ae}
 .res .way{font-size:var(--f-small);line-height:1.1;color:#bfe3f0}.res .way.long{color:#ff9a84;font-weight:800}
-.res-coin b{color:#ffd970}.res-boot b{color:#bfe3f0}.res-stone b{color:#e6e0d2}
+.res-coin b{color:#ffd970}.res-boot b{color:#bfe3f0}
 .res.up b{animation:gain .5s var(--spring)}.res.down b{animation:loss .4s}
 @keyframes gain{40%{transform:scale(1.4);color:#fff}}@keyframes loss{30%{transform:translateX(-.2rem);color:var(--bad)}60%{transform:translateX(.2rem)}}
 

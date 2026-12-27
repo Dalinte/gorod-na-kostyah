@@ -5,45 +5,41 @@ import { countTo } from './abacus.ts'
 import { h, plural } from './dom.ts'
 import { TERMS } from '../content/index.ts'
 import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
-import { coinsFor, fill, plain, stonesFor } from './text.ts'
+import { coinsFor, fill, plain } from './text.ts'
 import { tip } from './tip.ts'
 
-/** Запас: монеты, булыжники и ход лежат на столе слева. */
+/** Запас: монеты и ход лежат на столе слева. */
 export class Purse {
   readonly el: HTMLElement
   readonly range: HTMLElement
-  readonly stones: HTMLElement
   readonly coins: HTMLElement
   private readonly app: App
   private readonly notes = h('div', { class: 'gains', role: 'status' })
   /** Длина улицы в ходах: игрок сравнивает её с запасом хода и не считает клетки пальцем. */
   private readonly way = h('small', { class: 'way' })
-  private readonly rows: Record<'coins' | 'stones' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
+  private readonly rows: Record<'coins' | 'range' | 'graves', { row: HTMLElement; n: HTMLElement; word: HTMLElement }>
 
   constructor(app: App) {
     this.app = app
-    const row = (kind: 'coin' | 'stone' | 'boot' | 'grave', title: string, text: string) => {
+    const row = (kind: 'coin' | 'boot' | 'grave', title: string, text: string) => {
       const n = h('b'), word = h('span'), el = h('div', { class: `res res-${kind}`, tabindex: '0' }, kind === 'grave' ? amuletArt('skull') : icon(kind), h('div', null, n, word))
       tip(el, () => ({ title, text }))
       return { row: el, n, word }
     }
     this.rows = {
       coins: row('coin', 'Монеты', 'За них торгует лавка. Монеты приносят пройденные раунды, неистраченные запуски и отказ от карт.'),
-      stones: row('stone', 'Булыжники', 'Каждая клетка улицы держится на одном. Сними клетку, и булыжник вернётся в запас.'),
       range: row('boot', 'Запас хода', 'Столько клеток проедет каждый кубик. Ниже написано, сколько ходов займёт улица от ворот до казны. Если хода не хватит, кубик застрянет и не принесёт очков.'),
       graves: row('grave', 'Могилы', plain(TERMS.find((t) => t.id === 'grave')?.text ?? '')),
     }
     this.range = this.rows.range.row
     this.range.querySelector('div')!.append(this.way)
-    this.stones = this.rows.stones.row
     this.coins = this.rows.coins.row
-    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.stones.row, this.rows.range.row, this.rows.graves.row, this.notes)
+    this.el = h('section', { class: 'purse', 'aria-label': 'Запас' }, this.rows.coins.row, this.rows.range.row, this.rows.graves.row, this.notes)
   }
 
   update(run: RunState) {
     const range = this.app.rules().range
     this.set('coins', run.coins, plural(run.coins, 'монета', 'монеты', 'монет'))
-    this.set('stones', run.stones, plural(run.stones, 'булыжник', 'булыжника', 'булыжников'))
     this.set('range', range, plural(range, 'ход', 'хода', 'ходов'))
     // Сколько ходов съест дорога от ворот до казны: горка стоит два, спуск ничего, ухаб дороже. Из двух ворот берём дальние.
     const graph = graphOf(run.land, run.board), way = 1 + Math.max(0, ...graph.gates.map((g) => graph.dist[g]!))
@@ -55,23 +51,21 @@ export class Purse {
     this.set('graves', graves, plural(graves, 'могила', 'могилы', 'могил'))
   }
 
-  /** Во время запуска монеты и булыжники прибывают сразу, как их заработали. */
+  /** Во время запуска монеты прибывают сразу, как их заработали. */
   beat(event: LaunchEvent) {
     if (event.e === 'coins') this.set('coins', event.to, plural(event.to, 'монета', 'монеты', 'монет'))
-    if (event.e === 'stones') this.set('stones', event.to, plural(event.to, 'булыжник', 'булыжника', 'булыжников'))
   }
 
-  /** Откуда пришли монеты и булыжники: строка всплывает рядом с запасом и гаснет. */
+  /** Откуда пришли монеты: строка всплывает рядом с запасом и гаснет. */
   note(event: Extract<CityEvent, { e: 'money' }>) {
     const why = { round: 'за раунд', spare: 'за неистраченные запуски', road: 'за дорогу', skip: 'вместо карты', amulet: 'от амулета', buy: '' }[event.why]
-    const gains = [event.coins > 0 && coinsFor(event.coins), event.stones > 0 && stonesFor(event.stones)].filter(Boolean)
-    if (!why || !gains.length) return
-    const line = h('p', null, h('b', null, `+ ${gains.join(' и ')}`), ` ${why}`)
+    if (!why || event.coins <= 0) return
+    const line = h('p', null, h('b', null, `+ ${coinsFor(event.coins)}`), ` ${why}`)
     this.notes.append(line)
     window.setTimeout(() => line.remove(), 3600)
   }
 
-  private set(kind: 'coins' | 'stones' | 'range' | 'graves', n: number, word: string) {
+  private set(kind: 'coins' | 'range' | 'graves', n: number, word: string) {
     const { row, n: el, word: label } = this.rows[kind], old = el.dataset.n
     label.textContent = word
     countTo(el, n, 420)

@@ -2,7 +2,7 @@
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T = unknown>(code: string) => page.evaluate(code) as Promise<T>
-  const key = () => run<string>('JSON.stringify([game.run.phase, game.run.round, game.run.launch, game.run.gathered, game.run.coins, game.run.stones, game.run.tray, game.run.board, game.run.offers, game.run.rng])')
+  const key = () => run<string>('JSON.stringify([game.run.phase, game.run.round, game.run.launch, game.run.gathered, game.run.coins, game.run.tray, game.run.board, game.run.offers, game.run.rng])')
   const back = async (where: string) => {
     const before = await key()
     await page.reload({ waitUntil: 'load' }); await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 }); await page.waitForTimeout(700)

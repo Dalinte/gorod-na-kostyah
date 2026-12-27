@@ -6,11 +6,11 @@ import type { Cell, RunState } from '../../src/core/types.ts'
 
 const base = JSON.parse(readFileSync('tests/fixtures/launch-simple.json', 'utf8')).after as RunState
 const house = (id: number, def: string, cell: Cell) => ({ id, def, cell, level: 1 as const, counters: [] })
-const city = (cells: Cell[], buildings: ReturnType<typeof house>[], stones = 4): RunState => ({ ...base, stones, nextId: 50, offers: null, picksLeft: 0, board: { streets: [{ id: 'main', cells }], pieces: [], buildings } })
+const city = (cells: Cell[], buildings: ReturnType<typeof house>[]): RunState => ({ ...base, nextId: 50, offers: null, picksLeft: 0, board: { streets: [{ id: 'main', cells }], pieces: [], buildings } })
 /** Кузница стоит в стороне: улицу выгодно обернуть вокруг неё. */
 const aside = city([[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]], [house(1, 'forge', [3, 1])])
 /** Город новичка: улица уже обошла оба дома, лучше не сделать. */
-const wrapped = city([[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [6, 2]], [house(1, 'forge', [3, 2]), house(2, 'hammer', [4, 1])], 2)
+const wrapped = city([[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [6, 2]], [house(1, 'forge', [3, 2]), house(2, 'hammer', [4, 1])])
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), m = page.mouse

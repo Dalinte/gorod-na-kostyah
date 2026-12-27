@@ -1,4 +1,4 @@
-import type { RunState } from '../core/types.ts'
+import type { ProfileState, RunState } from '../core/types.ts'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, STEPS, TRIALS } from '../content/index.ts'
 
 /** Предметы, с которыми игрок встретился в забеге: по ним открывается справочник. */
@@ -12,6 +12,10 @@ export function itemsOf(run: RunState): Set<string> {
 }
 
 const known = new Set<string>([AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, TRIALS].flatMap((list) => (list as readonly { id: string }[]).map((x) => x.id)))
+
+/** Профиль первой версии: свечи, дома, победы и рекорды целы, уроков в нём ещё не было. */
+export const fromFirst = (old: unknown, from: number): ProfileState | null =>
+  from === 1 ? { ...(old as Omit<ProfileState, 'version' | 'lessons'>), version: 2, lessons: [] } : null
 
 /** Можно ли продолжить сохранённый забег: после обновления игра обязана знать в нём каждый предмет. */
 export function intact(run: RunState): boolean {

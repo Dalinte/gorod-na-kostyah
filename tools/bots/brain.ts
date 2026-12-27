@@ -45,9 +45,9 @@ export interface Skill {
 export const CLEVER: Skill = { spots: 9, finals: 1, quick: 2, deep: 5, snakes: 300, bends: 4, rolls: 4, passes: 1, pairs: false, grow: 0, rings: 4, relay: false, picky: -1, plan: 0, rebuild: 0, shelves: 3 }
 export const MASTER: Skill = { spots: 14, finals: 2, quick: 2, deep: 7, snakes: 1500, bends: 6, rolls: 5, passes: 3, pairs: true, grow: 1, rings: 10, relay: true, picky: 0.08, plan: 0.16, rebuild: 4, shelves: 6 }
 
-/** Цена запаса в долях очков: монета примерно 2%, булыжник и ход около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
-const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'stone' | 'range' | 'grow' | 'picky' | 'seat', number>>
-const COIN = TUNE.coin ?? 0.022, STONE = TUNE.stone ?? 0.009, RANGE = TUNE.range ?? 0.009
+/** Цена запаса в долях очков: монета примерно 2%, клетка около 1%. BOT_TUNE='{"coin":0.04}' примеряет другую привычку. */
+const TUNE = JSON.parse(process.env.BOT_TUNE ?? '{}') as Partial<Record<'coin' | 'range' | 'grow' | 'picky' | 'seat', number>>
+const COIN = TUNE.coin ?? 0.022, RANGE = TUNE.range ?? 0.009
 /** Сколько запусков уходит на раунд. */
 const LAUNCHES = 2.3
 
@@ -119,17 +119,17 @@ export class Brain implements Bot {
 
   private shopsAhead(s: RunState) { return roundsOf(s) - s.round + (s.phase === 'shop' ? -1 : 0) }
 
-  /** Запас в долях очков. Последние монеты и булыжники ничего не стоят. */
+  /** Запас в долях очков. Последние монеты ничего не стоят. */
   private stock(s: RunState, l: Look): number {
     const ahead = this.shopsAhead(s), rounds = Math.max(0, roundsOf(s) - s.round), more = rounds * LAUNCHES, rules = core.rulesOf(s)
     // Лишний запуск в раунде это ещё одна доля дани.
     const extra = Math.log(Math.max(1, rules.launches) / 3) - Math.log(1 + rules.tributePct / 100)
     if (ahead < 0) return extra
-    const coins = Math.max(0, s.coins + (s.phase === 'shop' && ahead === 0 ? 0 : l.coins * more + roundIncome(s) * rounds)), stones = Math.max(0, s.stones + l.stones * more)
+    const coins = Math.max(0, s.coins + (s.phase === 'shop' && ahead === 0 ? 0 : l.coins * more + roundIncome(s) * rounds))
     const money = ahead > 0 || (s.phase !== 'shop' && ahead === 0 && s.round < roundsOf(s)) ? COIN * 14 * Math.log(1 + coins / 14) : 0
     // Могилы ничего не стоят сами, но у могильщиков на них держится полгильдии: бот копит их, как монеты.
     const graves = s.guilds.includes('grave') ? this.k.plan * Math.min(1, more / 8) * Math.log(1 + ((s.graves ?? 0) + l.graves * more) / 5) : 0
-    return extra + money + graves + STONE * 10 * Math.log(1 + stones / 10) + RANGE * rules.range
+    return extra + money + graves + RANGE * rules.range
   }
 
   /** Черновая оценка: пара независимых бросков. */
@@ -172,8 +172,8 @@ export class Brain implements Bot {
       const l = run({ ...s, rerollsLeft: rules.rerolls - used, rerollsUsed: used }, line(s.dice, face, this.plan.order))
       s.board.buildings.forEach((b, i) => {
         const kind = usesOf(b), dice = Math.max(1, l.runners.length)
-        // Множитель, монеты и булыжники переводятся в очки этого запуска.
-        const other = (kind.mult * l.sum / Math.max(1, l.mult) + kind.coins * 0.02 * l.sum + kind.stones * 0.01 * l.sum) * dice
+        // Множитель и монеты переводятся в очки этого запуска.
+        const other = (kind.mult * l.sum / Math.max(1, l.mult) + kind.coins * 0.02 * l.sum) * dice
         w[i]! += (Math.max(l.points[i]!, 0) / Math.max(1, t[i]!) + other + (l.points[i]! || other ? 0 : l.sum * 0.01)) / n
       })
       const home = l.runners.filter((r) => r.state === ARRIVED && r.of === null)
@@ -373,7 +373,7 @@ export class Brain implements Bot {
     let u = part >= 1 ? 1 + 0.1 * (s.launchesLeft - 1) : part * (s.launchesLeft > 1 ? 0.9 : 0.5)
     u += Math.min(3, part) * 0.02
     if (s.round < roundsOf(s)) {
-      u += (l.coins - s.coins) * 0.012 + (l.stones - s.stones) * 0.006 + (l.graves - (s.graves ?? 0)) * 0.004 - l.lost.length * 0.12
+      u += (l.coins - s.coins) * 0.012 + (l.graves - (s.graves ?? 0)) * 0.004 - l.lost.length * 0.12
       for (const d of l.dice) {
         const was = s.dice.find((x) => x.id === d.id)
         if (was && was.faces !== d.faces) u += d.faces.reduce((n, f, i) => n + f.engraved - was.faces[i]!.engraved, 0) * 0.002
@@ -523,12 +523,9 @@ export class Brain implements Bot {
         const next = follow(s, x.c)
         x.u = next ? this.deep(next, fresh(s, next)) : -Infinity
       }
-      // Булыжники и воск не меняют пробный запуск: хватает их цены в запасе.
-      const plain: { c: Command[]; u: number }[] = []
-      for (const service of ['mason', 'wax'] as const) {
-        const next = follow(s, [{ type: 'service', service }])
-        if (next) plain.push({ c: [{ type: 'service', service }], u: now.mean + this.stock(next, now.l) })
-      }
+      // Клетки не меняют пробный запуск, пока дорога та же: хватает их цены в запасе.
+      const plain: { c: Command[]; u: number }[] = [], longer = follow(s, [{ type: 'service', service: 'mason' }])
+      if (longer) plain.push({ c: [{ type: 'service', service: 'mason' }], u: now.mean + this.stock(longer, now.l) })
       const seat = this.joiner(s, base)
       if (seat !== null) plain.push({ c: [{ type: 'service', service: 'joiner' }], u: seat })
       list.sort((a, b) => b.u - a.u)
@@ -621,8 +618,8 @@ function roundIncome(s: RunState): number {
   return n
 }
 
-const uses = new Map<string, { once: boolean; mult: number; coins: number; stones: number }>()
-/** Что здание даёт за проезд кроме очков кубику: доли множителя, монеты и булыжника. */
+const uses = new Map<string, { once: boolean; mult: number; coins: number }>()
+/** Что здание даёт за проезд кроме очков кубику: доли множителя и монеты. */
 function usesOf(b: Building) {
   const key = b.def + b.level
   let u = uses.get(key)
@@ -632,7 +629,7 @@ function usesOf(b: Building) {
       for (const e of pass) if (e.nth) for (const a of e.actions) if (a.op === op && typeof a.amount === 'number') sum += a.amount / e.nth
       return sum
     }
-    uses.set(key, (u = { once: pass.length > 0 && pass.every((e) => e.once || e.perLaunch < 4), mult: per('mult'), coins: per('coins'), stones: per('stones') }))
+    uses.set(key, (u = { once: pass.length > 0 && pass.every((e) => e.once || e.perLaunch < 4), mult: per('mult'), coins: per('coins') }))
   }
   return u
 }

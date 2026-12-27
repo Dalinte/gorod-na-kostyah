@@ -54,10 +54,6 @@ export const take: Handler<'take'> = (s, c, ev) => {
       s.pieceBox = [...s.pieceBox, pieceDef(offer.def).id]
       ev.push({ e: 'pieceGained', piece: offer.def })
       break
-    case 'stones':
-      s.stones += offer.amount
-      ev.push({ e: 'money', coins: 0, stones: offer.amount, why: 'buy' })
-      break
   }
   if (refusal) return refusal
   nextOffers(s, ev, s.picksLeft)
@@ -67,7 +63,7 @@ export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {
   if (s.phase !== 'build' || !s.offers) return 'wrongPhase'
   if (s.rewards.length) return 'offerWaiting'
   s.coins += RUN.skipCoins
-  ev.push({ e: 'money', coins: RUN.skipCoins, stones: 0, why: 'skip' })
+  ev.push({ e: 'money', coins: RUN.skipCoins, why: 'skip' })
   nextOffers(s, ev, s.picksLeft)
 }
 
@@ -80,7 +76,7 @@ export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
   s.coins -= price
   s.offerRefreshes++
   s.offers = makeOffers(s)
-  ev.push({ e: 'money', coins: -price, stones: 0, why: 'buy' }, { e: 'offered', offers: s.offers, picksLeft: s.picksLeft })
+  ev.push({ e: 'money', coins: -price, why: 'buy' }, { e: 'offered', offers: s.offers, picksLeft: s.picksLeft })
 }
 
 export const moveBuilding: Handler<'moveBuilding'> = (s, c, ev) => {
@@ -90,7 +86,7 @@ export const moveBuilding: Handler<'moveBuilding'> = (s, c, ev) => {
   if (s.coins < RUN.moveBuildingCoins) return 'notEnoughCoins'
   s.coins -= RUN.moveBuildingCoins
   s.board = { ...s.board, buildings: s.board.buildings.filter((x) => x !== b) }
-  ev.push({ e: 'money', coins: -RUN.moveBuildingCoins, stones: 0, why: 'buy' }, { e: 'moved', building: b.id, from: b.cell, to: c.to })
+  ev.push({ e: 'money', coins: -RUN.moveBuildingCoins, why: 'buy' }, { e: 'moved', building: b.id, from: b.cell, to: c.to })
   return place(s, ev, { ...b, cell: [c.to[0], c.to[1]] }, c.side)
 }
 

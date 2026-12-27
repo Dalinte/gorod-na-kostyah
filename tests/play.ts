@@ -2,7 +2,7 @@
 import { core } from '../src/core/index.ts'
 import { makeRng, int, pick, rand, shuffle, type RngState } from '../src/core/rng.ts'
 import { graphOf } from '../src/core/board.ts'
-import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY, STEPS } from '../src/content/index.ts'
+import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY } from '../src/content/index.ts'
 import type { Building, Cell, Command, Die, GuildId, Level, NewRun, PlacedPiece, RunState, Street } from '../src/core/types.ts'
 
 /** Число предмета из таблицы содержимого: тесты проверяют правило, а не сегодняшний баланс. */
@@ -86,7 +86,7 @@ export function anyCommand(r: RngState, s: RunState): Command {
   const x = rand(r)
   if (x < 0.4) return { type: 'buy', item: int(r, 0, s.shop!.items.length - 1), swap: s.dice.length >= 6 ? die() : undefined }
   if (x < 0.7) {
-    const service = pick(r, ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer'] as const)
+    const service = pick(r, ['architect', 'engraver', 'mason', 'joiner', 'buyer'] as const)
     const engrave = pick(r, [{ pips: int(r, 1, 6) as 1 }, { points: true as const }, { gold: true as const }])
     return { type: 'service', service, building: s.board.buildings.length ? pick(r, s.board.buildings).id : undefined, die: die(), face: int(r, 0, 5), engrave }
   }
@@ -98,14 +98,12 @@ export function anyCommand(r: RngState, s: RunState): Command {
 /** Всё, что в любом состоянии обязано быть правдой. */
 export function audit(s: RunState): string | null {
   if (JSON.stringify(JSON.parse(JSON.stringify(s))) !== JSON.stringify(s)) return 'состояние не переживает сохранение'
-  if (s.coins < 0 || s.stones < 0 || !Number.isInteger(s.coins) || !Number.isInteger(s.stones)) return `запас: ${s.coins} монет, ${s.stones} булыжников`
+  if (s.coins < 0 || !Number.isInteger(s.coins)) return `запас: ${s.coins} монет`
   if (s.dice.length < 3 || s.dice.length > 8) return `кубиков ${s.dice.length}`
   if (s.dice.length > core.rulesOf(s).trayMax) return 'кубиков больше, чем мест'
   if (s.dice.some((d) => d.faces.length !== 6 || d.faces.some((f) => f.pips < 1 || f.pips > 6))) return 'грани испорчены'
   const land = LANDS.find((l) => l.id === s.land)!, g = graphOf(s.land, s.board)
   if (!Number.isFinite(g.dist[0]!)) return 'из ворот нет дороги в казну'
-  const gift = (s.guilds.includes('road') ? 4 : 0) + STEPS.filter((x) => x.step <= s.step).reduce((n, x) => n + (x.start?.stones ?? 0), 0)
-  if (s.stones + g.size < land.stones + land.street.length + gift) return 'булыжники пропали'
   const cells = s.board.buildings.map((b) => String(b.cell))
   if (new Set(cells).size !== cells.length || s.board.buildings.some((b) => g.paved[b.cell[0] + b.cell[1] * land.size[0]])) return 'здание стоит на занятой клетке'
   if (new Set(s.board.pieces.map((p) => String(p.cell))).size !== s.board.pieces.length) return 'две детали на клетке'
@@ -117,7 +115,7 @@ export function audit(s: RunState): string | null {
 export function anyRun(seed: string, watch?: (before: RunState, command: Command, after: RunState) => void, cheat = 0) {
   const r = makeRng(seed, 'player'), setup = anySetup(r, seed)
   let { state } = core.newRun(setup)
-  if (cheat) state = { ...state, coins: 60, stones: 40, extraRules: { range: cheat }, tribute: 1 }
+  if (cheat) state = { ...state, coins: 60, extraRules: { range: cheat }, tribute: 1 }
   const taken: Command[] = []
   for (let i = 0; i < 1500 && state.phase !== 'won' && state.phase !== 'lost'; i++) {
     const command = anyCommand(r, state), result = core.apply(state, command)
@@ -151,9 +149,11 @@ export function town(t: Town): RunState {
   const pips = (t.dice ?? [[0, 6], [0, 6], [0, 4], [0, 3], [0, 1]]).map((d) => d[1])
   const tray = dice.map((d, i) => ({ die: d.id, face: d.faces.findIndex((f) => f.pips === pips[i]), freeRerollsLeft: 0 }))
   const buildings: Building[] = (t.buildings ?? []).map(([def, cell, level]) => ({ id: id++, def, cell, level: level ?? 1, counters: [] }))
+  // Клеток столько, чтобы сегодняшний баланс земли не мешал проверять правило: 14 в Предместье, 18 в остальных землях.
+  const cells = (state.land === 'suburb' ? 14 : 18) - core.rulesOf(state).range + (t.range ?? 0)
   return {
     ...state, phase: 'tray', offers: null, picksLeft: 0, rewards: [], dice, tray, sample: tray, nextId: id,
-    extraRules: { range: t.range ?? 0 }, amulets: (t.amulets ?? []).map((a) => ({ id: a, charge: 0 })),
+    extraRules: { range: cells }, amulets: (t.amulets ?? []).map((a) => ({ id: a, charge: 0 })),
     board: {
       streets: [...(t.street ? [{ id: 'main', cells: t.street }] : state.board.streets), ...(t.sides ?? [])],
       buildings, pieces: [...state.board.pieces, ...(t.pieces ?? [])],
@@ -167,7 +167,7 @@ export function anyTown(r: RngState, defs: { buildings: readonly string[]; dice:
   const land = pick(r, LANDS)
   let s = town({
     land: land.id as 'hill', range: int(r, 0, 12), dice: Array.from({ length: int(r, 1, 8) }, () => [pick(r, defs.dice), pick(r, [1, 6])] as const),
-    amulets: shuffle(r, defs.amulets).slice(0, int(r, 0, 6)), more: { graves: int(r, 0, 24), stones: 40, phase: 'build', coins: int(r, 0, 20), rerollsLeft: int(r, 0, 2), launchesLeft: int(r, 1, 3) },
+    amulets: shuffle(r, defs.amulets).slice(0, int(r, 0, 6)), more: { graves: int(r, 0, 24), phase: 'build', coins: int(r, 0, 20), rerollsLeft: int(r, 0, 2), launchesLeft: int(r, 1, 3) },
   })
   s = { ...s, dice: s.dice.map((d) => (rand(r) < 0.3 ? { ...d, buried: true as const } : d)), tray: s.tray.map((q) => ({ ...q, face: int(r, 0, 5) })), pieceBox: Array.from({ length: 5 }, () => pick(r, defs.pieces)) }
   const go = (c: Command) => { const x = core.apply(s, c); if (x.ok) s = x.state }

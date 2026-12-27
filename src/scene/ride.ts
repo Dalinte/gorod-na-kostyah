@@ -457,13 +457,13 @@ export class Ride {
         this.scales.gather(e, skipped)
         break
       }
-      case 'coins': case 'stones': {
+      case 'coins': {
         if (skipped) break
-        const coins = e.e === 'coins', house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined, at = house ? this.city.roof(house, v1) : this.origin(e.source, r, v1)
-        fx.burst(coins ? COINS : PEBBLES, 7, at, undefined, this.ground.at([Math.round(at.x), Math.round(at.z)], 0.05).y)
+        const house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined, at = house ? this.city.roof(house, v1) : this.origin(e.source, r, v1)
+        fx.burst(COINS, 7, at, undefined, this.ground.at([Math.round(at.x), Math.round(at.z)], 0.05).y)
         const place = e.e + (house?.id ?? 'x'), sum = (this.labels.growing(place) ? this.gains.get(place) ?? 0 : 0) + e.add
         this.gains.set(place, sum)
-        this.word('+' + sum + ' ' + (coins ? plural(sum, 'монета', 'монеты', 'монет') : plural(sum, 'булыжник', 'булыжника', 'булыжников')), v2.copy(at).setY(at.y + 0.12), coins ? '#ffd24a' : '#e4ddd0', place, 1.6)
+        this.word('+' + sum + ' ' + plural(sum, 'монета', 'монеты', 'монет'), v2.copy(at).setY(at.y + 0.12), '#ffd24a', place, 1.6)
         break
       }
       case 'sign': if (!skipped) this.city.nudge(e.cell, e.turned ? 1 : 0.5); break

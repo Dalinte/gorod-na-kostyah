@@ -15,7 +15,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await shot('hand-street')
   await page.mouse.down(); await page.mouse.up()
   await page.waitForTimeout(900)
-  console.log('зданий', await run('game.run.board.buildings.length'), 'клеток', await run('game.run.board.streets[0].cells.length'), 'булыжников', await run('game.run.stones'))
+  console.log('зданий', await run('game.run.board.buildings.length'), 'клеток', await run('game.run.board.streets[0].cells.length'))
   await shot('hand-built')
   await run('game.run.offers && game.send({ type: "skipOffer" })')
   await spot(6, 2)
@@ -26,5 +26,5 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.waitForTimeout(600)
   await spot(2, 1)
   await shot('hand-hover')
-  console.log('клеток', await run('game.run.board.streets[0].cells.length'), 'булыжников', await run('game.run.stones'))
+  console.log('клеток', await run('game.run.board.streets[0].cells.length'))
 }

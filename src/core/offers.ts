@@ -1,6 +1,6 @@
 // Предложения: что выпадает на картах.
 import {
-  AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, RUN, THIRD_CARD_WEIGHTS, TUTORIAL_RUN,
+  AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS, TUTORIAL_RUN,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { chance, weighted } from './rng.ts'
@@ -52,6 +52,7 @@ export function pickAmulets(s: Draft, r: RngState, n: number, except: readonly A
   return out
 }
 
+/** Третья карта. Если выпавшего жребия нет среди открытого, приходит здание. */
 function lotCard(s: Draft, taken: ReadonlySet<string>): Offer {
   const r = s.rng.offers, open = openOf(s.unlocked)
   const more = Math.max(1, ...GUILDS.filter((g) => s.guilds.includes(g.id)).map((g) => g.pieceWeight ?? 1))
@@ -65,15 +66,10 @@ function lotCard(s: Draft, taken: ReadonlySet<string>): Offer {
     const def = pickByRarity(r, PIECES.filter((p) => open.pieces.has(p.id)), actOf(s.round))
     if (def) return { kind: 'piece', def: def.id }
   }
-  if (lot === 'building') {
-    const card = buildingCard(s, [null, ...s.guilds], taken)
-    if (card) return card
-  }
-  return { kind: 'stones', amount: RUN.bagOfStones }
+  return buildingCard(s, [null, ...s.guilds], taken) ?? { kind: 'die', def: 'bone' }
 }
 
 function tutorialCard(id: string): Offer {
-  if (id === 'stones') return { kind: 'stones', amount: RUN.bagOfStones }
   if (DICE.some((d) => d.id === id)) return { kind: 'die', def: dieDef(id).id }
   return { kind: 'building', def: id, level: 1 }
 }

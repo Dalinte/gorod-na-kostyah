@@ -144,7 +144,6 @@ export interface World {
   kinds: Map<DieKindId, { effects: Compiled; owner: Owner; immune: boolean; firm: boolean; gain: number; weight: number; range: number }>
   total: number
   coins: number
-  stones: number
   sum: number
   mult: number
   scoring: boolean
@@ -296,7 +295,6 @@ function possible(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx): boolean
     case 'mult': return a.mul === a.mul || amount(w, o, ctx, a.amount) !== 0
     case 'sum': return amount(w, o, ctx, a.amount) !== 0
     case 'coins': return !twin && amount(w, o, ctx, a.amount) !== 0
-    case 'stones': return !twin && a.amount !== 0
     default: return false
   }
 }
@@ -464,15 +462,14 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
       if (!w.scoring) emit(w, { t, e: 'treasury', sum: w.sum, mult: w.mult, source })
       return
     }
-    case 'coins': return gain(w, 'coins', amount(w, o, ctx, a.amount), source)
-    case 'stones': return gain(w, 'stones', a.amount as number, source)
+    case 'coins': return gain(w, amount(w, o, ctx, a.amount), source)
   }
 }
 
-export function gain(w: World, what: 'coins' | 'stones', add: number, source: Source) {
-  const to = Math.max(0, w[what] + add)
-  emit(w, { t: w.t, e: what, add: to - w[what], to, source })
-  w[what] = to
+export function gain(w: World, add: number, source: Source) {
+  const to = Math.max(0, w.coins + add)
+  emit(w, { t: w.t, e: 'coins', add: to - w.coins, to, source })
+  w.coins = to
 }
 
 /** Кубик из запаса пропал насовсем, если его никто не вернёт. */

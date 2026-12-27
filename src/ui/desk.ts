@@ -11,7 +11,7 @@ export function cardsDone(run: RunState): number {
   return (run.round - 1) * BASE_RULES.picks + Math.max(0, here)
 }
 
-const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'stones', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial'])
+const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial'])
 
 /** В обучении предмет приезжает, когда понадобился. В обычном забеге всё на месте с первой минуты. */
 export function onDesk(run: RunState): ReadonlySet<DeskItem> {
@@ -21,7 +21,6 @@ export function onDesk(run: RunState): ReadonlySet<DeskItem> {
     board: launches > 0 || run.phase === 'tray',
     rounds: launches > 0,
     offers: launches > 0,
-    stones: launches > 0,
     undo: cards > 0,
     pace: launches > 1 || (launches > 0 && run.phase === 'tray'),
     range: cards > 1,
@@ -34,9 +33,9 @@ export function onDesk(run: RunState): ReadonlySet<DeskItem> {
 }
 
 /** У каждого мастера своё место за прилавком. Кто ещё не пришёл, того место пустует: остальные из-за него не сдвигаются. */
-export const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'wax', 'joiner', 'buyer']
+export const COUNTER: readonly ServiceId[] = ['architect', 'engraver', 'mason', 'joiner', 'buyer']
 /** Лавки первых двух забегов подряд: кто приходит в каждой. */
-const VISITS: readonly (readonly ServiceId[])[] = [['architect'], ['mason', 'engraver'], ['wax'], ['joiner'], ['buyer']]
+const VISITS: readonly (readonly ServiceId[])[] = [['architect'], ['mason', 'engraver'], ['joiner'], ['buyer']]
 /** Столько лавок в обучающем забеге: после третьего раунда сразу победа. */
 const LESSONS = 2
 

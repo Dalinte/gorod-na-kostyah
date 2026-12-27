@@ -9,7 +9,7 @@ import { Game } from './bots/game.ts'
 import { opened } from './bots/play.ts'
 
 /** Что должно совпасть после каждого хода. */
-export const mark = (s: RunState) => [s.phase, s.round, s.launch, s.gathered, s.coins, s.stones, s.board.buildings.length, s.dice.length, s.amulets.length].join(' ')
+export const mark = (s: RunState) => [s.phase, s.round, s.launch, s.gathered, s.coins, s.board.buildings.length, s.dice.length, s.amulets.length].join(' ')
 export interface Replay { land: LandId; step: number; guilds: [GuildId, GuildId]; seed: string; lit: readonly string[]; moves: { command: Command; after: string }[] }
 
 class Taped extends Game {

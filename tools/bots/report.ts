@@ -23,7 +23,7 @@ const landName = (id: string) => LANDS.find((l) => l.id === id)!.name
 const NAMES = new Map<string, string>([
   ...BUILDINGS.map((x) => [`b:${x.id}`, x.name] as const), ...DICE.map((x) => [`d:${x.id}`, x.name] as const), ...PIECES.map((x) => [`p:${x.id}`, x.name] as const),
   ...AMULETS.map((x) => [`a:${x.id}`, x.name] as const), ...COMBOS.map((x) => [`c:${x.id}`, `Указ: ${x.name}`] as const), ...ROADS.map((x) => [`r:${x.id}`, x.name] as const),
-  ...Object.entries(SERVICES).map(([id, x]) => [`s:${id}`, x.name] as const), ['p:stones', 'Мешок булыжников'],
+  ...Object.entries(SERVICES).map(([id, x]) => [`s:${id}`, x.name] as const),
 ])
 const guildOf = (code: string) => { const g = BUILDINGS.find((b) => `b:${b.id}` === code)?.guild; return g === undefined ? '' : g === null ? 'общее' : GUILDS.find((x) => x.id === g)!.name.toLowerCase() }
 
@@ -51,12 +51,12 @@ export function rounds(all: readonly Outcome[]) {
   for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step].join())) {
     const { order } = list[0]!, byRound = groups(list.flatMap((x) => x.notes), (n: RoundNote) => String(n.round))
     console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}`)
-    table(['Раунд', 'Дань', 'Не собрал', 'Сила: 10%', '25%', '50%', '75%', '90%', 'Запусков', 'Застряло', 'Клеток', 'Пусто', 'Зданий', 'Амулетов', 'Кубиков', 'Ход', 'Монет', 'Булыжников'], [...byRound].map(([r, n]) => {
+    table(['Раунд', 'Дань', 'Не собрал', 'Сила: 10%', '25%', '50%', '75%', '90%', 'Запусков', 'Застряло', 'Клеток', 'Пусто', 'Зданий', 'Амулетов', 'Кубиков', 'Ход', 'Монет'], [...byRound].map(([r, n]) => {
       const p = n.map((x) => x.power), avg = (f: (x: RoundNote) => number) => num(mean(n.map(f)))
       return [
         r, num(at(n.map((x) => x.tribute), 0.5)), pct(n.filter((x) => x.gathered < x.tribute).length / n.length), ...[0.1, 0.25, 0.5, 0.75, 0.9].map((q) => num(at(p, q))),
         avg((x) => x.launches), avg((x) => x.stalled), avg((x) => x.cells), pct(mean(n.map((x) => x.free))), avg((x) => x.buildings), avg((x) => x.amulets), avg((x) => x.dice), avg((x) => x.range),
-        avg((x) => x.coins), avg((x) => x.stones),
+        avg((x) => x.coins),
       ]
     }))
     const combos = groups(list.flatMap((x) => x.notes.flatMap((n) => n.combos.map((c) => ({ c, third: Math.ceil((n.round * 3) / x.notes.length) })))), (x) => x.c), total = [1, 2, 3].map((t) => [...combos.values()].flat().filter((x) => x.third === t).length)

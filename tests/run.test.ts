@@ -92,11 +92,10 @@ test('после раунда приходят деньги, ход растёт
   assert.equal(s.picksLeft, 2, 'раунд, выигранный первым запуском, всё равно даёт три предложения')
   assert.equal(core.apply(s, { type: 'openShop' }).ok, false)
   for (let i = 0; i < 3; i++) go({ type: 'skipOffer' })
-  const { coins, stones } = s, range = core.rulesOf(s).range
+  const { coins } = s, range = core.rulesOf(s).range
   go({ type: 'openShop' })
   assert.equal(s.coins, coins + 5 + 4)
-  assert.equal(s.stones, stones + 2)
-  assert.equal(core.rulesOf(s).range, range + 1)
+  assert.equal(core.rulesOf(s).range, range + 2)
   assert.deepEqual(s.rewards.map((r) => r.kind), ['amulet', 'amulet'])
   assert.equal(core.apply(s, { type: 'leaveShop' }).ok, false)
   go({ type: 'takeReward', option: 0 })
@@ -144,5 +143,5 @@ test('обучение: известный бросок, одна карта, с
   go({ type: 'roll' })
   go({ type: 'launch' })
   assert.equal(offers()!.length, 3)
-  assert.ok(offers()!.some((o) => o.kind === (s.gathered >= 150 ? 'building' : 'stones')))
+  assert.ok(offers()!.every((o) => o.kind === 'building'))
 })

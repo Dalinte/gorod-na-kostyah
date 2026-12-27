@@ -23,7 +23,7 @@ export function previewBuild(state: RunState, command: Command): BuildPreview {
   const now = outcome(state), result = apply(state, command)
   if (!result.ok) {
     return {
-      ok: false, refusal: result.refusal, touches: [], streetCells: graphOf(state.land, state.board).size, stonesLeft: state.stones,
+      ok: false, refusal: result.refusal, touches: [], streetCells: graphOf(state.land, state.board).size,
       stalled: now.stalled, before: now.total, after: now.total,
     }
   }
@@ -38,7 +38,7 @@ export function previewBuild(state: RunState, command: Command): BuildPreview {
     if (building) list = touches(next, board, (b) => b === building.id)
   }
   return {
-    ok: true, touches: list, streetCells: graphOf(state.land, board).size, stonesLeft: next.stones, stalled: after.stalled,
+    ok: true, touches: list, streetCells: graphOf(state.land, board).size, stalled: after.stalled,
     before: now.total, after: after.total, board,
   }
 }

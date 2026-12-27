@@ -22,7 +22,6 @@ export interface Launched {
   mult: number
   total: number
   coins: number
-  stones: number
   dice: readonly Die[]
   amulets: readonly Amulet[]
   counters: readonly (readonly number[])[]
@@ -137,7 +136,7 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
 
   return {
     t: 0, rules, graph, board, events: log ? [] : null, runners, order: runners.slice(), originals: runners.slice(), buildings, pieces, pieceHelp,
-    globals, perLaunch: new Uint16Array(slots), twins: 0, broken: 0, graves: state.graves ?? 0, kinds, total: runners.length, coins: state.coins, stones: state.stones, sum: 0, mult: 0,
+    globals, perLaunch: new Uint16Array(slots), twins: 0, broken: 0, graves: state.graves ?? 0, kinds, total: runners.length, coins: state.coins, sum: 0, mult: 0,
     scoring: false, dice, lost: [], rerollsLeft: state.rerollsLeft, rerollsUsed: state.rerollsUsed,
     lastLaunch: state.launchesLeft <= 1, maxRunners: RUN.maxRunners,
   }
@@ -263,7 +262,7 @@ function stall(w: World, r: Runner, node: number) {
 function arrive(w: World, r: Runner) {
   r.state = ARRIVED
   if (r.effects.on.arrive) fireAll(w, r.owner, 'arrive', context(r))
-  if (r.die?.faces[r.face]!.gold) gain(w, 'coins', 1, { by: 'rule' })
+  if (r.die?.faces[r.face]!.gold) gain(w, 1, { by: 'rule' })
   if (w.events) emit(w, { t: w.t, e: 'arrive', runner: r.id, pips: r.pips, points: r.points, pays: paid(w.rules, r) ? r.points : 0 })
   fireGlobals(w, 'arrive', context(r))
   everyone(w, 'arrive', r)
@@ -319,7 +318,7 @@ function finish(w: World, state: RunState): Launched {
     return k === undefined || k === now.kept ? now : { ...now, kept: k }
   })
   return {
-    events: (w.events ?? []) as LaunchEvent[], runners: w.runners, combo: best.def.id, sum, mult, total, coins: w.coins, stones: w.stones, dice,
+    events: (w.events ?? []) as LaunchEvent[], runners: w.runners, combo: best.def.id, sum, mult, total, coins: w.coins, dice,
     amulets: state.amulets.map((a, i) => {
       const o = w.globals[i]!
       if (o.charge === a.charge && !o.effects.all.some((e) => e.nth)) return a
@@ -350,14 +349,14 @@ function score(w: World, combo: ComboId, commit: boolean) {
   if (!commit) w.events = null
   for (const list of [owners, w.buildings as Owner[]]) for (const o of list) {
     if (!o.effects.on.score || (o.b >= 0 && w.buildings[o.b]!.closed)) continue
-    const was = commit ? null : { charge: o.charge, counters: o.counters.slice(), coins: w.coins, stones: w.stones }
+    const was = commit ? null : { charge: o.charge, counters: o.counters.slice(), coins: w.coins }
     const { sum, mult } = w
     for (const e of o.effects.on.score) {
       const spent = w.perLaunch[o.slot + e.i]!
       fire(w, o, e, context(null, { combo }))
       if (!commit) w.perLaunch[o.slot + e.i] = spent
     }
-    if (was) { o.charge = was.charge; o.counters = was.counters; w.coins = was.coins; w.stones = was.stones }
+    if (was) { o.charge = was.charge; o.counters = was.counters; w.coins = was.coins }
     if (commit && (w.sum !== sum || w.mult !== mult)) emit(w, { t: w.t, e: 'scoreStep', source: o.source, sum: w.sum, mult: w.mult })
   }
   w.events = events

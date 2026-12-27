@@ -10,7 +10,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
   await run(`(() => {
     localStorage.setItem('settings', JSON.stringify({ speed: 4, hints: false, music: 0, sfx: 0 }))
-    window.frames = []; window.mark = (s) => [s.phase, s.round, s.launch, s.gathered, s.coins, s.stones, s.board.buildings.length, s.dice.length, s.amulets.length].join(' ')
+    window.frames = []; window.mark = (s) => [s.phase, s.round, s.launch, s.gathered, s.coins, s.board.buildings.length, s.dice.length, s.amulets.length].join(' ')
     let last = 0; const tick = (t) => { if (game.busy && last) frames.push(t - last); last = game.busy ? t : 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick)
   })()`)
   await page.keyboard.press('f'); await page.keyboard.press('f')

@@ -5,9 +5,9 @@
 .place-screen h1{font-size:max(28px,3.2rem);color:var(--points);text-shadow:0 .15rem .3rem #000c}
 .lead{font-size:max(16px,1.45rem);color:var(--cream)}
 .headline{position:absolute;left:0;right:0;top:3.4rem;display:grid;gap:.3rem;justify-items:center;text-align:center}
-.desk[data-over=shop]>:not(.hooks,.purse,.tools,.trial),.desk[data-over=reward]>:not(.hooks,.purse),.desk[data-over=full]>*{visibility:hidden;pointer-events:none}
+.desk[data-over=shop]>:not(.path,.hooks,.purse,.tools,.trial),.desk[data-over=reward]>:not(.hooks,.purse),.desk[data-over=full]>*{visibility:hidden;pointer-events:none}
 .desk[data-over=dim]>*{pointer-events:none}
-.desk[data-over=shop]>.hooks,.desk[data-over=shop]>.purse,.desk[data-over=shop]>.tools,.desk[data-over=shop]>.trial,.desk[data-over=reward]>.hooks,.desk[data-over=reward]>.purse{z-index:8}
+.desk[data-over=shop]>.path,.desk[data-over=shop]>.hooks,.desk[data-over=shop]>.purse,.desk[data-over=shop]>.tools,.desk[data-over=shop]>.trial,.desk[data-over=reward]>.hooks,.desk[data-over=reward]>.purse{z-index:8}
 .price{display:inline-flex;align-items:center;gap:.25rem;font-size:max(18px,1.6rem);line-height:1}.price .sp{width:1.8rem}
 .price.poor,.poor>.price{color:#a3210f}.gone{color:#6b4a2c;font-size:max(15px,1.2rem)}
 

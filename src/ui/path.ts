@@ -1,7 +1,7 @@
 import './path.css'
 import type { App } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
-import { LESSONS } from '../content/index.ts'
+import { BASE_RULES, LESSONS } from '../content/index.ts'
 import type { LaunchEvent, RunState } from '../core/types.ts'
 import type { Account } from './account.ts'
 import { onReflow } from './count.ts'
@@ -51,20 +51,24 @@ export class Path {
     this.el = h('section', { class: 'path', 'aria-label': 'Путь' }, this.line)
     tip(this.flag, () => {
       const run = this.app.run, left = run ? run.tribute - run.gathered : 0
+      if (run && this.el.classList.contains('between')) return { title: `Раунд ${run.round + 1}`, body: () => this.about(run, run.round + 1, (run.round + 1) % 3 === 0 && !run.lesson) }
       return run && { title: 'Цель раунда', text: left > 0 ? `Осталось собрать ${num(left)}.` : 'Цель собрана.' }
     })
     onReflow(() => this.trim())
   }
 
-  /** `played`: сыгранные ходы раунда с разбором. `trials`: игрок уже знает об испытаниях. `coins`: и о монетах. */
-  update(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean }) {
+  /**
+   * `played`: сыгранные ходы раунда с разбором. `trials`: игрок уже знает об испытаниях. `coins`: и о монетах.
+   * `between`: игрок стоит в лавке. Прошлый раунд свёрнут в монету, палатка горит, раскрыт следующий.
+   */
+  update(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean; between: boolean }) {
     this.landed = false
     const all = this.rounds(run), done = playedOf(run), places = done + run.launchesLeft, won = run.gathered >= run.tribute
     const key = JSON.stringify([run.seed, run.lesson, run.round, all, done, places, won, run.phase === 'lost', played.map((a) => a.total), run.gathered, run.tribute, know])
     if (key !== this.key) {
       this.key = key
       this.draw(run, played, know, { all, done, places, won })
-      const round = `${run.seed} ${run.round}`
+      const round = `${run.seed} ${run.round + Number(know.between)}`
       if (this.round && this.round !== round && !settings.calm) this.play('fold')
       this.round = round
     }
@@ -73,6 +77,7 @@ export class Path {
 
   /** Прогноз броска: бледное число на месте нынешнего хода и бледная полоса в жёлобе. */
   guess(run: RunState, hidden = false) {
+    if (this.el.classList.contains('between')) { this.fill(0, 0, 1); this.el.classList.remove('enough'); return }
     const now = this.turns[playedOf(run)], f = run.phase === 'tray' && !hidden && !this.app.busy && !this.app.rules().hideForecast ? this.app.forecast() : null
     this.fill(run.gathered, run.gathered + (f?.total ?? 0), run.tribute)
     this.el.classList.toggle('enough', !!f?.enough || run.gathered >= run.tribute)
@@ -103,27 +108,31 @@ export class Path {
   private play(name: 'fold' | 'feast') { this.el.classList.remove(name); void this.el.offsetWidth; this.el.classList.add(name) }
   private rounds(run: RunState) { return LESSONS.find((l) => l.id === run.lesson)?.goals.length ?? land(run.land).tributes.length }
 
-  private draw(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean }, at: { all: number; done: number; places: number; won: boolean }) {
+  private draw(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean; between: boolean }, at: { all: number; done: number; places: number; won: boolean }) {
     const lesson = LESSONS.findIndex((l) => l.id === run.lesson), shops = lesson < 0 || !!LESSONS[lesson]!.shops
     const spareCoins = know.coins && shops && at.won ? this.app.rules().spareCoins : 0
+    const { between } = know, round = run.round + Number(between), sum = between ? this.app.tribute(round) : run.tribute, hard = between && know.trials && round % 3 === 0 && lesson < 0
     this.ledger.clear()
-    this.turns = Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spareCoins))
-    this.goal.textContent = num(run.tribute)
-    this.goal.className = `path-sum d${digits(run.tribute)}`
-    this.flag.replaceChildren(at.won ? h('i', { class: 'path-check' }) : token('flag', 'red'), token('flagWon', 'gold'), this.goal)
-    this.el.classList.toggle('won', at.won)
+    // Перед следующим раундом все ходы ещё впереди. В «Коротком дне» их на один меньше.
+    this.turns = between ? Array.from({ length: (LESSONS[lesson]?.turns ?? BASE_RULES.launches) - Number(hard && run.nextTrials.includes('shortDay')) }, () => h('span', { class: 'path-turn next' }, token('die')))
+      : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spareCoins))
+    this.goal.textContent = num(sum)
+    this.goal.className = `path-sum d${digits(sum)}`
+    this.flag.replaceChildren(between ? token(hard ? 'skull' : 'flag') : at.won ? h('i', { class: 'path-check' }) : token('flag', 'red'), !between && token('flagWon', 'gold') || '', this.goal)
+    this.el.classList.toggle('won', at.won && !between)
+    this.el.classList.toggle('between', between)
     this.el.classList.toggle('lost', run.phase === 'lost')
     const now = h('div', { class: 'path-now' },
-      at.all > 1 && h('span', { class: 'path-name' }, `Раунд ${run.round}`),
-      h('div', { class: 'path-turns' }, this.turns.flatMap((t, i) => (i ? [h('i', { class: `path-plus${at.won && i >= at.done ? ' off' : ''}` }, '+'), t] : [t])), h('i', { class: 'path-then' }), this.flag),
+      at.all > 1 && h('span', { class: 'path-name' }, `Раунд ${round}`),
+      h('div', { class: 'path-turns' }, this.turns.flatMap((t, i) => (i ? [h('i', { class: `path-plus${at.won && !between && i >= at.done ? ' off' : ''}` }, '+'), t] : [t])), h('i', { class: 'path-then' }), this.flag),
       h('div', { class: 'path-trough' }, this.pale, this.gold))
-    const links = (n: number, near: boolean) => shops && near ? [h('i', { class: 'path-link' }), this.shop(run, n), h('i', { class: 'path-link' })] : [h('i', { class: 'path-link long' })]
+    const links = (near: boolean) => shops && near ? [h('i', { class: 'path-link' }), this.shop(false), h('i', { class: 'path-link' })] : [h('i', { class: 'path-link long' })]
     const paint = (list: readonly number[], tents: number) => this.line.replaceChildren(
       ...(lesson >= 0 ? [h('span', { class: 'path-lesson' }, `Урок ${lesson + 1}`)] : []),
-      ...(run.round > 1 ? [this.past(run), h('i', { class: 'path-link' })] : []), now,
-      ...list.flatMap((n, i) => (n ? [...(list[i - 1] === 0 ? [] : links(n, i < tents)), this.node(run, n, at.all, know.trials && lesson < 0)] : [h('i', { class: 'path-gap' })])))
+      ...(round > 1 ? [this.past(round - 1), h('i', { class: 'path-link' })] : []), ...(between && shops ? [this.shop(true), h('i', { class: 'path-link' })] : []), now,
+      ...list.flatMap((n, i) => (n ? [...(list[i - 1] === 0 ? [] : links(i < tents)), this.node(run, n, at.all, know.trials && lesson < 0)] : [h('i', { class: 'path-gap' })])))
     // Полоса не достаёт до амулетов: лишнее уходит по одному, первыми дальние палатки, потом второй раунд впереди.
-    const list = ahead(run.round, at.all)
+    const list = ahead(round, at.all)
     this.trim = () => {
       const wide = () => this.el.isConnected && this.el.offsetWidth > parseFloat(getComputedStyle(document.documentElement).fontSize) * 43.8
       paint(list, 2)
@@ -152,15 +161,16 @@ export class Path {
     return el
   }
 
-  private past(run: RunState) {
-    const n = run.round - 1, el = h('span', { class: 'path-past', role: 'img', 'aria-label': 'Пройденные раунды' }, n > 1 && h('b', null, String(n)))
+  private past(n: number) {
+    const el = h('span', { class: 'path-past', role: 'img', 'aria-label': 'Пройденные раунды' }, n > 1 && h('b', null, String(n)))
     tip(el, () => ({ title: n > 1 ? `Пройдено ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}` : 'Раунд 1 пройден' }))
     return el
   }
 
-  private shop(run: RunState, next: number) {
-    const el = h('span', { class: `path-shop${run.phase === 'shop' && next === run.round + 1 ? ' here' : ''}`, role: 'img', 'aria-label': 'Лавка' }, token('tent'))
-    tip(el, () => ({ title: 'Лавка', text: 'Открывается после раунда.' }))
+  /** `here`: игрок сейчас в этой лавке. */
+  private shop(here: boolean) {
+    const el = h('span', { class: `path-shop${here ? ' here' : ''}`, role: 'img', 'aria-label': 'Лавка' }, token('tent'))
+    tip(el, () => ({ title: 'Лавка', text: here ? 'Ты сейчас здесь.' : 'Открывается после раунда.' }))
     return el
   }
 

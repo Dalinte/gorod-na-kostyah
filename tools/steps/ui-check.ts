@@ -198,6 +198,7 @@ export default async (p: Page) => {
     async shop() {
       await open('?state=shop')
       const had = await run<{ coins: number }>('({ coins: r.coins })'); check('товаров столько же, сколько в лавке', (await many('.ware')) === (await run<number>('r.shop.items.length')))
+      check('в лавке на полосе раскрыт следующий раунд с его целью', (await seen('.path.between')) && (await text('.path-name')) === `Раунд ${(await run<number>('r.round')) + 1}` && digits(await text('.path-sum')) === (await run<number>('g.tribute(r.round + 1)')), await text('.path'))
       const cheap = await run<number>('r.shop.items.findIndex((x, i) => x.kind === "decree" && g.price({ item: i }) <= r.coins)')
       if (cheap >= 0) { await p.locator('.ware').nth(cheap).click(); await pause(300); check('улучшение куплено', (await run<number>('r.coins')) < had.coins && (await many('.ware.sold')) >= 1); await p.keyboard.press('KeyZ'); await pause(200); check('Z отменяет покупку', (await run<number>('r.coins')) === had.coins) }
       { const range = await run<number>('g.rules().range'); await p.locator('.smith[data-id=mason]').click(); await pause(150); check('клетки от Каменотёса прилетают, лавка на месте', (await many('.prize')) === 1 && (await seen('.shop.on'))); await pause(1200); check('в запасе уже новое число', digits(await text('.res-boot .way ~ b')) === range + 2, await text('.res-boot')) }

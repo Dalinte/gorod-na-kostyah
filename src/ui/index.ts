@@ -229,7 +229,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** То, что зависит от нынешней подсказки: какие предметы уже приехали. */
   function arrange(run: RunState) {
     lay(run)
-    path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins') })
+    path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })
     offers.update(run, !here.has('offers') || !!moment, here.has('coins') && !run.lesson)
     tray.lead(lesson?.about() === 'orderPays' ? bestMove(app) : null)
     dock.update(run, app.rules().comboOnce > 0)

@@ -87,20 +87,17 @@ test('описания с числами на каждом уровне чита
   }
 })
 
-test('подсказки об огне и торговле называют все такие здания', () => {
-  for (const tag of ['fire', 'trade'] as const) {
-    const text = TERMS.find((t) => t.id === tag)!.text
-    for (const b of BUILDINGS) if (b.tags?.includes(tag)) for (const word of b.name.split(' ')) {
-      assert.ok(text.includes(word.slice(0, 4)), `${tag}: в подсказке нет «${b.name}»`)
-    }
+test('пояснения об огне и торговле приводят в пример настоящие такие дома', () => {
+  for (const [tag, id] of [['fire', 'forge'], ['fire', 'bakery'], ['trade', 'market'], ['trade', 'pawnshop']] as const) {
+    const text = TERMS.find((t) => t.id === tag)!.text, b = BUILDINGS.find((x) => x.id === id)!
+    assert.ok(b.tags?.includes(tag) && text.includes(b.name.slice(0, 4)), `${tag}: в пояснении нет «${b.name}»`)
   }
 })
 
-test('подсказка о краске называет те же прибавки, что и таблица', () => {
-  const text = TERMS.find((t) => t.id === 'paint')!.text
-  for (const [count, word] of [[4, 'четыре'], [5, 'пять'], [6, 'шесть']] as const) {
-    assert.ok(text.includes(`${word} ${PAINT_SETS.find((s) => s.count === count)!.mult}`), `${word}: в подсказке другое число`)
-  }
+test('пояснение о краске называет ту же прибавку, что и таблица', () => {
+  const text = TERMS.find((t) => t.id === 'paint')!.text, { count, mult } = PAINT_SETS[0]!
+  assert.equal(count, 3)
+  assert.ok(text.startsWith('Три ') && text.includes(` ${mult} `), text)
 })
 
 test('тексты для игрока: законченные фразы без тире вместо глагола', () => {

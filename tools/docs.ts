@@ -3,7 +3,9 @@ import { writeFileSync } from 'node:fs'
 import {
   AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, SERVICES, STEPS, TERMS, TRIALS,
 } from '../src/content/index.ts'
-import type { NumTable, Rarity, Text } from '../src/core/types.ts'
+import type { Level, NumTable, Rarity, Text } from '../src/core/types.ts'
+import { rowWords } from '../src/ui/glyphart.ts'
+import { rowOf, type Rowed } from '../src/ui/glyphrow.ts'
 
 export function section(title: string, head: string[], rows: (string | number)[][]) {
   return `## ${title} (${rows.length})\n\n| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}\n`
@@ -12,7 +14,9 @@ export function section(title: string, head: string[], rows: (string | number)[]
 export const write = (name: string, parts: string[]) =>
   writeFileSync('docs/CONTENT.md', `# ${name}: содержимое\n\nФайл собран командой \`npm run docs\`, руками не правится.\n\n${parts.join('\n')}`)
 
-const RARITY: Record<Rarity, string> = { common: 'простое', uncommon: 'знатное', rare: 'легендарное' }
+const RARITY: Record<Rarity, string> = { common: 'обычный', uncommon: 'редкий', rare: 'легендарный' }
+/** Строка значков словами: в ней все числа. У домов три уровня через черту. */
+const signs = (def: Rowed, levels: readonly Level[] = [1]) => levels.map((l) => rowWords(rowOf(def, l))).join(' / ')
 const show = (n: number) => String(n).replace('.', ',')
 const plural = (n: number, one: string, few: string, many: string) => {
   if (!Number.isInteger(n)) return few
@@ -37,27 +41,27 @@ const opens = (kind: Kind, id: string) =>
   (OPEN_FROM_START[kind] as readonly string[]).includes(id) || id === 'bone' ? 'сразу' : OLD_CITY.find((n) => n.opens[kind]?.includes(id))?.name ?? 'нет'
 const tags = (list?: readonly string[]) => (list ?? []).map((t) => (t === 'fire' ? 'огонь' : 'торговля')).join(', ')
 
-const guilds = [{ id: null, name: 'Общие здания' }, ...GUILDS]
+const guilds = [{ id: null, name: 'Общие дома' }, ...GUILDS]
 write('Город на костях', [
-  ...guilds.map((g) => section(g.id ? `Здания: ${g.name.toLowerCase()}` : g.name, ['Здание', 'Код', 'Редкость', 'Метка', 'Что делает (уровни 1 / 2 / 3)', 'Совет', 'Открыто'],
-    BUILDINGS.filter((b) => b.guild === g.id).map((b) => [b.name, `\`${b.id}\``, RARITY[b.rarity], tags(b.tags), describe(b.text, b.num), b.tip, opens('buildings', b.id)]))),
-  section('Кубики', ['Кубик', 'Код', 'Редкость', 'Что делает', 'Совет', 'Открыт'],
-    DICE.map((d) => [d.name, `\`${d.id}\``, RARITY[d.rarity], describe(d.text, d.num), d.tip, opens('dice', d.id)])),
-  section('Детали улицы', ['Деталь', 'Код', 'Редкость', 'Что делает', 'Совет', 'Открыта'],
-    PIECES.map((p) => [p.name, `\`${p.id}\``, RARITY[p.rarity], describe(p.text, p.num), p.tip, opens('pieces', p.id)])),
-  section('Амулеты', ['Амулет', 'Код', 'Редкость', 'Что делает', 'Открыт'],
-    AMULETS.map((a) => [a.name, `\`${a.id}\``, RARITY[a.rarity], describe(a.text, a.num), opens('amulets', a.id)])),
-  section('Комбинации', ['Комбинация', 'Код', 'Что нужно', 'Множитель', 'Указ', 'Открыта'],
+  ...guilds.map((g) => section(g.id ? `Дома: ${g.name.toLowerCase()}` : g.name, ['Дом', 'Код', 'Редкость', 'Метка', 'Значки (уровни 1 / 2 / 3)', 'Фраза', 'Как лучше', 'Открыт'],
+    BUILDINGS.filter((b) => b.guild === g.id).map((b) => [b.name, `\`${b.id}\``, RARITY[b.rarity], tags(b.tags), signs(b, [1, 2, 3]), describe(b.text, b.num), b.tip, opens('buildings', b.id)]))),
+  section('Кубики', ['Кубик', 'Код', 'Редкость', 'Значки', 'Фраза', 'Как лучше', 'Открыт'],
+    DICE.map((d) => [d.name, `\`${d.id}\``, RARITY[d.rarity], signs(d), describe(d.text, d.num), d.tip, opens('dice', d.id)])),
+  section('Детали дороги', ['Деталь', 'Код', 'Редкость', 'Значки', 'Фраза', 'Как лучше', 'Открыта'],
+    PIECES.map((p) => [p.name, `\`${p.id}\``, RARITY[p.rarity], signs(p), describe(p.text, p.num), p.tip, opens('pieces', p.id)])),
+  section('Амулеты', ['Амулет', 'Код', 'Редкость', 'Значки', 'Фраза', 'Открыт'],
+    AMULETS.map((a) => [a.name, `\`${a.id}\``, RARITY[a.rarity], signs(a), describe(a.text, a.num), opens('amulets', a.id)])),
+  section('Комбинации', ['Комбинация', 'Код', 'Что нужно', 'Множитель', 'Улучшение', 'Открыта'],
     COMBOS.map((c) => [c.name, `\`${c.id}\``, c.needs, c.mult, `+${c.up}`, c.hidden ? OLD_CITY.find((n) => n.opens.combos?.includes(c.id))?.name ?? 'нет' : 'сразу'])),
   section('Гильдии', ['Гильдия', 'Код', 'Чем занимается', 'Подарок'],
     GUILDS.map((g) => [g.name, `\`${g.id}\``, g.motto, g.gift.text])),
-  section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Клеток', 'Дань'],
+  section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Клеток', 'Цель'],
     LANDS.map((l) => [l.name, `\`${l.id}\``, l.size.join('×'), l.tributes.length, BASE_RULES.range + l.range, l.tributes.map((t) => t.toLocaleString('ru-RU')).join(', ')])),
-  section('Испытания', ['Испытание', 'Код', 'Правило', 'С круга'], TRIALS.map((t) => [t.name, `\`${t.id}\``, t.text, t.fromAct])),
-  section('Развилка', ['Дорога', 'Код', 'Что даёт', 'Вес'], ROADS.map((r) => [r.name, `\`${r.id}\``, r.text, r.weight])),
+  section('Испытания', ['Испытание', 'Код', 'Значки', 'Правило', 'С круга'], TRIALS.map((t) => [t.name, `\`${t.id}\``, signs(t), t.text, t.fromAct])),
+  section('Развилка', ['Путь', 'Код', 'Цель', 'Что даёт', 'Вес'], ROADS.map((r) => [r.name, `\`${r.id}\``, `${r.tributePct < 0 ? '−' : '+'}${Math.abs(r.tributePct)}%`, r.text, r.weight])),
   section('Мастера', ['Мастер', 'Работа', 'Цена', 'Дорожает на'], Object.values(SERVICES).map((s) => [s.name, s.text, s.price, s.priceUp ?? ''])),
-  section('Ступени', ['Ступень', 'Имя', 'Правило'], STEPS.map((s) => [s.step, s.name, s.text])),
+  section('Сложность', ['Номер', 'Имя', 'Правило'], STEPS.map((s) => [s.step, s.name, s.text])),
   section('Старый город', ['Дом', 'Код', 'Что открывает', 'Свечи', 'Рядом с', 'После победы'],
     OLD_CITY.map((n) => [n.name, `\`${n.id}\``, n.text, n.cost, n.needs.map((id) => OLD_CITY.find((x) => x.id === id)!.name).join(', '), LANDS.find((l) => l.id === n.afterWin)?.name ?? ''])),
-  section('Словарь', ['Слово', 'Подсказка'], TERMS.map((t) => [t.name, t.text])),
+  section('Слова с пояснением', ['Слово', 'Пояснение'], TERMS.map((t) => [t.name, t.text])),
 ])

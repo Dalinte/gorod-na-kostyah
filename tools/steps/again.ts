@@ -1,4 +1,4 @@
-// Проигранный раунд: «Переиграть раунд» возвращает город к его началу, «Закончить» отдаёт свечи.
+// Проигранный раунд: «Переиграть раунд» возвращает первый раунд к его началу, а любой другой в лавку перед ним. «Закончить» отдаёт свечи.
 //   npm run quick -- npm run shot -- --size 1366x768 --steps tools/steps/again.ts --wait 0
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -32,6 +32,23 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.reload(); await ready(); await page.getByRole('button', { name: /Продолжить/ }).click(); await pause(900)
   yes((await town()) === start, 'перезагрузка этого не портит')
   const second = await lose(); yes(first !== second, `кубики другие: ${first} и ${second}`)
+  // Второй раунд начинается в лавке перед ним: покупка отменена, монеты вернулись.
+  await run("game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'повтор-лавка' })"); await pause(900)
+  await run('game.run = { ...game.run, tribute: 1 }')
+  while (await run('!!game.run.offers')) await run("game.send({ type: 'skipOffer' })")
+  await run("game.send({ type: 'roll' })"); await pause(500); await run("game.send({ type: 'launch' })"); await pause(120); await page.keyboard.press('Space'); await idle()
+  while (await run('!!game.run.offers')) await run("game.send({ type: 'skipOffer' })")
+  await run("game.send({ type: 'openShop' })"); await pause(1500)
+  const shelf = () => run<string>('JSON.stringify([game.run.phase, game.run.coins, game.run.shop, game.run.amulets, game.run.board, game.run.dice])'), open = await shelf()
+  yes(await run<boolean>("(() => { const i = game.run.shop.items.findIndex((x) => x.kind === 'amulet' && x.price <= game.run.coins); return i >= 0 && game.send({ type: 'buy', item: i }) })()"), 'амулет куплен'); await pause(500)
+  await run("game.send({ type: 'leaveShop' })"); await pause(900)
+  yes((await run<string>('game.run.phase + game.run.round')) === 'build2', 'идёт второй раунд')
+  await lose(); await toEnd(); await shot('повтор-итоги-2'); console.log('итоги второго раунда:', (await page.locator('.end').innerText()).replace(/\s+/g, ' '))
+  await page.getByRole('button', { name: /Переиграть раунд/ }).click(); await pause(1500); await shot('повтор-лавка')
+  yes((await shelf()) === open, 'вернулись в лавку: покупка отменена, монеты на месте'); yes(!(await page.locator('.end').isVisible()), 'итоги закрылись')
+  await page.reload(); await ready(); await page.getByRole('button', { name: /Продолжить/ }).click(); await pause(900); yes((await shelf()) === open, 'перезагрузка этого не портит')
+  await run("game.send({ type: 'leaveShop' })"); await pause(700); await lose()
+
   await toEnd(); const candles = await run<number>('game.candles()')
   await page.getByRole('button', { name: /Закончить/ }).click(); await pause(1500); await shot('повтор-закончил')
   yes(await run<boolean>('game.run === null'), 'партия закончена'); yes((await run<number>('game.profile.candles')) === candles && candles > 0, `свечи получены: ${candles}`)

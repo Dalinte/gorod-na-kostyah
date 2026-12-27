@@ -17,13 +17,13 @@ export default async (p: Page, shot: (name: string) => Promise<void>) => {
   const middle = (s: Spot) => [s.x + (s.w ?? 0) / 2, s.y + (s.h ?? 0) / 2] as const
   const ground = (s: Spot) => [s.x + (s.w ?? 0) / 2, s.y + (s.h ?? 0) - 6] as const
   /** Клетки поля лежат на земле, а их прямоугольник включает высоту дома. */
-  const point = (at: TutorialAnchor, s: Spot) => (at === 'warm' ? ground(s) : middle(s))
+  const point = (at: TutorialAnchor, s: Spot) => (at === 'warm' || at === 'sameHouse' ? ground(s) : middle(s))
   const click = async (x: number, y: number) => { await p.mouse.move(x, y, { steps: 4 }); await pause(60); await p.mouse.down(); await p.mouse.up() }
   const gesture = async (hand: HandMove): Promise<boolean> => {
     if ('click' in hand) { const s = await spotOf(hand.click); if (!s) return false; await click(...middle(s)); return true }
     const from = await spotOf(hand.drag); if (!from) return false
     // Карту берут щелчком, и только потом известно место: оно светится под рукой.
-    if (hand.drag === 'card') { await click(...middle(from)); await pause(350); const to = await spotOf(hand.to); if (!to) return false; await click(...point(hand.to, to)); return true }
+    if (hand.drag === 'card' || hand.drag === 'sameCard') { await click(...middle(from)); await pause(350); const to = await spotOf(hand.to); if (!to) return false; await click(...point(hand.to, to)); return true }
     const to = await spotOf(hand.to); if (!to) return false
     await p.mouse.move(...middle(from), { steps: 3 }); await pause(80); await p.mouse.down(); await p.mouse.move(...middle(to), { steps: 12 }); await pause(200); await p.mouse.up()
     return true

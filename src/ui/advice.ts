@@ -38,15 +38,17 @@ export function* study(start: RunState, rolls: readonly RunState[], found: Found
     found.order += could - was
     if (swing && could - was > (found.swing ? found.swing.could - found.swing.was : 0)) found.swing = swing
   }
+  // Раунд начинается в лавке перед ним, а строить в ней нельзя. Город там тот же, поэтому примеряем изгиб так, будто стройка уже идёт.
+  const town: RunState = { ...start, phase: 'build' }
   const { board } = start, land = landOf(start.land), taken = new Set([...board.buildings.map((b) => key(b.cell)), ...board.streets.flatMap((s) => s.cells.map(key))])
   const free = land.cells.filter((c, i) => land.ground[i] === 'grass' && !taken.has(key(c))), seen = new Set<string>()
   let top = 0
   for (const s of board.streets) for (const grab of s.cells.slice(s.from ? 0 : 1, s.into ? undefined : -1)) for (const to of free) {
-    const line = core.bendStreet(start, s.id, grab, to), print = line && s.id + line.map(key).join(' ')
+    const line = core.bendStreet(town, s.id, grab, to), print = line && s.id + line.map(key).join(' ')
     yield
     if (!line || seen.has(print!)) continue
     seen.add(print!)
-    const p = core.previewBuild(start, { type: 'pave', street: s.id, cells: line }), gain = p.ok ? p.after - p.before : 0
+    const p = core.previewBuild(town, { type: 'pave', street: s.id, cells: line }), gain = p.ok ? p.after - p.before : 0
     yield
     if (gain <= top) continue
     // Дом, который дорога огибает: у него прибавилось касаний больше, чем у других.
@@ -58,14 +60,20 @@ export function* study(start: RunState, rolls: readonly RunState[], found: Found
 
 /** Изгиб или порядок, который меняет меньше этой доли, советом не считаем. */
 const WORTHY = 0.08
-/** Сколько в среднем приносит одна карта. */
-const CARD = 0.2
+/** Сколько в среднем приносит одна карта и сколько амулет. */
+const CARD = 0.2, AMULET = 0.25
+
+/** Хватало ли в лавке перед раундом монет ещё на амулет. Монеты, которые пришли уже в раунде, не в счёт: в лавке их не будет. */
+function spared(run: RunState, rolls: readonly RunState[]): boolean {
+  const shop = run.start?.shop, coins = Math.min(run.coins, rolls[0]?.coins ?? run.coins), own = new Set(run.amulets.map((a) => a.id))
+  return !!shop && run.amulets.length < core.rulesOf(run).hooks && shop.items.some((x) => x.kind === 'amulet' && !x.sold && x.price <= coins && !own.has(x.def))
+}
 
 /**
- * Что изменить, когда раунд начнётся заново. Лавка уже позади, поэтому говорим только о том, что зависит от этого раунда:
- * перебросы, порядок, карты и дорога. Из всего, что игрок упустил, называем то, что принесло бы больше остального.
+ * Что изменить, когда раунд начнётся заново: перебросы, порядок, карты, дорога и лишние монеты, если впереди снова лавка.
+ * Из всего, что игрок упустил, называем то, что принесло бы больше остального.
  */
-export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: number }, found: Found | null): Advice {
+export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: number; rolls?: readonly RunState[] }, found: Found | null): Advice {
   const { list, skips } = turns, mults = core.multsOf(run), multOf = (id: ComboId) => mults[id] ?? COMBOS.find((c) => c.id === id)!.mult
   const all = Math.max(1, run.gathered), lost: [number, Advice][] = []
   const add = (share: number, advice: Advice) => { if (share >= WORTHY) lost.push([share, advice]) }
@@ -76,6 +84,7 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
   // Другого порядка хватило бы: это важнее всего остального.
   if (found?.order) { const enough = run.gathered + found.order >= run.tribute; add(found.order / all + (enough ? 100 : 0), { sign: 'first', ...(found.swing && { swing: found.swing }), text: enough ? 'Меняй кубики местами: другого порядка хватило бы.' : `Меняй кубики местами: другой порядок дал бы ещё ${num(found.order)}.` }) }
   if (skips) add(skips * CARD, { sign: 'house', text: `Бери карту каждый ход: ты пропустил ${skips} ${plural(skips, 'карту', 'карты', 'карт')}.` })
+  if (spared(run, turns.rolls ?? [])) add(AMULET, { sign: 'shop', text: 'Загляни в лавку: монет хватит ещё на амулет.' })
   if (found?.bend) add(found.bend.gain / Math.max(1, core.totalOf({ ...run, phase: 'build' })), { sign: 'road', house: found.bend.house, text: `Обогни это здание дорогой: ход принесёт на ${num(found.bend.gain)} больше.` })
   if (lost.length) return lost.sort((a, b) => b[0] - a[0])[0]![1]
   // Упущенного нет: зовём к комбинации постарше той, что получалась.

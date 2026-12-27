@@ -30,9 +30,20 @@ test('упущенного нет: совет зовёт к комбинации
   assert.ok(say([turn('three')], { found: { order: 10 } }).sign === 'mult', 'мелочь советом не считается')
 })
 
-test('совет говорит полной фразой и не поминает лавку: она уже позади', () => {
+test('в лавку совет зовёт, только когда раунд начнётся с неё и монет хватает', () => {
+  const amulet = { kind: 'amulet', def: 'horseshoe', price: 4, sold: false } as const, shop = { items: [amulet], servicesUsed: [], refreshPrice: 1 }, start = { ...state, round: 1, phase: 'shop', coins: 9, shop } as RunState
+  const good = [turn('three'), turn('three')], tip = (run: Partial<RunState>, rolls: readonly RunState[] = []) => adviceOf({ ...lost, start, ...run }, { list: good, skips: 0, rolls }, { order: 0, bend: null }).text
+  assert.equal(tip({ coins: 5 }), 'Загляни в лавку: монет хватит ещё на амулет.')
+  assert.doesNotMatch(tip({ coins: 3 }), /лавк/, 'не хватит')
+  assert.doesNotMatch(tip({ coins: 9 }, [{ ...state, coins: 2 }]), /лавк/, 'монеты пришли уже в раунде: в лавке их не было')
+  assert.doesNotMatch(tip({ coins: 5, start: { ...start, shop: { ...shop, items: [{ ...amulet, price: 7 }] } } }), /лавк/, 'такой на полке нет')
+  assert.doesNotMatch(tip({ coins: 5, amulets: Array.from({ length: core.rulesOf(state).hooks }, () => ({ id: 'flint', charge: 0 })) as unknown as RunState['amulets'] }), /лавк/, 'вешать некуда')
+  assert.doesNotMatch(tip({ coins: 5, start: { ...start, phase: 'build', shop: null } }), /лавк/, 'первый раунд начинается без лавки')
+})
+
+test('совет говорит полной фразой', () => {
   const all = [say([turn('scatter', 1)]), say([turn('scatter')]), say([turn('three')], { skips: 1 }), say([turn('three')], { found: { order: 300 } }), say([turn('three')], { found: { order: 500 } }), say([turn('six')], { found: { bend: { house: 'forge' as BuildingId, gain: 900 } } }), say([])]
-  for (const { text } of all) { assert.match(text, /^[А-ЯЁ].*\.$/); assert.ok(text.split(/\s+/).length <= 12, text); assert.doesNotMatch(text, /амулет|лавк|улучш| — /i) }
+  for (const { text } of all) { assert.match(text, /^[А-ЯЁ].*\.$/); assert.ok(text.split(/\s+/).length <= 12, text); assert.doesNotMatch(text, /амулет|лавк|улучш| — /i, 'в первом раунде лавки не было') }
 })
 
 test('разбор находит лучший порядок и изгиб города, с которого раунд начнётся заново', () => {
@@ -48,6 +59,10 @@ test('разбор находит лучший порядок и изгиб го
   assert.ok(found.order > 0, 'первой должна ехать шестёрка')
   assert.deepEqual([found.swing?.moved, found.swing?.pips[0], found.swing!.could - found.swing!.was], [0, 6, found.order], 'пример показывает эту самую перестановку')
   assert.ok(found.bend && found.bend.gain > 0, 'дорогу есть куда гнуть')
+  // Со второго раунда всё начинается в лавке перед ним: город там тот же, и изгиб тоже.
+  const shop: Found = { order: 0, bend: null }
+  for (const _ of study({ ...start, phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 } }, [], shop));
+  assert.deepEqual(shop.bend, found.bend)
   const top = core.bendStreet(start, 'main', [3, 2], [3, 0])
   if (top) assert.ok(found.bend.gain >= core.previewBuild(start, { type: 'pave', street: 'main', cells: top }).after - core.totalOf(start))
 })

@@ -211,6 +211,10 @@ export class Labels {
     return null
   }
 
+  /** Где надпись стоит на экране прямо сейчас: середина и стороны. */
+  box(l: Label): Box { const p = this.stage.project(l.at), h = l.size * this.rem * 0.86; return { x: p.x, y: p.y - l.lift * this.rem - h / 2, w: this.wide(l), h } }
+  /** Сколько точек в одном rem. */
+  get unit() { return this.rem }
   /** Ширина надписи в пикселях: по ней её обходят таблички. */
   wide(l: Label): number { return (this.measure(l.text) / FONT) * l.size * this.rem }
   private measure(text: string) { let w = 0; for (const ch of text) w += this.glyphs.get(ch === '\u00a0' ? ' ' : ch)?.advance ?? 0; return w }

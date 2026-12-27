@@ -1,5 +1,6 @@
 import type { App } from '../app/contract.ts'
 import { core } from '../core/index.ts'
+import { isStar } from '../core/stars.ts'
 import type { Board, Cell, RunState, StreetId } from '../core/types.ts'
 import { needsRoad, touching } from './here.ts'
 import { key, same } from './path.ts'
@@ -50,6 +51,11 @@ export class Bends {
   private readonly reasons = new Map<StreetId, Stuck>()
   private queue: { street: StreetId; grab: Cell; to: Cell }[] | null = null
   private top: Bend | null = null
+  /** Клетки, к которым дорогу ведут нарочно: чем их ещё пробовать и что вышло лучше всего. */
+  private readonly aims = new Map<string, { todo: { street: StreetId; grab: Cell }[]; best: Bend | null }>()
+  private aiming = 0
+  /** Досчитали лучший изгиб к клетке, о которой спрашивали. */
+  onAimed: (() => void) | null = null
   /** Дорога, для которой сейчас ищем дома, вставшие на пути. */
   private hunt: { street: StreetId; todo: { grab: Cell; to: Cell }[]; tried: Set<string>; houses: readonly Cell[]; gain: number } | null = null
   /** Прибавка, с которой изгиб стоит разговора. Считается один раз на город: это шесть бросков, а подсказка спрашивает каждый кадр. */
@@ -66,7 +72,7 @@ export class Bends {
   /** Другой город: всё, что посчитано, уже неправда. */
   private fresh(): RunState | null {
     const run = this.app.run
-    if (run !== this.of) { this.of = run; this.lines.clear(); this.paths.clear(); this.reasons.clear(); this.queue = null; this.top = null; this.hunt = null; this.floor = null; clearTimeout(this.timer) }
+    if (run !== this.of) { this.of = run; this.lines.clear(); this.paths.clear(); this.reasons.clear(); this.aims.clear(); this.queue = null; this.top = null; this.hunt = null; this.floor = null; clearTimeout(this.timer); clearTimeout(this.aiming) }
     return run
   }
 
@@ -86,6 +92,29 @@ export class Bends {
   /** Самый выгодный изгиб города, о котором стоит говорить. null: такого нет или он ещё считается. Урок просит о любом, в забеге ради мелочи игрока не отвлекаем. */
   best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > (this.of?.lesson ? this.least : this.app.worth() * LOUD) ? this.top : null }
   private get least() { return (this.floor ??= this.app.worth() * WORTHY) }
+
+  /** Как лучше всего дотянуть дорогу до этой клетки, даже если это ничего не прибавит. undefined: ещё считаем, null: никак. */
+  toward(to: Cell): Bend | null | undefined {
+    const run = this.fresh(), id = key(to)
+    if (!run) return null
+    let aim = this.aims.get(id)
+    if (!aim) {
+      // Последней в списке стоит ближняя клетка дороги: с неё начинаем, и из равных изгибов остаётся короткий.
+      this.aims.set(id, (aim = { todo: this.grabs(run).sort((a, b) => steps(b.grab, to) - steps(a.grab, to)), best: null }))
+      const own = aim, count = () => {
+        if (run !== this.app.run) return
+        for (const until = performance.now() + SLICE; own.todo.length && performance.now() < until;) {
+          const { street, grab } = own.todo.pop()!, gain = this.gain(street, grab, to)
+          if (gain && (!own.best || compare(gain, own.best.gain) > 0)) own.best = { street, grab, to, gain }
+        }
+        if (own.todo.length) this.aiming = window.setTimeout(count, BREATH)
+        else this.onAimed?.()
+      }
+      clearTimeout(this.aiming)
+      this.aiming = window.setTimeout(count)
+    }
+    return aim.todo.length ? undefined : aim.best
+  }
 
   /** Примерены ли все изгибы города. Первый вопрос запускает счёт. */
   private search(cells: readonly Cell[]): boolean {
@@ -114,7 +143,7 @@ export class Bends {
   stuck(street: StreetId, cells: readonly Cell[]): Stuck | null {
     const run = this.fresh(), known = this.reasons.get(street)
     if (known || !run) return known ?? null
-    if (!run.board.buildings.some((b) => needsRoad(b.def))) return { why: 'empty', cells: [] }
+    if (!run.board.buildings.some((b) => needsRoad(b.def)) && !run.board.pieces.some(isStar)) return { why: 'empty', cells: [] }
     if (!this.search(cells)) return null
     if (this.top) return { why: 'other', cells: [this.top.grab] }
     if (this.hunt?.street !== street) {

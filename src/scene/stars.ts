@@ -140,8 +140,8 @@ export class Stars {
 
   clear() { this.list.length = 0; this.draw() }
 
-  /** Звёзды города: `lit` в дороге, `seen` уже лежит на земле. */
-  get all(): readonly { cell: Cell; worth: number; lit: boolean; seen: boolean }[] { return this.list.filter((s) => !s.leaving).map((s) => ({ cell: s.cell, worth: s.worth, lit: s.laid, seen: s.age >= FALL })) }
+  /** Звёзды города: `lit` в дороге, `seen` уже лежит на земле, и зданием её не накрывают. */
+  get all(): readonly { cell: Cell; worth: number; lit: boolean; seen: boolean }[] { return this.list.filter((s) => !s.leaving).map((s) => ({ cell: s.cell, worth: s.worth, lit: s.laid, seen: s.age >= FALL && !s.covered })) }
   has(cell: Cell) { return this.list.some((s) => !s.leaving && same(s.cell, cell)) }
 
   /** `animate`: прежние звёзды гаснут на глазах. `fall`: новые падают по одной, иначе просто лежат. */

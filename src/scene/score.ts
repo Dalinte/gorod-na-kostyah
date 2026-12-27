@@ -1,4 +1,4 @@
-import type { LaunchEvent } from '../core/types.ts'
+import type { Cell, LaunchEvent } from '../core/types.ts'
 
 /**
  * Партитура хода: в какую секунду показать каждое событие. Чистый расчёт, без сцены.
@@ -16,8 +16,10 @@ const PACE = {
   answer: [0.36, 0.26, 0.2, 0.17, 0.14],
   /** Сколько подарок виден по дороге от дома к кубику: новое число читают дольше. */
   reach: [0.32, 0.27, 0.24, 0.22, 0.2],
-  /** Второму и третьему кубику того же дома подарок вылетает чуть позже. */
-  stagger: 0.045,
+  /** Звезда под кубиком отвечает короче дома: число поднимается прямо с неё. */
+  star: [0.3, 0.22, 0.17, 0.14],
+  /** Кубикам одного дома подарки вылетают по очереди: следующий выходит, когда прошлый уже отлетел от крыши. */
+  stagger: 0.1,
   /** Доля переезда, на которую заходит последний ответ: число ещё садится, а кубик уже трогается. Чем теснее ответы, тем она больше. */
   overlap: 0.5, overlapMax: 0.92,
   /** Сильнее этого переезд не сжимается. */
@@ -42,7 +44,7 @@ export const TRIFLE = 6
 export const isCount = (e: LaunchEvent) => e.e === 'combo' || e.e === 'paintSet' || e.e === 'scoreStep' || e.e === 'total'
 
 type Act = Extract<LaunchEvent, { e: 'act' }>
-/** `gives`: что дом даёт кубику этим ответом, `land`: когда это долетит. */
+/** `gives`: что дом даёт кубику этим ответом, `land`: когда это долетит. У звезды действие одно, сама прибавка: её начало это `time`, а кубик получает её в `land`. */
 export interface Cue { time: number; event: LaunchEvent; gives?: readonly LaunchEvent[]; land?: number }
 export interface Score {
   /** Когда кубики встают на клетку этого такта; последнее число это конец езды. */
@@ -56,11 +58,12 @@ export interface Score {
   end: number
 }
 
-/** Ответ одному кубику. `who`: все, кого он задел: Вечерний звон платит каждому, кто сейчас на дороге. */
-interface Part { act: Act | null; rest: LaunchEvent[]; who: Set<number> }
+/** Ответ одному кубику. `who`: все, кого он задел: Вечерний звон платит каждому, кто сейчас на дороге. `star`: отвечает звезда. */
+interface Part { act: Act | null; star: number | null; rest: LaunchEvent[]; who: Set<number> }
 /** Одно действие такта: ответ дома или то, что случилось без него. */
 interface Beat {
   parts: Part[]
+  /** Номер дома, у звёзд числа меньше NOBODY. */
   building: number
   /** Простые прибавки: к этому действию можно присоединить и другие кубики. */
   plain: boolean
@@ -69,11 +72,12 @@ interface Beat {
   /** Через сколько после начала такта оно начинается. */
   from: number
 }
+const NOBODY = -1
 const apart = (a: Part, b: Part) => ![...a.who].some((r) => b.who.has(r))
 
 /** Разложить такт на действия. Порядок событий каждого кубика и всей казны не меняется, вперёд уходят только мелочи и простые прибавки того же дома другим кубикам. */
-function beatsOf(events: readonly LaunchEvent[]): Beat[] {
-  const small: Beat = { parts: [], building: -1, plain: true, size: 0, reach: 0, from: 0 }, out: Beat[] = [small]
+function beatsOf(events: readonly LaunchEvent[], stars: readonly string[]): Beat[] {
+  const small: Beat = { parts: [], building: NOBODY, plain: true, size: 0, reach: 0, from: 0 }, out: Beat[] = [small]
   let now: Part | null = null
   /** Можно ли показать эту часть вместе с действием `at`: с её кубиками после него не случилось ничего особенного. */
   const joins = (part: Part, at: number) => out.slice(at + 1).every((b) => b.plain || b.parts.every((p) => apart(p, part)))
@@ -82,8 +86,8 @@ function beatsOf(events: readonly LaunchEvent[]): Beat[] {
     now = null
     if (!part || (!part.act && !part.rest.length)) return
     // Мелочь уходит вперёд, только если с её кубиком в этом такте ещё ничего не случилось.
-    if (!part.act && part.rest.every((e) => SMALL.has(e.e)) && out.slice(1).every((b) => b.parts.every((p) => apart(p, part)))) { small.parts.push(part); return }
-    const building = part.act?.building ?? -1, plain = !!part.act && !part.act.again && part.rest.every((e) => PLAIN.has(e.e))
+    if (!part.act && part.star === null && part.rest.every((e) => SMALL.has(e.e)) && out.slice(1).every((b) => b.parts.every((p) => apart(p, part)))) { small.parts.push(part); return }
+    const building = part.star ?? part.act?.building ?? NOBODY, plain = part.star !== null || (!!part.act && !part.act.again && part.rest.every((e) => PLAIN.has(e.e)))
     // Тот же дом уже отвечал в этом такте другому кубику: отвечает и этому.
     const at = plain ? out.findLastIndex((b) => b.plain && b.building === building && b.parts.every((p) => apart(p, part))) : -1
     if (at > 0 && joins(part, at)) out[at]!.parts.push(part)
@@ -91,8 +95,11 @@ function beatsOf(events: readonly LaunchEvent[]): Beat[] {
   }
   for (const e of events) {
     if (e.e === 'move' || e.e === 'depart') { close(); continue }
+    // Звезда платит едва кубик на неё въехал: это её ответ, а не мелочь амулетов.
+    const star = e.e === 'points' && e.source.by === 'piece' ? stars.indexOf(at(e.source.cell)) : -1
+    if (star >= 0 && e.e === 'points') { close(); now = { act: null, star: NOBODY - 1 - star, rest: [e], who: new Set([e.runner]) }; close(); continue }
     if (e.e === 'act' || e.e === 'arrive' || e.e === 'stall') close()
-    now ??= { act: e.e === 'act' ? e : null, rest: [], who: new Set() }
+    now ??= { act: e.e === 'act' ? e : null, star: null, rest: [], who: new Set() }
     if (e.e !== 'act') now.rest.push(e)
     if ('runner' in e) now.who.add(e.runner)
   }
@@ -100,16 +107,19 @@ function beatsOf(events: readonly LaunchEvent[]): Beat[] {
   return small.parts.length ? out : out.slice(1)
 }
 
-export function score(events: readonly LaunchEvent[]): Score {
-  const road = events.filter((e) => !isCount(e)), count = events.filter(isCount), last = road.reduce((m, e) => Math.max(m, e.t), 0)
-  const ticks = Array.from({ length: last + 1 }, (_, t) => { const own = road.filter((e) => e.t === t); return { own, acts: own.filter((e) => e.e === 'act').length, beats: beatsOf(own) } })
+const at = (c: Cell) => c[0] + ',' + c[1]
+
+/** `stars`: клетки, на которых лежат звёзды. */
+export function score(events: readonly LaunchEvent[], stars: readonly Cell[] = []): Score {
+  const lit = stars.map(at), road = events.filter((e) => !isCount(e)), count = events.filter(isCount), last = road.reduce((m, e) => Math.max(m, e.t), 0)
+  const ticks = Array.from({ length: last + 1 }, (_, t) => { const own = road.filter((e) => e.t === t); return { own, acts: own.filter((e) => e.e === 'act').length, beats: beatsOf(own, lit) } })
 
   // Сколько времени просит каждое действие. Новое за этот ход дольше, знакомое короче.
   const met = new Map<number | LaunchEvent['e'], number>(), meet = (what: number | LaunchEvent['e']) => { const n = met.get(what) ?? 0; met.set(what, n + 1); return n }
   for (const { beats } of ticks) for (const b of beats) {
-    const rest = b.parts.flatMap((p) => p.rest), nth = b.building >= 0 ? Math.min(meet(b.building), PACE.answer.length - 1) : 0
-    if (b.building >= 0) b.reach = PACE.reach[nth]!
-    b.size = b.building >= 0 ? PACE.answer[nth]! + PACE.stagger * (b.parts.length - 1)
+    const own = b.building !== NOBODY, rest = b.parts.flatMap((p) => p.rest), answer = b.building < NOBODY ? PACE.star : PACE.answer, nth = own ? Math.min(meet(b.building), answer.length - 1) : 0
+    if (own) b.reach = PACE.reach[nth]!
+    b.size = own ? answer[nth]! + PACE.stagger * (b.parts.length - 1)
       : rest[0]!.e === 'arrive' ? PACE.arrive : rest[0]!.e === 'stall' ? PACE.stall / (meet('stall') ? 2 : 1) : rest.some((e) => e.e === 'range' || (e.e === 'points' && Math.abs(e.to - e.from) >= TRIFLE)) ? PACE.aside : 0
     for (const e of new Set(rest.map((x) => x.e))) if (SPECIAL[e]) b.size += SPECIAL[e] / (meet(e) ? 2 : 1)
   }
@@ -152,11 +162,12 @@ export function score(events: readonly LaunchEvent[]): Score {
     // О переезде говорим, когда кубики трогаются: стук должен попасть в само движение.
     for (const e of own) if (e.e === 'move' || e.e === 'depart') cues.push({ time: e.e === 'move' ? leaves[t - 1] ?? time : time, event: e })
     for (const b of beats) {
-      b.parts.forEach(({ act, rest, who }, i) => {
-        const from = Math.max(time + (b.from + (act ? i * PACE.stagger : 0)) * k, ...(b.plain ? [] : [...who].map((r) => landed.get(r) ?? 0)))
-        if (!act) { for (const e of rest) cues.push({ time: from, event: e }); return }
+      b.parts.forEach(({ act, star, rest, who }, i) => {
+        const own = act || star !== null, from = Math.max(time + (b.from + (own ? i * PACE.stagger : 0)) * k, ...(b.plain ? [] : [...who].map((r) => landed.get(r) ?? 0)))
+        if (!own) { for (const e of rest) cues.push({ time: from, event: e }); return }
         const land = from + b.reach * k, far = rest.findIndex((e) => !AT_HOME.has(e.e))
         for (const r of who) landed.set(r, Math.max(landed.get(r) ?? 0, land))
+        if (!act) { cues.push({ time: from, event: rest[0]!, gives: rest, land }); return }
         cues.push({ time: from, event: act, gives: rest, land })
         rest.forEach((e, n) => cues.push({ time: far >= 0 && n >= far ? land : from, event: e }))
       })

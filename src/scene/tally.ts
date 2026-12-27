@@ -267,6 +267,25 @@ export class Scales {
     }
   }
 
+  /** Цель раунда собрана: из казны бьёт залп золотых искр и звёзд. `big`: собрана последняя цель города. Всё гаснет за секунду. */
+  volley(big: boolean, calm: boolean) {
+    if (!this.at) return
+    const from = this.group.position.clone().add(CROWN), floor = this.at.y + 0.05, n = (big ? 2 : 1) * (calm ? 0.5 : 1)
+    this.fx.burst({ ...FLASH, colors: ['#ffd76a'], size: big ? 4.4 : 3.2, life: 0.4 }, 1, from)
+    this.fx.burst({ ...WAVE, shape: 'hoop', colors: ['#ffd24a'], size: 0.8, grow: big ? 9 : 6, life: 0.55, alpha: 0.8 }, 1, from.clone().setY(floor))
+    // Над казной висит её табличка, поэтому бьём веером в обе стороны и на зрителя: искры видно вокруг неё.
+    this.fx.burst(VOLLEY, 54 * n, from, UPRIGHT, floor, 1)
+    this.fx.burst(VOLLEY_STARS, 18 * n, from, UPRIGHT, floor, 1)
+    this.fx.burst(GLINT, 5 * n, from)
+    // Следом рвётся в воздухе рядом: залп, а не хлопок.
+    for (const [x, y, late] of big ? BURSTS : BURSTS.slice(0, 2)) {
+      const p = from.clone().add(new THREE.Vector3(x, y, 0))
+      this.fx.burst({ ...VOLLEY, spread: 6, speed: 3, gravity: 2.2, life: 0.55 }, 26 * n, p, undefined, -99, 1, late)
+      this.fx.burst({ ...VOLLEY_STARS, spread: 6, speed: 2, life: 0.5 }, 8 * n, p, undefined, -99, 1, late)
+      this.fx.burst({ ...FLASH, colors: ['#ffe39a'], size: 1.7, life: 0.26 }, 1, p, undefined, -99, 1, late)
+    }
+  }
+
   /** Снять кубики и гири. */
   empty() {
     for (const r of this.heap) r.view.dispose()
@@ -320,6 +339,12 @@ export class Scales {
   }
 }
 
+/** Откуда бьёт залп: перед фасадом казны, чуть выше её весов. */
+const CROWN = new THREE.Vector3(-0.1, 0.1, 0.35), UPRIGHT = new THREE.Vector3(-0.35, 0.95, 0.2)
+/** Разрывы рядом с казной: куда от неё и через сколько секунд. Два обычных, ещё три на последней цели города. */
+const BURSTS: readonly (readonly [x: number, y: number, late: number])[] = [[-1.25, 0.75, 0.12], [0.6, 0.3, 0.2], [-2.3, 0.5, 0.24], [-0.5, 1.35, 0.3], [-1.6, 1.25, 0.34]]
+const VOLLEY = { ...SPARKS, colors: ['#ffd76a', '#fff3c4', '#ffb52e'], size: 0.12, life: 0.72, speed: 5.4, spread: 1.05, gravity: 5, drag: 1.6, stretch: 0.36 }
+const VOLLEY_STARS = { ...STARS, colors: ['#ffd84a', '#ffe98f', '#ffb93a'], light: 0.75, size: 0.34, grow: 0.6, life: 0.75, speed: 4.2, spread: 1, gravity: 3.6, drag: 1.7 }
 const mouth = new THREE.Vector3(), UPWARD = new THREE.Vector3(-0.35, 1.5, 0.3)
 const SALUTE = [['#ffd76a', '#fff3c4'], ['#ff7a5a', '#ffc0a0'], ['#8fe0ff', '#e0f8ff'], ['#c79bff', '#f0dcff'], ['#8ff0b8', '#e0ffe8']]
 const nameOf = (id: string) => COMBOS.find((c) => c.id === id)?.name ?? ''

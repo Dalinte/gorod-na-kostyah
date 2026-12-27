@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { App, Hand } from '../app/contract.ts'
 import type { Board, Building, BuildPreview, Cell, Command, Level, Offer, PlacedPiece, RunState, StreetId } from '../core/types.ts'
-import { BUILDINGS, LESSONS, PIECES, REFUSALS } from '../content/index.ts'
+import { BUILDINGS, LESSONS, PIECES, REFUSALS, STAR } from '../content/index.ts'
 import { core } from '../core/index.ts'
+import { isStar } from '../core/stars.ts'
 import { kinOf } from '../ui/account.ts'
 import { roadCells } from '../ui/cells.ts'
 import { h, plural } from '../ui/dom.ts'
@@ -11,7 +12,7 @@ import { glyphSvg } from '../ui/glyphart.ts'
 import { sayNo } from '../ui/pop.ts'
 import { hideTip, showTip } from '../ui/tip.ts'
 import type { City, House } from './city.ts'
-import { DUST, MOTES } from './faces.ts'
+import { DUST, MOTES, WAVE } from './faces.ts'
 import type { Fx } from './fx.ts'
 import { Heat, marked, SLICE, type Spot } from './heat.ts'
 import { enough, needsRoad, touching } from './here.ts'
@@ -48,6 +49,8 @@ const EAVES = 0.55
 const CENTRE = 160, FARTHER = 220, ASIDE = 4
 /** Закрыл больше этого: пора искать другое место. */
 const CROWDED = 700
+/** Насколько число поднято над звездой, чтобы она сама осталась видна, в долях своей высоты. */
+const OVER = 0.34
 /** Почему за эту клетку тянуть незачем. */
 const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают здания.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -112,8 +115,11 @@ export class Build {
   private readonly far: Paving
   private readonly glow = ghostPaint(YES, 1)
   private readonly frames = new Marks('frame')
+  private readonly rings = new Marks('ring', 8)
   private readonly dots = new Marks('stone')
   private readonly trail: Trail
+  /** Пунктир дороги, которую стоит проложить. */
+  private readonly dashes: Trail
   private readonly heat: Heat
   private readonly bends: Bends
   private readonly signs: Signs
@@ -146,16 +152,18 @@ export class Build {
     this.app = app; this.stage = stage; this.models = models; this.city = city; this.signs = signs; this.fx = fx; this.labels = labels
     this.picker = new Picker(stage)
     this.trail = new Trail(stage)
+    this.dashes = new Trail(stage, 'dashes')
     this.heat = new Heat(stage)
     this.heat.onReady = () => this.count()
     this.heat.onHouses = () => this.beckon()
     this.bends = new Bends(app)
     this.bends.onReady = () => this.tell()
+    this.bends.onAimed = () => this.refresh()
     this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
     this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
     this.far = new Paving(models, stoneGlow('#ff2a10', '#c0301c', 0.2), 0.13, 0.1)
-    this.show.add(this.same.group, this.fresh.group, this.far.group, this.frames.mesh, this.dots.mesh, this.trail.mesh, this.heat.mesh, this.phantom.group)
+    this.show.add(this.same.group, this.fresh.group, this.far.group, this.frames.mesh, this.rings.mesh, this.dots.mesh, this.trail.mesh, this.dashes.mesh, this.heat.mesh, this.phantom.group)
     this.phantom.group.visible = false
     stage.scene.add(this.show)
     stage.breathe((dt) => this.breathe(dt))
@@ -398,7 +406,8 @@ export class Build {
   private update() {
     const canvas = this.stage.canvas
     if (!this.looking) {
-      if (this.last !== 'closed') { this.last = 'closed'; this.clear(); this.forget(); this.heat.hide(); this.count(); this.beckon(); this.signs.pale(false); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
+      clearTimeout(this.greeting)
+      if (this.last !== 'closed') { this.last = 'closed'; hideTip(this); this.clear(); this.forget(); this.heat.hide(); this.count(); this.lure(); this.beckon(); this.signs.pale(false); this.city.stars.trial(null); this.phantom.group.visible = false; canvas.style.cursor = ''; this.hovered(null) }
       return
     }
     const { hand } = this.app, { held } = this, a = this.aim
@@ -414,8 +423,10 @@ export class Build {
       if (idle) this.point()
       else this.fit()
       if (idle || !(a || this.foresees)) this.phantom.group.visible = false
+      this.city.stars.trial(this.tried)
       this.warm()
       this.count()
+      this.lure()
       this.keep()
     }
     this.follow()
@@ -449,16 +460,29 @@ export class Build {
     const run = this.app.run, offer = this.open && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined
     return offer?.kind === 'building' ? run!.board.buildings.filter((b) => b.def === offer.def && b.level < 3) : []
   }
-  /** Куда дотянется дорога: клетка под мышью, захваченная клетка или та, о которой говорит подсказка. */
+  /** Куда дотянется дорога: клетка под мышью или захваченная. Звёзды, до которых она дойдёт с прибавкой, обведены: это цели. */
   private stretch(run: RunState, weigh: boolean) {
     if (this.fixed) { this.heat.hide(); return }
     const a = this.aim, over = a && a.building === null && !this.isEnd(a.cell) ? this.streetAt(a.cell) : null
-    const from = this.drag ? { street: this.drag.street, grab: this.drag.grab } : over ? { street: over, grab: a!.cell } : this.shown
+    const from = this.drag ? { street: this.drag.street, grab: this.drag.grab } : over ? { street: over, grab: a!.cell } : null
     if (!from || this.isEnd(from.grab)) { this.heat.hide(); return }
     this.heat.show(run, 'изгиб ' + from.street + key(from.grab) + weigh, weigh, () => this.reach(run, from.street, from.grab))
-    if (from === this.shown) this.frames.add(this.ground!.at(from.grab, 0.1), GOLD, 0.9)
     // Пока дорогу не взяли, свет спокойнее: игрок ещё только смотрит.
-    this.heat.under(this.drag ? a?.cell ?? null : from.grab, this.drag && a && !same(a.cell, this.drag.grab) ? 0.6 : this.drag || !over ? 1 : 0.75)
+    this.heat.under(this.drag ? a?.cell ?? null : from.grab, this.drag && a && !same(a.cell, this.drag.grab) ? 0.6 : this.drag ? 1 : 0.75)
+    this.pulls = true
+  }
+  /** Мышь на дороге или держит её: звёзды стали целями. */
+  private pulls = false
+  /** Обвести цели: звёзды, до которых дотянется клетка под мышью, и звезду в конце пунктира. Пока места не примерены, обведены все, что лежат в траве. */
+  private ringed() {
+    this.rings.clear()
+    const g = this.ground, n = this.heat.ready, over = this.drag ? this.aim?.cell : undefined
+    if (!g) return
+    for (const s of this.city.stars.all) {
+      const i = n ? n.spots.findIndex((x) => same(x.cell, s.cell)) : -1, w = i < 0 ? null : n!.gains[i]!
+      const goal = !!this.bent && same(this.bent.to, s.cell), able = this.pulls && !this.streetAt(s.cell) && !(over && same(over, s.cell)) && (!n || (this.fog ? !!w : gainOf(w) > 0))
+      if (goal || able) this.rings.add(g.at(s.cell, 0.075), GOLD, goal ? 1.5 : 0.95)
+    }
   }
   private reach(run: RunState, street: StreetId, grab: Cell): Spot[] {
     const g = this.ground!
@@ -490,6 +514,8 @@ export class Build {
         // Число не шире своей клетки: иначе соседние слились бы в одно.
         const label = this.labels.hang(best ? Math.min(touches ? 2.2 : 1.95, (0.94 * wide) / em) : Math.min(1.5, (0.8 * wide) / em), best ? '#fff4d2' : '#f5e9ca', best ? 82 : 80)
         label.at.copy(spot.at); label.text = text; label.still = true; label.lift = label.size * -0.18; label.bump = 0.35; label.ink = best || touches ? 1 : 0.86
+        // Число стоит за плитой: звезда, к которой зовут, должна быть видна сама.
+        if (this.city.stars.has(spot.cell)) this.above(label, spot.cell)
         this.numbers.push({ label, cell: spot.cell, best })
       })
       // Подсказка карты закрывает часть поля: лучшее число она скажет сама.
@@ -498,12 +524,15 @@ export class Build {
       if (ready && held !== this.app.hand && held.kind === 'offer') this.app.weighed(held.offer, top(false), top(true))
       // Числа появились позже листка: пусть он выберет место заново.
       this.corner = -1
+      this.ringed()
     }
     for (const { label, cell } of this.numbers) label.on = !(own && same(own, cell))
+    this.lone()
     this.signs.yield(this.notes())
     this.tell()
     this.follow()
   }
+  private above(label: Label, cell: Cell) { label.at.copy(this.ground!.at(cell, 0.1)).z -= 0.42; label.lift = label.size * OVER }
 
   private waiting = 0
   /** Над дорогой нет ни одного числа: листок говорит, почему тянуть незачем, и показывает, в чём дело. */
@@ -533,8 +562,63 @@ export class Build {
     else this.waiting = window.setTimeout(say, HOLD)
   }
 
-  /** Изгиб, который показывает подсказка урока. */
+  // ───────── Дорога, которую стоит проложить ─────────
+
+  /** Изгиб, о котором говорит подсказка на экране. */
   private shown: Bend | null = null
+  /** Город после примерки: в нём звезда может оказаться в дороге. null: примерки нет. */
+  private tried: Board | null = null
+  /** Изгиб, который сейчас лежит пунктиром. */
+  private bent: Bend | null = null
+  /** Число на цели пунктира. Живёт, пока цель та же. */
+  private goal: { label: Label; mark: string; cell: Cell } | null = null
+  private pulse = 0
+
+  /** Звезда под мышью: лучший изгиб к ней. undefined: он ещё считается, null: дороге туда не дойти или мышь не на звезде. */
+  private starry(): Bend | null | undefined {
+    const a = this.aim
+    return this.open && !this.drag && !this.fixed && this.app.hand.kind === 'empty' && a && a.building === null && this.city.stars.has(a.cell) && !this.streetAt(a.cell) ? this.bends.toward(a.cell) : null
+  }
+  /**
+   * Пунктир новой дороги от клетки, за которую её тянут, до цели, и число на самой цели. Пока подсказка об изгибе на экране, он лежит всё время, где бы ни была мышь.
+   * Без подсказки он ложится к звезде, на которую навёлся игрок.
+   */
+  private lure() {
+    const run = this.app.run, g = this.ground, at = this.drag && this.aim ? this.aim.cell : null, wish = this.open ? this.shown ?? this.starry() ?? null : null
+    // Дорогу уже довели до цели: дальше говорят сама дорога и листок.
+    const bend = wish && !(at && same(at, wish.to)) ? wish : null, old = bend && run?.board.streets.find((s) => s.id === bend.street), cells = old && this.app.bend(bend.street, bend.grab, bend.to)
+    this.bent = cells ? bend : null
+    if (cells && bend && g) {
+      const was = new Set(old.cells.map(key)), fresh = new Set(cells.map(key).filter((c) => !was.has(c)))
+      this.dashes.draw([{ ...old, cells }], g, '#fff1c8', this.bridges(run!.board), fresh)
+      if (!this.drag) this.frames.add(g.at(bend.grab, 0.1), GOLD, 1.1)
+      if (!this.city.stars.has(bend.to)) this.frames.add(g.at(bend.to, 0.1), GOLD, 1.7)
+    }
+    this.price(this.bent)
+    this.ringed()
+    this.stage.invalidate()
+  }
+  /** «+31 ★» на цели. Такое же число уже поставила подсветка: второго не надо. */
+  private price(bend: Bend | null) {
+    const run = this.app.run, bare = early(run), [main] = bend ? giftsOf(bend.gain) : [], touches = bend && bare ? bend.gain.touches ?? 0 : 0
+    const text = !bend || this.fog || (!main && !touches) ? '' : touches ? pic('stone').repeat(touches) : signed(bend.gain[main!]) + pic(SIGN[main!]), mark = text && bend ? key(bend.to) + text : ''
+    if (mark !== (this.goal?.mark ?? '')) {
+      if (this.goal) this.labels.drop(this.goal.label)
+      this.goal = null
+      if (mark && bend) {
+        const label = this.labels.hang(touches ? 2 : 1.95, !touches && bend.gain[main!] < 0 ? '#ffb09a' : '#fff4d2', 84)
+        label.text = text; label.still = true; label.bump = 0.5
+        if (this.city.stars.has(bend.to)) this.above(label, bend.to)
+        else { label.at.copy(this.ground!.at(bend.to, 0.035)); label.lift = label.size * -0.18 }
+        this.goal = { label, mark, cell: bend.to }
+      }
+    }
+    this.lone()
+    this.signs.yield(this.notes())
+  }
+  /** На клетке стоит одно число: подсветка уже подписала цель, и второе такое же молчит. */
+  private lone() { if (this.goal) this.goal.label.on = !this.numbers.some((n) => n.label.on && same(n.cell, this.goal!.cell)) }
+
   private asked = 0
   private asks = 0
   /**
@@ -612,8 +696,10 @@ export class Build {
   private point() {
     const a = this.aim, canvas = this.stage.canvas, run = this.app.run!, g = this.ground!, road = !!a && a.building === null && this.streetAt(a.cell) !== null && !this.fixed
     hideTip(this)
+    clearTimeout(this.greeting)
     canvas.style.cursor = !a || !this.open ? '' : a.building !== null ? 'pointer' : road && !this.isEnd(a.cell) ? 'grab' : ''
     if (!a) return
+    if (a.building === null && this.city.stars.has(a.cell)) this.introduce(a.cell)
     if (a.building !== null) { const b = run.board.buildings.find((x) => x.id === a.building); if (b) this.touch(touching(run, run.board, b).map((cell) => ({ cell, at: a.cell })), true); return }
     if (!road || !this.open) return
     const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
@@ -625,10 +711,24 @@ export class Build {
     if (!this.isEnd(a.cell)) this.frames.add(g.at(a.cell, 0.1), GOLD, 0.9)
   }
 
+  private greeting = 0
+  /** Звезда под мышью рассказывает о себе. Кто ведёт мышь мимо, того не дёргаем. Подсказка не ложится на пунктир: по нему видно, куда тянуть. */
+  private introduce(cell: Cell) {
+    this.greeting = window.setTimeout(() => {
+      const g = this.ground!, bend = this.starry(), free = this.open && !this.streetAt(cell)
+      if (bend === undefined && !this.fog) { this.introduce(cell); return }
+      const spots = [g.at(cell).add(new THREE.Vector3(-0.45, 0, 0.45)), g.at(cell).add(new THREE.Vector3(0.45, 0.1, -0.85)), ...(bend ? this.dashes.path : [])].map((p) => this.stage.project(p))
+      const xs = spots.map((p) => p.x), ys = spots.map((p) => p.y), x = Math.min(...xs), y = Math.min(...ys)
+      showTip({ title: STAR.name, text: STAR.text, ...(free && (bend ? { best: STAR.tip } : { foot: this.fixed ? undefined : 'Сюда дорога не дотянется: рядом занято.' })) }, { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, this)
+    }, HOLD)
+  }
+
   /** Примерка: призрак дома, новой дороги и всё, что от этого изменится. */
   private fit() {
     const a = this.aim, hand = this.app.hand, run = this.app.run!, canvas = this.stage.canvas, g = this.ground!
     canvas.style.cursor = this.drag ? 'grabbing' : 'pointer'
+    clearTimeout(this.greeting)
+    hideTip(this)
     if (hand.kind === 'building') this.city.fade(hand.building)
     if (this.sign) this.frames.add(g.at(this.sign, 0.1), GOLD, 1)
     if (!a) {
@@ -655,6 +755,7 @@ export class Build {
       else { canvas.style.cursor = 'not-allowed'; this.note(false, [this.why(this.drag.grab, a.cell)]) }
     }
     if (!p) return
+    this.tried = p.board ?? null
     this.explain(run, p)
     // Дороге не обойти это место: красным горят клетки, которые ей мешают.
     if (p.refusal === 'streetBroken') { const block = walls(run.board, g, a.cell); for (const c of block) this.frames.add(g.at(c, 0.1), NO, 1.6); this.signs.blame(block) }
@@ -700,6 +801,7 @@ export class Build {
     if (now.way !== was.way || now.range !== was.range) facts.push(h('span', { class: `plan-road${short ? ' long' : ''}` }, short ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
     if (facts.length) lines.push(h('div', { class: 'plan-facts' }, facts))
     if (lost) lines.push(h('div', { class: 'plan-lost' }, lost))
+    if (p.board && run.board.pieces.some((x) => isStar(x) && !p.board!.pieces.some((y) => isStar(y) && same(x.cell, y.cell)))) lines.push(h('div', { class: 'plan-lost' }, 'Звезда погаснет.'))
     if (lines.length) this.note(true, lines)
   }
   /** Карта могла бы поднять здание: листок называет, что выйдет на этой клетке, подъём или ещё одно такое же. */
@@ -763,7 +865,7 @@ export class Build {
   /** Числа клеток, которые сейчас видны, и сколько места они занимают. */
   private notes(): Note[] {
     const u = rem()
-    return this.numbers.filter(({ label }) => label.on).map(({ label: l, cell, best }) => ({ cell, at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
+    return [...this.numbers, ...(this.goal ? [{ ...this.goal, best: true }] : [])].filter(({ label }) => label.on).map(({ label: l, cell, best }) => ({ cell, at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
   }
   /** Прямоугольники, которые жалко закрыть: таблички, у которых что-то меняется, числа клеток, надписи. Середина, стороны и цена точки. */
   private precious() {
@@ -788,8 +890,9 @@ export class Build {
 
   private clear() {
     clearTimeout(this.waiting)
-    this.foresees = false
-    this.frames.clear(); this.dots.clear(); this.trail.clear()
+    this.foresees = this.pulls = false
+    this.tried = null
+    this.frames.clear(); this.rings.clear(); this.dots.clear(); this.trail.clear(); this.dashes.clear()
     this.same.group.visible = this.fresh.group.visible = this.far.group.visible = false
     this.city.street.visible = true
     this.city.fade(null)
@@ -875,19 +978,13 @@ export class Build {
     })
   }
 
-  private leading = 0
-  /** Пока подсказка об изгибе на экране, от клетки дороги к лучшему месту бежит огонёк. */
-  private lead(dt: number) {
-    if (performance.now() - this.asked > 250) { this.shown = null; this.refresh(); return }
-    if (this.drag || (this.leading -= dt) > 0) return
-    this.leading = 0.42
-    const g = this.ground!, { grab, to } = this.shown!
-    for (let i = 0; i < 4; i++) this.fx.fly({ ...LEAD, size: LEAD.size * (1 - i * 0.2) }, g.at(grab, 0.12), g.at(to, 0.12), 0.35, i * 0.045, true)
-  }
+  /** Подсказка об изгибе ушла с экрана: сцена больше не зовёт. */
+  private hush() { if (this.shown && performance.now() - this.asked > 250) { this.shown = null; this.refresh() } }
 
-  /** Призрак парит, огоньки бегут от дороги к дому: это фон, он идёт вполсилы и замирает вместе со сценой. */
+  /** Призрак парит, огоньки бегут от дороги к дому, от цели пунктира расходится кольцо: это фон, он идёт вполсилы и замирает вместе со сценой. */
   private breathe(dt: number) {
-    if (this.shown) this.lead(dt)
+    this.hush()
+    if (this.dashes.mesh.visible && this.goal && (this.pulse -= dt) <= 0) { this.pulse = 0.95; this.fx.whiff(CALL, this.ground!.at(this.goal.cell, 0.09), UP) }
     const p = this.phantom
     if (p.group.visible) { p.float += dt; p.group.children[0]!.position.y = 0.035 + Math.sin(p.float * 3.4) * 0.022 }
     if (!this.passes.length || (this.spark -= dt) > 0) return
@@ -897,8 +994,9 @@ export class Build {
   }
 }
 
-/** Огонёк показывает, куда тянуть дорогу: он крупнее тех, что бегут к домам. */
-const LEAD = { ...MOTES, colors: ['#fff2c4', '#ffc24a'], size: 0.34, grow: 0.8, life: 0.75, around: 0, rise: 0.1 }
+const UP = new THREE.Vector3(0, 1, 0)
+/** Кольцо, которое расходится от цели: сюда вести дорогу. */
+const CALL = { ...WAVE, colors: ['#ffd45c'], size: 1.05, grow: 1.75, life: 0.95, alpha: 0.75, rise: 0.05 }
 const RUNNER = { ...MOTES, colors: ['#ffe08a', '#fff4cc'], size: 0.17, grow: 0.7, life: 0.5, around: 0, rise: 0.1 }
 
 /** Свежая мостовая: тот же камень, но подсвечен изнутри. Бирюзовым, а где кубик уже не доедет, красным. */

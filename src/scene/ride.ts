@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { LANDS } from '../content/index.ts'
+import { isStar } from '../core/stars.ts'
 import type { Cell, Die, Face, GameEvent, LaunchEvent, RunState, Source } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import { turnSpot } from '../ui/path.ts'
@@ -14,7 +16,9 @@ import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Gr
 import { Rider } from './rider.ts'
 import { isCount, score, TRIFLE, type Cue } from './score.ts'
 import type { Signs } from './signs.ts'
+import type { Box } from './spread.ts'
 import type { Stage } from './stage.ts'
+import { PLATE } from './stars.ts'
 import { joyOf, SMALL, tierOf, type Scales } from './tally.ts'
 import type { World } from './world.ts'
 
@@ -29,12 +33,31 @@ const FLIGHT = 0.3
 type Move = Extract<LaunchEvent, { e: 'move' }>
 type Of<E extends LaunchEvent['e']> = Extract<LaunchEvent, { e: E }>
 
-/** Подарок дома в пути: число вылетает из дома, миг стоит, чтобы его прочли, садится на кубик и тает над ним к `end`. */
-interface Gift { label: Label; from: THREE.Vector3; to: Rider; start: number; land: number; end: number }
+/** Подарок дома или звезды в пути: число вылетает, миг стоит, чтобы его прочли, садится на кубик и тает над ним к `end`. `push`: на сколько rem его подняли прежние числа, чтобы не лечь на них. */
+interface Gift { label: Label; from: THREE.Vector3; to: Rider; start: number; land: number; end: number; push: number }
 /** Какую долю пути подарок стоит у дома. */
 const SHOWN = 0.45
 /** Меньше стольких настоящих секунд число не прочесть, как бы быстро ни шла игра. Над кубиком оно тает не короче, чем за MELT секунд игры. */
 const LEGIBLE = 0.32, MELT = 0.12
+/** Просвет между двумя подарками, в rem. */
+const APART = 0.12
+
+/** Кубик, с приездом которого цель раунда собрана: множитель хода к его очкам уже приложен. null: этот ход раунда не выиграл. */
+export function winnerOf(events: readonly LaunchEvent[]): number | null {
+  const total = events.find((e) => e.e === 'total')
+  if (total?.e !== 'total' || total.gathered < total.tribute || total.gathered - total.total >= total.tribute) return null
+  const need = total.tribute - total.gathered + total.total
+  let sum = 0, bank = 0, last: number | null = null
+  for (const e of events) {
+    if (e.e === 'treasury') { sum += e.sum - bank; bank = e.sum }
+    if (e.e !== 'arrive') continue
+    sum += e.pays
+    last = e.runner
+    if (Math.floor(sum * total.mult) >= need) return e.runner
+  }
+  // Недостающее добавили амулеты уже при счёте: цель за последним, кто приехал.
+  return last
+}
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3()
 
@@ -57,6 +80,10 @@ export class Ride {
   private riders = new Map<number, Rider>()
   private moves = new Map<string, Move>()
   private bridges = new Set<string>()
+  /** Клетки со звёздами: кубик проезжает поверх плиты. */
+  private plates = new Set<string>()
+  /** Кубик, который доберёт цель, и последний ли это раунд города. `done`: залп уже был. */
+  private goal: { runner: number; big: boolean; done: boolean } | null = null
   private run!: RunState
   private ground!: Ground
   private now = 0
@@ -108,10 +135,12 @@ export class Ride {
   }
 
   play(before: RunState, all: readonly GameEvent[], ground: Ground, onBeat: (e: LaunchEvent, skipped: boolean) => void): Promise<void> {
-    const events = all.filter((e): e is LaunchEvent => 't' in e), plan = score(events), { starts, leaves, last } = plan
+    const events = all.filter((e): e is LaunchEvent => 't' in e), stars = before.board.pieces.filter(isStar).map((p) => p.cell), plan = score(events, stars), { starts, leaves, last } = plan, winner = winnerOf(events)
     this.run = before; this.ground = ground; this.now = 0; this.crowd = 0; this.leaves = leaves; this.sent = new Set(); this.trifles.clear()
     this.group = new THREE.Group(); this.riders = new Map(); this.moves = new Map(); this.gates.clear(); this.gains.clear(); this.sparked.clear()
     this.bridges = new Set(before.board.pieces.filter((p) => p.def === 'bridge').map((p) => key(p.cell)))
+    this.plates = new Set(stars.map(key))
+    this.goal = winner === null ? null : { runner: winner, big: !before.lesson && before.round === LANDS.find((l) => l.id === before.land)!.tributes.length, done: false }
     this.stage.scene.add(this.group)
     this.scales.start()
     this.bank = { sum: 0, mult: 0 }
@@ -119,7 +148,12 @@ export class Ride {
     for (const e of events) if (e.e === 'move') { this.moves.set(e.runner + '|' + e.t, e); if (!e.from) this.gates.set(e.runner, e.to) }
 
     const at = (t: number) => starts[Math.min(t, starts.length - 1)]!, off = (t: number) => (t < 0 ? 0 : leaves[Math.min(t, last)]!)
-    const cues: { time: number; run: (skipped: boolean) => void }[] = plan.cues.map((cue) => ({ time: cue.time, run: (skipped) => {
+    const cues: { time: number; run: (skipped: boolean) => void }[] = []
+    for (const cue of plan.cues) if (cue.event.e === 'points' && cue.land !== undefined) {
+      const { event, land } = cue
+      // Звезда вспыхивает и отпускает число, а у кубика оно прибавится, когда долетит.
+      cues.push({ time: cue.time, run: (skipped) => { if (!skipped) this.give(cue); onBeat(event, skipped) } }, { time: land, run: (skipped) => this.show(event, skipped) })
+    } else cues.push({ time: cue.time, run: (skipped) => {
       const { event } = cue
       if (event.e === 'act') { this.crowd = Math.min(1, Math.max(0, (plan.acts[event.t] ?? 0) - 3) / 14); if (!skipped) this.give(cue) }
       // Место хода запоминаем раньше, чем полоса пути услышит итог: потом «нынешним» станет следующее.
@@ -127,7 +161,7 @@ export class Ride {
       this.show(event, skipped)
       onBeat(event, skipped)
       if (spot) this.scales.send(spot)
-    } }))
+    } })
     // Кубик выкатывается из ворот вместе с остальными, когда они трогаются с прошлой клетки.
     for (const e of events) if (e.e === 'depart') cues.push({ time: off(e.t - 1), run: () => this.spawn(e, off(e.t - 1), at(e.t)) })
     // Амулет действует издалека: искра от него вылетает чуть раньше и прилетает в самый миг.
@@ -233,6 +267,7 @@ export class Ride {
         if (!dir) return
         const mid = edge(this.ground, e!.from!, e!.to), end = standing(this.ground, e!.to, flip(dir), out)
         if (this.bridges.has(key(e!.to))) end.y += HUMP
+        if (this.plates.has(key(e!.to))) end.y += PLATE
         r.roll(mid, end, dir, from, time, turns)
       })
       if (n > PACK) {
@@ -277,6 +312,7 @@ export class Ride {
       tag.lift = 0.25
     }
     for (let i = this.gifts.length - 1; i >= 0; i--) if (!this.carry(this.gifts[i]!)) { this.labels.drop(this.gifts[i]!.label); this.gifts.splice(i, 1) }
+    this.part(dt)
     for (const b of this.badges) if (b.lead) { b.label.at.copy(b.lead.centre); b.label.at.x += 0.4; b.label.at.y += 0.2; b.label.lift = 0.2 }
     if (many) this.weighBar()
   }
@@ -324,6 +360,7 @@ export class Ride {
   private spotOf(e: { t: number; source: Source }, r: Rider, kind: string): { place: string; at: THREE.Vector3; lift: number } {
     const house = e.source.by === 'building' ? this.city.houses.get(e.source.id) : undefined
     if (this.riders.size > CROWD && house) return { place: `${kind} b${house.id}`, at: this.city.roof(house, v2), lift: this.signs.lift(house.id) }
+    if (this.riders.size > CROWD && e.source.by === 'piece' && this.plates.has(key(e.source.cell))) return { place: `${kind} s${key(e.source.cell)}`, at: v2.copy(this.ground.at(e.source.cell, 0.3)), lift: 1 }
     if (this.riders.size > CROWD && e.source.by === 'amulet') return { place: `${kind} a${e.source.index}`, at: v2.copy(r.centre).setY(r.centre.y + 0.55), lift: 0 }
     return { place: `${kind} r${r.id} ${e.t}`, at: v2.copy(r.centre).setY(r.centre.y + 0.42), lift: 0 }
   }
@@ -331,15 +368,16 @@ export class Ride {
   /** Амулет сыплет мелочь на каждой клетке: первые разы её видно, а потом хватает числа над кубиком. */
   private told(amulet: number) { const n = this.trifles.get(amulet) ?? 0; this.trifles.set(amulet, n + 1); return n >= 5 }
 
-  /** Дом отвечает кубику: число летит от него к кубику, и видно, кто дал и кому. В толпе лететь некуда, там прибавки копятся над домом. */
+  /** Дом или звезда отвечает кубику: число летит от них к кубику, и видно, кто дал и кому. В толпе лететь некуда, там прибавки копятся на месте. */
   private give({ event, gives, time, land }: Cue) {
-    const act = event as Of<'act'>, house = this.city.houses.get(act.building)
-    if (!gives || land === undefined || !house || this.riders.size > CROWD) return
+    const house = event.e === 'act' ? this.city.houses.get(event.building) : undefined, star = event.e === 'points' && event.source.by === 'piece' ? event.source.cell : null
+    if (star) this.city.stars.strike(star, Math.min(1, Math.max(0, this.riders.size - 6) / 14))
+    if (!gives || land === undefined || (!house && !star) || this.riders.size > CROWD) return
     // Обычно дом отвечает одному кубику, а Вечерний звон всем, кто на дороге: у каждого своё число.
     const says = new Map<Rider, string[]>()
     for (const e of gives) {
       // В ответе дома бывает и чужое: деревянный кубик в огне сам утроил свои очки. Летит только то, что дал дом. Копия выходит из того, кого копируют.
-      const text = 'source' in e && e.source.by === 'building' && e.source.id === act.building ? saying(e) : '', r = this.riders.get(e.e === 'twin' ? e.of : 'runner' in e ? e.runner : -1)
+      const own = 'source' in e && (star ? e === event : e.source.by === 'building' && e.source.id === house!.id), text = own ? saying(e) : '', r = this.riders.get(e.e === 'twin' ? e.of : 'runner' in e ? e.runner : -1)
       if (!text || !r || r.hidden) continue
       this.sent.add(e)
       says.set(r, [...(says.get(r) ?? []), text])
@@ -347,10 +385,29 @@ export class Ride {
     for (const [r, text] of says) {
       const label = this.labels.hang(2, '#fff1c4', 30, true)
       label.text = text.join(' '); label.still = label.loose = true; label.bump = 0.5
-      // Начало пути на краю дома со стороны кубика: табличка дома лежит поверх сцены и закрыла бы число.
-      const gift: Gift = { label, from: this.city.roof(house, new THREE.Vector3()).lerp(r.centre, 0.42), to: r, start: time, land, end: Math.max(land + MELT, time + LEGIBLE * Math.max(1, this.stage.speed)) }
+      // Начало пути на краю дома со стороны кубика: табличка дома лежит поверх сцены и закрыла бы число. Звезда под самим кубиком: её число поднимается прямо с плиты.
+      const from = house ? this.city.roof(house, new THREE.Vector3()).lerp(r.centre, 0.42) : this.ground.at(star!, 0.2).add(RIM)
+      const gift: Gift = { label, from, to: r, start: time, land, end: Math.max(land + MELT, time + LEGIBLE * Math.max(1, this.stage.speed)), push: NaN }
       this.gifts.push(gift)
       this.carry(gift)
+    }
+  }
+  /** Подарки не ложатся друг на друга: каждый следующий идёт строкой выше, пока прошлый не растаял. */
+  private part(dt: number) {
+    const { unit } = this.labels, taken: Box[] = []
+    for (const g of this.gifts) {
+      const own = this.labels.box(g.label)
+      let up = 0
+      for (let round = 0; round < 4; round++) {
+        const hit = taken.find((b) => Math.abs(b.x - own.x) < (b.w + own.w) / 2 && Math.abs(b.y - own.y + up) < (b.h + own.h) / 2 + APART * unit - 0.5)
+        if (!hit) break
+        up = own.y - hit.y + (hit.h + own.h) / 2 + APART * unit
+      }
+      // Вышел сразу на свою строку. Вниз возвращается не спеша: число, которое читают, не дёргается.
+      const want = up / unit
+      g.push = Number.isNaN(g.push) ? want : g.push + (want - g.push) * Math.min(1, dt * (want > g.push ? 26 : 5))
+      g.label.lift += g.push
+      taken.push({ ...own, y: own.y - g.push * unit })
     }
   }
   /** Ложь: подарок отдан, и число больше не нужно. */
@@ -522,6 +579,7 @@ export class Ride {
         const rush = this.riders.size > CROWD, land = () => {
           this.lose(r)
           this.scales.land(r, e.pays, rush)
+          if (r.id === this.goal?.runner && !skipped) this.salute()
           // Испытание обесценило грань или копию: кубик в чаше, а счёт стоит на месте.
           if (!skipped && e.points > 0 && !e.pays) this.word(`0 ${pic('points')}`, this.scales.pan().setY(this.scales.mouth.y + 0.45), 'void', '#ff9a80')
         }
@@ -582,6 +640,15 @@ export class Ride {
     }
   }
 
+  /** Цель собрана: залп над казной. На последней цели города он вдвое богаче, и во всех зданиях разгораются окна. */
+  private salute() {
+    if (!this.goal || this.goal.done) return
+    this.goal.done = true
+    this.scales.volley(this.goal.big, this.calm)
+    if (this.goal.big) this.city.blaze(this.scales.sign, this.calm)
+    if (!this.calm) this.world.shake(this.goal.big ? 0.4 : 0.24)
+  }
+
   /** Кубик покинул дорогу: число снимаем сразу. */
   private lose(r: Rider) { r.gone = true; if (r.tag) { this.labels.drop(r.tag); r.tag = null } }
 
@@ -616,6 +683,8 @@ export class Ride {
     if (e.e === 'combo') { const joy = joyOf(e.combo); if (joy) this.world.shake(joy > 1 ? 0.32 : 0.16); this.city.glow(null) }
     if (e.e === 'scoreStep' || e.e === 'paintSet') this.world.shake(0.13)
     if (e.e !== 'total') return
+    // Ход доиграли мгновенно: залп всё равно за игроком.
+    this.salute()
     const tier = tierOf(e.total, e.gathered, e.tribute), share = e.total / Math.max(1, e.tribute)
     this.scales.feast(this.calm ? (Math.min(1, tier) as 0 | 1) : tier, share)
     if (this.calm) return
@@ -637,6 +706,8 @@ const saying = (e: LaunchEvent): string => {
   }
 }
 const RIGHT = new THREE.Vector3(1, 0.35, 0)
+/** Дальний край плиты, где стоит её табличка: отсюда число поднимается к кубику, и его не закрывает табличка дома, который стоит ближе к игроку. */
+const RIM = new THREE.Vector3(0, 0, -0.2)
 /** Стук о мостовую: крошка пыли из-под ребра. */
 const CLACK: Burst = { ...DUST, size: 0.12, life: 0.34, alpha: 0.32, speed: 0.5 }
 /** Пламя горящего кубика. */

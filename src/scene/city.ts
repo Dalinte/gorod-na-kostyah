@@ -5,7 +5,7 @@ import type { Building, Cell, GameEvent, PlacedPiece, RunState } from '../core/t
 import { CHIMNEYS, DUST, FLASH, HEARTS, MOTES, PEBBLES, SMOKE, STEAM, WAVE, faceOf, type Face } from './faces.ts'
 import { rnd, type Fx } from './fx.ts'
 import type { Halos } from './halo.ts'
-import { coat, ghostPaint, strip, type Coat, type Models, type Part } from './models.ts'
+import { coat, ghostPaint, glow, strip, type Coat, type Models, type Part } from './models.ts'
 import type { Stage } from './stage.ts'
 import { ease, tween } from './motion.ts'
 import { between, key, lineOf, same, SOUTH, yawTo, type Ground } from './path.ts'
@@ -23,6 +23,8 @@ export interface House {
   part: THREE.Object3D | null
   about: Part | null
   coat: Coat
+  /** Краска окон и огней этого дома. */
+  panes: readonly THREE.MeshBasicMaterial[]
   face: Face
   /** Главная черта и верх крыши в клетке дома. */
   heart: THREE.Vector3
@@ -106,6 +108,7 @@ export class City {
     this.pieces.clear()
     this.paving.clear()
     this.stars.clear()
+    this.dusk()
     this.turns.mesh.visible = false
     this.streetKey = ''
     this.lights()
@@ -125,6 +128,7 @@ export class City {
     this.stars.sync(run, ground, animate, fresh || events.some((e) => e.e === 'roundStarted'))
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
     for (const h of this.houses.values()) { h.closed = run.closedBuilding === h.id; h.coat.dim.value = h.closed ? 0.85 : 0; h.heat = 0 }
+    if (run.phase !== 'won') this.dusk()
     // Заряд прошлого хода сброшен: Горн остывает сразу, а не при следующем движении.
     this.wake()
     this.count(run)
@@ -184,6 +188,41 @@ export class City {
       }
       return i < line.length
     })
+  }
+
+  /** Окна горят праздником: последняя цель города собрана. Гаснут, когда на столе другой город. */
+  private festive = false
+  /** От казны по городу бежит свет: дом за домом разгораются окна, и до конца они горят вдвое ярче. */
+  blaze(from: THREE.Vector3, calm: boolean) {
+    const line = [...this.houses.values()].map((h) => ({ h, far: h.group.position.distanceTo(from) })).sort((a, b) => a.far - b.far)
+    this.festive = true
+    this.lights()
+    let t = 0, i = 0
+    this.stage.animate((dt) => {
+      if (!this.festive) return false
+      t += dt
+      for (; i < line.length && line[i]!.far / 12 <= t; i++) {
+        const { h } = line[i]!, g = h.group.position
+        h.tone.set('#ffd98a'); h.shine = Math.max(h.shine, 0.7)
+        for (const p of h.panes) p.color.setScalar(PANES)
+        if (!calm) h.rise = Math.max(h.rise, 1.4)
+        for (const l of this.models.lamps(h.def)) this.fx.burst({ ...FLASH, colors: ['#ffdf8a'], size: 0.5 + l.size, life: 0.5, alpha: 0.9 }, 1, spot.copy(l.at).add(g))
+        this.fx.burst(MOTES, 5, this.roof(h, spot))
+        this.wake()
+      }
+      this.warm(Math.min(1, t / 0.8))
+      return t < 0.8 || i < line.length
+    })
+  }
+  /** Огни ворот и казны и все ореолы: 0 как всегда, 1 праздник. */
+  private warm(k: number) { glow.color.setScalar(1 + k * (PANES - 1)); this.halos.power.value = 1 + k * 1.1 }
+  /** Праздник кончился: на столе другой город или другой раунд. */
+  private dusk() {
+    if (!this.festive) return
+    this.festive = false
+    this.warm(0)
+    for (const h of this.houses.values()) for (const p of h.panes) p.color.setScalar(1)
+    this.lights()
   }
 
   /** Дом, который несут на новое место, бледнеет на старом. */
@@ -388,9 +427,10 @@ export class City {
     group.add(body)
     if (this.models.has('level_' + b.level)) { const rim = this.models.make('level_' + b.level); rim.traverse((o) => { o.castShadow = false }); group.add(rim) }
     const top = new THREE.Box3().setFromObject(body).max.y
-    const heart = HEARTS[b.def] ?? [0, top * 0.55, 0.3]
+    const heart = HEARTS[b.def] ?? [0, top * 0.55, 0.3], own = coat(body), panes = new Set<THREE.MeshBasicMaterial>()
+    body.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) panes.add(o.material) })
     const h: House = {
-      id: b.id, def: b.def, level: b.level, cell: b.cell, group, body, part, about, coat: coat(body), face: faceOf(b.def), heart: new THREE.Vector3(...heart), top,
+      id: b.id, def: b.def, level: b.level, cell: b.cell, group, body, part, about, coat: own, panes: [...panes], face: faceOf(b.def), heart: new THREE.Vector3(...heart), top,
       lift: 0, rise: 0, squash: 0, push: 0, angle: 0, spin: 0, blow: 0, shine: 0, tone: new THREE.Color('#ffd76a'), heat: 0, tired: 0, home: true, closed: false, pointed: false, called: false,
     }
     this.group.add(group)
@@ -461,6 +501,8 @@ export class City {
       if (this.ready.has(h.id)) this.halos.pool(g.x, g.y + 0.09, g.z + 0.08, 2.5, READY, 0.5, true)
     }
     for (const s of this.stars.all) if (s.lit && s.seen) { const g = this.ground.at(s.cell); this.halos.pool(g.x, g.y + 0.16, g.z, 1.7, LIT, 0.32, true) }
+    // Праздник: у каждого дома на пороге свет, будто открыли все двери.
+    if (this.festive) for (const h of this.houses.values()) if (h.home) { const g = h.group.position; this.halos.add(g.x, g.y + 0.35, g.z + 0.42, 1.5, FEAST, 1.5); this.halos.pool(g.x, g.y + 0.1, g.z + 0.3, 2.4, FEAST, 0.3, true) }
     this.extra?.()
     this.halos.finish()
     this.stage.invalidate()
@@ -468,6 +510,9 @@ export class City {
 }
 
 const OUT = new THREE.Vector3(0, 0.9, 0.55), DRIFT = new THREE.Vector3(0.35, 1, 0.1)
+const FEAST = new THREE.Color('#ffb04a')
+/** Во сколько раз ярче окна на празднике. */
+const PANES = 1.9
 /** Свет у основания дома, который можно улучшить: золото шеврона. */
 const READY = new THREE.Color('#ffc24a')
 /** Отсвет звезды, через которую идёт дорога. */

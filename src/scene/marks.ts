@@ -24,11 +24,24 @@ const FRAME = (() => {
   return g
 })()
 
+/** Кольцо вокруг плиты со звездой: яркий обод и мягкий свет за ним. */
+const RING = (() => {
+  const steps = 48, at: number[] = [], ink: number[] = [], index: number[] = [], rows = [[0.43, 0], [0.45, 1], [0.475, 1], [0.6, 0]] as const
+  for (let i = 0; i <= steps; i++) for (const [r, light] of rows) { const a = (i / steps) * Math.PI * 2; at.push(Math.cos(a) * r, 0, Math.sin(a) * r); ink.push(light, light, light) }
+  for (let i = 0; i < steps; i++) for (let k = 0; k < rows.length - 1; k++) { const a = i * rows.length + k, b = a + rows.length; index.push(a, a + 1, b, b, a + 1, b + 1) }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(ink, 3))
+  g.setIndex(index)
+  return g
+})()
+
 /** Одинаковые светлые метки одним вызовом отрисовки. Яркость задаёт сама краска: метки складываются со сценой, как свет. */
 export class Marks {
   readonly mesh: THREE.InstancedMesh
-  constructor(shape: 'frame' | 'stone', room = 96) {
-    this.mesh = new THREE.InstancedMesh(shape === 'frame' ? FRAME : new THREE.BoxGeometry(0.15, 0.05, 0.15), new THREE.MeshBasicMaterial({ vertexColors: shape === 'frame', transparent: true, depthWrite: false, blending: shape === 'frame' ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }), room)
+  constructor(shape: 'frame' | 'ring' | 'stone', room = 96) {
+    const light = shape !== 'stone'
+    this.mesh = new THREE.InstancedMesh(shape === 'frame' ? FRAME : shape === 'ring' ? RING : new THREE.BoxGeometry(0.15, 0.05, 0.15), new THREE.MeshBasicMaterial({ vertexColors: light, transparent: true, depthWrite: false, side: shape === 'ring' ? THREE.DoubleSide : THREE.FrontSide, blending: light ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }), room)
     this.mesh.frustumCulled = false
     this.mesh.count = 0
     this.mesh.renderOrder = 9
@@ -49,42 +62,59 @@ export class Marks {
 
 const POINTS = 420, WIDE = 0.13
 
-/** Бегущие стрелки вдоль дороги: видно, куда и каким путём поедут кубики. */
+/** Бегущие стрелки: галочка, у которой середина бежит впереди краёв. */
+const ARROWS = /* glsl */`
+  varying vec3 vAt; uniform float uTime; uniform vec3 uInk;
+  void main() {
+    float x = fract(vAt.x * 2.2 - uTime * 2.1 + abs(vAt.y) * .34), a = smoothstep(.0, .1, x) * (1. - smoothstep(.3, .46, x));
+    a *= (1. - smoothstep(.72, 1., abs(vAt.y))) * vAt.z;
+    gl_FragColor = vec4(uInk * a * .62, 1.);
+  }`
+/** Пунктир дороги, которой ещё нет: светлые штрихи с тёмной каймой, их видно и на траве, и на камнях. По ним не спеша бежит свет. */
+const DASHES = /* glsl */`
+  varying vec3 vAt; uniform float uTime; uniform vec3 uInk;
+  void main() {
+    vec2 p = vec2((fract(vAt.x * 3.4 - uTime * .55) - .5) / 3.4, vAt.y * ${WIDE.toFixed(2)}), q = abs(p) - vec2(.078, .034) + .026;
+    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .026, soft = fwidth(d);
+    float dash = 1. - smoothstep(-soft, soft, d), rim = 1. - smoothstep(.018 - soft, .018 + soft, d);
+    float wave = .82 + .18 * sin(vAt.x * 3. - uTime * 5.);
+    gl_FragColor = vec4(mix(vec3(.13, .075, .04), uInk * wave, dash), rim * mix(.72, 1., dash) * smoothstep(0., .5, vAt.z));
+  }`
+
+/** Лента вдоль дороги. Стрелками: видно, каким путём поедут кубики. Пунктиром: дорога, которую стоит проложить. */
 export class Trail {
   readonly mesh: THREE.Mesh
   private readonly at = new Float32Array(POINTS * 2 * 3)
-  private readonly along = new Float32Array(POINTS * 2 * 2)
+  /** Сколько от начала дороги, край ленты и видно ли её здесь. */
+  private readonly along = new Float32Array(POINTS * 2 * 3)
   private readonly geometry = new THREE.BufferGeometry()
   private readonly ink = { value: new THREE.Color('#ffe48a') }
 
-  constructor(stage: Stage) {
+  constructor(stage: Stage, look: 'arrows' | 'dashes' = 'arrows') {
     const index: number[] = []
     for (let i = 0; i < POINTS - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.at, 3))
-    this.geometry.setAttribute('along', new THREE.BufferAttribute(this.along, 2))
+    this.geometry.setAttribute('along', new THREE.BufferAttribute(this.along, 3))
     this.geometry.setIndex(index)
     this.mesh = new THREE.Mesh(this.geometry, new THREE.ShaderMaterial({
-      uniforms: { uTime: stage.breath, uInk: this.ink }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute vec2 along; varying vec2 vAt; void main() { vAt = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: /* glsl */`
-        varying vec2 vAt; uniform float uTime; uniform vec3 uInk;
-        void main() {
-          // Галочка: середина бежит впереди краёв.
-          float x = fract(vAt.x * 2.2 - uTime * 2.1 + abs(vAt.y) * .34), a = smoothstep(.0, .1, x) * (1. - smoothstep(.3, .46, x));
-          a *= 1. - smoothstep(.72, 1., abs(vAt.y));
-          gl_FragColor = vec4(uInk * a * .62, 1.);
-        }`,
+      uniforms: { uTime: stage.breath, uInk: this.ink }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: look === 'arrows' ? THREE.AdditiveBlending : THREE.NormalBlending,
+      vertexShader: 'attribute vec3 along; varying vec3 vAt; void main() { vAt = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: look === 'arrows' ? ARROWS : DASHES,
     }))
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = 9
+    this.mesh.renderOrder = look === 'arrows' ? 9 : 9.5
     this.mesh.visible = false
   }
 
   clear() { this.mesh.visible = false }
 
-  /** Провести стрелки по дорогам. */
-  draw(streets: readonly Street[], ground: Ground, ink = '#ffe48a', bridges: ReadonlySet<string> = new Set()) {
+  /** Где прошла лента: по этим точкам подсказка узнаёт, чего ей не закрывать. */
+  readonly path: THREE.Vector3[] = []
+
+  /** Провести ленту по дорогам. `only`: лишь по этим клеткам и до середины соседних. */
+  draw(streets: readonly Street[], ground: Ground, ink = '#ffe48a', bridges: ReadonlySet<string> = new Set(), only: ReadonlySet<string> | null = null) {
     this.ink.value.set(ink)
+    this.path.length = 0
     let n = 0
     const side = new THREE.Vector3(), here = new THREE.Vector3(), next = new THREE.Vector3(), a = new THREE.Vector3()
     const put = (p: THREE.Vector3, dir: THREE.Vector3, far: number, on: number) => {
@@ -93,29 +123,33 @@ export class Trail {
       for (const k of [0, 1]) {
         const s = k ? 1 : -1, i = n * 2 + k
         this.at[i * 3] = p.x + side.x * s; this.at[i * 3 + 1] = p.y + 0.035; this.at[i * 3 + 2] = p.z + side.z * s
-        this.along[i * 2] = far; this.along[i * 2 + 1] = on ? s : 2
+        this.along[i * 3] = far; this.along[i * 3 + 1] = s; this.along[i * 3 + 2] = on
       }
       n++
     }
     for (const s of streets) {
       const line = lineOf(s), first = line[0]!, last = line.at(-1)!
       // Дуга через середины сторон: как по-настоящему едет кубик.
-      const path: THREE.Vector3[] = []
+      const path: THREE.Vector3[] = [], on = (i: number) => !only || (!!line[i] && only.has(line[i]!.join()))
+      /** Пунктир начинается посреди клетки, с которой дорога сворачивает, и кончается посреди той, где вернулась. */
+      const near = (i: number, f: number) => on(i) || (f >= 0.5 && on(i + 1)) || (f <= 0.5 && on(i - 1))
+      const shown: boolean[] = []
       line.forEach((c: Cell, i) => {
         const from = line[i - 1] ? between(c, line[i - 1]!) : s.from ? flip(between(c, line[i + 1] ?? step(c, EAST))) : WEST, to = line[i + 1] ? between(c, line[i + 1]!) : EAST
         const mid = standing(ground, c, from, to), into = line[i - 1] ? edge(ground, line[i - 1]!, c) : ground.at(c, 0.05).add(a.set(from[0] * 0.5, 0, from[1] * 0.5)).clone(), out = line[i + 1] ? edge(ground, c, line[i + 1]!) : ground.at(c, 0.05).add(a.set(to[0] * 0.5, 0, to[1] * 0.5)).clone()
         if (bridges.has(c.join())) mid.y += 0.23
-        if (s.from && c === first) { path.push(ground.at(c, 0.05), out); return }
-        if (s.into && c === last) { path.push(ground.at(c, 0.05)); return }
-        for (const f of [0, 0.25, 0.5, 0.75]) { const u = 1 - f; path.push(new THREE.Vector3().addScaledVector(into, u * (1 - 2 * f)).addScaledVector(mid, 4 * u * f).addScaledVector(out, f * (2 * f - 1))) }
-        if (i === line.length - 1) path.push(out)
+        if (s.from && c === first) { path.push(ground.at(c, 0.05), out); shown.push(near(i, 0.5), near(i, 1)); return }
+        if (s.into && c === last) { path.push(ground.at(c, 0.05)); shown.push(near(i, 0.5)); return }
+        for (const f of [0, 0.25, 0.5, 0.75]) { const u = 1 - f; path.push(new THREE.Vector3().addScaledVector(into, u * (1 - 2 * f)).addScaledVector(mid, 4 * u * f).addScaledVector(out, f * (2 * f - 1))); shown.push(near(i, f)) }
+        if (i === line.length - 1) { path.push(out); shown.push(near(i, 1)) }
       })
       let far = 0
       path.forEach((p, i) => {
         here.copy(p); next.copy(path[i + 1] ?? p)
         const dir = i < path.length - 1 ? a.subVectors(next, here) : a.subVectors(here, path[i - 1] ?? here)
         // Первая и последняя точки невидимы: ленты разных дорог не склеиваются.
-        put(here, dir, far, i > 0 && i < path.length - 1 ? 1 : 0)
+        put(here, dir, far, i > 0 && i < path.length - 1 && shown[i] ? 1 : 0)
+        if (only && shown[i]) this.path.push(p.clone())
         if (i < path.length - 1) far += here.distanceTo(next)
       })
     }

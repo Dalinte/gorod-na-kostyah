@@ -1,12 +1,12 @@
 // Город читается без слов: таблички над домами, прибавки на клетках, предел дороги, казна и копии. Судит сам, кончается ошибкой, если что-то не сошлось.
 //   npm run quick -- --query "?fixture=launch-simple" --steps tools/steps/scene-clear.ts --wait 0        и ещё раз с --size 1366x768
-//   PART=city,place,may,peek,hand,grow,dense,side,road,why,tip,lesson,ride,combo выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
+//   PART=city,place,may,peek,hand,grow,dense,column,side,road,why,tip,lesson,ride,combo выбирает части. Быстрая дорожка снимает через 45 секунд, поэтому по две-три за раз. Снимки ложатся в .shots/clear-*.png
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
-import { BUILDINGS } from '../../src/content/index.ts'
 import type { Board, Cell, RunState } from '../../src/core/types.ts'
 import { touchesOf } from '../../src/scene/path.ts'
+import { needsRoad, touching } from '../../src/scene/here.ts'
 import { reachOf } from '../../src/scene/reach.ts'
 import { bestOf, compare, gainOf, giftsOf, signed, worthOf, type Worth } from '../../src/scene/worth.ts'
 
@@ -26,6 +26,11 @@ const aside: RunState = { ...reach(simple.after, 11), offers: null, picksLeft: 0
 const long: RunState = { ...reach(simple.after, 11), offers: null, picksLeft: 0, board: board([[0, 2], [1, 2], [1, 1], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [5, 1], [4, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]], [house(1, 'forge', [2, 1]), house(2, 'mill', [4, 3])]) }
 /** Дом у воды, сад с тремя пустыми клетками, Ратуша в городе из пяти домов: число зависит от места. */
 const places: RunState = { ...build, board: board(winding, [house(1, 'forge', [2, 2], 2), house(2, 'bakery', [2, 0]), house(3, 'garden', [1, 3]), house(4, 'townhall', [4, 1]), house(5, 'mill', [5, 3])]) }
+/** Река новичка: Мельница, Угольный двор и Шулерский стол стоят друг за другом, и таблички легли стопкой. */
+const column: RunState = { ...(JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')) as Record<string, RunState>).build!, nextId: 50, gathered: 0, offers: null, picksLeft: 0, board: {
+  streets: [{ id: 'main', cells: [[0, 1], [1, 1], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4]] }], pieces: [{ def: 'bridge', cell: [4, 1], fixed: true }],
+  buildings: [house(1, 'garden', [1, 2]), house(2, 'cardtable', [2, 1], 2), house(3, 'engraver', [3, 2]), house(4, 'mill', [5, 2], 2), house(5, 'coalyard', [5, 3], 2), house(6, 'cardtable', [5, 4], 2), house(7, 'quench', [7, 3], 2)],
+} }
 const ride: RunState = { ...simple.before, launch: 2, launchesLeft: 2, gathered: 160, stats: { ...simple.before.stats, launches: 1 }, board: build.board }
 
 interface Rect { x: number; y: number; w: number; h: number }
@@ -34,7 +39,7 @@ interface Mark { cell: string; text: string; size: number; best: boolean; rect: 
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const run = <T>(code: string) => page.evaluate(code) as Promise<T>, pause = (ms: number) => page.waitForTimeout(ms), wide = page.viewportSize()!.width
-  const parts = (process.env.PART ?? 'city,place,may,peek,hand,grow,dense,side,road,why,tip,lesson,ride,combo').split(',')
+  const parts = (process.env.PART ?? 'city,place,may,peek,hand,grow,dense,column,side,road,why,tip,lesson,ride,combo').split(',')
   let bad = 0
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log(`${good ? 'да ' : 'НЕТ'} ${what.padEnd(58)}`, value) }
   await page.waitForFunction('window.ready === true && scene.parts.labels.glyphs.size > 0', undefined, { timeout: 30000 })
@@ -60,14 +65,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   }
   const leaf = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' в среднем за ход', '').trim() ?? 'листка нет'`)
   const over = (a: Rect, b: Rect) => Math.min(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
-  const needs = (def: string) => BUILDINGS.find((b) => b.id === def)!.effects.some((e) => e.on === 'pass' || e.on === 'stall')
 
   if (parts.includes('city')) {
     for (const [name, state] of [['один дом', aside], ['Предместье, 5 домов', build], ['Холм, 15 домов', rich.after], ['Гавань, 17 домов', wave2.after]] as const) {
       await put(state, 700)
       const list = await signs(), treasury = await run<Rect>('scene.place("treasury")')
-      const wrong = list.filter((s) => { const b = state.board.buildings.find((x) => x.id === s.id)!, n = touchesOf(state.board, b.cell).length; return needs(s.def) ? s.lit !== n || s.dark !== (n ? 0 : 1) : s.lit + s.dark > 0 })
-      check(`1. ${name}: таблички и камни`, `${list.length} из ${state.board.buildings.length}, с камнями ${list.filter((s) => s.lit).length}, молчат ${list.filter((s) => s.dark).length}, без дороги ${list.filter((s) => !needs(s.def)).length}`, list.length === state.board.buildings.length && !wrong.length)
+      const wrong = list.filter((s) => { const b = state.board.buildings.find((x) => x.id === s.id)!, n = touching(state, state.board, b).length; return needsRoad(s.def) ? s.lit !== n || s.dark !== (n ? 0 : 1) : s.lit + s.dark > 0 })
+      check(`1. ${name}: таблички и камни`, `${list.length} из ${state.board.buildings.length}, с камнями ${list.filter((s) => s.lit).length}, молчат ${list.filter((s) => s.dark).length}, без дороги ${list.filter((s) => !needsRoad(s.def)).length}`, list.length === state.board.buildings.length && !wrong.length)
       const clash = Math.max(0, ...list.flatMap((a, i) => list.slice(i + 1).map((b) => over(a.rect, b.rect)))), onTreasury = Math.max(0, ...list.map((s) => over(s.rect, treasury)))
       check(`1. ${name}: ничего не накрыто`, `друг на друга ${clash.toFixed(0)} точек, на казну ${onTreasury.toFixed(0)}, размер ${await run('scene.parts.signs.size')}`, clash <= 5 && onTreasury <= 5)
       await shot(`clear-city-${state.board.buildings.length}-${wide}`)
@@ -226,6 +230,38 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       }
       await shot(`clear-dense-${state.board.buildings.length}-${wide}`)
     }
+  }
+
+  if (parts.includes('column')) {
+    // Три здания друг за другом: таблички идут ровным шагом, и каждое здание видно. Доля здания, которую не закрыли таблички: точка его, если луч мыши попал в него первым.
+    const seen = () => run<Record<string, number>>(`(() => {
+      const { city, signs, build } = scene.parts, houses = [...city.houses.values()], groups = houses.map((h) => h.group), plates = [...signs.signs.values(), ...signs.stars.values()].filter((s) => Number(getComputedStyle(s.el).opacity) > 0.5).map((s) => s.body.getBoundingClientRect()), out = {}
+      const hits = houses.map(() => [0, 0]), step = innerWidth / 200
+      for (const h of houses) { const p = scene.place({ building: h.id }); h.box = p }
+      const x0 = Math.min(...houses.map((h) => h.box.x)) - 20, x1 = Math.max(...houses.map((h) => h.box.x + h.box.w)) + 20, y0 = Math.min(...houses.map((h) => h.box.y)) - 60, y1 = Math.max(...houses.map((h) => h.box.y + h.box.h)) + 60
+      for (let x = x0; x < x1; x += step) for (let y = y0; y < y1; y += step) { let o = build.picker.at({ clientX: x, clientY: y }, groups)?.object; while (o && !groups.includes(o)) o = o.parent; const i = o ? groups.indexOf(o) : -1; if (i < 0) continue; hits[i][0]++; if (!plates.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom)) hits[i][1]++ }
+      houses.forEach((h, i) => { out[h.def + ' ' + h.cell.join()] = hits[i][1] / hits[i][0] }); return out
+    })()`)
+    const tell = (all: Record<string, number>) => Object.entries(all).map(([k, v]) => `${k}: ${Math.round(v * 100)}%`).join(', '), stack = async () => { const list = (await signs()).filter((s) => !s.gone); return Math.max(0, ...list.flatMap((a, i) => list.slice(i + 1).map((b) => over(a.rect, b.rect)))) }
+    await put(column, 700); await away(); await pause(250)
+    // Как было: табличка всегда над крышей.
+    await run('(() => { const S = scene.parts.signs; S.stands = () => false; S.stale = true; scene.stage.invalidate() })()'); await pause(400); const old = await seen(); await shot(`clear-column-old-${wide}`)
+    await run('(() => { const S = scene.parts.signs; delete S.stands; S.stale = true; scene.stage.invalidate() })()'); await pause(400); const now = await seen(), deep = await stack(); await shot(`clear-column-${wide}`)
+    check('5. в колонке видно каждое здание', tell(now), Math.min(...Object.values(now)) >= 0.5); console.log('    было', tell(old))
+    check('5. таблички колонки не касаются друг друга', `${deep.toFixed(0)} точек, размер ${await run('scene.parts.signs.size')}`, deep <= 2 && await run<number>('scene.parts.signs.size') >= 0.86)
+    const rows = (await signs()).filter((s) => [4, 5, 6].includes(s.id)).map((s) => s.rect.y + s.rect.h / 2), pitch = rows.slice(1).map((y, i) => y - rows[i]!)
+    check('5. шаг между ними ровный', pitch.map((x) => x.toFixed(0)).join(', '), Math.min(...pitch) > 0.055 * wide)
+    // Карта в руке: числа на клетках таблички по-прежнему не закрывают.
+    await put({ ...column, picksLeft: 1, offers: [{ kind: 'building', def: 'forge', level: 1 }] }, 700); await away(); await hold(0); check('5. с картой в руке числа видны', `${(await numbers()).length} чисел, накладка ${(await hidden()).toFixed(0)}`, (await numbers()).length > 5 && await hidden() <= 3); await shot(`clear-column-card-${wide}`); await run("game.hold({ kind: 'empty' })")
+    // Ход: одно здание отвечает сразу нескольким кубикам, прибавки выходят по очереди и не ложатся друг на друга.
+    const rolled = core.apply(column, { type: 'roll' }); if (!rolled.ok) throw new Error(rolled.refusal)
+    await put({ ...rolled.state, tribute: 1e9 }, 600)
+    await run(`(() => { const { ride } = scene.parts, give = ride.give.bind(ride); window.answers = []; ride.give = (cue) => { const n = ride.gifts.length; give(cue); for (const g of ride.gifts.slice(n)) answers.push({ house: cue.event.building, t: cue.event.t, at: ride.now }) }; scene.stage.manual = true; game.send({ type: 'launch' }) })()`); await pause(60)
+    const lap = await run<{ worst: number; crowd: number }>('(() => { const { ride, labels } = scene.parts; let worst = 0, crowd = 0; for (let i = 0; i < 1500 && ride.finish; i++) { scene.stage.step(1 / 60, false); const g = ride.gifts.filter((x) => x.label.ink > 0.3).map((x) => labels.box(x.label)); if (g.length > crowd) { crowd = g.length; window.peak = i } g.forEach((a, n) => g.slice(n + 1).forEach((b) => { worst = Math.max(worst, Math.min((a.w + b.w) / 2 - Math.abs(a.x - b.x), (a.h + b.h) / 2 - Math.abs(a.y - b.y))) })) } return { worst, crowd } })()')
+    const beats = await run<{ house: number; t: number; at: number }[]>('window.answers'), gaps = beats.flatMap((a, i) => { const b = beats[i + 1]; return b && b.house === a.house && b.t === a.t ? [b.at - a.at] : [] })
+    check('5. прибавки не ложатся друг на друга', `накладка ${lap.worst.toFixed(1)}, разом до ${lap.crowd}`, lap.worst <= 4 && lap.crowd > 2)
+    check('5. одно здание отвечает кубикам по очереди', `${gaps.length} раз, от ${Math.min(...gaps).toFixed(3)} с`, gaps.length > 3 && Math.min(...gaps) > 0.015)
+    await page.waitForTimeout(50); await run('scene.stage.manual = false')
   }
 
   if (parts.includes('side')) {

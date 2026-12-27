@@ -390,14 +390,25 @@ export class Signs {
     this.seat(g)
   }
   private seat(s: Tag) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
-  /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него, но не ниже порога своего дома. */
+  /**
+   * На сколько пикселей ниже крыши стоит низ таблички. Обычно она висит над крышей, а закрыла число на клетке за домом: спускается под него, но не ниже порога своего дома.
+   * Сразу за домом стоит другой дом или лежит звезда: табличка над крышей закрыла бы их. Тогда она стоит под порогом, а если и впереди занято или едет дорога, то на самом фасаде.
+   * Так в колонке домов таблички идут ровным шагом и крышу видно у каждого.
+   */
   private sink({ x, y }: { x: number; y: number }, s: Tag, notes: readonly Box[], ground: Ground): number {
     const usual = (this.busy ? LOW : SINK) * this.rem, w = s.size.w * this.size, tall = s.size.h * this.size
-    const hidden = notes.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + usual - tall / 2)) < (n.h + tall) / 2)
+    const hides = (low: number) => notes.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + low - tall / 2)) < (n.h + tall) / 2)
+    const door = this.stage.project(ground.at(s.cell).add(DOOR)).y - y, [cx, cy] = s.cell
+    if (this.stands([cx, cy - 1])) {
+      const feet = door + tall + 2, front: Cell = [cx, cy + 1], { run } = this
+      return !this.busy && run && ground.inside(front) && !this.stands(front) && !paved(run.board, front) && !hides(feet).length ? feet : Math.max(usual, door)
+    }
+    const hidden = hides(usual)
     if (!hidden.length) return usual
-    const door = this.stage.project(ground.at(s.cell).add(DOOR)).y - y
     return Math.min(Math.max(usual, door), Math.max(usual, ...hidden.map((n) => n.y + n.h / 2 + 4 + tall - y)))
   }
+  /** Стоит ли на этой клетке дом, хотя бы из руки, или лежит звезда. */
+  private stands(cell: Cell) { return this.stars.has(key(cell)) || (!!this.ghost && same(this.ghost.cell, cell)) || !!this.run?.board.buildings.some((b) => same(b.cell, cell)) }
 
   /** Чужие места: казна, её табличка, пока она считает, и подсказка «Выбери клетку» над верхним рядом. */
   private walls(ground: Ground): Box[] {

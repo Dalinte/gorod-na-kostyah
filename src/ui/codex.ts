@@ -34,10 +34,11 @@ const CHAPTERS: readonly Chapter[] = [
   { name: 'Слова', entries: TERMS.map((t): Entry => ({ id: `term:${t.id}`, name: t.name, art: () => (t.glyph ? glyph(t.glyph) : h('span')), story: () => [h('div', { class: 'codex-sign' }, t.glyph && glyph(t.glyph)), h('h2', null, t.name), h('p', { class: 'card-text' }, plain(t.text))] })) },
 ]
 
-/** Слово из описаний открыто, если его уже видели в тексте знакомого предмета. */
+/** Слово открыто, если его уже видели в тексте знакомого предмета или на ленте его карты. */
 function wordsOf(met: ReadonlySet<string>): Set<string> {
   const said = [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES].filter((x) => met.has(x.id)).flatMap((x) => x.text).join(' ')
-  return new Set([...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => `term:${m[1]}`))
+  const ribbons = [...BUILDINGS.filter((b) => met.has(b.id)).map((b) => houseFace(b.id)), ...DICE.filter((d) => met.has(d.id)).map((d) => dieFace(d.id))].flatMap((face) => face.words ?? [])
+  return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons].map((id) => `term:${id}`))
 }
 
 /** Справочник это раскрытая книга: слева страница с рисунками, справа рассказ о выбранном. В ней только то, что игрок уже встречал. */

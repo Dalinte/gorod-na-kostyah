@@ -1,11 +1,12 @@
 import './news.css'
 import type { App } from '../app/contract.ts'
+import { BASE_RULES } from '../content/index.ts'
 import type { GlyphId, NewsDef } from '../core/types.ts'
 import { banners } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { seal } from './look.ts'
+import { seal, token } from './look.ts'
 import type { Screens } from './screens.ts'
 
 /** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. */
@@ -14,9 +15,15 @@ export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
   return h('div', { class: live ? 'news-stage' : 'news-stage plain' }, live ? demo(id) : glyph(sign))
 }
 
-/** Картинка карточки: у гильдий их знамёна, у испытания его печать, у остального сценка или значок. */
+/** Цель собрана одним ходом, а два лишних принесли монеты: те же места, что на полосе пути. */
+const spared = () => h('div', { class: 'news-stage plain spared' },
+  h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon'),
+  [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin'))))
+
+/** Картинка карточки: у гильдий их знамёна, у монет лишние ходы, у испытания его печать, у остального сценка или значок. */
 export function stageOf(app: App, news: NewsDef): HTMLElement {
   if (news.id === 'guilds') return h('div', { class: 'news-stage guilds' }, banners(app.run?.guilds ?? ['smith', 'mirror']))
+  if (news.id === 'coins') return spared()
   const trial = news.glyph === 'trial' ? app.run?.trials[0] : undefined
   return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo, news.glyph)
 }

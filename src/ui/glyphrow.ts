@@ -73,7 +73,8 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
         const list = (e.if?.pips ?? [1, 2, 3, 4, 5, 6]).map(of)
         return between(Math.min(...list), Math.max(...list))
       }
-      case 'charge': return base ? [...between(base, max), mark('heat')] : []
+      // Жар растёт до предела. Без предела дом копит чужое: сколько и за что, скажет своя часть строки.
+      case 'charge': return !base ? [] : max === Infinity ? [signed(base), mark(what)] : [...between(base, max), mark('heat')]
       case 'visits': return between(of(1), max === Infinity ? of(3) : max)
       // Доля от очков самого кубика. Мелкую прибавку сверх основы скажет фраза.
       case 'points': return base ? [signed(base), mark(what)] : each > 1 ? [n(`+${spell(1 / each)}`), mark(what), ...(max < Infinity ? [n('≤'), n(spell(max))] : [])] : times > 1 ? [mark(what), n(`×${spell(times)}`)] : [mark(what)]
@@ -118,9 +119,10 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
     return { when: [], does: [] }
   }
 
-  const out: Clause[] = []
+  const out: Clause[] = [], based = JSON.stringify(def.effects).includes('"base"')
   for (const e of def.effects) {
-    if (e === charging && def.effects.some((x) => x !== e && JSON.stringify(x.do).includes('"base"'))) continue
+    // Горн греется от каждого проезда, и об этом говорит его «+1…11».
+    if (e === charging && based && e.on === 'pass') continue
     const when = whenOf(e, kind, at, count, grows(e)), does: Token[] = e.to === 'street' ? [mark('crowd')] : []
     for (const a of actions(e)) switch (a.op) {
       case 'points': {
@@ -133,7 +135,7 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
       case 'mult': if (a.mul === undefined) does.push(...gives(a.add, 'mult', e, out, when)); else does.push(mark('mult'), n(`×${spell(at(a.mul))}`)); break
       case 'charge': {
         const x = at(a.add), order = def.effects.find((o) => JSON.stringify(o.do).includes('"charge"') && o.if?.order)?.if!.order
-        if (x && !JSON.stringify(def.effects).includes('"base"')) does.push(signed(x), mark('points'), ...(order ? [{ is: 'then' } as Token, mark(order)] : []))
+        if (x && (!based || e.on !== 'pass')) does.push(signed(x), mark('points'), ...(order ? [{ is: 'then' } as Token, mark(order)] : []))
         break
       }
       case 'face': {
@@ -166,7 +168,8 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
     if (does.length) out.push({ when, does })
   }
   // Сначала то, ради чего предмет берут. Запреты и беды идут следом.
-  const later = (c: Clause) => (c.does.some((t) => t.is === 'mark' && (t.off || ['glass', 'fire'].includes(t.id))) && !c.does.some((t) => t.is === 'n') ? 1 : 0) + (kind === 'building' && c.does.some((t) => t.is === 'mark' && t.id === 'coin') ? .5 : 0)
+  const plain = (c: Clause) => c.when.every((t) => t.is === 'mark' && t.id === 'die')
+  const later = (c: Clause) => (based && kind === 'building' && !plain(c) ? .3 : 0) + (c.does.some((t) => t.is === 'mark' && (t.off || ['glass', 'fire'].includes(t.id))) && !c.does.some((t) => t.is === 'n') ? 1 : 0) + (kind === 'building' && c.does.some((t) => t.is === 'mark' && t.id === 'coin') ? .5 : 0)
   return tidy(kind === 'rule' ? out : [...out].sort((a, b) => later(a) - later(b)))
 }
 

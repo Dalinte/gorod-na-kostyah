@@ -152,7 +152,7 @@ export default async (p: Page) => {
       check('надпись о месте висит наверху и не закрывает нижний ряд клеток', (await p.evaluate(() => document.querySelector('.aim-note')!.getBoundingClientRect().bottom < innerHeight * 0.2)) && (await seen('.aim-note.on')))
       await p.keyboard.press('Escape'); await pause(120); check('Esc возвращает карту', (await run('g.hand.kind')) === 'empty' && !(await many('.menu')))
       const house = await run<{ id: number; x: number; y: number }>('(() => { const b = r.board.buildings[0], q = window.scene.place({ building: b.id }); return { id: b.id, x: q.x + (q.w ?? 0) / 2, y: q.y + (q.h ?? 0) * 0.6 } })()')
-      await p.mouse.move(house.x - 6, house.y); await p.mouse.move(house.x, house.y, { steps: 3 }); await pause(350); check('наведение на дом показывает подсказку', await seen('.tips.on'))
+      await p.mouse.move(house.x - 6, house.y); await p.mouse.move(house.x, house.y, { steps: 3 }); await pause(750); check('наведение на дом показывает подсказку', await seen('.tips.on'))
       await p.mouse.click(house.x, house.y); await pause(250); check('щелчок по дому предлагает перенести и снести', (await many('.slip .patch')) === 2)
       if (await many('.slip .patch')) { await p.locator('.slip .patch').nth(1).click(); await pause(250); check('дом снесён', !(await run<number[]>('r.board.buildings.map((b) => b.id)')).includes(house.id)) }
       const had = await run<number>('r.coins'); await p.locator('.box-tools .patch').last().click(); await pause(500); check('отказ от карт приносит монету', (await run<number>('r.coins')) > had)

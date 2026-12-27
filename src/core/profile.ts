@@ -1,5 +1,5 @@
 // Профиль: свечи, дома старого города, победы.
-import { CANDLES, OLD_CITY } from '../content/index.ts'
+import { CANDLES, LESSONS, OLD_CITY } from '../content/index.ts'
 import { isTrialRound } from './state.ts'
 import type { LandId, NodeDef, ProfileCommand, ProfileState, RunState } from './types.ts'
 
@@ -22,6 +22,7 @@ export function newProfile(): ProfileState {
 
 /** Свечи за забег: за раунды, испытания, победу и первую победу на этой ступени. */
 export function candlesFor(p: ProfileState, run: RunState): number {
+  if (run.lesson) return 0
   const won = run.phase === 'won', rounds = run.stats.roundsWon
   let n = rounds * CANDLES.roundWon
   for (let r = 1; r <= rounds; r++) if (isTrialRound(r)) n += CANDLES.trialWon
@@ -53,11 +54,16 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
     case 'finishRun': {
       const { run } = command, { stats } = run
       if (run.phase !== 'won' && run.phase !== 'lost') return { profile, candles: 0 }
+      const seen = [...new Set([...profile.seen, ...seenIn(run)])]
+      if (run.lesson) {
+        const fresh = run.phase === 'won' && !profile.lessons.includes(run.lesson)
+        return { profile: { ...profile, seen, lessons: fresh ? [...profile.lessons, run.lesson] : profile.lessons }, candles: 0 }
+      }
       const candles = candlesFor(profile, run)
       const next: ProfileState = {
         ...profile, candles: profile.candles + candles, runs: profile.runs + 1,
         wins: run.phase === 'won' ? { ...profile.wins, [run.land]: Math.max(profile.wins[run.land] ?? 0, run.step) } : profile.wins,
-        seen: [...new Set([...profile.seen, ...seenIn(run)])],
+        seen,
         tutorial: run.tutorial && profile.tutorial === 'new' ? 'done' : profile.tutorial,
         best: {
           launch: Math.max(profile.best.launch, stats.bestLaunch), die: Math.max(profile.best.die, stats.bestDie),
@@ -71,6 +77,7 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
       return { profile: seen.length === profile.seen.length ? profile : { ...profile, seen }, candles: 0 }
     }
     case 'hint': return { profile: profile.hints.includes(command.id) ? profile : { ...profile, hints: [...profile.hints, command.id] }, candles: 0 }
+    case 'lessons': return { profile: { ...profile, lessons: command.set === 'skip' ? LESSONS.map((l) => l.id) : [] }, candles: 0 }
     case 'tutorial': return { profile: { ...profile, tutorial: command.state, hints: command.state === 'new' ? [] : profile.hints }, candles: 0 }
   }
 }

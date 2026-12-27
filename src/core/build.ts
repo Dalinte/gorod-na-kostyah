@@ -1,5 +1,6 @@
 // Стройка: карты предложений и здания.
 import { PRICES, RUN } from '../content/index.ts'
+import { roadFixed } from './lesson.ts'
 import { idx, landOf, same } from './board.ts'
 import { buildingDef, openOf, pieceDef } from './defs.ts'
 import { makeOffers, nextOffers } from './offers.ts'
@@ -15,6 +16,8 @@ function place(s: Draft, ev: Events, building: Building, side?: 'left' | 'right'
   if (land.ground[at] !== 'grass' || s.board.buildings.some((b) => same(b.cell, building.cell))) return 'cellTaken'
   let streets = s.board.streets
   if (pavedAt(s.board, building.cell)) {
+    const fixed = roadFixed(s)
+    if (fixed) return fixed
     const way = detour(s.land, s.board, building.cell, side)
     if (typeof way === 'string') return way
     streets = streets.map((x) => (x.id === way.street.id ? { ...x, cells: way.cells } : x))
@@ -60,7 +63,7 @@ export const take: Handler<'take'> = (s, c, ev) => {
 }
 
 export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {
-  if (s.phase !== 'build' || !s.offers) return 'wrongPhase'
+  if (s.phase !== 'build' || !s.offers || s.lesson) return 'wrongPhase'
   if (s.rewards.length) return 'offerWaiting'
   s.coins += RUN.skipCoins
   ev.push({ e: 'money', coins: RUN.skipCoins, why: 'skip' })
@@ -69,7 +72,7 @@ export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {
 
 export const refreshOffersPrice = (s: { offerRefreshes: number }) => PRICES.refreshOffers + s.offerRefreshes
 export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
-  if (s.phase !== 'build' || !s.offers || !openOf(s.unlocked).features.has('refreshOffers')) return 'wrongPhase'
+  if (s.phase !== 'build' || !s.offers || s.lesson || !openOf(s.unlocked).features.has('refreshOffers')) return 'wrongPhase'
   if (s.rewards.length) return 'offerWaiting'
   const price = refreshOffersPrice(s)
   if (s.coins < price) return 'notEnoughCoins'
@@ -80,7 +83,7 @@ export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
 }
 
 export const moveBuilding: Handler<'moveBuilding'> = (s, c, ev) => {
-  if (s.phase !== 'build') return 'wrongPhase'
+  if (s.phase !== 'build' || s.lesson) return 'wrongPhase'
   const b = s.board.buildings.find((x) => x.id === c.building)
   if (!b || same(b.cell, c.to)) return 'noSuchThing'
   if (s.coins < RUN.moveBuildingCoins) return 'notEnoughCoins'
@@ -91,7 +94,7 @@ export const moveBuilding: Handler<'moveBuilding'> = (s, c, ev) => {
 }
 
 export const razeBuilding: Handler<'razeBuilding'> = (s, c, ev) => {
-  if (s.phase !== 'build') return 'wrongPhase'
+  if (s.phase !== 'build' || s.lesson) return 'wrongPhase'
   const b = s.board.buildings.find((x) => x.id === c.building)
   if (!b) return 'noSuchThing'
   s.board = { ...s.board, buildings: s.board.buildings.filter((x) => x !== b) }

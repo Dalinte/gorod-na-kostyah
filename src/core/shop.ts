@@ -3,12 +3,13 @@ import { COMBOS, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
-import { pickAmulets, pickDice } from './offers.ts'
+import { lessonOf } from './lesson.ts'
+import { meet, newTo, pickAmulets, pickDice, pickWares } from './offers.ts'
 import { pick, weighted } from './rng.ts'
 import { giveReward, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
-import type { Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './types.ts'
+import type { AmuletId, Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './types.ts'
 
 // ───────── Деньги после раунда ─────────
 
@@ -47,6 +48,8 @@ function moreRule(s: Draft, ev: Events, rule: 'range' | 'trayMax', add: number) 
 export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   if (s.phase !== 'build' || !roundIsWon(s)) return 'wrongPhase'
   if (s.offers || s.rewards.length) return 'offerWaiting'
+  const lesson = lessonOf(s), shelf = lesson?.shops?.[s.round - 1]
+  if (lesson && !shelf) return startRound(s, ev, s.round + 1, null)
   const rules = rulesNow(s)
   s.phase = 'shop'
   s.coins += rules.roundCoins
@@ -65,9 +68,9 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   if (reward.dice) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.shop, reward.dice) })
   if (reward.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, reward.amulets) })
   for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade' })
-  if (isTrialRound(s.round)) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3) })
+  if (isTrialRound(s.round) && !lesson) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3) })
 
-  s.shop = { items: makeShelves(s), servicesUsed: [], refreshPrice: refreshPrice(s, 0), refreshes: 0 }
+  s.shop = { items: shelf ? wares(s, shelf) : makeShelves(s), servicesUsed: [], refreshPrice: refreshPrice(s, 0), refreshes: 0 }
   ev.push({ e: 'shopOpened', shop: s.shop })
 }
 
@@ -76,12 +79,22 @@ const refreshPrice = (s: Draft, times: number) => {
   return paid < 0 ? 0 : PRICES.refreshShop + paid + rules.shopPrice
 }
 
+/** Полка урока: только амулеты, которые он назвал. */
+function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
+  const fresh = newTo(s), items = shelf.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity], sold: false, ...fresh(def) }))
+  meet(s, shelf)
+  return items
+}
+
 function makeShelves(s: Draft): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
   const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : []))
-  const items: ShopItem[] = pickAmulets(s, r, rules.shopAmulets, waiting)
-    .map((def) => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false }))
-  for (const def of pickDice(s, r, 1)) items.push({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false })
+  const { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting), fresh = newTo(s)
+  const items: ShopItem[] = [
+    ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
+    ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),
+  ]
+  meet(s, [...amulets, ...kinds])
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
   items.push({ kind: 'decree', combo: pick(r, within).id, price: PRICES.decree + up, sold: false })
@@ -120,7 +133,7 @@ export const buy: Handler<'buy'> = (s, c, ev) => {
 }
 
 export const refreshShop: Handler<'refreshShop'> = (s, _c, ev) => {
-  const wait = shopReady(s)
+  const wait = s.lesson ? 'wrongPhase' : shopReady(s)
   if (wait) return wait
   const shop = s.shop!, times = (shop.refreshes ?? 0) + 1
   if (s.coins < shop.refreshPrice) return 'notEnoughCoins'
@@ -138,7 +151,7 @@ function servicePrice(s: RunState, id: ServiceId, building?: number): number {
 }
 
 export const service: Handler<'service'> = (s, c, ev) => {
-  const wait = shopReady(s)
+  const wait = s.lesson ? 'wrongPhase' : shopReady(s)
   if (wait) return wait
   const shop = s.shop!, id = c.service, def = SERVICES[id]
   if (!def) return 'noSuchThing'

@@ -1,5 +1,5 @@
 import type { ProfileState, RunState } from '../core/types.ts'
-import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, PIECES, ROADS, STEPS, TRIALS } from '../content/index.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, PIECES, ROADS, STEPS, TRIALS } from '../content/index.ts'
 
 /** Предметы, с которыми игрок встретился в забеге: по ним открывается справочник. */
 export function itemsOf(run: RunState): Set<string> {
@@ -21,6 +21,6 @@ export const fromFirst = (old: unknown, from: number): ProfileState | null =>
 export function intact(run: RunState): boolean {
   try {
     const decrees = (run.shop?.items ?? []).flatMap((i) => ('combo' in i ? [i.combo] : []))
-    return run.step <= STEPS.length && [...itemsOf(run), run.land, ...run.guilds, ...(run.roads ?? []), ...(run.road ? [run.road] : []), ...Object.keys(run.comboLevels), ...decrees].every((id) => known.has(id))
+    return run.step <= STEPS.length && (!run.lesson || LESSONS.some((l) => l.id === run.lesson)) && [...itemsOf(run), run.land, ...run.guilds, ...(run.roads ?? []), ...(run.road ? [run.road] : []), ...Object.keys(run.comboLevels), ...decrees].every((id) => known.has(id))
   } catch { return false }
 }

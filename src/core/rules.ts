@@ -1,6 +1,7 @@
 // Правила забега: основа из содержимого плюс все прибавки.
 import { BASE_RULES, RUN } from '../content/index.ts'
 import { amuletDef, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
+import { lessonOf } from './lesson.ts'
 import type { RuleId, Rules, RunState } from './types.ts'
 
 export function addRules(rules: Rules, c: Compiled) {
@@ -10,7 +11,9 @@ export function addRules(rules: Rules, c: Compiled) {
 /** Правила состояния, которое ещё меняется. Готовому состоянию нужен `rulesOf`: он помнит ответ. */
 export function rulesNow(state: RunState): Rules {
   const rules = { ...BASE_RULES }
-  rules.range += landDef(state.land).range
+  const lesson = lessonOf(state)
+  if (lesson) Object.assign(rules, { range: lesson.range, rerolls: lesson.rerolls, launches: lesson.turns, roundRange: 0 })
+  else rules.range += landDef(state.land).range
   const more = (list: Partial<Rules> | undefined) => {
     if (list) for (const k of Object.keys(list) as RuleId[]) rules[k] += list[k] ?? 0
   }

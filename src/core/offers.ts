@@ -3,6 +3,7 @@ import {
   AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS, TUTORIAL_RUN,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
+import { lessonCards } from './lesson.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import { actOf, roundIsWon, type Draft, type Events } from './state.ts'
@@ -18,81 +19,152 @@ export function pickByRarity<T extends { rarity: Rarity }>(r: RngState, list: re
   return weighted(r, list.filter((x) => x.rarity === rarity), weight)
 }
 
-function buildingCard(s: Draft, from: readonly (GuildId | null)[], taken: ReadonlySet<string>): Offer | null {
+// ───────── Знакомство по одному ─────────
+
+/** Всё, что показали игроку, он уже знает. */
+export function meet(s: Draft, ids: readonly string[]) {
+  if (!s.known) return
+  const more = ids.filter((id) => !s.known!.includes(id))
+  if (more.length) s.known = [...s.known, ...new Set(more)]
+}
+/** Пометка «Новое» для вещи, которой игрок до этого мига не видел. */
+export function newTo(s: Draft): (id: string) => { fresh?: true } {
+  const known = s.known && new Set(s.known)
+  return (id) => (known && !known.has(id) ? { fresh: true } : {})
+}
+
+/**
+ * Незнакомая вещь среди показанных разом бывает одна. Пока её нет, выбор свободный. Когда она уже лежит,
+ * `only` оставляет знакомое, а если знакомого нет, возвращает список как есть: заменить нечем.
+ */
+class Greeter {
+  private readonly known: ReadonlySet<string> | null
+  private strange = false
+  constructor(s: Draft) { this.known = s.known ? new Set(s.known) : null }
+  knows(id: string) { return !this.known || this.known.has(id) }
+  get full() { return this.strange }
+  only<T extends { id: string }>(list: readonly T[]): readonly T[] {
+    if (!this.strange) return list
+    const old = list.filter((x) => this.knows(x.id))
+    return old.length ? old : list
+  }
+  /** Вещь выбрана: если она новая, остальным быть знакомыми. */
+  show(id: string) { if (!this.knows(id)) this.strange = true }
+}
+
+// ───────── Карты ─────────
+
+interface Cards { taken: Set<string>; greet: Greeter }
+
+function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, greet }: Cards): Offer | null {
   const open = openOf(s.unlocked).buildings, act = actOf(s.round), r = s.rng.offers
   const best = new Map<string, number>()
   for (const b of s.board.buildings) best.set(b.def, Math.max(best.get(b.def) ?? 0, b.level))
   const raisable = new Set(s.board.buildings.filter((b) => b.level < 3).map((b) => b.def))
-  const list = BUILDINGS.filter((b) =>
-    from.includes(b.guild) && open.has(b.id) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
-  const def = pickByRarity<BuildingDef>(r, list, act, (b) => (raisable.has(b.id) ? OWNED_WEIGHT : 1))
+  const list = (guilds: readonly (GuildId | null)[]) => BUILDINGS.filter((b) =>
+    guilds.includes(b.guild) && open.has(b.id) && !taken.has(b.id) && !(b.rarity !== 'common' && best.get(b.id) === 3))
+  let own = greet.only(list(from))
+  // У гильдии не осталось знакомого: вместо второй новинки приходит знакомое здание откуда угодно.
+  if (greet.full && !own.some((b) => greet.knows(b.id))) own = greet.only(list([null, ...s.guilds]))
+  const def = pickByRarity<BuildingDef>(r, own, act, (b) => (raisable.has(b.id) ? OWNED_WEIGHT : 1))
   if (!def) return null
   const level = weighted(r, [1, 2, 3] as const, (l) => OFFER_LEVEL_WEIGHTS[act - 1]![l - 1]!) as Level
   return { kind: 'building', def: def.id, level }
 }
 
-export function pickDice(s: Draft, r: RngState, n: number): DieKindId[] {
+function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter): DieKindId[] {
   const open = openOf(s.unlocked).dice, out: DieKindId[] = []
   while (out.length < n) {
-    const die = pickByRarity(r, DICE.filter((d) => open.has(d.id) && !out.includes(d.id)), actOf(s.round))
+    const die = pickByRarity(r, greet.only(DICE.filter((d) => open.has(d.id) && !out.includes(d.id))), actOf(s.round))
     if (!die) break
+    greet.show(die.id)
     out.push(die.id)
   }
   return out
 }
 /** Амулеты, которых ещё нет на крючках. */
-export function pickAmulets(s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []): AmuletId[] {
+function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter): AmuletId[] {
   const open = openOf(s.unlocked).amulets, out: AmuletId[] = []
   while (out.length < n) {
     const list = AMULETS.filter((a) => open.has(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
-    const amulet = pickByRarity(r, list, actOf(s.round))
+    const amulet = pickByRarity(r, greet.only(list), actOf(s.round))
     if (!amulet) break
+    greet.show(amulet.id)
     out.push(amulet.id)
   }
   return out
 }
+/** Кубики и амулеты на выбор, для наград. */
+export const pickDice = (s: Draft, r: RngState, n: number) => diceFrom(s, r, n, new Greeter(s))
+export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []) => amuletsFrom(s, r, n, except, new Greeter(s))
 
-/** Третья карта. Если выпавшего жребия нет среди открытого, приходит здание. */
-function lotCard(s: Draft, taken: ReadonlySet<string>): Offer {
-  const r = s.rng.offers, open = openOf(s.unlocked)
+/** Полка лавки: амулеты и один кубик. */
+export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[]): { amulets: AmuletId[]; dice: DieKindId[] } {
+  const greet = new Greeter(s), open = openOf(s.unlocked).dice
+  // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
+  if (s.known && !DICE.some((d) => open.has(d.id) && greet.knows(d.id))) {
+    const dice = diceFrom(s, r, 1, greet)
+    return { dice, amulets: amuletsFrom(s, r, n, except, greet) }
+  }
+  const amulets = amuletsFrom(s, r, n, except, greet)
+  return { amulets, dice: diceFrom(s, r, 1, greet) }
+}
+
+/** Третья карта. Если выпавшего жребия нет среди открытого или он был бы второй новинкой, приходит здание. */
+function lotCard(s: Draft, cards: Cards): Offer {
+  const r = s.rng.offers, open = openOf(s.unlocked), { greet } = cards
   const more = Math.max(1, ...GUILDS.filter((g) => s.guilds.includes(g.id)).map((g) => g.pieceWeight ?? 1))
   const lots = Object.entries(THIRD_CARD_WEIGHTS) as [keyof typeof THIRD_CARD_WEIGHTS, number][]
   const lot = weighted(r, lots, ([k, w]) => (k === 'piece' ? w * more : w))[0]
-  if (lot === 'die') {
-    const [def] = pickDice(s, r, 1)
+  const fits = (list: readonly { id: string }[]) => !greet.full || list.some((x) => greet.knows(x.id))
+  if (lot === 'die' && fits(DICE.filter((d) => open.dice.has(d.id)))) {
+    const [def] = diceFrom(s, r, 1, greet)
     if (def) return { kind: 'die', def }
   }
   if (lot === 'piece') {
-    const def = pickByRarity(r, PIECES.filter((p) => open.pieces.has(p.id)), actOf(s.round))
+    const list = PIECES.filter((p) => open.pieces.has(p.id)), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
     if (def) return { kind: 'piece', def: def.id }
   }
-  return buildingCard(s, [null, ...s.guilds], taken) ?? { kind: 'die', def: 'bone' }
+  return buildingCard(s, [null, ...s.guilds], cards) ?? { kind: 'die', def: 'bone' }
 }
 
-function tutorialCard(id: string): Offer {
+function namedCard(id: string): Offer {
   if (DICE.some((d) => d.id === id)) return { kind: 'die', def: dieDef(id).id }
   return { kind: 'building', def: id, level: 1 }
 }
 
-/** Новое предложение. В начале забега это здания одной гильдии, дальше три разные карты. */
+/** Новое предложение. Незнакомая вещь на картах отмечена, и с этого мига игрок её знает. */
 export function makeOffers(s: Draft): readonly Offer[] {
-  const rules = rulesNow(s), cards: Offer[] = [], taken = new Set<string>()
-  const add = (o: Offer | null) => { if (o) { cards.push(o); if (o.kind === 'building') taken.add(o.def) } }
+  const cards = drawCards(s), fresh = newTo(s)
+  meet(s, cards.map((o) => o.def))
+  return cards.map((o) => ({ ...o, ...fresh(o.def) }))
+}
+
+/** В начале забега это здания одной гильдии, дальше три разные карты. */
+function drawCards(s: Draft): readonly Offer[] {
+  if (s.lesson) return lessonCards(s).map(namedCard)
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s) }
+  const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.tutorial && s.round === 1 && s.offerRefreshes === 0) {
     const known = TUTORIAL_RUN.offers[roundIsWon(s) ? rules.picks - 1 - s.picksLeft : s.launch - 2]
-    if (known) return known.map(tutorialCard)
+    if (known) return known.map(namedCard)
   }
   if (s.stats.launches === 0) {
     const guild = s.guilds[s.picksLeft > 0 ? 0 : 1]!
-    for (let i = 0; i < rules.offerCards; i++) add(buildingCard(s, [guild], taken))
+    for (let i = 0; i < rules.offerCards; i++) add(buildingCard(s, [guild], ctx))
     return cards
   }
   const [first, second] = chance(s.rng.offers, 0.5) ? s.guilds : [s.guilds[1], s.guilds[0]]
-  add(buildingCard(s, [first], taken) ?? buildingCard(s, [second], taken))
-  add(buildingCard(s, [null, ...s.guilds], taken))
-  while (cards.length < rules.offerCards) add(lotCard(s, taken))
+  add(buildingCard(s, [first], ctx) ?? buildingCard(s, [second], ctx))
+  add(buildingCard(s, [null, ...s.guilds], ctx))
+  while (cards.length < rules.offerCards) add(lotCard(s, ctx))
   return cards
+}
+
+/** Карты урока перед ходом: столько, сколько он назвал, или ни одной. */
+export function lessonOffers(s: Draft, ev: Events) {
+  if (s.lesson) nextOffers(s, ev, lessonCards(s).length ? 1 : 0)
 }
 
 /** Показать следующее предложение или закончить с ними. */

@@ -3,12 +3,13 @@ import { RUN, TUTORIAL_RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
-import { nextOffers } from './offers.ts'
+import { lessonRoll } from './lesson.ts'
+import { lessonOffers, nextOffers } from './offers.ts'
 import { int } from './rng.ts'
 import { roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
-import type { ComboId, Die, LaunchForecast, RunState, TrayDie } from './types.ts'
+import type { ComboId, Die, LaunchForecast, Pips, RunState, TrayDie } from './types.ts'
 
 function freeRerolls(die: Die): number {
   let n = 0
@@ -22,9 +23,10 @@ export const roll: Handler<'roll'> = (s, _c, ev) => {
   // Порядок очереди остаётся с прошлого запуска, новые кубики встают в конец.
   const known = s.sample.flatMap((q) => s.dice.filter((d) => d.id === q.die))
   const queue = [...known, ...s.dice.filter((d) => !known.includes(d))]
-  const first = s.tutorial && s.stats.launches === 0 ? TUTORIAL_RUN.firstRoll : null
+  // Обучение и урок сами говорят, что выпадет: грани ложатся по очереди слева направо.
+  const first: readonly Pips[] = s.lesson ? lessonRoll(s) : s.tutorial && s.stats.launches === 0 ? TUTORIAL_RUN.firstRoll : []
   s.tray = queue.map((d, i): TrayDie => ({
-    ...(first?.[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),
+    ...(first[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),
   }))
   s.phase = 'tray'
   s.rerollsLeft = rulesNow(s).rerolls
@@ -131,6 +133,13 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   }
   s.phase = 'build'
   s.offerRefreshes = 0
+  if (s.lesson) {
+    // Раунд собран: лишних карт не будет, дальше лавка или следующий раунд.
+    if (won) return
+    s.launch++
+    lessonOffers(s, ev)
+    return
+  }
   const picks = rulesOf(state).picks, played = s.launch
   if (won) {
     s.closedBuilding = null

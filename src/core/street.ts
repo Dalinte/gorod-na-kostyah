@@ -1,6 +1,7 @@
 // Улицы: проверка, прокладка, обход здания, изгиб мышью, боковые улицы и детали на них.
 import { adjacent, idx, landOf, same, type Land } from './board.ts'
 import { landDef, pieceDef } from './defs.ts'
+import { roadFixed } from './lesson.ts'
 import type { Draft, Events, Handler } from './state.ts'
 import type { Board, Cell, LandId, PlacedPiece, Refusal, RunState, Street } from './types.ts'
 
@@ -292,6 +293,8 @@ const withStreet = (board: Board, street: Street): Board => ({ ...board, streets
 
 export const pave: Handler<'pave'> = (s, c, ev) => {
   if (s.phase !== 'build') return 'wrongPhase'
+  const fixed = roadFixed(s)
+  if (fixed) return fixed
   const street = s.board.streets.find((x) => x.id === c.street)
   if (!street) return 'noSuchThing'
   return changeBoard(s, ev, withStreet(s.board, { ...street, cells: c.cells, ...(street.into && c.into ? { into: c.into } : null) }))

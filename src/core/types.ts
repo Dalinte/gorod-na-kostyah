@@ -855,6 +855,8 @@ export type ProfileCommand =
   /** Игрок встретил предметы: справочник их открывает. */
   | { type: 'seen'; ids: readonly string[] }
   | { type: 'tutorial'; state: 'done' | 'skipped' | 'new' }
+  /** Пропустить все уроки или пройти их заново. */
+  | { type: 'lessons'; set: 'skip' | 'reset' }
 
 export interface NewRun {
   land: LandId
@@ -863,7 +865,9 @@ export interface NewRun {
   seed: string
   unlocked: readonly NodeId[]
   tutorial: boolean
+  /** Урок берёт из своей записи землю, гильдии, зерно и всё остальное: прочие поля для него не важны. */
   lesson?: LessonId
+  /** Всё, что игрок уже видел. Нет поля: известно всё. */
   known?: readonly string[]
 }
 
@@ -871,7 +875,7 @@ export interface NewRun {
 export type Refusal =
   | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'noRerolls'
   | 'cellTaken' | 'streetEnd' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
-  | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet'
+  | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet' | 'roadFixed'
 
 /**
  * Отмену ведёт интерфейс: он хранит прошлые состояния стройки и лавки. `undo: 'clear'` значит, что команда

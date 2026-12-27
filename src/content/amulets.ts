@@ -29,7 +29,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает множитель Сета.',
   },
   {
-    id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: 4 },
+    id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: 3 },
     effects: [{ on: 'score', if: { combo: ['shortRun', 'longRun', 'stairs'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает множитель любого стрита.',
   },

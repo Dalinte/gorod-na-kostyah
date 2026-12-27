@@ -33,7 +33,7 @@ function offerFace(offer: Offer, run: RunState | null, trayMax: number): Face {
       return {
         name: def.name, text: () => describe(def, level, grow?.level), about: typeof def.text === 'string' ? def.text : def.text[level - 1]!, rarity: def.rarity, rank: RARITY[def.rarity],
         figure: () => figure(def.id), tip: own.length && !grow ? second(def.name, own.length + 1) : def.tip, kind: def.guild ? guild(def.guild).name : 'Общее здание',
-        note: grow ? `Надстроит до ${level}-го уровня` : own.length ? `Встанет ${next}` : offer.level > 1 ? `${offer.level}-й уровень` : undefined,
+        note: grow ? (offer.level > 1 ? `Карта ${offer.level}-го уровня, до ${level}-го` : `Надстроит до ${level}-го уровня`) : own.length ? `Встанет ${next}` : offer.level > 1 ? `Карта ${offer.level}-го уровня` : def.rarity !== 'common' ? 'В городе бывает одно' : undefined,
       }
     }
     case 'die': { const def = dieKind(offer.def); return { name: def.name, text: () => describe(def), about: def.text, rarity: def.rarity, rank: RARITY_HE[def.rarity], figure: () => dieFigure(def.id), tip: def.tip, kind: 'Кубик в лоток', note: run ? placeOf(run, trayMax) : undefined } }

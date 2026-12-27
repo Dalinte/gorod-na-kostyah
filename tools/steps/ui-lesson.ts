@@ -43,7 +43,16 @@ export default async (p: Page) => {
   const idle = () => p.waitForFunction('!window.game.busy', undefined, { timeout: 20000 })
   const seen = () => p.evaluate((things) => Object.entries(things).filter(([, q]) => [...document.querySelectorAll(q)].some((e) => e.checkVisibility({ visibilityProperty: true }))).map(([name]) => name), THINGS)
   const hint = () => p.locator('.hint.on p').textContent({ timeout: 300 }).catch(() => null)
-  const wait = async (text: string) => { await p.locator('.hint.on', { hasText: text }).waitFor({ timeout: 9000 }).catch(() => {}); return (await hint())?.includes(text) }
+  const wait = (text: string) => p.locator('.hint.on', { hasText: text }).waitFor({ timeout: 9000 }).then(() => true, () => false)
+  /** Дождаться, пока подсказка встанет: прошлый экран ещё закрывается, и её место меняется вместе с ним. */
+  const still = async () => { let last = '', same = 0; for (let i = 0; i < 30 && same < 4; i++) { await p.waitForTimeout(250); const now = JSON.stringify(await p.locator('.hint.on').boundingBox().catch(() => null)); same = now === last && now !== 'null' ? same + 1 : 0; last = now } }
+  // Подсказка показывает ту клетку, за которую сцена советует потянуть. Выгодного изгиба нет: стоит у середины улицы.
+  const pulls = async (where: string, must = false) => {
+    const ask = () => p.evaluate(() => (window as unknown as { scene: { place(what: string): { x: number; y: number; w: number; h: number } | null } }).scene.place('bend'))
+    let pull = await ask(); for (let i = 0; i < 25 && !pull; i++) { await p.waitForTimeout(200); pull = await ask() }
+    await p.waitForTimeout(400); const ring = await p.locator('.spot.on').boundingBox(); if (!pull) console.log(`${where}: выгодного изгиба сцена не нашла`)
+    check(`${where}: рамка стоит у клетки, за которую тянуть`, !!ring && (pull ? Math.hypot(ring.x + ring.width / 2 - pull.x - pull.w / 2, ring.y + ring.height / 2 - pull.y - pull.h / 2) < 8 : !must), [pull, ring])
+  }
   const frame = async (name: string) => { await p.waitForTimeout(520); await p.screenshot({ path: `.shots/lesson-${name}-${width}.png` }) }
   /** Шаг урока: подсказка, что на столе, кадр. */
   const step = async (name: string, says: string | null, expect: string[]) => {
@@ -85,7 +94,7 @@ export default async (p: Page) => {
   let ordered = 0
   const reorder = async () => {
     const from = (await p.locator('.seat.lead').boundingBox())!, goal = (await p.locator('.tray-goal.on').boundingBox())!, was = await promise()
-    const x = goal.x + goal.width / 2 + (goal.x < from.x ? from.width / 2 : -from.width / 2), y = from.y + from.height * 0.6
+    const x = goal.x + goal.width / 2, y = from.y + from.height * 0.6
     await p.mouse.move(from.x + from.width / 2, y); await p.mouse.down(); await p.mouse.move((from.x + from.width / 2 + x) / 2, y - 8, { steps: 6 }); await p.mouse.move(x, y, { steps: 6 }); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700)
     ordered = (await promise()) / Math.max(1, was)
     return ordered
@@ -123,7 +132,7 @@ export default async (p: Page) => {
     await p.keyboard.press('KeyR'); await idle(); check('подсказка о запуске', await wait('Запусти кубики'))
     await launch()
     await step('03-казна', 'Казна складывает', ['доска'])
-    check('большая кнопка закрывает подсказку', (await p.locator('.go').textContent())!.startsWith('Дальше'))
+    check('одно приглашение за раз: пробел написан на «Понятно», большой кнопки нет', !(await p.locator('.go').isVisible()) && await p.locator('.hint-ok kbd').isVisible())
     await reload('03-казна')
     await p.keyboard.press('Space'); await step('04-раунды', 'За три запуска собери дань', ['доска', 'раунды'])
     await reload('04-раунды')
@@ -159,6 +168,7 @@ export default async (p: Page) => {
     const cards = await game((g) => !!g.run.offers)
     await step('09-изгиб', 'Потяни улицу', ['доска', 'раунды', ...(cards ? ['коробка'] : []), 'булыжники', 'отмена', 'скорость', 'пауза', 'ход'])
     await reload('09-изгиб')
+    await pulls('в уроке')
     const a = await spot([1, 2]), b = await spot([1, 1])
     await p.mouse.move(a.x, a.y); await p.waitForTimeout(150); await p.mouse.down(); await p.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 }); await p.mouse.move(b.x, b.y, { steps: 5 }); await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(700)
     check('улица изогнулась', await game((g) => g.run.board.streets[0]!.cells.some((c) => c[1] !== 2)))
@@ -206,11 +216,18 @@ export default async (p: Page) => {
   }, [run, TUTORIAL.map((s) => s.id).filter((id) => !except.includes(id)), more] as [unknown, string[], object])
   await put({ ...mid, stones: 0 }, ['bend'], { tutorial: 'new', runs: 0 }); await p.waitForTimeout(900); check('булыжников нет: об изгибе молчим', !(await hint())?.includes('Потяни улицу'), await hint())
   await put({ ...mid, stones: 1 }, ['bend'], { tutorial: 'new', runs: 0 }); check('есть один: подсказка об изгибе пришла', await wait('Потяни улицу'))
-  await put({ ...shop, amulets: shop.amulets.slice(0, 2), tutorial: false }, ['hooks'], { tutorial: 'done', runs: 4 }); check('при двух амулетах говорим о порядке и зачем он', await wait('Ставь левее те, что прибавляют'))
+  // Прямая улица идёт мимо Кузницы: сцена знает, за что тянуть, и рамка стоит там, даже пока улица в руке.
+    await put({ ...mid, stones: 5, offers: null, picksLeft: 0, board: { ...mid.board, streets: [{ id: 'main', cells: [0, 1, 2, 3, 4, 5, 6].map((x) => [x, 2]) }], buildings: mid.board.buildings.map((b) => ({ ...b, cell: [3, 1] })) } }, ['bend'], { tutorial: 'new', runs: 0 })
+    await wait('Потяни улицу'); await pulls('Кузница в стороне', true); await frame('24-изгиб')
+    const clear = await p.evaluate(() => { const w = window as unknown as { scene: { parts: { build: { shown: { to: [number, number] } } }; place(what: object): { x: number; y: number; w: number; h: number } } }, t = w.scene.place({ cell: w.scene.parts.build.shown.to }), b = document.querySelector('.hint.on')!.getBoundingClientRect(); return t.x + t.w < b.left || t.x > b.right || t.y + t.h < b.top || t.y > b.bottom }); check('подсказка не закрывает клетку, куда тянуть', clear)
+    const grab = (await p.locator('.spot.on').boundingBox())!, to = await p.evaluate(() => { const w = window as unknown as { scene: { parts: { build: { shown: { to: [number, number] } } }; place(what: object): { x: number; y: number; w: number; h: number } } }, t = w.scene.place({ cell: w.scene.parts.build.shown.to }); return [t.x + t.w / 2, t.y + t.h] as const })
+    await p.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2, { steps: 4 }); await p.mouse.down(); await p.mouse.move(...to, { steps: 12 }); await p.waitForTimeout(350)
+    const held = await p.locator('.spot.on').boundingBox(); check('улица в руке: рамка не убежала', !!held && Math.hypot(held.x - grab.x, held.y - grab.y) < 8, [grab, held]); await p.mouse.up(); await p.waitForTimeout(900); check('улицу потянули за указанную клетку: подсказка ушла', !(await hint())?.includes('Потяни улицу'), await hint())
+  await put({ ...shop, amulets: shop.amulets.slice(0, 2), tutorial: false }, ['hooks'], { tutorial: 'done', runs: 4 }); check('при двух амулетах говорим о порядке и зачем он', await wait('Ставь левее те, что прибавляют'), await hint())
     // Опасный щелчок: мышь идёт к «Понятно», дом под подсказкой открывает своё пояснение, а подсказка стоит на месте. Щелчок закрывает её и дома не касается.
-    await put({ ...mid, stones: 3, offers: null, amulets: shop.amulets.slice(0, 2) }, ['hooks'], { tutorial: 'done', runs: 4 }); await wait('Ставь левее'); await p.waitForTimeout(500)
+    await put({ ...mid, tutorial: false, stones: 3, offers: null, amulets: shop.amulets.slice(0, 2) }, ['hooks'], { tutorial: 'done', runs: 4 }); await wait('Ставь левее'); await still()
     const button = (await p.locator('.hint-ok').boundingBox())!, was = (await p.locator('.hint.on').boundingBox())!; await p.mouse.move(button.x - 90, button.y + 40); await p.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 8 }); await p.waitForTimeout(900)
-    const still = (await p.locator('.hint.on').boundingBox())!; check('подсказка не уходит из-под мыши', Math.hypot(still.x - was.x, still.y - was.y) < 3, [was, still]); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); check('щелчок закрыл её и не открыл окно дома', !(await hint())?.includes('Ставь левее') && !(await p.locator('.slip').count()))
+    const now = (await p.locator('.hint.on').boundingBox())!; check('подсказка не уходит из-под мыши', Math.hypot(now.x - was.x, now.y - was.y) < 3, [was, now]); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); check('щелчок закрыл её и не открыл окно дома', !(await hint())?.includes('Ставь левее') && !(await p.locator('.slip').count()))
   // Порядок кубиков: подсказка называет ход, перетаскивание его делает и поднимает запуск хотя бы на четверть.
   await put(JSON.parse(readFileSync('tests/fixtures/launch-rich.json', 'utf8')).before, ['order'], { tutorial: 'done', runs: 4 }); check('подсказка называет перенос', await wait('Порядок решает. Перетащи'), await hint()); await p.waitForTimeout(1500); await frame('18-порядок')
   check('перенос поднял запуск на четверть', (await reorder()) >= 1.25, ordered); check('подсказка о порядке ушла насовсем', !(await hint())?.includes('Порядок') && (await p.evaluate(() => (window as unknown as { game: { profile: { hints: string[] } } }).game.profile.hints.includes('order'))))

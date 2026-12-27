@@ -6,8 +6,10 @@
 
 /* Счёты */
 .abacus{left:.9rem;top:.6rem;width:23rem}
-.abacus-body{position:relative;width:100%;aspect-ratio:900/342;background:url("/ui/abacus.webp") center/100% 100%;filter:drop-shadow(0 .5rem .6rem #000a)}
-.bead{position:absolute;width:6.7%;height:17.6%;left:calc(6.2% + var(--i)*6.15%);top:calc(25.5% + var(--r)*17%);background:url("/ui/props.webp") 0 100%/400% 200% no-repeat;transform:translateX(385%);transition:transform .42s var(--spring) var(--d);will-change:transform}
+.abacus-body{position:relative;width:100%;aspect-ratio:900/342}
+/* Тень лежит на подложке без бусин: фильтр на предмете с подвижными частями видеокарта считала бы заново в каждом кадре */
+.abacus-body::before{content:"";position:absolute;inset:0;background:url("/ui/abacus.webp") center/100% 100%;filter:drop-shadow(0 .5rem .6rem #000a)}
+.bead{position:absolute;width:6.7%;height:17.6%;left:calc(6.2% + var(--i)*6.15%);top:calc(25.5% + var(--r)*17%);background:url("/ui/props.webp") 0 100%/400% 200% no-repeat;transform:translateX(385%);transition:transform .42s var(--spring) var(--d)}
 .bead.gold,.bead.pale{background-position:100% 0;transform:none}
 .bead.pale{opacity:.5;filter:brightness(1.3) saturate(1.25)}
 .abacus.full .bead{filter:drop-shadow(0 0 .3rem #ffc766)}
@@ -28,6 +30,10 @@
 @keyframes run{40%{transform:translateX(38%) scale(1.16);filter:brightness(1.7) drop-shadow(0 0 .5rem #ffd76a)}}
 .abacus.feast::before{content:"";position:absolute;inset:-3.5rem -4rem;border-radius:50%;background:radial-gradient(closest-side,#ffe3a0cc,#ffb84a55 50%,#ffb84a00);animation:flash 1s ease-out both;pointer-events:none}
 @keyframes flash{0%{opacity:0;transform:scale(.6)}22%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.15)}}
+
+/* Пробел закрывает подсказку: тогда клавиша написана на её же кнопке, а большая кнопка с ней не спорит */
+.hint-ok kbd{display:none;margin-left:.6rem;padding:.2em .55em .25em;border-radius:.3em;background:#2a1a1022;box-shadow:inset 0 0 0 1px #2a1a1055;font:800 max(11px,.85rem)/1 "Alegreya Sans",sans-serif}.nod .hint-ok kbd{display:inline-block}
+.waits{padding:.7rem 1.3rem .6rem;border-radius:2rem;background:#1a0a0cb3;color:#e9d5a8;font-size:max(15px,1.35rem);cursor:default}
 
 /* Дощечка раундов */
 .rounds{left:50%;top:.35rem;transform:translateX(-50%);min-width:31rem;padding:.1rem .5rem .1rem;display:grid;gap:.1rem;justify-items:center;border:1.1rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.5rem / 0 stretch;filter:drop-shadow(0 .4rem .5rem #0009)}
@@ -114,11 +120,10 @@
 .tray-first{position:absolute;left:50%;top:9.9rem;height:1.95rem;transform:translateX(calc(var(--x) - 50%));display:grid;place-items:end center;border:solid #e9c777;border-width:0 .16rem .16rem;border-radius:0 0 .7rem .7rem;color:#ffe2a0;background:linear-gradient(#0000 38%,#2c070be0 38%);font-size:max(14px,1.05rem);line-height:1.05;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s var(--soft)}
 .tray-first.on{opacity:.95}
 /* Подсказка о порядке: светится кубик и край места, куда его нести */
-.tray-goal{position:absolute;left:50%;top:2.9rem;height:9.1rem;width:.5rem;margin-left:-.25rem;transform:translateX(var(--x));border-radius:.3rem;background:#ffd76a;box-shadow:0 0 1.1rem .25rem #ffb84a;opacity:0;pointer-events:none;z-index:3}
-.tray-goal::before{content:"";position:absolute;left:50%;top:-1.1rem;margin-left:-.85rem;border:solid transparent;border-width:1.1rem .85rem 0;border-top-color:#ffd76a;filter:drop-shadow(0 0 .3rem #ffb84a)}
-.tray-goal.on{opacity:1;animation:beckon 1s ease-in-out infinite}.tray.busy .tray-goal{opacity:0;animation:none}
-@keyframes beckon{50%{opacity:.62}}
-.seat.lead::after{content:"";position:absolute;inset:2.95rem .1rem .35rem;border-radius:1rem;box-shadow:0 0 0 .22rem #ffd76a,0 0 1.3rem .2rem #ffb84a;pointer-events:none;animation:beckon 1s ease-in-out infinite}.tray.dragging .seat.lead::after{display:none}
+.tray-goal{position:absolute;left:50%;top:2.9rem;height:7.9rem;transform:translateX(calc(var(--x) - 50%));border:.24rem dashed #ffd76a;border-radius:1.1rem;box-shadow:0 0 1.1rem .1rem #ffb84a88,inset 0 0 1rem #ffb84a66;opacity:0;pointer-events:none;z-index:3}
+.tray-goal::before{content:"";position:absolute;left:50%;top:-1.5rem;margin-left:-1rem;border:solid transparent;border-width:1.25rem 1rem 0;border-top-color:#ffd76a;filter:drop-shadow(0 0 .3rem #ffb84a)}
+.tray-goal.on{opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.busy .tray-goal{opacity:0}
+.seat.lead::after{content:"";position:absolute;inset:2.95rem .1rem .35rem;border-radius:1rem;box-shadow:0 0 0 .22rem #ffd76a,0 0 1.3rem .2rem #ffb84a;pointer-events:none;opacity:calc(.62 + .38*var(--pulse,1));will-change:opacity}.tray.dragging .seat.lead::after{display:none}
 .seat{position:absolute;left:50%;top:0;width:var(--seat);height:100%;margin-left:calc(var(--seat)/-2);transform:translateX(var(--x));transition:transform .2s var(--soft);cursor:default;touch-action:none}
 .tray.live .seat,.tray.asking .seat{cursor:pointer}.seat.held .tag{opacity:0}.seat.held{transition:none;z-index:2;cursor:grabbing!important}
 .tray.busy .seat{cursor:default}
@@ -155,8 +160,7 @@
 .rerolls{display:flex;align-items:center;gap:.15rem;padding:.25rem .9rem .25rem .5rem;border-radius:2rem;background:#1a0a0cb3;color:var(--cream);white-space:nowrap}
 .rerolls .sp{width:2.1rem;transition:filter .3s}.rerolls .off{filter:grayscale(1) brightness(.45)}.rerolls span{margin-left:.35rem}
 .go{min-width:15rem;min-height:3.9rem;font-size:max(20px,1.95rem)}
-.go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:0;animation:ready 1.5s ease-in-out infinite}
-@keyframes ready{50%{opacity:.95}}
+.go.glow::before{content:"";position:absolute;inset:-.75rem -.95rem;z-index:-1;border-radius:.8rem;box-shadow:0 0 1.5rem .45rem #ffc766;opacity:calc(.95*var(--pulse,1));will-change:opacity}
 .again{min-width:12.5rem;min-height:3rem}
 .tray.thud .tray-body{animation:thud .22s var(--soft)}
 @keyframes thud{35%{transform:translateY(.22rem)}}
@@ -215,9 +219,9 @@
 .arrive[data-from=left]{--ax:-22rem;--ay:0rem;--bx:-.35rem;--by:0rem}.arrive[data-from=right]{--ax:20rem;--ay:0rem;--bx:.35rem;--by:0rem}.arrive[data-from=top]{--ax:0rem;--ay:-11rem;--bx:0rem;--by:-.3rem}
 @keyframes arrive{0%{translate:var(--ax) var(--ay);animation-timing-function:cubic-bezier(.35,.4,.7,.95)}62%{translate:0 0;animation-timing-function:ease-out}80%{translate:var(--bx) var(--by);animation-timing-function:ease-in}100%{translate:0 0}}
 /* Ярлычок у приехавшей мелочи */
-.ticket{position:absolute;top:50%;z-index:4;padding:.4rem .9rem .35rem;border-radius:.4rem;white-space:nowrap;pointer-events:none;color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .25rem .7rem #000a,0 0 0 .1rem #6d4629;font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif;transform:translateY(-50%);animation:ticket 5.8s .34s both}
+.ticket{position:absolute;top:50%;z-index:4;padding:.4rem .9rem .35rem;border-radius:.4rem;white-space:nowrap;pointer-events:none;color:var(--ink);background:url("/ui/paper.webp") center/100% 100%;box-shadow:0 .25rem .7rem #000a,0 0 0 .1rem #6d4629;font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif;transform:translateY(-50%);animation:ticket .3s .34s both;transition:opacity .25s}.ticket.off{opacity:0!important}
 .desk .ticket{color:var(--ink);font:500 var(--f-body)/1.2 "Alegreya Sans",sans-serif}.knob>.ticket{right:calc(100% + .9rem)}.res>.ticket{left:calc(100% + .3rem)}.hooks>.ticket{left:50%;top:5.2rem;transform:translateX(-50%)}.hooks:has(.charm)>.ticket{display:none}
-@keyframes ticket{0%{opacity:0}5%{opacity:1}92%{opacity:1}100%{opacity:0}}
+@keyframes ticket{0%{opacity:0}}
 /* Записка на доске комбинаций в обучении */
 .combo-note{grid-column:2;grid-row:4/8;align-self:center;justify-self:center;margin:.3rem 1rem .1rem;padding:.6rem 1rem;rotate:-1.2deg;color:var(--ink);font-size:var(--f-small);line-height:1.18;text-align:center;box-shadow:0 .2rem .5rem #000a}
 .big .combo-note{padding:1.4rem 2rem;font-size:max(17px,1.6rem)}

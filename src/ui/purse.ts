@@ -4,7 +4,7 @@ import type { CityEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts
 import { countTo } from './abacus.ts'
 import { h, plural } from './dom.ts'
 import { TERMS } from '../content/index.ts'
-import { amuletArt, figure, icon, piece } from './look.ts'
+import { amulet, amuletArt, building, figure, icon, piece } from './look.ts'
 import { coinsFor, fill, plain, stonesFor } from './text.ts'
 import { tip } from './tip.ts'
 
@@ -49,9 +49,9 @@ export class Purse {
     const graph = graphOf(run.land, run.board), way = 1 + Math.max(0, ...graph.gates.map((g) => graph.dist[g]!))
     this.way.textContent = Number.isFinite(way) ? `улица ${way}` : ''
     this.way.classList.toggle('long', way > range)
-    // Могилы видны, когда от них есть толк: играют могильщики или первый кубик уже погиб.
-    const graves = run.graves ?? 0
-    this.rows.graves.row.classList.toggle('hide', !graves && !run.guilds.includes('grave'))
+    // Могилы видны, когда от них есть толк: играют могильщики или есть вещь, которая их считает.
+    const graves = run.graves ?? 0, counts = run.guilds.includes('grave') || run.amulets.some((a) => /grave|buried/.test(JSON.stringify(amulet(a.id).effects))) || run.board.buildings.some((b) => /grave|buried/.test(JSON.stringify(building(b.def).effects)))
+    this.rows.graves.row.classList.toggle('hide', !counts)
     this.set('graves', graves, plural(graves, 'могила', 'могилы', 'могил'))
   }
 

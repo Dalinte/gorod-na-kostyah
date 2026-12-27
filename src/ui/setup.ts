@@ -21,6 +21,7 @@ export class Setup {
   private readonly guilds = h('div', { class: 'crests' })
   private readonly gifts = h('div', { class: 'gift-notes' })
   private readonly ask = h('h2')
+  private readonly why = h('p', { class: 'guild-why' })
   private readonly steps = h('div', { class: 'stairs' })
   private readonly stepText = h('div', { class: 'step-text' })
   private readonly go: HTMLButtonElement
@@ -37,7 +38,7 @@ export class Setup {
     this.el = h('section', { class: 'setup place-screen', 'aria-label': 'Сборы в забег' },
       h('div', { class: 'headline' }, h('h1', null, 'Куда поедешь строить?')), this.lands,
       h('div', { class: 'setup-row' },
-        h('div', { class: 'board setup-guilds' }, this.ask, h('p', { class: 'guild-why' }, 'Их здания будут попадаться среди карт.'), this.guilds, this.gifts),
+        h('div', { class: 'board setup-guilds' }, this.ask, this.why, this.guilds, this.gifts),
         h('div', { class: 'board setup-steps' }, h('h2', null, 'Ступень сложности'), this.steps, this.stepText)),
       h('div', { class: 'setup-bar' }, h('button', { class: 'patch', type: 'button', onclick: back }, 'Назад'), this.go))
   }
@@ -69,9 +70,11 @@ export class Setup {
     this.guilds.classList.toggle('many', REAL_GUILDS.length > 4)
     // Пока открыты ровно две, выбирать не из чего: это просто твои гильдии.
     this.ask.textContent = guilds.size > 2 ? 'Выбери две гильдии' : 'Твои гильдии'
+    const third = OLD_CITY.filter((n) => n.opens.guild && !guilds.has(n.opens.guild)).sort((a, b) => a.cost - b.cost)[0]
+    this.why.textContent = `Их здания будут попадаться среди карт.${guilds.size > 2 || !third ? '' : ` Третью гильдию откроет ${third.name} в старом городе.`}`
     this.guilds.replaceChildren(...REAL_GUILDS.map((g) => {
       const on = guilds.has(g.id), at = this.pair.indexOf(g.id), door = OLD_CITY.find((n) => n.opens.guild === g.id)
-      const el = h('button', { class: `crest-pick${at >= 0 ? ' on' : ''}${on ? '' : ' shut'}`, type: 'button', 'aria-pressed': at >= 0, 'aria-disabled': !on, onclick: () => { if (on) this.toggle(g.id) } }, crest(g.id), !on && icon('lock', 'crest-lock'), h('b', null, g.name))
+      const el = h('button', { class: `crest-pick${at >= 0 ? ' on' : ''}${on ? '' : ' shut'}`, type: 'button', 'aria-pressed': at >= 0, 'aria-disabled': !on, onclick: () => { if (on) this.toggle(g.id) } }, crest(g.id), !on && icon('lock', 'crest-lock'), on && !(OPEN_FROM_START.guilds as readonly GuildId[]).includes(g.id) && !BUILDINGS.some((b) => b.guild === g.id && this.app.profile.seen.includes(b.id)) && h('span', { class: 'crest-new' }, 'Новая'), h('b', null, g.name))
       tip(el, () => ({ title: g.name, text: g.motto, foot: on ? undefined : `Эту гильдию открывает ${door?.name ?? 'старый город'}.` }))
       return el
     }))
@@ -79,10 +82,12 @@ export class Setup {
       // Имя подаренного кубика ничего не говорит, пока не видно, что он умеет.
       return h('div', { class: 'gift-note' }, die ? dieFigure(die) : crest(g.id, 'fig'), h('p', null, h('b', null, `Подарок гильдии «${g.name}». `), g.gift.text, die && h('span', { class: 'gift-does' }, ' ', describe(dieKind(die))))) }), this.pair.length < 2 ? h('p', null, `Выбери ещё ${2 - this.pair.length === 1 ? 'одну' : 'две'}.`) : '')
     const top = this.topStep
+    // Десять замков рано: пока земля не пройдена, о ступенях хватит одной строки.
+    this.steps.classList.toggle('hide', !top)
     this.steps.style.setProperty('--rise', `${5.2 / STEPS.length}rem`)
     this.steps.replaceChildren(...Array.from({ length: STEPS.length + 1 }, (_, i) => h('button', { class: `stair${i === this.step ? ' on' : ''}${i < this.step ? ' under' : ''}`, type: 'button', disabled: i > top, 'aria-pressed': i === this.step, style: { '--i': i }, 'aria-label': i ? `Ступень ${i}: ${STEPS[i - 1]!.name}` : 'Без ступени', onclick: () => { this.step = i; this.update() } }, i > top ? icon('lock') : String(i))))
     const now = STEPS[this.step - 1], past = STEPS.slice(0, Math.max(0, this.step - 1))
-    this.stepText.replaceChildren(...(now ? [h('p', null, h('b', null, `${now.name}. `), now.text), ...(past.length ? [h('p', { class: 'past' }, `Прошлые тоже действуют: ${past.map((s) => s.name).join(', ')}.`)] : [])] : [h('p', null, top ? 'Обычные правила. Каждая ступень добавляет своё условие к прошлым.' : 'Обычные правила. Победи в этой земле, и откроется первая ступень.')]))
+    this.stepText.replaceChildren(...(now ? [h('p', null, h('b', null, `${now.name}. `), now.text), ...(past.length ? [h('p', { class: 'past' }, `Прошлые тоже действуют: ${past.map((s) => s.name).join(', ')}.`)] : [])] : [h('p', null, top ? 'Обычные правила. Каждая ступень добавляет своё условие к прошлым.' : 'Победи здесь, и откроются ступени сложности.')]))
     this.go.disabled = this.pair.length !== 2
   }
 

@@ -33,7 +33,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
   { id: 'warm', run: 1, when: 'warmHand', at: 'warm', text: 'Чем теплее клетка, тем больше прибавка.', until: 'taken' },
   { id: 'touch', run: 1, scripted: true, when: 'taken', at: 'street', text: 'Улица касается Кузницы тремя клетками, поэтому каждый кубик получит её очки три раза.', until: 'rolled' },
   { id: 'why', run: 1, when: 'worked', at: 'scales', text: 'Наведи курсор на табличку казны, чтобы увидеть, откуда взялись очки.', until: 'closed' },
-  { id: 'bend', run: 1, when: 'takenAgain', at: 'street', brings: ['range'], text: 'Потяни улицу мышью, чтобы изогнуть её. Новая клетка берёт булыжник из запаса, снятая возвращает.', until: 'bent' },
+  { id: 'bend', run: 1, when: 'takenAgain', at: 'bend', brings: ['range'], text: 'Потяни улицу мышью, чтобы изогнуть её. Новая клетка берёт булыжник из запаса, снятая возвращает.', until: 'bent' },
   { id: 'range', run: 1, when: 'firstStall', at: 'range', text: 'Этому кубику не хватило хода. Сократи улицу или добавь запас хода.', until: 'closed' },
   { id: 'trial', run: 1, when: 'trialShown', at: 'trial', text: 'Каждый третий раунд приносит испытание. Прочитай его правило и подготовься заранее.', until: 'closed' },
   { id: 'architect', run: 1, when: 'shopOpened', master: 'architect', at: 'architect', text: 'Зодчий поднимает здание на уровень. Такое же здание из предложения делает это бесплатно.', until: 'closed' },

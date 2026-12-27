@@ -521,7 +521,7 @@ export type TutorialMoment =
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
-  | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'scales' | 'comboTable' | 'offers' | 'abacus'
+  | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
   | 'queue' | 'warm' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────

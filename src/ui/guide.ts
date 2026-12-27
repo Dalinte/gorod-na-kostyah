@@ -44,7 +44,7 @@ export class Guide {
       class: 'hint-ok', onclick: () => this.closed(),
       // Нажатие целиком принадлежит кнопке: даже если подсказка успеет уйти, отпущенная кнопка мыши не достанется дому под ней.
       onpointerdown: (e: PointerEvent) => (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId),
-    }, 'Понятно')] : []))
+    }, 'Понятно', h('kbd', null, 'Пробел'))] : []))
     document.body.append(this.ring, this.bubble)
     this.follow()
   }

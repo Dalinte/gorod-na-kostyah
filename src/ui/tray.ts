@@ -342,10 +342,10 @@ export class Tray {
     this.first.classList.toggle('on', list.length > 1)
     this.first.style.setProperty('--x', `${Math.round(this.slotPx(0, list.length))}px`)
     this.first.style.width = `${Math.round(this.stepPx(list.length) * 0.86)}px`
-    // Кубик ляжет с того края места, с которого он приехал: слева, когда его несут вперёд.
+    // Рамка стоит вокруг самого места: где она, туда кубик и ляжет.
     const move = this.leading, n = list.length
     this.goalMark.classList.toggle('on', !!move && !this.app.busy)
-    if (move) this.goalMark.style.setProperty('--x', `${Math.round(this.slotPx(move.to, n) + (move.to < move.from ? -0.5 : 0.5) * this.stepPx(n))}px`)
+    if (move) { this.goalMark.style.setProperty('--x', `${Math.round(this.slotPx(move.to, n))}px`); this.goalMark.style.width = `${Math.round(this.stepPx(n) * 0.98)}px` }
   }
 
   /**

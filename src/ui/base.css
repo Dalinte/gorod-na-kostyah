@@ -34,8 +34,7 @@ p{margin:0}
 .hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.2rem;height:1.2rem;margin-left:-.6rem;background:inherit;rotate:45deg}
 .hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}
 .hint-ok{margin-top:.6rem;padding:.35rem 1rem;border-radius:.5rem;background:#0002;font-weight:700}.hint-ok:hover{background:#0003}
-.spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a)}
-.spot.on{opacity:1;animation:spot 1.4s ease-in-out infinite}
-.spot.dim{box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 0 200vmax #0008}
-@keyframes spot{50%{opacity:.55}}.spot.dim.on{animation:none}
+.spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s}.spot.on{opacity:1}
+/* Рамка мерцает по часам из pulse.ts, а не бесконечной анимацией: та дорожит каждый кадр сцены */
+.spot::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a);opacity:calc(.55 + .45*var(--pulse,1));will-change:opacity}
 .screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}

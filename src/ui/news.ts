@@ -55,7 +55,7 @@ export interface CardFace {
 export function paperCard(o: CardFace, act: () => void): HTMLElement {
   return h('div', { class: 'news-card framed' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
     h('h2', null, glyph(o.sign), h('span', null, o.title)), o.show, h('p', null, o.text),
-    h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button, h('kbd', null, 'Пробел')))
+    h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button))
 }
 
 /** Сколько миллисекунд новая карточка не слушает щелчки: игрок мог ещё щёлкать по столу. */

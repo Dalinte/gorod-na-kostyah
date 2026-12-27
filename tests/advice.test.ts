@@ -17,7 +17,7 @@ test('совет называет то, что игрок упустил', () =>
   assert.match(say([turn('scatter', 2), turn('three'), turn('three')]).text, /^Трать перебросы/, 'комбинации не вышло, а перебросы остались')
   assert.match(say([turn('scatter'), turn('scatter'), turn('three')]).text, /^Собирай три одинаковых: Сет умножает очки на 2\.$/)
   assert.match(say(good, { skips: 2 }).text, /ты пропустил 2 карты/)
-  assert.deepEqual(say(good, { found: { bend: { house: 'forge' as BuildingId, gain: 400 } } }), { sign: 'road', house: 'forge', text: 'Обогни этот дом дорогой: ход принесёт на 400 больше.' })
+  assert.deepEqual(say(good, { found: { bend: { house: 'forge' as BuildingId, gain: 400 } } }), { sign: 'road', house: 'forge', text: 'Обогни это здание дорогой: ход принесёт на 400 больше.' })
   assert.match(say(good, { found: { order: 100 } }).text, /другой порядок дал бы ещё 100/)
 })
 

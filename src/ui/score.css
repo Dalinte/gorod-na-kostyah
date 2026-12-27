@@ -28,5 +28,5 @@
 .score-bar{display:flex;justify-content:center;width:100%}
 .score .go{min-width:18rem;min-height:4.2rem}
 /* Игрок выбирает, что перебросить: доска ждёт */
-.score.pale .score-page{opacity:.38;filter:saturate(.4)}.score.pale .go{opacity:.55;filter:saturate(.4) brightness(.8)}.score.pale .go:hover{opacity:1}.score.pale .go kbd{display:none}
+.score.pale .score-page{opacity:.38;filter:saturate(.4)}.score.pale .go{opacity:.55;filter:saturate(.4) brightness(.8)}.score.pale .go:hover{opacity:1}
 .score.blank .score-row{opacity:.3}.score.blank .score-combo{color:#b9a67c;font-size:max(17px,1.6rem)}

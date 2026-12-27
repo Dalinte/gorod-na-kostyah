@@ -23,7 +23,6 @@
 .card:hover .card-tag,.gift:hover .card-tag{filter:brightness(1.05);box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 1.4rem #a06a2a33}
 .card:active .fig{transform:translateY(-.1rem) scale(.98)}
 .card.held .fig{opacity:.14;transform:translateY(-2.4rem) scale(.9)}.card.held .card-tag{box-shadow:0 0 0 .18rem var(--good),0 .25rem .7rem #0009}
-.card kbd{position:absolute;right:.4rem;bottom:.35rem;z-index:2;min-width:1.5rem;padding:.16em .4em .2em;border-radius:.3em;font:800 max(11px,.9rem)/1 "Alegreya Sans",sans-serif;color:var(--ink-2);background:#2a1a1018;box-shadow:inset 0 0 0 1px #2a1a1044}
 
 /* Кнопки у карт: слово, число и монета */
 .box-tools{position:absolute;right:5.4rem;top:-2.5rem;display:flex;align-items:center;gap:.7rem;z-index:3}
@@ -48,5 +47,4 @@
 .sheet.grow .g-n:has(.g-was){color:#ffdf7e}.sheet.grow .g-was,.sheet.grow .g-to{color:#fdf3d6}
 .sheet.grow .formula .fresh{background:#ffdf7e30;box-shadow:0 0 0 .1em #ffdf7e88}.sheet.grow .g-n.bad,.sheet.grow .price.poor,.sheet.grow .pick-gain.bad{color:#ffb39a}
 .sheet.grow .over{color:#d9e8d6}.sheet.grow .pick-gain{color:#b9f5c0}
-.card.grow kbd{color:#fdf3d6;background:#0003;box-shadow:inset 0 0 0 1px #fdf3d655}
 .rib .glyph{width:1.25em;height:1.25em;margin:-.2em .3em -.2em -.1em;vertical-align:-.28em}

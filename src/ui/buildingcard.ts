@@ -50,7 +50,7 @@ export class BuildingCard {
 
   private tip(b: Building, place: Place) {
     const closed = this.app.run?.closedBuilding === b.id
-    showTip(faceTip(houseFace(b.def, b.level, undefined, false, this.app.run), { body: () => h('div', null, counters(b), closed && h('p', null, h('b', null, 'В этом ходу дом закрыт.'))) }), place, this)
+    showTip(faceTip(houseFace(b.def, b.level, undefined, false, this.app.run), { body: () => h('div', null, counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), place, this)
   }
 
   private open(id: number) {

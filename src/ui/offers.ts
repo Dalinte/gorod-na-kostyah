@@ -115,7 +115,7 @@ export class Offers {
   private card(offer: Offer, i: number, run: RunState) {
     const face = offerFace(offer, run, this.app.rules().trayMax)
     const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
-      cardFig(face), cardTag(face), h('kbd', null, String(i + 1)))
+      cardFig(face), cardTag(face))
     if (offer.kind === 'building') this.draggable(el, i)
     const best = offer.kind === 'building' ? peek(this.app, el, i, !!face.better) : undefined
     tip(el, (): Tip | null => (this.app.hand.kind === 'offer' ? null : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)

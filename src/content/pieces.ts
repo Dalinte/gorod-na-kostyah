@@ -20,7 +20,7 @@ export const PIECES: readonly PieceDef[] = [
     effects: [{ on: 'pass', do: { op: 'range', add: -2 } }],
     sign: { loop: true },
     text: 'Пускает кубик по кругу, пока хватает [[cells|клеток]].',
-    tip: 'Веди вторую дорогу назад, мимо лучших домов.',
+    tip: 'Веди вторую дорогу назад, мимо лучших зданий.',
   },
   {
     id: 'signEven', name: 'Указатель «Чётные»', rarity: 'common', num: {}, effects: [],
@@ -43,12 +43,12 @@ export const PIECES: readonly PieceDef[] = [
   {
     id: 'bridge', name: 'Мост', rarity: 'common', num: {}, effects: [], bridge: true,
     text: 'Ведёт дорогу над водой или другой дорогой.',
-    tip: 'Обведи дом с четырёх сторон.',
+    tip: 'Обведи здание с четырёх сторон.',
   },
   {
     id: 'square', name: 'Площадь', rarity: 'rare', num: { a: 1 },
     effects: [{ on: 'always', to: 'sides', do: { op: 'encore', nth: 'a' } }],
-    text: 'Дома рядом срабатывают здесь дважды.',
-    tip: 'Клади туда, где дорога касается двух домов.',
+    text: 'Здания рядом срабатывают здесь дважды.',
+    tip: 'Клади туда, где дорога касается двух зданий.',
   },
 ]

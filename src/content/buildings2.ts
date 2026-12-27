@@ -33,7 +33,7 @@ const painter: BuildingDef[] = [
     num: { a: [6, 10, 16] },
     effects: [{ on: 'pass', if: { painted: true }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки [[paint|крашеным]] кубикам.',
-    tip: 'Ставь после красильни и обведи дорогой.',
+    tip: 'Ставь после красильни, на изгибе дороги.',
   },
   {
     id: 'palette', name: 'Палитра', guild: 'painter', rarity: 'uncommon',
@@ -68,7 +68,7 @@ const painter: BuildingDef[] = [
     num: { a: [4, 3, 2], b: [4, 7, 12] },
     effects: [{ on: 'pass', if: { painted: true, nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
     text: '[[paint|Крашеные]] увеличивают [[mult|множитель]]. Максимум {b} за ход.',
-    tip: 'Крась кубики раньше и обведи её дорогой.',
+    tip: 'Крась кубики раньше и ставь на изгибе дороги.',
   },
 ]
 
@@ -79,27 +79,27 @@ const monk: BuildingDef[] = [
     num: { a: [10, 17, 28] },
     effects: [{ on: 'pass', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки шестёркам.',
-    tip: 'Перебрасывай до шестёрок и обведи её дорогой.',
+    tip: 'Перебрасывай до шестёрок и ставь на изгибе дороги.',
   },
   {
     id: 'oratory', name: 'Молельня', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [4, 8, 14] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, do: [{ op: 'face', add: 1 }, { op: 'points', add: 'a' }] }],
     text: 'Поднимает грань на 1. Шестёрку не трогает.',
-    tip: 'Обведи её дорогой: тройка доедет шестёркой.',
+    tip: 'Ставь у изгиба дороги: тройка доедет шестёркой.',
   },
   {
     id: 'hermitage', name: 'Скит', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [12, 20, 32], b: 2 },
     effects: [{ on: 'pass', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
-    text: 'Добавляет очки, пока сработало мало домов.',
-    tip: 'Ставь у ворот, раньше других домов.',
+    text: 'Добавляет очки, пока сработало мало зданий.',
+    tip: 'Ставь у ворот, раньше других зданий.',
   },
   {
     id: 'cloister', name: 'Монастырский двор', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [8, 14, 23] },
     effects: [{ on: 'pass', if: { alone: true }, do: { op: 'points', add: 'a' } }],
-    text: 'Добавляет очки, если рядом нет домов.',
+    text: 'Добавляет очки, если рядом нет зданий.',
     tip: 'Не строй вплотную к нему.',
   },
   {
@@ -135,7 +135,7 @@ const monk: BuildingDef[] = [
     num: { a: [3, 5, 8] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, once: true, perLaunch: 'a', do: { op: 'face', add: 5 } }],
     text: 'Превращает {a:кубик|кубика|кубиков} в шестёрки.',
-    tip: 'Ставь у ворот: дальше дома увидят шестёрки.',
+    tip: 'Ставь у ворот: дальше здания увидят шестёрки.',
   },
 ]
 
@@ -160,7 +160,7 @@ const glass: BuildingDef[] = [
       { on: 'pass', if: { kind: 'glass' }, do: { op: 'points', add: 'a' } },
     ],
     text: 'Добавляет очки, [[glass|стеклу]] больше. Не бьёт его.',
-    tip: 'Ставь после Стеклодувни и обведи дорогой.',
+    tip: 'Ставь после Стеклодувни, на изгибе дороги.',
   },
   {
     id: 'shardshop', name: 'Лавка осколков', guild: 'glass', rarity: 'common', tags: ['trade'],
@@ -176,8 +176,8 @@ const glass: BuildingDef[] = [
     id: 'bottlery', name: 'Бутылочная', guild: 'glass', rarity: 'common', gentle: true,
     num: { a: [8, 13, 21], b: 4 },
     effects: [{ on: 'pass', if: { minActs: 'b' }, do: { op: 'points', add: 'a' } }],
-    text: 'Ждёт, пока сработают {b} дома. [[glass|Стекло]] не бьёт.',
-    tip: 'Ставь у казны, после других домов.',
+    text: 'Ждёт, пока сработают {b} здания. [[glass|Стекло]] не бьёт.',
+    tip: 'Ставь у казны, после других зданий.',
   },
   {
     id: 'chandelier', name: 'Люстра', guild: 'glass', rarity: 'uncommon',
@@ -204,7 +204,7 @@ const glass: BuildingDef[] = [
     id: 'bellows', name: 'Меха', guild: 'glass', rarity: 'uncommon',
     num: { a: [4, 7, 12] },
     effects: [{ on: 'always', do: { op: 'tune', of: 'glass', key: 'b', add: 'a' } }],
-    text: '[[glass|Стекло]] выдержит ещё {a:дом|дома|домов}.',
+    text: '[[glass|Стекло]] выдержит ещё {a:здание|здания|зданий}.',
     tip: 'Ставь где угодно: дорога им не нужна.',
   },
   {
@@ -219,7 +219,7 @@ const glass: BuildingDef[] = [
     num: { a: [2, 3, 4], b: [2, 3, 4] },
     effects: [{ on: 'broken', perLaunch: 'a', do: { op: 'twin', evenTwins: true, count: 'b' } }],
     text: 'Из разбитого [[glass|стекла]] вылетают [[copy|копии]].',
-    tip: 'Бей стекло пораньше: копии проедут больше домов.',
+    tip: 'Бей стекло пораньше: копии проедут больше зданий.',
   },
 ]
 

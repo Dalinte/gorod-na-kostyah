@@ -43,7 +43,7 @@ export class Roads {
         roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, roadFormula(def)),
           // Сама цель крупно: проценты ничего не говорят, пока не знаешь, от чего их считать.
           h('span', { class: 'sign-goal' }, h('b', null, num(this.app.tribute(next, id))), worth > 0 && need(this.app.tribute(next, id), worth)),
-          h('span', { class: 'card-text' }, def.text)), h('kbd', null, String(i + 1)))
+          h('span', { class: 'card-text' }, def.text)))
     }))
   }
   pick(i: number) { if (this.app.run?.roads?.[i]) this.app.send({ type: 'chooseRoad', index: i }) }
@@ -75,7 +75,7 @@ export class RewardBox {
     this.el.classList.toggle('upgrade', reward.kind === 'upgrade')
     if (reward.kind === 'upgrade') {
       const { lead, list } = houseList(this.app, { command: (building) => ({ type: 'takeReward', building }) }, (building) => { this.app.send({ type: 'takeReward', building }) })
-      this.head.replaceChildren(h('h1', null, 'Подними один дом на уровень'), h('p', { class: 'lead' }, lead))
+      this.head.replaceChildren(h('h1', null, 'Подними одно здание на уровень'), h('p', { class: 'lead' }, lead))
       this.row.replaceChildren()
       this.homes.replaceChildren(list)
       return
@@ -86,7 +86,7 @@ export class RewardBox {
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, full)
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },
-        h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face), h('kbd', null, String(i + 1)))
+        h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face))
       tip(el, () => cardTip(face), 300)
       return el
     }))

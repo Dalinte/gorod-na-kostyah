@@ -167,7 +167,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next) { next.removeAttribute('inert'); root.append(next); void next.offsetWidth; next.classList.add('on') }
   }
 
-  const frozen = h('button', { class: 'frozen', type: 'button', onclick: () => app.pause(false) }, h('b', null, 'Пауза'), h('span', null, 'Продолжить'), h('kbd', null, 'P'))
+  const frozen = h('button', { class: 'frozen', type: 'button', onclick: () => app.pause(false) }, h('b', null, 'Пауза'), h('span', null, 'Продолжить'))
   const posts = new Signposts(app, scene)
   const desk = h('div', { class: 'desk' }, posts.el, path.el, hooks.el, seal.el, purse.el, pieces.el, tools.el, dock.el, score.el, offers.el, tray.el, ledger.el, offers.call, frozen)
   root.append(desk)
@@ -196,7 +196,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     // Одно приглашение за раз: пока карты не разобраны, смотрят на них.
     go.classList.toggle('hide', !next || !!next.wait || rolling)
     go.classList.toggle('glow', !!next?.glow && !pick)
-    if (next) go.replaceChildren(next.label, h('kbd', null, 'Пробел'))
+    if (next) go.replaceChildren(next.label)
     score.update(run, { rolling, pale: pick })
     path.guess(run, rolling)
     const all = Math.max(app.rules().rerolls, run.rerollsLeft), only = tray.chosen.size === 1 ? run.tray.find((t) => tray.chosen.has(t.die)) : undefined, free = !!only && only.freeRerollsLeft > 0
@@ -204,7 +204,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     left.classList.toggle('hide', !throwing || !all)
     if (!throwing) return
     again.disabled = !pick
-    again.replaceChildren('Перебросить', h('kbd', null, pick ? 'Пробел' : 'R'))
+    again.replaceChildren('Перебросить')
     left.classList.toggle('dim', !ready)
     left.replaceChildren(...Array.from({ length: Math.min(all, 6) }, (_, i) => icon('reroll', i < run.rerollsLeft ? 'on' : 'off')),
       h('span', null, free ? 'Бесплатно' : `${run.rerollsLeft} ${plural(run.rerollsLeft, 'переброс', 'переброса', 'перебросов')}`))

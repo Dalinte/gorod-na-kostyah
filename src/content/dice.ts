@@ -45,8 +45,8 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'always', do: { op: 'rule', rule: 'immune', add: 1 } },
       { on: 'pass', do: { op: 'points', add: 'a' } },
     ],
-    text: 'Дома не меняют его, но платят очками.',
-    tip: 'Не важно, что выпало: веди мимо домов.',
+    text: 'Здания не меняют его, но платят очками.',
+    tip: 'Не важно, что выпало: веди мимо зданий.',
   },
   {
     id: 'mirror', name: 'Зеркальный кубик', rarity: 'uncommon', unique: true, num: {},
@@ -61,7 +61,7 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'always', do: { op: 'rule', rule: 'gain', add: 'b' } },
     ],
     text: 'Едет меньше, но получает вдвое больше.',
-    tip: 'Веди по короткой дороге мимо сильных домов.',
+    tip: 'Веди по короткой дороге мимо сильных зданий.',
   },
   {
     id: 'glass', name: 'Стеклянный кубик', rarity: 'uncommon', num: { a: 3, b: 7 },
@@ -69,8 +69,8 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'act', if: { minActs: 'b' }, do: { op: 'break' } },
       { on: 'arrive', do: { op: 'points', mul: 'a' } },
     ],
-    text: 'Утраивает очки в казне. Бьётся на {b}-м доме.',
-    tip: 'Веди мимо немногих сильных домов.',
+    text: 'Утраивает очки в казне. Бьётся на {b}-м здании.',
+    tip: 'Веди мимо немногих сильных зданий.',
   },
   {
     id: 'ice', name: 'Ледяной кубик', rarity: 'uncommon', num: { a: 24, b: -1 },
@@ -100,7 +100,7 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'depart', do: { op: 'points', add: 'a' } },
     ],
     text: 'Выезжает с очками. Его грань не меняется.',
-    tip: 'Держит комбинацию, когда дома меняют грани.',
+    tip: 'Держит комбинацию, когда здания меняют грани.',
   },
   {
     id: 'bellDie', name: 'Звонкий кубик', rarity: 'uncommon', num: { a: 8 },

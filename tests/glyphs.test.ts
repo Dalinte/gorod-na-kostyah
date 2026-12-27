@@ -40,7 +40,7 @@ test('числа строки берутся из данных', () => {
   assert.equal(say('mill'), `кубик: +${num('mill', 'a', 1)} очки; вода +${num('mill', 'b', 1)} очки`)
   assert.equal(say('mirrorshop'), 'первый кубик: копия')
   assert.equal(say('mirrorshop', 2, 1), '1 станет 2 кубик: копия')
-  assert.equal(say('coalyard'), `соседние дома: +${num('coalyard', 'a', 1)} очки`)
+  assert.equal(say('coalyard'), `соседние здания: +${num('coalyard', 'a', 1)} очки`)
   assert.equal(say('barn'), `кубик: +${num('barn', 'a', 1)} очки: последний кубик`)
   assert.equal(say('twinhouse'), `как у прошлого: +${num('twinhouse', 'a', 1)} очки`)
 })

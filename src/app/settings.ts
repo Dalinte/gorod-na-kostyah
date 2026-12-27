@@ -1,5 +1,5 @@
 // Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
-/** `speed`: 1 обычная, 2 быстрая. Во сколько раз быстрее, говорит `paceOf`. */
+/** `speed`: 1 обычная, 2 быстрая. Во сколько раз быстрее, говорит `paceOf`. `calm`: меньше движения, это решает сама система игрока, а в настройках такой строки нет. */
 export interface Settings { music: number; sfx: number; speed: 1 | 2; calm: boolean; hints: boolean }
 
 /**
@@ -14,7 +14,7 @@ function read(): Settings {
   try {
     const kept: Settings = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
     // Раньше скоростей было три: ×1, ×2 и ×4. Обе ускоренные читаем как быструю.
-    return { ...kept, speed: kept.speed > 1 ? 2 : 1 }
+    return { ...kept, speed: kept.speed > 1 ? 2 : 1, calm: defaults.calm }
   } catch { return { ...defaults } }
 }
 export const settings: Settings = read()

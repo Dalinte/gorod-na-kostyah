@@ -80,8 +80,8 @@ export const DEMOS: readonly DemoDef[] = [
   },
   {
     id: 'townhall', shows: 'points',
-    plain: { say: 'Два дома', houses: [['townhall', 3, 2], ['market', 6, 3]], street: OVER, dice: [5, 3, 2] },
-    smart: { say: 'Шесть домов', houses: [['townhall', 3, 2], ['market', 6, 3], ['coalyard', 5, 2], ['bakery', 2, 3], ['garden', 3, 3], ['mirrorshop', 4, 3]], street: OVER, dice: [5, 3, 2] },
+    plain: { say: 'Два здания', houses: [['townhall', 3, 2], ['market', 6, 3]], street: OVER, dice: [5, 3, 2] },
+    smart: { say: 'Шесть зданий', houses: [['townhall', 3, 2], ['market', 6, 3], ['coalyard', 5, 2], ['bakery', 2, 3], ['garden', 3, 3], ['mirrorshop', 4, 3]], street: OVER, dice: [5, 3, 2] },
   },
 
   // ───────── Кузнецы ─────────

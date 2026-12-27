@@ -30,7 +30,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: 'strike', name: 'Забастовка', fromAct: 2,
     effects: [{ on: 'always', do: { op: 'rule', rule: 'strikeTop', add: 1 } }],
-    text: 'Самый занятый дом закроется на следующий ход.',
+    text: 'Самое занятое здание закроется на следующий ход.',
   },
   {
     id: 'auditor', name: 'Ревизор', fromAct: 2,
@@ -40,7 +40,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: 'glaze', name: 'Гололёд', fromAct: 2,
     effects: [{ on: 'always', do: { op: 'rule', rule: 'visitLimit', add: -97 } }],
-    text: 'Дом замечает кубик максимум дважды.',
+    text: 'Здание замечает кубик максимум дважды.',
   },
   {
     id: 'heavyHand', name: 'Тяжёлая рука', fromAct: 1,
@@ -55,7 +55,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: 'feud', name: 'Раздор', fromAct: 2,
     effects: [{ on: 'always', do: { op: 'rule', rule: 'noHelp', add: 1 } }],
-    text: 'Соседние дома не помогают друг другу.',
+    text: 'Соседние здания не помогают друг другу.',
   },
   {
     id: 'paleMoon', name: 'Бледная луна', fromAct: 2,

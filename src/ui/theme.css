@@ -38,8 +38,6 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 .plate:hover:not(:disabled),.patch:hover:not(:disabled){transform:translateY(-.14rem);filter:drop-shadow(0 .4rem .45rem #0009) brightness(1.13)}
 .plate:active:not(:disabled),.patch:active:not(:disabled){transform:translateY(.1rem) scale(.985);filter:drop-shadow(0 .1rem .12rem #000c) brightness(.96)}
 .plate:disabled,.patch:disabled,.plate[aria-disabled=true],.patch[aria-disabled=true]{filter:drop-shadow(0 .15rem .2rem #0008) saturate(.35) brightness(.72)}
-.plate kbd,.patch kbd{font:800 max(11px,.85rem)/1 "Alegreya Sans",sans-serif;padding:.22em .45em .26em;border-radius:.3em;background:#2a1a1026;box-shadow:inset 0 0 0 1px #2a1a1055;letter-spacing:.01em}
-.patch kbd{background:#0003;box-shadow:inset 0 0 0 1px #f6e8c855}
 .cost{display:inline-flex;align-items:center;gap:.25em;font:800 1em/1 "Alegreya Sans",sans-serif}
 .cost .sp{width:1.35em}
 .cost.poor{color:#8f1d10}.patch .cost.poor{color:var(--bad)}

@@ -28,7 +28,6 @@ const why = (part: CandlePart) => {
   return el
 }
 
-const kbd = () => h('kbd', null, 'Пробел')
 /** Столько миллисекунд разбор считает подряд и столько отдыхает: кадры в это время идут как обычно. */
 const SLICE = 7, BREATH = 5
 
@@ -84,7 +83,7 @@ export class End {
   /** Раунд проигран: сколько не хватило, что изменить и две двери. Под каждой написано, что за ней. */
   private lost(run: RunState, quit: boolean) {
     const all = land(run.land).tributes.length, candles = this.app.candles(), part = Math.min(1, run.gathered / Math.max(1, run.tribute))
-    const door = (label: string, act: () => void, main: boolean, ...more: (Node | false)[]) => h('button', { class: main ? 'plate' : 'patch', type: 'button', onclick: act }, label, more, main && kbd())
+    const door = (label: string, act: () => void, main: boolean, ...more: (Node | false)[]) => h('button', { class: main ? 'plate' : 'patch', type: 'button', onclick: act }, label, more)
     return [
       h('h1', null, `Не хватило ${num(Math.max(0, run.tribute - run.gathered))}`),
       h('p', { class: 'lead' }, `${land(run.land).name}, раунд ${run.round} из ${all}`),
@@ -121,7 +120,7 @@ export class End {
       candles > 0 && h('div', { class: 'end-candles' }, h('b', null, `+${candles}`), h('div', { class: 'candle-row', style: { '--n': Math.min(candles, 14) } }, Array.from({ length: Math.min(candles, 14) }, (_, i) => { const c = icon('candle'); c.style.setProperty('--i', String(i)); return c })),
         h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why))),
       opened && h('div', { class: 'end-land' }, h('b', { class: 'rib' }, 'Новое'), landCard(opened, 'end-map'), h('b', null, land(opened).name)),
-      h('button', { class: 'plate', type: 'button', onclick: () => this.leave() }, 'Дальше', kbd()),
+      h('button', { class: 'plate', type: 'button', onclick: () => this.leave() }, 'Дальше'),
     ]
   }
 }

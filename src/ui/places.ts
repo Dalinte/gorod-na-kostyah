@@ -60,6 +60,11 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
   /** Вещь берут за рисунок: имя, значки и фраза под ним остаются видны. */
   const grab = (el: Element | null | undefined): Place | null => { const r = rect(el); return r && { ...r, grip: true } }
   const path = () => side(o.path.el, 'bottom')
+  /** Карта, которая улучшит здание, и здание, на которое её нести. */
+  const twin = () => {
+    const run = app.run, i = run?.offers?.findIndex((x) => x.kind === 'building' && run.board.buildings.some((b) => b.def === x.def && b.level < 3)) ?? -1, card = i < 0 ? undefined : run!.offers![i]
+    return card?.kind === 'building' ? { i, building: run!.board.buildings.find((b) => b.def === card.def && b.level < 3)!.id } : null
+  }
   return {
     tray: () => rect(tray.el), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) },
     queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, queueTo: () => { const move = bestMove(app); return move && tray.slot(move.to) },
@@ -67,7 +72,8 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     // Кубики над кнопкой закрывать нельзя, поэтому подсказка о броске стоит справа от неё.
     rollButton: () => side(o.go, 'right'), launchButton: () => rect(o.go), rerollButton: () => side(o.again, 'right'),
     // Карту уже взяли: рука показывает только место, куда её нести.
-    card: () => (app.hand.kind === 'empty' ? grab(offers.el.querySelector('.card .card-fig')) : null), offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
+    card: () => (app.hand.kind === 'empty' ? grab(offers.el.querySelector('.card .card-fig')) : null),
+    sameCard: () => { const t = twin(); return t && app.hand.kind === 'empty' ? grab(offers.el.querySelectorAll('.card')[t.i]) : null }, sameHouse: () => { const t = twin(); return t && scene.place({ building: t.building }) }, offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
     street, bend, bendTo: () => scene.place('bendTo'), scales: () => around(on('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
     comboTable: () => rect(o.dock.classList.contains('in') ? o.dock : o.tools.el), rounds: path, abacus: path, range: () => rect(o.purse.range),
     hooks: () => rect(o.hooks.el), trial: () => side(o.seal.el, 'left'), pieceBox: () => (app.run?.pieceBox.length ? rect(o.pieces.el) : null),

@@ -30,14 +30,14 @@ function phrase(a: Action, up: { often: boolean; more: boolean; every: boolean; 
     case 'range': return 'Кубик проедет ещё дальше.'
     case 'back': return 'Вернёт кубик ещё дальше.'
     case 'twin': return 'Сделает больше копий.'
-    case 'repeat': return 'Повторит прошлый дом каждый раз.'
+    case 'repeat': return 'Повторит прошлое здание каждый раз.'
     case 'encore': return 'Соседи сработают дважды каждый раз.'
     case 'boost': return up.born ? 'Ещё и усилит соседей.' : 'Усилит соседей ещё больше.'
     case 'engrave': return 'Усилит грань ещё больше.'
     case 'paint': return 'Покрасит больше кубиков.'
     case 'kind': return 'Сделает стеклянными больше кубиков.'
     case 'revive': return 'Вернёт больше кубиков.'
-    case 'tune': return a.key === 'b' ? 'Стекло выдержит больше домов.' : 'Стекло умножит очки сильнее.'
+    case 'tune': return a.key === 'b' ? 'Стекло выдержит больше зданий.' : 'Стекло умножит очки сильнее.'
     default: return 'Станет сильнее.'
   }
 }

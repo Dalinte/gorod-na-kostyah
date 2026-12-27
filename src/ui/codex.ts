@@ -23,7 +23,7 @@ const story = (face: Face, rows: (Node | null)[], extra?: Node) => [big(face), h
 const row = (face: Face) => h('span', { class: 'card-row' }, face.row())
 
 const CHAPTERS: readonly Chapter[] = [
-  { name: 'Дома', entries: [...GUILDS.map((g) => g.id), null].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => {
+  { name: 'Здания', entries: [...GUILDS.map((g) => g.id), null].flatMap((g) => BUILDINGS.filter((b) => b.guild === g).map((b): Entry => {
     const face = houseFace(b.id)
     return { id: b.id, name: b.name, art: face.figure, guild: b.guild, story: () => story(face, LEVELS.map((l) => h('div', { class: 'codex-level' }, h('span', { role: 'img', 'aria-label': `Уровень ${l}` }, LEVELS.slice(0, l).map(() => glyph('level'))), formula(b, l)))) }
   })) },
@@ -38,7 +38,7 @@ const CHAPTERS: readonly Chapter[] = [
 function wordsOf(met: ReadonlySet<string>): Set<string> {
   const said = [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES].filter((x) => met.has(x.id)).flatMap((x) => x.text).join(' ')
   const ribbons = [...BUILDINGS.filter((b) => met.has(b.id)).map((b) => houseFace(b.id)), ...DICE.filter((d) => met.has(d.id)).map((d) => dieFace(d.id))].flatMap((face) => face.words ?? [])
-  // «Ещё один» пишут на карте любого дома, который уже вырос до предела.
+  // «Ещё одно» пишут на карте любого дома, который уже вырос до предела.
   const another = BUILDINGS.some((b) => met.has(b.id)) ? ['another'] : []
   return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons, ...another].map((id) => `term:${id}`))
 }

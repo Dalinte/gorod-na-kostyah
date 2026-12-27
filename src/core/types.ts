@@ -563,10 +563,14 @@ export interface LessonDef {
   steps: readonly TutorialStep[]
   /** Что сделать иначе, если цель не собрана. Одна короткая фраза. */
   retry: string
+  /** То же, когда проигран второй раунд: он один и начинается заново, а купленное остаётся. */
+  retryLater?: string
 }
 
 /** Карточка «Новое»: имя, живая сценка и одна фраза. Показывается один раз. */
 export interface NewsDef {
+  /** Карточка знакомит со зданием: его рисунок стоит рядом с именем. */
+  building?: BuildingId
   id: NewsId
   title: string
   text: string
@@ -598,6 +602,8 @@ export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
   /** Кубик, который стоит перебросить. Первая карта. Лучшая клетка для карты в руке. Куда тянуть дорогу. Куда поставить кубик в очереди. */
   | 'spare' | 'card' | 'bendTo' | 'queueTo' | 'rerollButton' | 'shopItem'
+  /** Карта, которая улучшит здание, и само это здание. */
+  | 'sameCard' | 'sameHouse'
   | 'queue' | 'warm' | 'rounds' | 'shop' | 'hooks' | 'trial' | 'roads' | 'pieceBox' | 'range' | 'oldCity' | ServiceId
 
 // ─────────────────────────────────────────────────────────────

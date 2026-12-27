@@ -17,7 +17,7 @@ export function peek(app: App, card: HTMLElement, offer: number, grows: boolean)
   let sum: { best: Worth | null; raise: Worth | null } | undefined, on = false, off = () => {}
   const write = () => {
     const line = (name: string, w: Worth | null) => { const [main] = giftsOf(w); return main ? [h('span', null, name, h('b', null, signed(w![main]), glyph(SIGN[main])))] : [] }
-    const says = sum && [...line('Улучшение: ', sum.raise), ...line(grows ? 'Второй дом: ' : 'Лучшее место: ', sum.best)]
+    const says = sum && [...line('Улучшение: ', sum.raise), ...line(grows ? 'Второе здание: ' : 'Лучшее место: ', sum.best)]
     document.querySelector('.tips.on .tip-demo .tip-foot')?.replaceChildren(h('span', { class: `peek${grows ? ' two' : ''}` }, says?.length === 0 ? 'Прибавки пока не будет.' : says))
   }
   const enter = () => {

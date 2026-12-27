@@ -659,7 +659,7 @@ export class Tray {
     if (!fate) return 'Не выедет: ворота узкие.'
     if (fate.fate === 'stalled') return 'Не доедет: не хватит клеток.'
     if (fate.fate === 'broken') return 'Разобьётся.'
-    if (fate.fate === 'left') return 'Останется у дома.'
+    if (fate.fate === 'left') return 'Останется у здания.'
     const paints = fate.paints ?? []
     return `Доедет: ${fate.pips !== was ? `${FACES[was]} станет ${FACES[fate.pips]}` : FACES[fate.pips]}, очков ${fate.pays}.${fate.points > 0 && !fate.pays ? ` Ещё ${fate.points} казна не зачтёт.` : ''}${paints.length ? ` Краски: ${paints.map((c) => PAINTS[c]).join(', ')}.` : ''}${fate.burns ? ' Сгорит после хода.' : ''}`
   }

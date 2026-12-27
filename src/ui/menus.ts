@@ -31,7 +31,7 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
     paint()
     return h('label', { class: 'opt' }, h('span', null, label), input, value)
   }
-  const toggle = (name: 'calm' | 'hints', label: string) => {
+  const toggle = (name: 'hints', label: string) => {
     const el = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': label, onclick: () => { set({ [name]: !settings[name] }); paint() } }, h('i'))
     const paint = () => el.setAttribute('aria-checked', String(settings[name]))
     paint()
@@ -44,7 +44,7 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   // О быстрой скорости игрок узнаёт от кнопки на столе. До неё молчим и здесь.
   const paced = app.profile.runs > 0 || settings.speed > 1 || (!!app.run && onDesk(app.run, app.profile).has('pace'))
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu settings' }, h('h2', null, 'Настройки'), slider('music', 'Музыка'), slider('sfx', 'Звуки'),
-    paced && h('div', { class: 'opt' }, h('span', null, 'Скорость'), speeds), toggle('calm', 'Меньше движения'), toggle('hints', 'Подсказки в игре'),
+    paced && h('div', { class: 'opt' }, h('span', null, 'Скорость'), speeds), toggle('hints', 'Подсказки в игре'),
     h('div', { class: 'slip-row' },
       taught && patch('Пройти уроки заново', () => confirm(screens, 'Пройти уроки заново?', app.run ? 'Нынешняя игра закончится.' : 'Свечи и дома останутся.', 'Начать уроки', () => { screens.close(el); go.lessons() })),
       !fresh && patch('Начать с чистого листа', () => confirm(screens, 'Начать с чистого листа?', 'Свечи, дома, победы и начатая игра пропадут навсегда.', 'Стереть всё', wipe))),

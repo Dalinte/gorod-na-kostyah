@@ -14,7 +14,7 @@ const town: BuildingDef[] = [
     num: { a: [8, 6, 4] },
     effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'coins', add: 1 } }],
     text: 'Приносит монету за каждый {a}-й [[pass|проезд]].',
-    tip: 'Обведи его дорогой: считается каждое касание.',
+    tip: 'Ставь у изгиба дороги: считается каждое касание.',
   },
   {
     id: 'mill', name: 'Мельница', guild: null, rarity: 'common', opener: true,
@@ -45,7 +45,7 @@ const town: BuildingDef[] = [
     num: { a: [22, 36, 58] },
     effects: [{ on: 'pass', if: { order: 'first' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки [[first|первому кубику]].',
-    tip: 'Обведи её дорогой, вперёд пускай лучший кубик.',
+    tip: 'Ставь у изгиба дороги, вперёд пускай лучший кубик.',
   },
   {
     id: 'school', name: 'Школа', guild: null, rarity: 'common',
@@ -73,14 +73,14 @@ const town: BuildingDef[] = [
     num: { a: [1, 2, 3] },
     effects: [{ on: 'pass', once: true, do: { op: 'face', add: 'a' } }],
     text: 'Поднимает грань [[once|раз за ход]].',
-    tip: 'Ставь у ворот: дальше дома увидят новую грань.',
+    tip: 'Ставь у ворот: дальше здания увидят новую грань.',
   },
   {
     id: 'belfry', name: 'Колокольня', guild: null, rarity: 'uncommon',
     num: { a: [5, 8, 13] },
     effects: [{ on: 'act', do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки, когда срабатывает [[near|сосед]].',
-    tip: 'Ставь вплотную к двум или трём домам.',
+    tip: 'Ставь вплотную к двум или трём зданиям.',
   },
   {
     id: 'barn', name: 'Амбар', guild: null, rarity: 'uncommon',
@@ -90,7 +90,7 @@ const town: BuildingDef[] = [
       { on: 'pass', if: { order: 'last' }, do: [{ op: 'points', add: { per: 'charge' } }, { op: 'discharge' }] },
     ],
     text: 'Копит очки и отдаёт [[last|последнему кубику]].',
-    tip: 'Обведи его дорогой: каждое касание копит очки.',
+    tip: 'Ставь у изгиба дороги: каждое касание копит очки.',
   },
   {
     id: 'theatre', name: 'Театр', guild: null, rarity: 'uncommon',
@@ -104,14 +104,14 @@ const town: BuildingDef[] = [
     num: { a: [2, 1, 1], b: [1, 1, 2] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'buildings', each: 'a', times: 'b' } } }],
     text: 'Растёт вместе с городом.',
-    tip: 'Строй больше домов: каждый прибавляет ей силы.',
+    tip: 'Строй больше зданий: каждое прибавляет ей силы.',
   },
   {
     id: 'weighhouse', name: 'Весовая', guild: null, rarity: 'uncommon', tags: ['trade'],
     num: { a: [8, 6, 4], b: [3, 5, 8] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
     text: 'Увеличивает [[mult|множитель]]. Максимум {b} за ход.',
-    tip: 'Обведи её дорогой: считается каждое касание.',
+    tip: 'Ставь на изгибе дороги: считается каждое касание.',
   },
 ]
 
@@ -122,7 +122,7 @@ const smith: BuildingDef[] = [
     num: { a: [4, 10, 18] },
     effects: [{ on: 'pass', do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки каждому кубику.',
-    tip: 'Обведи её дорогой с трёх сторон.',
+    tip: 'Ставь у изгиба дороги: каждое касание приносит очки.',
   },
   {
     id: 'furnace', name: 'Горн', guild: 'smith', rarity: 'common', tags: ['fire'], opener: true,
@@ -132,7 +132,7 @@ const smith: BuildingDef[] = [
       { on: 'pass', do: { op: 'charge', add: 1 } },
     ],
     text: '[[heat|Раскаляется]] с каждым проездом. Остывает после хода.',
-    tip: 'Обведи его дорогой: чем больше проездов, тем жарче.',
+    tip: 'Ставь у изгиба дороги: чем больше проездов, тем жарче.',
   },
   {
     id: 'hammer', name: 'Молотобойня', guild: 'smith', rarity: 'common', opener: true,
@@ -145,7 +145,7 @@ const smith: BuildingDef[] = [
     id: 'coalyard', name: 'Угольный двор', guild: 'smith', rarity: 'common',
     num: { a: [6, 9, 15] },
     effects: [{ on: 'always', to: 'neighbours', do: { op: 'boost', add: 'a' } }],
-    text: 'Усиливает [[near|соседние]] дома.',
+    text: 'Усиливает [[near|соседние]] здания.',
     tip: 'Ставь вплотную к Кузнице. Дорога ему не нужна.',
   },
   {
@@ -160,7 +160,7 @@ const smith: BuildingDef[] = [
     num: { a: [10, 18, 30], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: { base: 'a', per: 'points', each: 'b' } } }],
     text: 'Добавляет очки, если у кубика уже {b}.',
-    tip: 'Ставь у казны, после других домов.',
+    tip: 'Ставь у казны, после других зданий.',
   },
   {
     id: 'mint', name: 'Монетный двор', guild: 'smith', rarity: 'uncommon', tags: ['trade'],
@@ -185,7 +185,7 @@ const smith: BuildingDef[] = [
     num: { a: [18, 45, 95] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
     text: 'Добавляет треть очков кубика.',
-    tip: 'Ставь у казны и обведи дорогой.',
+    tip: 'Ставь у казны, на изгибе дороги.',
   },
 ]
 
@@ -214,7 +214,7 @@ const mirror: BuildingDef[] = [
     num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'twins', times: 'a', max: 'b' } } }],
     text: 'Добавляет очки за каждую [[copy|копию]]. Максимум {b}.',
-    tip: 'Ставь после дома, который копирует.',
+    tip: 'Ставь после здания, которое копирует.',
   },
   {
     id: 'portraitist', name: 'Портретист', guild: 'mirror', rarity: 'common', opener: true,
@@ -231,18 +231,18 @@ const mirror: BuildingDef[] = [
     num: { a: [8, 6, 4], b: [3, 5, 7] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'twin', flip: true } }],
     text: 'Каждый {a}-й проезд даёт [[flip|перевёрнутую]] [[copy|копию]]. Максимум {b} за ход.',
-    tip: 'Обведи дорогой и бросай единицы: копии станут шестёрками.',
+    tip: 'Ставь на изгибе и бросай единицы: копии станут шестёрками.',
   },
   {
     id: 'echo', name: 'Дом эха', guild: 'mirror', rarity: 'uncommon',
     num: { a: [2, 1, 1], b: [0, 0, 8] },
     effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'repeat' } }, { on: 'pass', do: { op: 'points', add: 'b' } }],
     text: [
-      'Повторяет прошлый дом через раз.',
-      'Повторяет действие прошлого дома.',
-      'Повторяет прошлый дом и добавляет очки.',
+      'Повторяет прошлое здание через раз.',
+      'Повторяет действие прошлого здания.',
+      'Повторяет прошлое здание и добавляет очки.',
     ],
-    tip: 'Ставь сразу после самого сильного дома.',
+    tip: 'Ставь сразу после самого сильного здания.',
   },
   {
     id: 'optician', name: 'Оптик', guild: 'mirror', rarity: 'uncommon',
@@ -259,11 +259,11 @@ const mirror: BuildingDef[] = [
       { on: 'always', to: 'neighbours', do: { op: 'boost', add: 'b' } },
     ],
     text: [
-      '[[near|Соседние]] дома через раз срабатывают дважды.',
-      '[[near|Соседние]] дома срабатывают дважды.',
-      '[[near|Соседние]] дома срабатывают дважды и сильнее.',
+      '[[near|Соседние]] здания через раз срабатывают дважды.',
+      '[[near|Соседние]] здания срабатывают дважды.',
+      '[[near|Соседние]] здания срабатывают дважды и сильнее.',
     ],
-    tip: 'Окружи его лучшими домами.',
+    tip: 'Окружи его лучшими зданиями.',
   },
   {
     id: 'factory', name: 'Фабрика копий', guild: 'mirror', rarity: 'rare',
@@ -281,7 +281,7 @@ const cheat: BuildingDef[] = [
     num: { a: [9, 15, 26] },
     effects: [{ on: 'pass', if: { pips: [1] }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки единицам.',
-    tip: 'Перебрасывай до единиц и обведи его дорогой.',
+    tip: 'Перебрасывай до единиц и ставь на изгибе дороги.',
   },
   {
     id: 'tumbler', name: 'Дом кувырка', guild: 'cheat', rarity: 'common', opener: true,
@@ -295,7 +295,7 @@ const cheat: BuildingDef[] = [
     num: { a: [8, 14, 22] },
     effects: [{ on: 'pass', if: { pips: [2, 3, 4, 5, 6] }, do: [{ op: 'face', add: -1 }, { op: 'points', add: 'a' }] }],
     text: 'Стачивает грань на 1. Единицу не трогает.',
-    tip: 'Обведи её дорогой: тройка доедет единицей.',
+    tip: 'Ставь у изгиба дороги: тройка доедет единицей.',
   },
   {
     id: 'cardtable', name: 'Шулерский стол', guild: 'cheat', rarity: 'common', opener: true,
@@ -372,14 +372,14 @@ const road: BuildingDef[] = [
     num: { a: [4, 3, 2], b: 2 },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'streetCells', each: 'a', times: 'b' } } }],
     text: 'Добавляет очки за длину дороги.',
-    tip: 'Удлиняй дорогу и обведи ею артель.',
+    tip: 'Удлиняй дорогу и ставь артель на изгибе.',
   },
   {
     id: 'fountain', name: 'Фонтан', guild: 'road', rarity: 'uncommon', opener: true,
     num: { a: [3, 4, 6], b: [12, 20, 32] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'visits', times: 'a', max: 'b' } } }],
     text: 'Каждый новый проезд кубика приносит больше.',
-    tip: 'Обведи его дорогой с трёх сторон.',
+    tip: 'Ставь на дорогу: она обогнёт его с трёх сторон.',
   },
   {
     id: 'post', name: 'Почтовая станция', guild: 'road', rarity: 'uncommon', opener: true,
@@ -403,14 +403,14 @@ const road: BuildingDef[] = [
     num: { a: [3, 5, 7] },
     effects: [{ on: 'pass', once: true, do: [{ op: 'range', add: 'a' }, { op: 'back', cells: 'a' }] }],
     text: 'Возвращает кубик назад по дороге [[once|раз за ход]].',
-    tip: 'Ставь сразу после лучших домов: кубик проедет их снова.',
+    tip: 'Ставь сразу после лучших зданий: кубик проедет их снова.',
   },
   {
     id: 'arch', name: 'Триумфальная арка', guild: 'road', rarity: 'rare',
     num: { a: [1.5, 1.75, 2], b: 3 },
     effects: [{ on: 'pass', if: { visit: 'b' }, once: true, do: { op: 'points', mul: 'a' } }],
     text: 'Умножает очки на третьем проезде.',
-    tip: 'Обведи её дорогой с трёх сторон.',
+    tip: 'Ставь на дорогу: она обогнёт её с трёх сторон.',
   },
 ]
 

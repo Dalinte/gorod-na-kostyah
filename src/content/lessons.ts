@@ -24,7 +24,7 @@ export const LESSONS: readonly LessonDef[] = [
   {
     // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
     // У поворота дом касается дороги дважды: две клетки лучше остальных, и выбор места настоящий.
-    id: 'house', name: 'Дом', news: 'house', seeds: ['house-22', 'house-30', 'house-17'],
+    id: 'house', name: 'Здание', news: 'house', seeds: ['house-22', 'house-30', 'house-17'],
     goals: [270], turns: 3, rerolls: 2, range: 13, bend: false,
     street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     cards: [['forge'], ['bakery']],
@@ -33,7 +33,7 @@ export const LESSONS: readonly LessonDef[] = [
       { id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
       { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rerolled' },
     ],
-    retry: 'Ставь дом у поворота: дорога коснётся его дважды.',
+    retry: 'Ставь здание у изгиба: дорога коснётся его дважды.',
   },
   {
     // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.
@@ -45,9 +45,9 @@ export const LESSONS: readonly LessonDef[] = [
     steps: [
       { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
       { id: 'bend.range', when: 'bent', at: 'range', text: 'Кубик проедет максимум 13 клеток.', until: 'closed' },
-      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь дом на дорогу: она обогнёт его.', until: 'taken' },
+      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Пекарню прямо на дорогу: дорога её обогнёт.', until: 'taken' },
     ],
-    retry: 'Огибай дома дорогой: каждое касание приносит очки.',
+    retry: 'Огибай здания дорогой: каждое касание приносит очки.',
   },
   {
     // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомый дом среди карт не больше чем один.
@@ -57,9 +57,9 @@ export const LESSONS: readonly LessonDef[] = [
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
       { id: 'cards.round', when: 'nextRound', at: 'rounds', text: 'Раунд пройден! Теперь цель больше.', until: 'closed' },
-      { id: 'cards.same', when: 'sameCard', at: 'offers', text: 'Такой же картой можно усилить дом.', until: 'closed' },
+      { id: 'cards.same', when: 'sameCard', at: 'sameCard', hand: { drag: 'sameCard', to: 'sameHouse' }, text: 'Перетащи карту на такое же здание: оно улучшится.', until: 'taken' },
     ],
-    retry: 'Бери дома, которым подходят твои кубики.',
+    retry: 'Бери здания, которым подходят твои кубики.',
   },
   {
     // Дорога уже огибает Дом близнецов. Вразброс он молчит, рядом срабатывает почти на каждом кубике.
@@ -70,7 +70,7 @@ export const LESSONS: readonly LessonDef[] = [
     rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3], [4, 1, 6, 4, 1]],
     desk: ['rounds', 'board', 'range'],
     steps: [
-      { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом.', until: 'ordered' },
+      { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом: Дом близнецов заплатит.', until: 'ordered' },
     ],
     retry: 'Перед запуском ставь одинаковые рядом.',
   },
@@ -84,7 +84,7 @@ export const LESSONS: readonly LessonDef[] = [
     cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],
     desk: ['rounds', 'board', 'offers', 'range', 'undo'],
     steps: [
-      { id: 'copy.place', when: 'offered', card: 'mirrorshop', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Ставь у ворот: копия соберёт очки по пути.', until: 'taken' },
+      { id: 'copy.place', when: 'offered', card: 'mirrorshop', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь у ворот: копия соберёт очки по пути.', until: 'taken' },
     ],
     retry: 'Копируй в начале дороги, а не в конце.',
   },
@@ -102,5 +102,7 @@ export const LESSONS: readonly LessonDef[] = [
       { id: 'shop.buy', when: 'shopOpened', at: 'shop', hand: { click: 'shopItem' }, text: 'Купи амулет на монеты.', until: 'bought' },
     ],
     retry: 'Купи амулет: без него цель не взять.',
+    // Проиграл второй раунд: амулет уже куплен и остаётся.
+    retryLater: 'Амулет уже помогает. Собирай Сет или Каре.',
   },
 ]

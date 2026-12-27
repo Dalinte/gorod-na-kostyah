@@ -6,11 +6,12 @@ import type { NewsDef } from '../core/types.ts'
  */
 export const NEWS: readonly NewsDef[] = [
   // ───────── Уроки ─────────
-  { id: 'house', title: 'Дом', glyph: 'house', demo: 'house', text: 'Дом у дороги помогает каждому кубику.' },
-  { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Обогни дом: три касания вместо одного.' },
-  { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Бери одну из трёх. Такая же усилит дом.' },
-  { id: 'order', title: 'Порядок', glyph: 'first', demo: 'twinhouse', text: 'Левый кубик едет первым. Меняй их местами.' },
-  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Начинает с половины очков. В комбинацию не входит.' },
+  // Урок, где появляется здание, начинается с него самого: как зовут и что делает. Приём, ради которого оно здесь, покажет рука.
+  { id: 'house', ribbon: 'Новое здание', building: 'forge', title: 'Кузница', glyph: 'house', demo: 'house', text: 'Добавляет очки кубикам, которые едут мимо.' },
+  { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Дорогу можно гнуть: больше касаний, больше очков.' },
+  { id: 'cards', title: 'Карты', glyph: 'fresh', text: 'Перед каждым ходом выбирай одну из трёх.' },
+  { id: 'order', ribbon: 'Новое здание', building: 'twinhouse', title: 'Дом близнецов', glyph: 'first', demo: 'twinhouse', text: 'Добавляет очки, если одинаковые кубики едут подряд.' },
+  { id: 'copy', ribbon: 'Новое здание', building: 'mirrorshop', title: 'Зеркальная мастерская', glyph: 'copy', text: 'Копирует первый кубик. Копия тоже приносит очки.' },
   { id: 'coins', title: 'Монеты', glyph: 'coin', text: 'Лишние ходы приносят монеты. Трать их в лавке.' },
   // Последний урок показывает лавку, когда она открылась, а не заранее.
   { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Купи амулет. Он помогает каждый ход.' },
@@ -18,7 +19,7 @@ export const NEWS: readonly NewsDef[] = [
   // Сколько раундов до победы и что бывает, когда раунд проигран. О гильдиях здесь молчим: выбирать их ещё не из чего.
   { id: 'town', title: 'Свой город', glyph: 'goal', text: 'Пройди три раунда. Проигранный можно переиграть.' },
   // На сборах, где игрок видит знамёна впервые.
-  { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Гильдии строят твой город своими домами.' },
+  { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Гильдии строят твой город своими зданиями.' },
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
   { id: 'gifts', title: 'Подарки гильдий', glyph: 'fresh', text: 'Они помогают с первого хода.' },

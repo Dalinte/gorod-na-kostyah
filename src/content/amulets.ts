@@ -37,7 +37,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'merchantSeal', name: 'Купеческая печать', rarity: 'common', num: { a: 30 },
     effects: [{ on: 'act', if: { tag: 'trade' }, do: { op: 'sum', add: 'a' } }],
-    text: '[[trade|Торговые]] дома приносят ещё и очки.',
+    text: '[[trade|Торговые]] здания приносят ещё и очки.',
   },
   {
     id: 'compass', name: 'Компас', rarity: 'common', num: { a: 1 },
@@ -47,7 +47,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'purse', name: 'Кошель', rarity: 'common', num: { a: 5, b: 4 },
     effects: [{ on: 'roundEnd', do: { op: 'coins', add: { per: 'coins', each: 'a', max: 'b' } } }],
-    text: 'Платит за накопленные монеты. Максимум {b} за раунд.',
+    text: 'После раунда даёт монету за каждые {a}. Максимум {b}.',
   },
   {
     id: 'acorn', name: 'Жёлудь', rarity: 'common', num: { a: 15 },
@@ -67,12 +67,12 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'flint', name: 'Огниво', rarity: 'uncommon', num: { a: 2 },
     effects: [{ on: 'always', do: { op: 'rule', rule: 'firstActTwice', add: 'a' } }],
-    text: 'Первая работа каждого дома за ход утраивается.',
+    text: 'Первая работа каждого здания за ход утраивается.',
   },
   {
     id: 'ember', name: 'Уголёк', rarity: 'uncommon', num: { a: 11 },
     effects: [{ on: 'always', to: 'city', do: { op: 'boost', add: 'a', tag: 'fire' } }],
-    text: 'Усиливает дома с [[fire|огнём]].',
+    text: 'Усиливает здания с [[fire|огнём]].',
   },
   {
     id: 'cork', name: 'Пробка', rarity: 'uncommon', num: { a: 2 },
@@ -204,7 +204,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'rosary', name: 'Чётки', rarity: 'uncommon', num: { a: 40, b: 5 },
     effects: [{ on: 'arrive', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
-    text: 'Усиливает кубик, если сработало мало домов.',
+    text: 'Усиливает кубик, если сработало мало зданий.',
   },
   {
     id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 2 },
@@ -219,7 +219,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25, b: 5 },
     effects: [{ on: 'act', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: 'Увеличивает множитель за работу домов. Максимум {b}.',
+    text: 'Увеличивает множитель за работу зданий. Максимум {b}.',
   },
   {
     id: 'dominoes', name: 'Домино', rarity: 'uncommon', num: { a: 2 },

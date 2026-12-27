@@ -61,7 +61,7 @@ export class Shop {
     this.side.replaceChildren(
       // Полка урока всегда одна и та же, менять на ней нечего.
       ...(run.lesson ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, 'Обновить', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
-      ...(mustBuy(run) ? [] : [h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше', h('kbd', null, 'Пробел'))]))
+      ...(mustBuy(run) ? [] : [h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше')]))
   }
 
   private face(item: ShopItem, run: RunState): Face {
@@ -86,7 +86,7 @@ export class Shop {
     const costs = id === 'architect' ? run.board.buildings.filter((b) => b.level < 3).map((b) => this.app.price({ service: id, building: b.id })) : [this.app.price({ service: id })]
     const cost = costs.length ? Math.min(...costs) : 0, none = id === 'architect' && !costs.length, full = id === 'joiner' && this.app.rules().trayMax >= 8, poor = cost > run.coins
     const off = used || none || full
-    const note = used ? 'Готово' : none ? 'Дома уже выросли' : full ? 'Лоток уже полон мест' : null
+    const note = used ? 'Готово' : none ? 'Здания уже выросли' : full ? 'Лоток уже полон мест' : null
     return h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
       master(id), h('span', { class: 'sheet smith-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
         note ? h('b', { class: 'over' }, note) : id === 'buyer' ? null : price(cost, run.coins, new Set(costs).size > 1)))
@@ -96,7 +96,7 @@ export class Shop {
     if (poor) { sayNo('Не хватает монет.'); return }
     const run = this.app.run!
     if (id === 'architect') {
-      const building = await chooseBuilding(this.app, this.screens, { title: 'Какой дом поднять?', price: (b) => this.app.price({ service: id, building: b.id }), command: (building) => ({ type: 'service', service: id, building }) })
+      const building = await chooseBuilding(this.app, this.screens, { title: 'Какое здание поднять?', price: (b) => this.app.price({ service: id, building: b.id }), command: (building) => ({ type: 'service', service: id, building }) })
       if (building !== null) this.app.send({ type: 'service', service: id, building })
     } else if (id === 'engraver') {
       const work = await chooseEngraving(this.app, this.screens, cost)

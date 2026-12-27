@@ -7,7 +7,7 @@ import { combo, pip, prop } from './look.ts'
 import { portrait } from './portrait.ts'
 import { amount } from './text.ts'
 
-const LOST: Record<Fate, string> = { stalled: 'не доехал', broken: 'разбился', left: 'остался у дома', gate: 'не выехал' }
+const LOST: Record<Fate, string> = { stalled: 'не доехал', broken: 'разбился', left: 'остался у здания', gate: 'не выехал' }
 
 const times = (n: number) => `× ${amount(n)}`
 /** «Подкова прибавила +2», «Огарок умножил ×1,5». Чем множитель стал в итоге, написано один раз, последней строкой. */
@@ -26,7 +26,7 @@ function page(a: Account, turn: number): HTMLElement {
         a.lost.map((d) => h('span', { class: 'load lost' }, pip(d.pips), LOST[d.fate]))),
       h('ul', null,
         a.shares.map((x) => line(portrait(x), [x.name, x.acts > 0 && h('small', null, `${num(x.acts)} ${plural(x.acts, 'раз', 'раза', 'раз')}`)], num(x.amount))),
-        a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'дом', 'дома', 'домов') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
+        a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'здание', 'здания', 'зданий') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
     h('section', null, h('h3', null, 'Множитель'),
       h('ul', { class: 'ledger-mult' },
         line(h('span', { class: 'fig ledger-pips' }, first.id === 'scatter' ? glyph('mult') : first.sample.slice(0, 3).map((p) => pip(p))), [first.name], times(a.combo.mult)),

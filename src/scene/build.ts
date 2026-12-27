@@ -48,7 +48,7 @@ const CENTRE = 160, FARTHER = 220, ASIDE = 4
 /** Закрыл больше этого: пора искать другое место. */
 const CROWDED = 700
 /** Почему за эту клетку тянуть незачем. */
-const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают дома.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
+const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают здания.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
 /** Перечёркнутый сапог: дальше кубик не доедет. */
@@ -58,7 +58,7 @@ const gift = (tag: 'b' | 'span', w: Worth, g: Gift, cls = '') => h(tag, { class:
 /** Дорога отошла от дома, который уже стоит. Камни у его таблички это показывают, но новичок смотрит на новый дом и не замечает. */
 function parted(run: RunState, next: Board): string {
   const left = run.board.buildings.filter((b) => { const now = next.buildings.find((x) => x.id === b.id); return now && same(now.cell, b.cell) && needsRoad(b.def) && touchesOf(next, b.cell).length < touchesOf(run.board, b.cell).length })
-  if (left.length !== 1) return left.length ? `${left.length} ${plural(left.length, 'дом потеряет', 'дома потеряют', 'домов потеряют')} касания.` : ''
+  if (left.length !== 1) return left.length ? `${left.length} ${plural(left.length, 'здание потеряет', 'здания потеряют', 'зданий потеряют')} касания.` : ''
   const { name } = BUILDINGS.find((b) => b.id === left[0]!.def)!
   return `${name} ${kinOf(name) === 'pl' ? 'потеряют' : 'потеряет'} касание.`
 }
@@ -233,7 +233,7 @@ export class Build {
   private late(e: PointerEvent) {
     const a = this.looking && this.app.run!.phase === 'tray' ? this.at(e) : null
     if (!a) return
-    const what = a.building !== null ? 'Дома' : this.pieceAt(a.cell) ? 'Детали' : this.streetAt(a.cell) && !this.fixed ? 'Дорогу' : null
+    const what = a.building !== null ? 'Здания' : this.pieceAt(a.cell) ? 'Детали' : this.streetAt(a.cell) && !this.fixed ? 'Дорогу' : null
     if (what) sayNo(`${what} меняют до броска.`)
   }
 

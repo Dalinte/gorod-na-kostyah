@@ -124,7 +124,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
 
   const goods = () => Promise.all([
     models.load(['./models/buildings.glb', './models/world.glb']),
-    twice(async () => { const r = await fetch('./models/parts.json'); if (!r.ok) throw new Error('Не загрузились подвижные части домов'); models.parts = await r.json() }),
+    twice(async () => { const r = await fetch('./models/parts.json'); if (!r.ok) throw new Error('Не загрузились подвижные части зданий'); models.parts = await r.json() }),
   ])
 
   let warm = 0, shows = 0

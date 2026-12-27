@@ -74,7 +74,7 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
     ? { sign: 'reroll', text: 'Трать перебросы, пока не соберёшь три одинаковых.' }
     : { sign: 'mult', text: `Собирай три одинаковых: Сет умножает очки на ${spell(multOf('three'))}.` })
   // Другого порядка хватило бы: это важнее всего остального.
-  if (found?.order) { const enough = run.gathered + found.order >= run.tribute; add(found.order / all + Number(enough), { sign: 'first', ...(found.swing && { swing: found.swing }), text: enough ? 'Меняй кубики местами: другого порядка хватило бы.' : `Меняй кубики местами: другой порядок дал бы ещё ${num(found.order)}.` }) }
+  if (found?.order) { const enough = run.gathered + found.order >= run.tribute; add(found.order / all + (enough ? 100 : 0), { sign: 'first', ...(found.swing && { swing: found.swing }), text: enough ? 'Меняй кубики местами: другого порядка хватило бы.' : `Меняй кубики местами: другой порядок дал бы ещё ${num(found.order)}.` }) }
   if (skips) add(skips * CARD, { sign: 'house', text: `Бери карту каждый ход: ты пропустил ${skips} ${plural(skips, 'карту', 'карты', 'карт')}.` })
   if (found?.bend) add(found.bend.gain / Math.max(1, core.totalOf({ ...run, phase: 'build' })), { sign: 'road', house: found.bend.house, text: `Обогни этот дом дорогой: ход принесёт на ${num(found.bend.gain)} больше.` })
   if (lost.length) return lost.sort((a, b) => b[0] - a[0])[0]![1]

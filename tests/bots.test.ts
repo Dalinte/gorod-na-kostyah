@@ -4,6 +4,8 @@ import { BUILDINGS, LANDS } from '../src/content/index.ts'
 import { patch } from '../tools/bots/patch.ts'
 import { play, type Order } from '../tools/bots/play.ts'
 import { replay, round } from '../tools/bots/fit.ts'
+import { line } from '../tools/bots/dice.ts'
+import { town } from './play.ts'
 
 const order = (o: Partial<Order>): Order => ({ bot: 'novice', land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'bots', open: 'start', ...o })
 
@@ -32,6 +34,13 @@ test('дань подбирается круглой, а пересчёт поб
   const all = Array.from({ length: 6 }, (_, i) => play(order({ measure: true, seed: `fit-${i}` })))
   assert.equal(replay(all, [1, 1, 1]).won, 1)
   assert.equal(replay(all, [1, 1e9, 1e9]).lost[1], 1)
+})
+
+test('очередь для Портретиста: лишний кубик последним, зеркальный прямо перед ним', () => {
+  const s = town({ dice: [['bone', 5], ['bone', 2], ['bone', 5], ['mirror', 1], ['bone', 5], ['bone', 1]] }), face = s.tray.map((t) => t.face)
+  const pips = line(s.dice, face, 'odd').map((t) => { const d = s.dice.find((x) => x.id === t.die)!; return d.kind === 'mirror' ? 0 : d.faces[t.face]!.pips })
+  assert.deepEqual(pips, [1, 5, 5, 5, 0, 2])
+  assert.equal(line(s.dice.slice(0, 1), face.slice(0, 1), 'odd').length, 1)
 })
 
 test('примерка чисел меняет таблицу только в этом процессе', () => {

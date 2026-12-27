@@ -12,6 +12,8 @@ const READ = 1200
 const BREATH = 260
 /** Как часто урок смотрит на то, о чём игра событиями не говорит: выбранные кубики, открытое меню, доехавшую анимацию. */
 const LOOK = 180
+/** Столько первых игр игра намекает на порядок кубиков. */
+const NOVICE = 3
 
 const isSign = (id: string) => !!PIECES.find((p) => p.id === id)?.sign
 
@@ -41,7 +43,7 @@ export function mountTutorial(app: App, ui: Ui): void {
   const untouched = (run: RunState) => JSON.stringify(run.board.streets[0]!.cells) === JSON.stringify(lessonOf(run)?.street ?? LANDS.find((l) => l.id === run.land)!.street)
   const steps = (): readonly TutorialStep[] => (app.run ? lessonOf(app.run)?.steps ?? HINTS : [])
   const known = (id: string) => done.has(id) || app.profile.hints.includes(id)
-  const learn = (id: string) => { if (known(id)) return; if (app.run?.lesson) done.add(id); else app.sendProfile({ type: 'hint', id }) }
+  const learn = (id: string) => { if (known(id)) return; if (app.run?.lesson || steps().find((s) => s.id === id)?.insists) done.add(id); else app.sendProfile({ type: 'hint', id }) }
 
   /** Верно ли условие шага прямо сейчас. */
   const holds = (s: TutorialStep, run: RunState): boolean => {
@@ -53,6 +55,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'chosen': return tray && run.rerollsLeft > 0 && spareDice(run).length > 0 && ui.place('spare') === null
       case 'rerolled': return tray && run.rerollsUsed > 0
       case 'orderPays': return tray && !!bestMove(app)
+      case 'orderDoubles': return tray && app.profile.runs < NOVICE && (bestMove(app)?.total ?? 0) >= 2 * (app.forecast()?.total ?? Infinity)
       case 'scored': return build && launches > 0
       // Дом уже стоит: такая карта его усилит, и показывать место больше незачем.
       case 'offered': return build && !!run.offers && (!s.card || (run.offers.some((o) => 'def' in o && o.def === s.card) && !run.board.buildings.some((b) => b.def === s.card)))

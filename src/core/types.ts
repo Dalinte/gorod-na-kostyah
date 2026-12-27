@@ -589,6 +589,8 @@ export type DeskItem = 'board' | 'rounds' | 'offers' | 'undo' | 'pace' | 'range'
 export type TutorialMoment =
   /** Кубики для переброса выбраны. Есть изгиб, который прибавит очков. Среди карт лежит дом, который уже стоит. Раунд пройден, начался следующий. */
   | 'chosen' | 'bendPays' | 'sameCard' | 'nextRound'
+  /** Другой порядок кубиков даёт вдвое больше, а игрок ещё новичок. */
+  | 'orderDoubles'
   | 'runStart' | 'rolled' | 'rerolled' | 'orderPays' | 'launched' | 'scored' | 'worked' | 'offered' | 'warmHand' | 'taken' | 'takenAgain' | 'bent'
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'pieceLaid' | 'runEnded' | 'nodeLit' | 'closed'

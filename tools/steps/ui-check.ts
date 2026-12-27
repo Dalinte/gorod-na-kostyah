@@ -502,7 +502,7 @@ export default async (p: Page) => {
       }
       await p.locator('.codex-tab', { hasText: 'Здания' }).click(); await pause(200); { const was = await text('.page-right h2'), b = (await p.locator('.codex-item.shut').first().boundingBox())!; await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await pause(200); check('щелчок по закрытому ничего не меняет', (await text('.page-right h2')) === was && (await many('.codex-item.on')) === 1) }
       // Знаток видел всё: ни одна страница не упирается в край книги, а у каждой главы счёт полный.
-      await p.keyboard.press('Escape'); await pause(200); await p.evaluate((seen) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen }) }, [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES, ...TRIALS].map((x) => x.id))
+      await p.keyboard.press('Escape'); await pause(200); await p.evaluate((seen) => { const g = (window as unknown as { game: { profile: object; setProfile(x: object): void } }).game; g.setProfile({ ...g.profile, seen }) }, [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES, ...TRIALS, { id: 'star' }].map((x) => x.id))
       if (!(await p.getByRole('button', { name: 'Справочник' }).count())) await p.keyboard.press('Escape')
       await pause(250); await p.getByRole('button', { name: 'Справочник' }).click(); await pause(600)
       for (const [name, all] of Object.entries(total)) {

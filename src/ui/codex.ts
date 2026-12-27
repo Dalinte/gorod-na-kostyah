@@ -38,8 +38,8 @@ const CHAPTERS: readonly Chapter[] = [
 function wordsOf(met: ReadonlySet<string>): Set<string> {
   const said = [...BUILDINGS, ...DICE, ...AMULETS, ...PIECES].filter((x) => met.has(x.id)).flatMap((x) => x.text).join(' ')
   const ribbons = [...BUILDINGS.filter((b) => met.has(b.id)).map((b) => houseFace(b.id)), ...DICE.filter((d) => met.has(d.id)).map((d) => dieFace(d.id))].flatMap((face) => face.words ?? [])
-  // «Ещё одно» пишут на карте любого дома, который уже вырос до предела.
-  const another = BUILDINGS.some((b) => met.has(b.id)) ? ['another'] : []
+  // «Ещё одно» пишут на карте любого дома, который уже вырос до предела. «Проезд» в описаниях не назван, но его значок стоит в строке у многих зданий.
+  const another = BUILDINGS.some((b) => met.has(b.id)) ? ['another', 'pass'] : []
   const star = met.has('star') ? ['star'] : []
   return new Set([...[...said.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!), ...ribbons, ...another, ...star].map((id) => `term:${id}`))
 }

@@ -303,6 +303,7 @@ function finish(w: World, state: RunState): Launched {
   emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: w.mult - (paint?.add ?? 0) })
   if (paint) emit(w, { t: w.t, e: 'paintSet', ...paint, mult: w.mult })
   score(w, best.def.id, true)
+  w.mult = Math.max(1, w.mult)
   const total = Math.max(0, Math.floor(w.sum * w.mult)), { sum, mult } = w
   emit(w, { t: w.t, e: 'total', sum, mult, total, gathered: state.gathered + total, tribute: state.tribute })
   w.scoring = false

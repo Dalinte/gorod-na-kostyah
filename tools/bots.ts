@@ -4,6 +4,7 @@
 //   npm run bots -- --lands hill --pairs wave1 --measure --show rounds     сила города по раундам, проигрыш не кончает забег
 //   npm run bots -- --lands hill --bots clever --measure --show fit --goal 0.5   подобрать дань под цель
 //   npm run bots -- --bots clever --still …                                    дорогу не тянут и домов на неё не ставят: чего стоит главная механика
+//   npm run bots -- --lands suburb --pairs smith+mirror --fresh …               первый забег: новое приходит по одному, как у живого игрока
 //   npm run bots -- --patch '{"forge":{"a":[5,8,13]}}' …                   примерить числа, не трогая файлы
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -17,7 +18,7 @@ import { items, pairs, rounds, styles, trials, wins } from './bots/report.ts'
 const { values: v } = parseArgs({ options: {
   bots: { type: 'string', default: 'random,novice,clever' }, lands: { type: 'string', default: 'suburb,river,hill,harbor' }, steps: { type: 'string', default: '0' },
   pairs: { type: 'string', default: 'all' }, runs: { type: 'string', default: '28' }, seed: { type: 'string', default: 'a' }, open: { type: 'string', default: 'auto' },
-  measure: { type: 'boolean', default: false }, still: { type: 'boolean', default: false }, show: { type: 'string', default: 'wins' }, threads: { type: 'string', default: '4' },
+  measure: { type: 'boolean', default: false }, still: { type: 'boolean', default: false }, fresh: { type: 'boolean', default: false }, show: { type: 'string', default: 'wins' }, threads: { type: 'string', default: '4' },
   patch: { type: 'string' }, save: { type: 'string' }, load: { type: 'string' }, kinds: { type: 'string' }, only: { type: 'string', default: '0' }, quiet: { type: 'boolean', default: false }, goal: { type: 'string', default: '0.5' },
 } })
 
@@ -34,7 +35,7 @@ for (const land of v.lands.split(',')) for (const bot of v.bots.split(',') as Bo
   for (let i = 0; i < Number(v.runs); i++) {
     const [a, b] = couples[i % couples.length]!, turn = Math.floor(i / couples.length) % 2
     const open = v.open === 'auto' ? (land === 'suburb' ? 'start' : land === 'river' ? 'some' : 'all') : v.open as OpenName
-    orders.push({ bot, land, step, guilds: turn ? [b, a] : [a, b], seed: `${v.seed}-${i}`, open, measure: v.measure, still: v.still })
+    orders.push({ bot, land, step, guilds: turn ? [b, a] : [a, b], seed: `${v.seed}-${i}`, open, measure: v.measure, still: v.still, fresh: v.fresh })
   }
 }
 const start = performance.now()

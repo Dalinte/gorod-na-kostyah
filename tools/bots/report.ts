@@ -30,14 +30,14 @@ const guildOf = (code: string) => { const g = BUILDINGS.find((b) => `b:${b.id}` 
 /** Победы по землям, ботам и ступеням. */
 export function wins(all: readonly Outcome[]) {
   const rows: (string | number)[][] = []
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.open, x.order.still ? 's' : ''].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.open, x.order.still ? 's' : '', x.order.fresh ? 'f' : ''].join())) {
     const { order } = list[0]!, lost = groups(list.filter((x) => x.failed !== null), (x) => String(x.failed)), last = list.flatMap((x) => (x.win ? [x.notes.at(-1)!] : []))
     const rounds = LANDS.find((l) => l.id === order.land)!.tributes.length
     const shops = list.flatMap((x) => x.notes.slice(1, -1).map((n) => n.coins))
     const won = list.flatMap((x) => x.notes.filter((n) => x.failed === null || n.round < x.failed))
     const end = (f: (n: RoundNote) => number, show = num) => (last.length ? show(mean(last.map(f))) : '')
     rows.push([
-      landName(order.land) + (order.still ? ', без дороги' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
+      landName(order.land) + (order.still ? ', без дороги' : '') + (order.fresh ? ', первый забег' : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
       Array.from({ length: rounds }, (_, i) => pct((lost.get(String(i + 1))?.length ?? 0) / list.length).replace('%', '')).join(' '),
       num(mean(won.map((n) => n.launches))), end((n) => n.amulets), num(mean(shops)), end((n) => n.cells), end((n) => n.free, pct), end((n) => n.buildings), end((n) => n.dice),
       num(mean(list.map((x) => x.ms)) / 1000),

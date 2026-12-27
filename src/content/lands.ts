@@ -20,7 +20,7 @@ export const LANDS: readonly LandDef[] = [
     treasuries: [[6, 2]],
     street: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]],
     range: -3,
-    tributes: [600, 3000, 6000],
+    tributes: [650, 2800, 5300],
     /** Новичок ещё учится: клеток, прогноза и перебросов эти испытания не отнимают. */
     trials: ['shortDay', 'collector', 'narrowGate'],
   },

@@ -1,5 +1,5 @@
 // Один забег от начала до конца по заказу. Заказ и ответ это простые данные: они ходят между потоками.
-import { OLD_CITY } from '../../src/content/index.ts'
+import { LESSONS, OLD_CITY } from '../../src/content/index.ts'
 import { makeRng } from '../../src/core/rng.ts'
 import type { GuildId, LandId, NodeId } from '../../src/core/types.ts'
 import { Brain, CLEVER, MASTER } from './brain.ts'
@@ -23,6 +23,8 @@ export interface Order {
   measure?: boolean
   /** Дорогу не тянут и домов на неё не ставят: так видно, чего стоит главная механика. */
   still?: boolean
+  /** Первый забег: игрок знает только то, что было в уроках, и новое приходит по одному. */
+  fresh?: boolean
 }
 export interface Outcome {
   order: Order
@@ -52,11 +54,14 @@ export function opened(name: OpenName): readonly NodeId[] {
   return name === 'start' ? ['lampSquare'] : name === 'some' ? SOME : OLD_CITY.map((n) => n.id)
 }
 
+/** Всё, что встречается в уроках. */
+const TAUGHT: readonly string[] = [...new Set(['bone', ...LESSONS.flatMap((l) => [...(l.houses ?? []).map((h) => h.def), ...(l.cards ?? []).flat(), ...(l.shops ?? []).flat()])])]
+
 export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
   Game.still = !!o.still
   const g = new Game({
-    land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open),
+    land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)
   const r = makeRng(o.seed, 'bot')
   const bot: Bot = o.bot === 'random' ? new Random(g, r) : o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)

@@ -292,7 +292,7 @@ function possible(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx): boolean
     case 'break': return r !== null && r.state !== BROKEN
     case 'charge': return a.amount !== 0
     case 'discharge': return o.charge !== 0
-    case 'mult': return a.mul === a.mul || amount(w, o, ctx, a.amount) !== 0
+    case 'mult': return a.mul === a.mul || amount(w, o, ctx, a.amount) > 0
     case 'sum': return amount(w, o, ctx, a.amount) !== 0
     case 'coins': return !twin && amount(w, o, ctx, a.amount) !== 0
     default: return false
@@ -458,7 +458,7 @@ function perform(w: World, o: Owner, e: CEffect, a: CAction, ctx: Ctx) {
       return
     case 'sum': case 'mult': {
       if (a.op === 'sum') w.sum += amount(w, o, ctx, a.amount)
-      else w.mult = a.mul === a.mul ? Math.floor(w.mult * a.mul) : w.mult + amount(w, o, ctx, a.amount)
+      else w.mult = a.mul === a.mul ? Math.floor(w.mult * a.mul) : w.mult + Math.max(0, amount(w, o, ctx, a.amount))
       if (!w.scoring) emit(w, { t, e: 'treasury', sum: w.sum, mult: w.mult, source })
       return
     }

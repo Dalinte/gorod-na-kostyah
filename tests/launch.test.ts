@@ -243,3 +243,14 @@ test('кубиков на запуске не больше шестидесят�
   assert.equal(run(s).runners.length, 60)
   assert.ok(events(s, 'twinMerged').length > 0)
 })
+
+test('множитель хода не бывает меньше единицы: Павлинье перо не отнимает', () => {
+  const total = (dice: Town['dice'], amulets: string[]) => { const f = run(town({ dice, amulets })); return [f.mult, f.total > 0] }
+  assert.deepEqual(total([['bone', 6], ['bone', 4], ['bone', 1]], ['peacock']), [1, true])
+  assert.deepEqual(total([['bone', 6], ['gold', 4], ['bone', 1]], ['peacock']), [1, true])
+  assert.deepEqual(total([['bone', 6], ['gold', 4], ['jade', 1]], ['peacock']), [2, true])
+  assert.deepEqual(total([['bone', 6], ['bone', 6], ['bone', 6]], ['peacock']), [2, true])
+  // Любой ход любого города: ноль в табличке казны бывает, только если никто не довёз очков.
+  const r = makeRng('mult')
+  for (let i = 0; i < 300; i++) { const f = run(anyTown(r, everything)); assert.ok(f.mult >= 1 && (f.total > 0 || f.sum === 0), `город ${i}: ${f.sum} × ${f.mult}`) }
+})

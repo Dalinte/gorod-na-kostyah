@@ -10,7 +10,7 @@ export const NEWS: readonly NewsDef[] = [
   { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Обогни дом: три касания вместо одного.' },
   { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Бери одну из трёх. Такая же усилит дом.' },
   { id: 'order', title: 'Порядок', glyph: 'first', demo: 'twinhouse', text: 'Левый кубик едет первым. Меняй их местами.' },
-  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Копия начинает с половины очков и копит дальше. В комбинацию не входит.' },
+  { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Начинает с половины очков. В комбинацию не входит.' },
   { id: 'coins', title: 'Монеты', glyph: 'coin', text: 'Лишние ходы приносят монеты. Трать их в лавке.' },
   // Последний урок показывает лавку, когда она открылась, а не заранее.
   { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Купи амулет. Он помогает каждый ход.' },

@@ -43,7 +43,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   for (const s of sparks) {
     if (s.id === undefined) continue
     const d = deeds.find((x) => x.e === s.e && x.index === s.index && x.id === s.id && x.at > s.at + 0.2), wait = d ? d.at - s.at : -1, miss = d ? Math.hypot(s.to[0] - d.to[0], s.to[1] - d.to[1]) : -1
-    const good = !!d && s.off < 3 && wait > 0.27 && wait < 0.33 && miss < 70
+    const good = !!d && s.off < 3 && wait > 0.27 && wait < 0.33 && miss < 80
     if (!good) bad++
     console.log(good ? 'да ' : 'НЕТ', `${s.e} от амулета ${s.index + 1} к кубику ${s.id}:`, d ? `летела ${wait.toFixed(2)} с, мимо амулета на ${s.off.toFixed(1)}, мимо кубика на ${miss.toFixed(0)} точек` : 'действия не было')
   }

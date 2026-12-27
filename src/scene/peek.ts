@@ -3,6 +3,11 @@ import { h } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { giftsOf, SIGN, signed, type Worth } from './worth.ts'
 
+/** Где мышь была до этого события. Новая карта может лечь под неподвижную мышь: игрок её не выбирал, и город молчит, пока мышь не сдвинется. */
+const mouse = { x: NaN, y: NaN }
+addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
+const still = (e: PointerEvent) => e.clientX === mouse.x && e.clientY === mouse.y
+
 /**
  * Мышь на карте дома: город показывает её числа на клетках, а подсказка карты говорит, сколько даст лучшее место, ведь сама она закрывает часть поля.
  * Возвращает нижнюю строку для `cardTip`. Город ещё считает, и строка пуста, но место под неё уже занято: слова придут, а подсказка не дёрнется.
@@ -21,7 +26,8 @@ export function peek(app: App, card: HTMLElement, offer: number): () => string |
     app.hover({ offer })
   }
   const leave = () => { if (!on) return; off(); on = false; best = undefined; app.hover(null) }
-  card.addEventListener('pointerenter', enter)
+  card.addEventListener('pointerenter', (e) => { if (!still(e)) enter() })
+  card.addEventListener('pointermove', (e) => { if (!on && !still(e)) enter() })
   card.addEventListener('pointerleave', leave)
   // Подсказка открывается и с клавиатуры, тогда и числа приходят вместе с ней.
   card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter() })

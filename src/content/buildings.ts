@@ -210,20 +210,17 @@ const mirror: BuildingDef[] = [
     tip: 'Ставь одинаковые кубики рядом в лотке.',
   },
   {
-    id: 'gallery', name: 'Галерея', guild: 'mirror', rarity: 'common',
-    num: { a: [3, 4, 6], b: [12, 20, 32] },
-    effects: [{ on: 'pass', do: { op: 'points', add: { per: 'twins', times: 'a', max: 'b' } } }],
-    text: 'Добавляет очки за каждую [[copy|копию]]. Максимум {b}.',
+    id: 'gallery', name: 'Галерея', guild: 'mirror', rarity: 'common', opener: true,
+    num: { a: [3, 4, 6], b: [15, 26, 42], c: [3, 6, 10] },
+    effects: [{ on: 'pass', do: { op: 'points', add: { base: 'c', per: 'twins', times: 'a', max: 'b' } } }],
+    text: 'Добавляет очки, с каждой [[copy|копией]] больше. Максимум {b}.',
     tip: 'Ставь после здания, которое копирует.',
   },
   {
-    id: 'portraitist', name: 'Портретист', guild: 'mirror', rarity: 'common', opener: true,
-    num: { a: [4, 8, 14] },
-    effects: [
-      { on: 'pass', if: { order: 'last' }, do: { op: 'face', set: 'prev' } },
-      { on: 'pass', if: { prev: 'same' }, do: { op: 'points', add: 'a' } },
-    ],
-    text: 'Даёт [[last|последнему]] грань [[prev|прошлого]]. Одинаковым добавляет очки.',
+    id: 'portraitist', name: 'Портретист', guild: 'mirror', rarity: 'uncommon',
+    num: { a: [5, 14, 30] },
+    effects: [{ on: 'pass', if: { order: 'last' }, do: [{ op: 'face', set: 'prev' }, { op: 'points', add: 'a' }] }],
+    text: '[[last|Последний кубик]] повторяет [[prev|прошлый]] и получает очки.',
     tip: 'Последним ставь лишний кубик: он станет как предпоследний.',
   },
   {
@@ -234,7 +231,7 @@ const mirror: BuildingDef[] = [
     tip: 'Ставь на изгибе и бросай единицы: копии станут шестёрками.',
   },
   {
-    id: 'echo', name: 'Дом эха', guild: 'mirror', rarity: 'uncommon',
+    id: 'echo', name: 'Дом эха', guild: 'mirror', rarity: 'common',
     num: { a: [2, 1, 1], b: [0, 0, 8] },
     effects: [{ on: 'pass', if: { nth: 'a' }, do: { op: 'repeat' } }, { on: 'pass', do: { op: 'points', add: 'b' } }],
     text: [

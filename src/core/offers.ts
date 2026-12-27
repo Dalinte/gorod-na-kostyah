@@ -1,6 +1,6 @@
 // Предложения: что выпадает на картах.
 import {
-  AMULETS, BUILDINGS, DICE, GUILDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
+  AMULETS, BUILDINGS, DICE, FIRST_DIE, GUILDS, LANDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonCards } from './lesson.ts'
@@ -158,7 +158,9 @@ export function makeOffers(s: Draft): readonly Offer[] {
 /** В начале забега это здания одной гильдии, дальше три разные карты. */
 function drawCards(s: Draft): readonly Offer[] {
   if (s.lesson) return lessonCards(s).map(namedCard)
-  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, s.metIn === s.round) }
+  // Первый особый кубик новичок встречает рано и наверняка. Место новинки в этом раунде его, поэтому остальные карты знакомые.
+  const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || s.metIn === s.round) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.stats.launches === 0) {
@@ -170,7 +172,7 @@ function drawCards(s: Draft): readonly Offer[] {
   const [first, second] = chance(s.rng.offers, 0.5) ? s.guilds : [s.guilds[1], s.guilds[0]]
   add(buildingCard(s, [first], ctx) ?? buildingCard(s, [second], ctx))
   add(buildingCard(s, [null, ...s.guilds], ctx))
-  while (cards.length < rules.offerCards) add(lotCard(s, ctx))
+  while (cards.length < rules.offerCards) add(debut && cards.length === rules.offerCards - 1 ? { kind: 'die', def: FIRST_DIE } : lotCard(s, ctx))
   return cards
 }
 

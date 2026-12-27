@@ -20,6 +20,8 @@ export const NEWS: readonly NewsDef[] = [
   { id: 'town', title: 'Свой город', glyph: 'goal', text: 'Пройди три раунда. Проигранный можно переиграть.' },
   // На сборах, где игрок видит знамёна впервые.
   { id: 'guilds', title: 'Гильдии', glyph: 'house', demo: 'guilds', text: 'Гильдии строят твой город своими зданиями.' },
+  // Первый особый кубик среди карт: какой именно, подставит `src/app/news.ts`.
+  { id: 'die', ribbon: 'Новый кубик', title: 'Кубик', glyph: 'die', text: 'Он останется в лотке до конца игры.' },
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
   { id: 'gifts', title: 'Подарки гильдий', glyph: 'fresh', text: 'Они помогают с первого хода.' },

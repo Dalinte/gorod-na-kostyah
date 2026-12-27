@@ -11,7 +11,7 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'cheatHouse', name: 'Дом шулеров', text: 'Открывает гильдию шулеров.', cost: 4, needs: ['lampSquare'], at: [430, 210], opens: { guild: 'cheat' } },
   { id: 'roadHouse', name: 'Дом дорожников', text: 'Открывает гильдию дорожников.', cost: 8, needs: ['cheatHouse', 'signWorkshop'], at: [520, 130], opens: { guild: 'road' } },
   { id: 'smithLoft', name: 'Кузнечный чердак', text: 'Добавляет кузнецам три здания.', cost: 5, needs: ['cheatHouse', 'jeweller'], at: [600, 215], opens: { buildings: ['mint', 'brander', 'blast'] } },
-  { id: 'mirrorLoft', name: 'Зеркальный чердак', text: 'Добавляет зеркальщикам три здания.', cost: 5, needs: ['smithLoft', 'antiquary'], at: [690, 150], opens: { buildings: ['echo', 'hall', 'factory'] } },
+  { id: 'mirrorLoft', name: 'Зеркальный чердак', text: 'Добавляет зеркальщикам три здания.', cost: 5, needs: ['smithLoft', 'antiquary'], at: [690, 150], opens: { buildings: ['portraitist', 'hall', 'factory'] } },
   { id: 'cheatLoft', name: 'Тайная комната', text: 'Добавляет шулерам три здания.', cost: 6, needs: ['cheatHouse'], at: [340, 130], opens: { buildings: ['filer', 'snakeeyes', 'jester'] } },
   { id: 'roadLoft', name: 'Старая застава', text: 'Добавляет дорожникам три здания.', cost: 6, needs: ['roadHouse'], at: [600, 60], opens: { buildings: ['inn', 'turntable', 'arch'] } },
 
@@ -72,7 +72,7 @@ export const OPEN_FROM_START = {
   buildings: [
     'market', 'mill', 'bakery', 'junkshop', 'gatehouse', 'garden', 'chapel', 'townhall',
     'forge', 'furnace', 'hammer', 'coalyard', 'engraver', 'quench',
-    'mirrorshop', 'twinhouse', 'gallery', 'portraitist', 'crooked', 'optician',
+    'mirrorshop', 'twinhouse', 'gallery', 'echo', 'crooked', 'optician',
     'den', 'tumbler', 'grinder', 'cardtable', 'gambling', 'pawnshop',
     'stable', 'milestone', 'tavern', 'pavers', 'fountain', 'post',
     'redDye', 'blueDye', 'yellowDye', 'dryer', 'palette', 'pattern',

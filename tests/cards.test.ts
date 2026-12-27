@@ -59,9 +59,9 @@ test('перед каждым ходом ровно одна карта, в на
 })
 
 test('вещь, которой в этом городе не на что опереться, не приходит', () => {
-  // Галерея без копий пустая. Дом могильщика платит и без могил, Печь отжига и без стекла: им опора не нужна.
-  assert.deepEqual(['gallery', 'dryer', 'bellows', 'crypt', 'handMirror', 'brush', 'glassEye', 'raven'].map((id) => needsOf(id).join()), ['twin', 'paint', 'glass', 'grave', 'twin', 'paint', 'glass', 'grave'])
-  assert.deepEqual(['forge', 'gravedigger', 'annealer', 'signpainter', 'mirrorshop', 'mirrorKey', 'ashes', 'glass', 'wood'].flatMap(needsOf), [])
+  // Оптику без копий умножать нечего. Галерея платит и без копий, Дом могильщика без могил, Печь отжига без стекла: им опора не нужна.
+  assert.deepEqual(['optician', 'dryer', 'bellows', 'crypt', 'handMirror', 'brush', 'glassEye', 'raven'].map((id) => needsOf(id).join()), ['twin', 'paint', 'glass', 'grave', 'twin', 'paint', 'glass', 'grave'])
+  assert.deepEqual(['forge', 'gallery', 'gravedigger', 'annealer', 'signpainter', 'mirrorshop', 'mirrorKey', 'ashes', 'glass', 'wood'].flatMap(needsOf), [])
   // Печати нужен торговый дом, Угольку огонь.
   assert.deepEqual(['merchantSeal', 'ember'].flatMap(needsOf), ['trade', 'fire'])
   let cards = 0, wares = 0, leaning = 0

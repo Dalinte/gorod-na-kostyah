@@ -1,5 +1,6 @@
 import { graphOf, landOf } from '../core/board.ts'
 import { core } from '../core/index.ts'
+import { propsOf } from '../core/props.ts'
 import { AMULETS, BUILDINGS } from '../content/index.ts'
 import type { Action, Amount, Board, Building, BuildingDef, Counter, Effect, Level, Num, RunState, Terrain } from '../core/types.ts'
 import { numAt } from '../ui/num.ts'
@@ -46,6 +47,8 @@ export function placesOf(run: RunState, board: Board = run.board): (b: Pick<Buil
       counts: {
         emptySides: one(near.filter((c) => graph.buildingAt[c]! < 0 && land.ground[c] === 'grass' && !graph.paved[c]).length),
         buildings: one(board.buildings.length), streetCells: one(graph.size), graves: one(run.graves ?? 0),
+        // Сколько копий приедет, до броска не знает никто: от нуля до предела. Копировать некому, тогда ровно ноль.
+        twins: propsOf({ ...run, board }).has('twin') ? [0, Infinity] : one(0),
         ...(ridden.length && { steps: [Math.min(...ridden), Math.max(...ridden)] as const }),
         ...(plain && touches && { visits: [1, Math.min(touches, rules.visitLimit)] as const }),
       },

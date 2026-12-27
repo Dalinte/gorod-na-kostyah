@@ -1,4 +1,4 @@
-// Опора: чего вещь ждёт от города и что сама ему даёт. Галерея платит за копии, и пока копировать некому, она стоит без дела.
+// Опора: чего вещь ждёт от города и что сама ему даёт. Оптик умножает очки копий, и пока копировать некому, он стоит без дела.
 // Собирается из эффектов, руками не пишется.
 import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
 import type { Action, BuildingTag, Counter, Effect, RunState } from './types.ts'
@@ -36,8 +36,13 @@ for (const def of [...BUILDINGS, ...AMULETS, ...DICE, ...PIECES]) {
 }
 export const needsOf = (id: string): readonly Prop[] => NEEDS.get(id) ?? []
 
+type City = Pick<RunState, 'board' | 'dice' | 'amulets'>
+/** Что в этом городе бывает: кто-то копирует, красит, бьётся. */
+export const propsOf = (s: City): ReadonlySet<Prop> =>
+  new Set([...s.board.buildings.map((b) => b.def), ...s.board.pieces.map((p) => p.def), ...s.dice.map((d) => d.kind), ...s.amulets.map((a) => a.id)].flatMap((id) => GIVES.get(id) ?? []))
+
 /** Есть ли в городе всё, без чего эта вещь бесполезна. */
-export function propped(s: Pick<RunState, 'board' | 'dice' | 'amulets'>): (id: string) => boolean {
-  const have = new Set([...s.board.buildings.map((b) => b.def), ...s.board.pieces.map((p) => p.def), ...s.dice.map((d) => d.kind), ...s.amulets.map((a) => a.id)].flatMap((id) => GIVES.get(id) ?? []))
+export function propped(s: City): (id: string) => boolean {
+  const have = propsOf(s)
   return (id) => needsOf(id).every((p) => have.has(p))
 }

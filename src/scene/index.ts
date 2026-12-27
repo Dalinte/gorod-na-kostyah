@@ -51,6 +51,8 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
   labels.avoid = () => signs.boxes()
+  signs.posed = (count) => world.posed(count)
+  signs.scales = scales.sign
   const build = new Build(app, stage, models, city, signs, fx, labels, overlay), wait = new Wait(stage, fx, labels)
 
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.

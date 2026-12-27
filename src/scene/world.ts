@@ -225,6 +225,13 @@ export class World {
     this.desk.bake(this.candles.map((c) => c.candle))
   }
 
+  /** Посчитать так, будто камера стоит на месте: не клонится к казне, не дрожит и не ходит за мышью. */
+  posed<T>(count: () => T): T {
+    const { camera } = this.stage, at = camera.position.clone(), turn = camera.quaternion.clone()
+    camera.position.copy(this.home.at); camera.lookAt(this.home.look); camera.updateMatrixWorld()
+    try { return count() } finally { camera.position.copy(at); camera.quaternion.copy(turn); camera.updateMatrixWorld() }
+  }
+
   private camera(dt: number) {
     this.bake()
     const { camera } = this.stage, k = 1 - Math.exp(-dt * 3.4)

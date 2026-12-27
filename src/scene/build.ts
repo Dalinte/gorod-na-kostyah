@@ -20,7 +20,7 @@ import { Bends, type Bend } from './bends.ts'
 import { Paving, slabsOf } from './paving.ts'
 import { between, EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, type Dir, type Ground } from './path.ts'
 import { EVERYWHERE, reachOf, type Reach } from './reach.ts'
-import type { Signs } from './signs.ts'
+import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', PALE = '#ffe9c0'
@@ -416,7 +416,7 @@ export class Build {
       this.corner = -1
     }
     for (const { label, cell } of this.numbers) label.on = !(own && same(own, cell))
-    this.signs.yield(this.boxes())
+    this.signs.yield(this.notes())
     this.follow()
   }
 
@@ -580,16 +580,16 @@ export class Build {
     const top = corner < 2 ? y + 14 : y - 14 - tall
     return [corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right, Math.max(8, Math.min(this.floor - tall, top))]
   }
-  /** Где на экране стоят числа клеток. */
-  private boxes() {
+  /** Числа клеток, которые сейчас видны, и сколько места они занимают. */
+  private notes(): Note[] {
     const u = rem()
-    return this.numbers.filter(({ label }) => label.on).map(({ label: l }) => { const p = this.stage.project(l.at); return { x: p.x, y: p.y - l.lift * u, w: l.text.length * l.size * 0.54 * u, h: l.size * 0.9 * u } })
+    return this.numbers.filter(({ label }) => label.on).map(({ label: l }) => ({ at: l.at, up: l.lift * u, w: l.text.length * l.size * 0.54 * u, h: l.size * 0.9 * u }))
   }
   /** Угол, где листок не ляжет на таблички, у которых что-то меняется, на числа клеток и на надпись о месте. */
   private clearest(): number {
     const w = this.plan.offsetWidth, tall = this.plan.offsetHeight, call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
     const signs = [...document.querySelectorAll('.house-sign.live .house-body, .house-sign[data-up] .house-body')].map((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, weight: 2 } })
-    for (const n of this.boxes()) signs.push({ x: n.x - n.w / 2, y: n.y - n.h / 2, r: n.x + n.w / 2, b: n.y + n.h / 2, weight: 1 })
+    for (const n of this.notes()) { const p = this.stage.project(n.at), y = p.y - n.up; signs.push({ x: p.x - n.w / 2, y: y - n.h / 2, r: p.x + n.w / 2, b: y + n.h / 2, weight: 1 }) }
     if (call) signs.push({ x: call.left, y: call.top, r: call.right, b: call.bottom, weight: 2 })
     const hidden = [0, 1, 2, 3].map((i) => { const [x, y] = this.stand(i); return signs.reduce((n, s) => n + s.weight * Math.max(0, Math.min(x + w, s.r) - Math.max(x, s.x)) * Math.max(0, Math.min(y + tall, s.b) - Math.max(y, s.y)), 0) })
     return hidden.indexOf(Math.min(...hidden))

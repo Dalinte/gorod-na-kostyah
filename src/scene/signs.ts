@@ -21,6 +21,9 @@ const STRAY = 0.42
 /** Выше этой черты лежит полоса пути, в rem. */
 const ROOF = 7.9
 
+/** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. */
+export interface Note { at: THREE.Vector3; up: number; w: number; h: number }
+
 interface Sign {
   id: number
   def: string
@@ -63,7 +66,11 @@ export class Signs {
   /** Казна считает: её табличка занимает место, и соседние расступаются. */
   private busy = false
   /** Числа на клетках, которые табличка не должна закрывать. */
-  private numbers: readonly Box[] = []
+  private numbers: readonly Note[] = []
+  /** Расставляем для камеры в покое: тогда места не зависят от того, куда она клонится и где мышь. */
+  posed: <T>(count: () => T) => T = (count) => count()
+  /** Над этой точкой стоит табличка казны. */
+  scales: THREE.Vector3 | null = null
   /** Сколько принёс каждый дом в последнем ходу. Живёт до следующего броска. */
   private earned: { of: string; gains: Map<number, number> } | null = null
 
@@ -110,7 +117,7 @@ export class Signs {
   /** В руке карта или дорога: таблички бледнеют, чтобы было видно клетки. */
   pale(on: boolean) { this.root.classList.toggle('pale', on) }
   /** На клетках стоят числа: табличка, которая закрыла такое число, спускается на свой дом. */
-  yield(numbers: readonly Box[]) {
+  yield(numbers: readonly Note[]) {
     if (!numbers.length && !this.numbers.length) return
     this.numbers = numbers
     this.stale = true
@@ -232,9 +239,9 @@ export class Signs {
     this.stale = true
   }
 
-  /** Число под табличкой. Дом сработал, но итога не прибавил (он дал монету или клетки): нуля не пишем. */
+  /** Число под табличкой. Ноль пишем, только если кубики ехали мимо, а дом промолчал: без касаний об этом говорит пустой огонёк, а монета и клетки это тоже прибавка. */
   private pay(s: Sign, gain: number | null, pop: boolean) {
-    const n = gain === null ? null : Math.round(gain), idle = n === 0 && !(this.run?.lastActs[s.id] ?? 0) && needsRoad(s.def), text = n === null || (n === 0 && !idle) ? '' : (n < 0 ? '−' : '') + num(Math.abs(n))
+    const n = gain === null ? null : Math.round(gain), idle = n === 0 && !!this.run && !this.run.lastActs[s.id] && needsRoad(s.def) && touchesOf(this.run.board, s.cell).length > 0, text = n === null || (n === 0 && !idle) ? '' : (n < 0 ? '−' : '') + num(Math.abs(n))
     if (s.gain.textContent === text) return
     s.gain.textContent = text
     s.gain.className = `house-gain${n !== null && n < 0 ? ' loss' : n === 0 ? ' none' : ''}`
@@ -253,7 +260,7 @@ export class Signs {
       if (house.home !== s.el.classList.contains('placed')) { s.el.classList.toggle('placed', house.home); this.stale = true }
       this.city.roof(house, s.at)
     }
-    if (this.stale) this.settle()
+    if (this.stale) this.posed(() => this.settle())
     for (const s of this.signs.values()) this.move(s)
     if (this.ghost) this.move(this.ghost)
   }
@@ -269,8 +276,9 @@ export class Signs {
     if (!ground) return
     // Меряем при нынешнем размере и приводим к полному: ширина растёт вместе со шрифтом.
     for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) s.size = { w: s.body.offsetWidth / this.size, h: s.body.offsetHeight / this.size }
+    const notes = this.numbers.map((n): Box => { const p = this.stage.project(n.at); return { x: p.x, y: p.y - n.up, w: n.w, h: n.h } })
     const cell = Math.abs(this.stage.project(ground.at([1, 1])).x - this.stage.project(ground.at([0, 1])).x), points = list.map((s) => this.stage.project(s.at))
-    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p.x, p.y, s), ...s.size } })
+    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p.x, p.y, s, notes), ...s.size } })
     const walls = this.walls(ground), room = { roof: ROOF * this.rem, reach: STRAY * cell }, { size, shift } = spread(want, walls, { ...room, least: Math.max(0.6, 14 / (1.5 * this.rem)) })
     if (size !== this.size) { this.size = size; this.root.style.setProperty('--size', String(size)) }
     list.forEach((s, i) => { s.shift = { x: shift[i]!.x, y: shift[i]!.y + want[i]!.y - points[i]!.y }; this.seat(s) })
@@ -284,9 +292,9 @@ export class Signs {
   }
   private seat(s: Sign) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
   /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него. */
-  private sink(x: number, y: number, s: Sign): number {
+  private sink(x: number, y: number, s: Sign, notes: readonly Box[]): number {
     const usual = (this.busy ? LOW : SINK) * this.rem, w = s.size.w * this.size, tall = s.size.h * this.size
-    const hidden = this.numbers.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + usual - tall / 2)) < (n.h + tall) / 2)
+    const hidden = notes.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + usual - tall / 2)) < (n.h + tall) / 2)
     return hidden.length ? Math.min(DEEP * this.rem, Math.max(usual, ...hidden.map((n) => n.y + n.h / 2 + 4 + tall - y))) : usual
   }
 
@@ -298,8 +306,8 @@ export class Signs {
       const l = Math.min(...p.map((q) => q.x)), r = Math.max(...p.map((q) => q.x)), t = Math.min(...p.map((q) => q.y)), b = Math.max(...p.map((q) => q.y))
       out.push({ x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t })
     }
-    const board = this.busy ? document.querySelector('.scales-board')?.getBoundingClientRect() : null
-    if (board?.width) out.push({ x: board.x + board.width / 2, y: board.y + board.height / 2, w: board.width, h: board.height })
+    const board = this.busy ? document.querySelector<HTMLElement>('.scales-board') : null
+    if (board?.offsetWidth && this.scales) { const p = this.stage.project(this.scales), w = board.offsetWidth, tall = board.offsetHeight; out.push({ x: p.x, y: p.y - tall / 2, w, h: tall }) }
     return out
   }
 }

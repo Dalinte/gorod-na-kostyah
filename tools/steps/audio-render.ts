@@ -16,7 +16,7 @@ const OUT = process.env.OUT ?? '/tmp/kosti-audio'
 mkdirSync(OUT, { recursive: true })
 const json = (name: string) => JSON.parse(readFileSync(`tests/fixtures/${name}.json`, 'utf8'))
 const states = json('states') as Record<string, RunState>
-const launch = (name: string, more: Partial<Job> = {}): Job => ({ seconds: 13, launch: { ...(json(name) as { before: RunState; events: GameEvent[]; after: RunState }), at: 1 }, ...more })
+const launch = (name: string, more: Partial<Job> = {}): Job => ({ seconds: 17, launch: { ...(json(name) as { before: RunState; events: GameEvent[]; after: RunState }), at: 1 }, ...more })
 const music = (run: RunState | null, more: Partial<Job> = {}): Job => ({ seconds: 120, fps: 6, settings: { sfx: 0 }, states: [{ at: 0, run }], ...more })
 const alone = { music: 0 }, build1 = { ...states.build!, trials: [] }, trial = { ...states.build!, trials: ['x'] } as unknown as RunState
 /** Все события рук подряд, раз в полторы секунды. */
@@ -33,7 +33,7 @@ const hands = (): Job => {
 
 const JOBS: Record<string, () => Job> = {
   ...Object.fromEntries(['simple', 'rich', 'crowd', 'wave2'].flatMap((n) => [
-    [`launch-${n}`, () => launch('launch-' + n)], [`launch-${n}-sfx`, () => launch('launch-' + n, { settings: alone })], [`launch-${n}-x4`, () => launch('launch-' + n, { settings: { speed: 2 }, seconds: 7 })], [`launch-${n}-max`, () => launch('launch-' + n, { settings: { music: 1, sfx: 1 } })],
+    [`launch-${n}`, () => launch('launch-' + n)], [`launch-${n}-sfx`, () => launch('launch-' + n, { settings: alone })], [`launch-${n}-x4`, () => launch('launch-' + n, { settings: { speed: 2 }, seconds: 9 })], [`launch-${n}-max`, () => launch('launch-' + n, { settings: { music: 1, sfx: 1 } })],
   ])),
   'launch-crowd-x2': () => launch('launch-crowd', { settings: { speed: 2 }, seconds: 9 }),
   'launch-crowd-skip': () => launch('launch-crowd', { skip: 2.5, seconds: 7 }),

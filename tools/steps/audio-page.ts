@@ -4,7 +4,7 @@
  */
 import { mountSound } from '../../src/audio/index.ts'
 import type { App, AppEvents } from '../../src/app/contract.ts'
-import { set, type Settings } from '../../src/app/settings.ts'
+import { paceOf, set, type Settings } from '../../src/app/settings.ts'
 import { core } from '../../src/core/index.ts'
 import type { CityEvent, GameEvent, LaunchEvent, RunState } from '../../src/core/types.ts'
 import { newProfile } from '../../src/app/app.ts'
@@ -62,7 +62,7 @@ export async function render(job: Job): Promise<Report> {
   for (const c of job.cue ?? []) cues.push({ at: c.at, run: () => emit('cue', c.name) })
   for (const p of job.pause ?? []) cues.push({ at: p.at, run: () => emit('paused', p.on) })
   if (job.launch) {
-    const { before, events, after, at } = job.launch, plan = score(events.filter((e): e is LaunchEvent => 't' in e)), speed = job.settings?.speed ?? 1, cut = job.skip ?? Infinity
+    const { before, events, after, at } = job.launch, plan = score(events.filter((e): e is LaunchEvent => 't' in e)), speed = paceOf(job.settings?.speed), cut = job.skip ?? Infinity
     cues.push({ at: 0, run: () => emit('state', { run: before, events: [] }) })
     for (const c of plan.cues) { const time = c.time / speed, skipped = time > cut; cues.push({ at: at + Math.min(time, cut), run: () => emit('beat', { event: c.event, skipped }) }) }
     cues.push({ at: at + Math.min(plan.end / speed, cut), run: () => { app.run = after; emit('state', { run: after, events }) } })

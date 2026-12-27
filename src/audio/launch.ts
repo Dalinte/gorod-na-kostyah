@@ -1,5 +1,5 @@
 import type { App } from '../app/contract.ts'
-import { settings } from '../app/settings.ts'
+import { paceOf, settings } from '../app/settings.ts'
 import { BUILDINGS } from '../content/index.ts'
 import type { Cell, DieKindId, LaunchEvent, Source } from '../core/types.ts'
 import type { Hit } from './bank.ts'
@@ -14,6 +14,8 @@ const LEVEL: Record<Voice, number> = { town: 0.19, smith: 0.155, mirror: 0.11, c
 /** Кубик из чего сделан: чуть другая высота стука. */
 const HEFT: Partial<Record<DieKindId, number>> = { iron: 0.74, lead: 0.68, gold: 0.84, marble: 0.9, jade: 0.95, glass: 1.18, ice: 1.14, mirror: 1.1, nimble: 1.12, wood: 0.8 }
 const near = (gain: number) => gain * (0.82 + Math.random() * 0.36)
+/** Столько секунд кубики катятся на соседнюю клетку. Остальной такт они стоят и слушают дома, и стучать им нечем. */
+const ROLL = 0.2
 
 /** Кран: пропускает не больше `rate` звуков в секунду, но первые `burst` сразу. Так толпа не превращается в шум. */
 class Tap {
@@ -45,8 +47,8 @@ export class LaunchSound {
   private taps!: Record<'act' | 'arrive' | 'coin' | 'small' | 'paint' | 'big', Tap>
   private tick = 0
   private tickAt = 0
-  /** Сколько длится такт на самом деле, со всеми ускорениями. */
-  private beatTime = 0.24
+  /** Сколько длится переезд на самом деле, со всеми ускорениями. */
+  private rollTime = ROLL
   private arrived = 0
   private coming = 5
   private steps = 0
@@ -69,7 +71,7 @@ export class LaunchSound {
     const run = this.app.run, board = run?.board
     this.chains.clear(); this.kinds.clear()
     this.taps = { act: new Tap(10, 3), arrive: new Tap(13, 2), coin: new Tap(7, 2), small: new Tap(6, 2), paint: new Tap(5, 2), big: new Tap(4, 2) }
-    this.tick = 0; this.tickAt = this.s.now; this.beatTime = 0.24 / settings.speed; this.arrived = 0; this.steps = 0
+    this.tick = 0; this.tickAt = this.s.now; this.rollTime = ROLL / paceOf(); this.arrived = 0; this.steps = 0
     this.bridges = new Set(board?.pieces.filter((p) => p.def === 'bridge').map((p) => p.cell.join()) ?? [])
     this.width = Math.max(6, ...(board?.streets.flatMap((s) => s.cells.map((c) => c[0])) ?? []))
     // Ядро уже знает, сколько кубиков доедет: по этому числу делим лесенку казны.
@@ -98,11 +100,11 @@ export class LaunchSound {
 
   // ───────── Стук ─────────
 
-  /** Такт езды: кубики ложатся гранями друг за другом слева направо, до конца такта. */
+  /** Переезд: кубики ложатся гранями друг за другом слева направо, пока катятся. */
   private roll(moves: Of<'move'>[], now: number) {
     const t = moves.at(-1)!.t
-    if (t > this.tick) { this.beatTime = Math.max(0.03, Math.min(0.36, (now - this.tickAt) / (t - this.tick))); this.tick = t; this.tickAt = now }
-    const time = this.beatTime, room = Math.max(1, Math.round(time * 21)), n = moves.length, count = Math.min(n, room)
+    if (t > this.tick) { this.rollTime = Math.max(0.03, Math.min(ROLL / paceOf(), (now - this.tickAt) / (t - this.tick))); this.tick = t; this.tickAt = now }
+    const time = this.rollTime, room = Math.max(1, Math.round(time * 21)), n = moves.length, count = Math.min(n, room)
     moves.sort((a, b) => a.to[0] - b.to[0])
     // Чем больше кубиков стоит за одним ударом, тем он увесистее, но не громче в разы.
     const gain = (settings.speed > 1 ? 0.32 : 0.38) * (n > count ? 1 + 0.13 * Math.log2(n / count) : 1) * (count > 3 ? 0.82 : 1)
@@ -155,7 +157,7 @@ export class LaunchSound {
         if (taps.big.open(now)) { const pan = this.pan(e.cell); s.hit('click', { gain: 0.12, pan: pan - 0.1 }); s.hit('click', { gain: 0.12, at: 0.055, pan: pan + 0.1 }); s.note('mirror', penta(7), { gain: 0.1, at: 0.02, pan }) }
         break
       }
-      case 'jump': if (taps.big.open(now)) { s.hit('whoosh', { gain: 0.12, pan: this.pan(e.from) }); s.hit('clack', { gain: 0.3, at: Math.min(0.3, this.beatTime), pan: this.pan(e.to), rate: 0.9 }) } break
+      case 'jump': if (taps.big.open(now)) { s.hit('whoosh', { gain: 0.12, pan: this.pan(e.from) }); s.hit('clack', { gain: 0.3, at: 0.24 / paceOf(), pan: this.pan(e.to), rate: 0.9 }) } break
       case 'wild': if (taps.big.open(now)) for (let i = 0; i < 4; i++) s.note('mirror', penta(4 + i), { gain: 0.07, at: i * 0.05, pan: this.placeOf(e.source) }); break
       case 'engrave': if (taps.big.open(now)) s.hit('chisel', { gain: 0.2, pan: this.placeOf(e.source) }); break
       case 'coins': if (e.add > 0 && taps.coin.open(now)) { s.hit('coin', { gain: 0.13, pan: this.placeOf(e.source) }); if (e.add > 1) s.hit('coin', { gain: 0.1, at: 0.08, pan: this.placeOf(e.source) }) } break
@@ -182,7 +184,7 @@ export class LaunchSound {
         // Кубик остался у здания: оно отвечает своим голосом на октаву ниже, спокойно и долго.
         const voice = this.voiceOf(e.source) ?? 'monk', pan = this.pan(e.cell)
         s.hit('whoosh', { gain: 0.07, pan })
-        s.note(voice, penta(0), { gain: LEVEL[voice] * 0.9, at: 0.3 / settings.speed, pan }); s.note(voice === 'monk' ? 'grave' : 'monk', penta(3), { gain: 0.13, at: 0.36 / settings.speed, pan })
+        s.note(voice, penta(0), { gain: LEVEL[voice] * 0.9, at: 0.3 / paceOf(), pan }); s.note(voice === 'monk' ? 'grave' : 'monk', penta(3), { gain: 0.13, at: 0.36 / paceOf(), pan })
         break
       }
       case 'revive': s.note('grave', penta(3), { gain: 0.26, pan: this.placeOf(e.source) }); s.hit('clack', { gain: 0.2, at: 0.16 }); s.note('town', penta(5), { gain: 0.2, at: 0.2 }); s.note('town', penta(7), { gain: 0.2, at: 0.32 }); break
@@ -214,7 +216,7 @@ export class LaunchSound {
     if (!this.taps.arrive.open(now)) return
     const freq = this.coming <= 10 ? penta(i) : major(Math.min(14, Math.floor((i * 15) / this.coming)))
     // Кубик летит до чаши четверть секунды, чуть вразнобой с соседями.
-    const at = (0.25 + ((e.runner * 0.618) % 1) * 0.16 * 0.6) / settings.speed, crowd = this.coming > 14 ? 0.72 : 1
+    const at = (0.25 + ((e.runner * 0.618) % 1) * 0.16 * 0.6) / paceOf(), crowd = this.coming > 14 ? 0.72 : 1
     this.s.note('brass', freq, { gain: 0.18 * crowd, at, pan: 0.5, rank: 2 })
     this.s.hit('clack', { gain: near(0.16) * crowd, at, pan: 0.5, rate: 0.9 })
   }
@@ -237,7 +239,7 @@ export class LaunchSound {
     if (tier >= 2) s.note('brass', midi(tier === 3 ? 72 : 67), { gain: 0.16, at: 0.03, pan: 0.2, rank: 2 })
     if (tier === 3) { s.note('monk', midi(72), { gain: 0.13, at: 0.1, pan: -0.25, rank: 2 }); s.note('monk', midi(79), { gain: 0.1, at: 0.3, pan: 0.25, rank: 2 }) }
     // Монеты сыплются густо и редеют к концу.
-    const coins = Math.round(1 + Math.min(1.6, share) * 14), last = (0.2 + Math.min(1.6, share) * 0.8) / Math.sqrt(settings.speed)
+    const coins = Math.round(1 + Math.min(1.6, share) * 14), last = (0.2 + Math.min(1.6, share) * 0.8) / Math.sqrt(paceOf())
     for (let i = 0; i < coins; i++) s.hit('coin', { gain: near(0.105) * (1 - (i / coins) * 0.55), at: 0.1 + last * (i / coins) ** 1.35 + Math.random() * 0.02, pan: 0.35 + (Math.random() - 0.5) * 0.7, rate: 0.9 + Math.random() * 0.22, rank: 1 })
   }
 }

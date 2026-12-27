@@ -1,5 +1,5 @@
 // Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
-/** `speed`: 1 обычная, 2 быстрая. Во сколько раз быстрая быстрее, решает тот, кто показывает. */
+/** `speed`: 1 обычная, 2 быстрая. Во сколько раз быстрее, говорит `paceOf`. */
 export interface Settings { music: number; sfx: number; speed: 1 | 2; calm: boolean; hints: boolean }
 
 /**
@@ -18,6 +18,8 @@ function read(): Settings {
   } catch { return { ...defaults } }
 }
 export const settings: Settings = read()
+/** Во сколько раз быстрее идёт ход: одно число для сцены и звука. */
+export const paceOf = (speed: Settings['speed'] = settings.speed) => (speed > 1 ? 2.5 : 1)
 
 export function set(patch: Partial<Settings>) {
   Object.assign(settings, patch)

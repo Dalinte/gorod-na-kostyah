@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { App, CreateScene, Scene } from '../app/contract.ts'
 import type { GameEvent, RunState } from '../core/types.ts'
 import { LANDS } from '../content/index.ts'
-import { onSettings, settings } from '../app/settings.ts'
+import { onSettings, paceOf, settings } from '../app/settings.ts'
 import { Build } from './build.ts'
 import { City } from './city.ts'
 import { Fx } from './fx.ts'
@@ -28,8 +28,6 @@ const DISPLAY = {
   },
 } as unknown as RunState
 
-/** Во сколько раз быстрая скорость быстрее обычной. */
-const FAST = 2.5
 /** Через сколько миллисекунд без мыши и клавиш фон замирает. */
 const REST = 60000
 /** Сколько миллисекунд игрок смотрит на пустой стол, прежде чем на нём появится кубик ожидания. */
@@ -61,7 +59,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   const root = document.querySelector('#ui')
   let touched = performance.now(), covered = false
   const pace = () => {
-    stage.speed = app.paused ? 0 : settings.speed > 1 ? FAST : 1
+    stage.speed = app.paused ? 0 : paceOf()
     ride.calm = world.still = settings.calm
     const idle = performance.now() - touched
     stage.lively = !settings.calm && !covered && document.hasFocus() && idle < REST

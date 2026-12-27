@@ -16,6 +16,9 @@ export interface StageOptions {
 
 type Task = (dt: number, time: number) => boolean | void
 
+/** Ниже этой чёткости цифры на гранях уже мутнеют. */
+const LEAST = 0.7
+
 /**
  * Рендер, свет, размер окна и цикл кадров.
  * Кадр рисуется, только когда что-то меняется: вызови invalidate() после разовой правки
@@ -54,10 +57,14 @@ export class Stage {
   private slowUntil = 0
   private slowBy = 1
   private readonly adaptive: boolean
-  /** Средняя длина кадра в движении и ступень облегчения. */
+  /** Средняя длина кадра в движении, нынешняя чёткость и когда её попробовать вернуть. */
   private load = 1 / 60
   private measured = 0
-  private ease = 0
+  private ratio = 1
+  private retry = 0
+  private patience = 20000
+  /** Видеокарта слабая даже на низкой чёткости. */
+  private lame = false
   private odd = false
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
@@ -151,7 +158,9 @@ export class Stage {
 
   private resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.maxPixelRatio))
+    // Новое окно начинаем с полной чёткости.
+    this.ratio = Math.min(devicePixelRatio, this.maxPixelRatio)
+    this.renderer.setPixelRatio(this.ratio)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -179,16 +188,26 @@ export class Stage {
     for (const hook of this.beforeRender) hook(real)
   }
 
-  /** Кадры в движении долго тяжелее нормы: убавляем сначала точность, потом частоту теней. */
+  /**
+   * Кадры в движении долго тяжелее нормы: чёткость плавно убывает, а когда убавлять уже нечего, тени считаются через кадр.
+   * Помеха могла быть чужой и уйти, поэтому изредка пробуем вернуть чёткость, каждый раз ждём вдвое дольше.
+   */
   private weigh(real: number) {
     this.load += (real - this.load) * 0.05
-    if (++this.measured < 60 || this.load < 0.0225 || this.ease >= 3) return
+    if (++this.measured < 45) return
+    const full = Math.min(devicePixelRatio, this.maxPixelRatio), now = performance.now()
+    if (this.load > 0.0205) {
+      if (this.ratio > LEAST) this.sharpen(Math.max(LEAST, this.ratio * Math.max(0.85, Math.sqrt(0.0165 / this.load))))
+      else if (this.load > 0.0225) this.lame = true
+      this.retry = now + this.patience
+    } else if (this.ratio < full && this.load < 0.0175 && now > this.retry) {
+      this.patience *= 2; this.retry = now + this.patience
+      this.sharpen(Math.min(full, this.ratio * 1.15))
+    } else return
     this.measured = 0
     this.load = 1 / 60
-    const ratio = Math.min(devicePixelRatio, this.maxPixelRatio)
-    if (ratio > 1.5) { this.ease = 1; this.maxPixelRatio = 1.5 } else if (ratio > 1) { this.ease = 2; this.maxPixelRatio = 1 } else this.ease = 3
-    if (this.ease < 3) this.resize()
   }
+  private sharpen(ratio: number) { this.ratio = ratio; this.renderer.setPixelRatio(ratio); this.invalidate() }
 
   private frame = (now: number) => {
     this.queued = false
@@ -201,7 +220,7 @@ export class Stage {
       const slow = now < this.slowUntil ? this.slowBy : 1
       this.odd = !this.odd
       // На слабой видеокарте тени в движении считаются через кадр: глаз этого не ловит.
-      const moved = (playing && (this.ease < 3 || this.odd)) || (this.dirty && !playing)
+      const moved = (playing && (!this.lame || this.odd)) || (this.dirty && !playing)
       this.run(real * this.pace * slow, real, playing)
       this.renderNow(moved)
       if (this.adaptive && playing && !this.asleep) this.weigh(real)

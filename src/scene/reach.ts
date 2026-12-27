@@ -2,7 +2,10 @@ import type { Board, Cell, Die, Pips, RunState } from '../core/types.ts'
 import { graphOf } from '../core/board.ts'
 import { core } from '../core/index.ts'
 import { PIECES } from '../content/index.ts'
-import { key } from './path.ts'
+
+// Здесь нет ничего от картинки: этот же ответ нужен запасу клеток слева. Спрашивать так: `reachOf(run).beyond.size > 0`, значит, доедут не все.
+
+const key = (c: Cell) => c[0] + ',' + c[1]
 
 /** Докуда доедет обычный кубик. */
 export interface Reach {
@@ -17,11 +20,19 @@ const FACES: readonly Pips[] = [1, 2, 3, 4, 5, 6]
 /** Дважды каждая грань: из двух ворот кубики выезжают по очереди, и каждая грань проедет от обоих. */
 const TEST: readonly Pips[] = FACES.flatMap((p) => [p, p])
 
+const known = new WeakMap<RunState, Reach>()
 /**
+ * Предел дороги, которая лежит сейчас, или дороги города `board`, который игрок примеряет. Ответ о нынешней дороге помним: его спрашивают многие.
  * Считает ядро: по городу проезжают костяные кубики со всеми гранями, и видно, куда не попал ни один.
  * Поэтому Горка, Конюшня и амулеты учтены сами. Первый и последний в очереди не в счёт: им помогают отдельно.
  */
 export function reachOf(run: RunState, board: Board = run.board): Reach {
+  if (board !== run.board) return measure(run, board)
+  let reach = known.get(run)
+  if (!reach) known.set(run, (reach = measure(run, board)))
+  return reach
+}
+function measure(run: RunState, board: Board): Reach {
   // Короткая дорога без указателей: считать нечего, доедут все.
   if (!board.streets.some((s) => s.from)) { const { gates, dist } = graphOf(run.land, board), { range } = core.rulesOf({ ...run, board }); if (gates.every((g) => dist[g]! < range)) return EVERYWHERE }
   const dice: Die[] = [FACES[0]!, ...TEST, FACES[0]!].map((_, id) => ({ id, kind: 'bone', kept: 0, faces: FACES.map((pips) => ({ pips, engraved: 0 })) }))

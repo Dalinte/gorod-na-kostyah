@@ -10,24 +10,29 @@
 /* Вспышка: свет по краям поверх таблички, а не фильтр на ней. Число посередине читается и в этот миг. Слой готов заранее: рисовать его заново на каждое срабатывание дорого */
 .house-flash{will-change:opacity;position:absolute;inset:0;border-radius:.62em;background:radial-gradient(closest-side,#ffd15c00 30%,#ffe08acc);box-shadow:0 0 1.1em .45em #ffc04a,inset 0 0 0 .14em #fff3c0;opacity:0;pointer-events:none}
 
-/* Второй ряд: огоньки касаний и сколько дом принёс */
+/* Второй ряд: камни касаний и сколько дом принёс */
 .house-row{position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;height:1.3em}
-.house-dots{display:flex;gap:.24em}
-.house-dots i{width:.88em;height:.88em;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3c0,#ffc93c 46%,#e08f12);box-shadow:0 0 0 .13em #2a170a,0 0 .5em .1em #ffb52e99}
-/* Искра над сработавшим огоньком. Слой готов заранее, как и у вспышки */
-.house-spark{position:absolute;left:50%;top:50%;width:.88em;height:.88em;margin:-.44em;border-radius:50%;background:radial-gradient(#fffef2,#ffe48a);box-shadow:0 0 .6em .25em #ffd45c;opacity:0;will-change:opacity,scale;pointer-events:none}
-/* Дорога дома не касается: огонёк пустой */
-.house-dots .dark{background:#1c100899;box-shadow:inset 0 0 0 .13em #b9a888,0 0 0 .12em #1c1008}
-.house-dots .add{background:radial-gradient(circle at 38% 32%,#f2fffc,#7fe3d4 46%,#2c9d8c);box-shadow:0 0 0 .13em #0f3a34,0 0 .7em .2em #7fe3d4}
+/* Касание это светлый камень мостовой: квадратная плитка, а не монета. Рядом они лежат как кусок дороги */
+.house-dots{display:flex;gap:.16em}
+.house-dots i{width:.88em;height:.88em;border-radius:.2em;background:linear-gradient(155deg,#fff6e2,#e6d8bb 55%,#c9b894);box-shadow:inset 0 -.14em 0 #978566,0 0 0 .13em #2a1c12,0 0 .5em .06em #ffeabf80}
+/* Искра над сработавшим камнем. Слой готов заранее, как и у вспышки */
+.house-spark{position:absolute;left:50%;top:50%;width:.88em;height:.88em;margin:-.44em;border-radius:.2em;background:#fffdf0;box-shadow:0 0 .6em .25em #fff0c0;opacity:0;will-change:opacity,scale;pointer-events:none}
+/* Дорога дома не касается: камень тёмный */
+.house-dots .dark{background:#2b211aaa;box-shadow:inset 0 0 0 .12em #8d8069,0 0 0 .12em #1c1008}
+.house-dots .add{background:linear-gradient(155deg,#fbfffe,#aef0e5 55%,#5cc4b3);box-shadow:inset 0 -.12em 0 #37988a,0 0 0 .13em #0f3a34,0 0 .7em .2em #7fe3d4}
 .house-dots .lost{background:#2a0c06aa;box-shadow:inset 0 0 0 .15em #ff6a50,0 0 0 .12em #2a0c06}
-.house-gain{font:800 1.45em/1 "Alegreya Sans",sans-serif;color:#ffd75e;-webkit-text-stroke:.26em #24130a;paint-order:stroke fill;letter-spacing:.01em}
+.house-gain{display:flex;align-items:center;gap:.14em;font:800 1.45em/1 "Alegreya Sans",sans-serif;color:#ffd75e;-webkit-text-stroke:.26em #24130a;paint-order:stroke fill;letter-spacing:.01em}
+.house-gain .glyph{width:.86em;height:.86em}
 .house-gain:empty{display:none}
-.house-gain.loss{color:#ff8d74}.house-gain.none{color:#c9bda6}
+.house-gain.none{color:#c9bda6}
 
 /* Карта или дорога в руке: таблички отступают, остаются те, у кого что-то меняется */
-.house-signs.pale .house-sign.placed:not(.live,[data-up]){opacity:.34}
+.house-signs.pale .house-sign.placed:not(.live,.wall,[data-up]){opacity:.34}
+.house-signs.pale .house-sign.placed.under:not(.live,.wall,[data-up]){opacity:0}
 .house-sign.shut{filter:grayscale(1)}.house-sign.shut.placed{opacity:.5}
 .house-sign.live .house-badge,.house-sign.grown .house-badge{box-shadow:0 0 0 .1em #7fe3d4,0 .16em .3em #0009}
+/* Дом закрыл дороге путь */
+.house-sign.wall .house-badge{box-shadow:0 0 0 .14em #ff6a50,0 0 .8em .15em #ff4a2ecc}
 .house-rise{font-size:1.3em;margin-left:-.35em;margin-top:-.9em}
 
 /* Такая же карта в руке поднимет этот дом: значок уровня и прибавка */

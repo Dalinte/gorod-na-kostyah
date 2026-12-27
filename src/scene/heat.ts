@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import type { Cell } from '../core/types.ts'
 import type { Stage } from './stage.ts'
+import { compare, gainOf, giftsOf, type Worth } from './worth.ts'
 
 /**
- * Тепло мест: при взятой карте клетки светятся по силе места, на лучших стоит прибавка.
+ * Тепло мест: при взятой карте клетки светятся по силе места, на каждом выгодном стоит прибавка.
  * Примерки считаются порциями по кадрам, рука от них не дёргается. Пока счёт идёт, клетки светятся ровно,
  * потом яркость плавно расходится: сильные места разгораются, занятые гаснут, остальные остаются спокойными.
  */
@@ -17,8 +18,8 @@ export interface Spot {
   house?: boolean
   /** Место точно свободно, его можно показать сразу. Остальные проявятся после примерки. */
   sure: boolean
-  /** Все способы занять это место. Каждый отвечает прибавкой к итогу или null, если так нельзя. */
-  tries: readonly (() => number | null)[]
+  /** Все способы занять это место. Каждый отвечает, что прибавится, или null, если так нельзя. Место стоит столько, сколько лучший из них. */
+  tries: readonly (() => Worth | null)[]
 }
 
 /** Сколько миллисекунд кадра можно отдать примеркам. */
@@ -26,6 +27,8 @@ const SLICE = 4
 const ROOM = 64, STRIDE = 8, SPREAD = 0.55
 /** Насколько тише светят клетки, когда рядом зовёт дом. */
 const HUSH = 0.6
+/** Свет клетки, где прибавки нет: поставить можно, но звать туда незачем. */
+const IDLE = 0.36
 
 /** Сколько мест горит ярче всех. Ничью за третье место берём, пока лучших немного, а слабую прибавку в лучшие не пускаем. */
 const BEST = 3, CROWDED = 5, WORTHY = 0.25
@@ -47,34 +50,32 @@ export function warmth(gains: readonly (number | null)[]): number[] {
   return gains.map((g) => (g === null || g <= base ? 0 : g >= bar ? 0.7 + 0.3 * ((g - base) / span) : 0.1 + 0.4 * ((g - base) / span)))
 }
 
-/** Больше чисел на поле глаз разом не берёт. */
-const NUMBERS = 6, FEW = 3
+/**
+ * То же, когда прибавки разные: главной мерой служат звёзды. Где вместо них монеты или очки навсегда, клетка греет вполсилы.
+ * Звёзд нет нигде: меряем монетами, нет и их, очками навсегда.
+ */
+export function heatOf(worths: readonly (Worth | null)[]): number[] {
+  const main = worths.map((w) => (gainOf(w) > 0 ? giftsOf(w)[0]! : null)), lead = (['stars', 'coins', 'forever'] as const).find((g) => main.includes(g))
+  if (!lead) return worths.map(() => 0)
+  // Монеты считаем десятыми долями: «почти одинаково» у них совсем другое.
+  const heat = warmth(worths.map((w, i) => (w === null ? null : main[i] === lead ? w[lead] * (lead === 'coins' ? 10 : 1) : 0)))
+  return heat.map((v, i) => (main[i] && main[i] !== lead ? 0.15 : v))
+}
+
+/** Больше стольких одинаково лучших мест крупно не пишем: крупное слово зовёт туда, где лучше, а здесь лучше всюду. */
+const CROWD = 8
 
 /**
- * На каких клетках написать прибавку. Только лучшие места, не больше шести чисел: остальное говорит цвет.
- * Равные места подписаны все. Их слишком много: подписаны несколько самых далёких друг от друга, цвет у остальных тот же.
- * `all`: в уроке число стоит на каждой клетке, где есть прибавка.
+ * Прибавка стоит на каждой выгодной клетке: лучшие крупно, остальные мельче и бледнее. null: подписывать нечего.
+ * Выгодной считается и та, что приносит монеты или очки навсегда.
  */
-export function numbered(cells: readonly Cell[], gains: readonly (number | null)[], all = false): number[] {
-  const heat = warmth(gains), value = (i: number) => Math.round(gains[i] ?? 0), good = cells.map((_, i) => i).filter((i) => value(i) > 0)
-  if (all) return good
-  // Прибавка одинакова везде: цвет о ней молчит, поэтому число всё равно нужно.
-  const flat = heat.every((h) => h === 0), list = good.filter((i) => flat || heat[i]! >= 0.7).sort((a, b) => value(b) - value(a)), out: number[] = []
-  while (list.length) {
-    const same = list.filter((i) => value(i) === value(list[0]!))
-    list.splice(0, same.length)
-    if (out.length + same.length <= NUMBERS) { out.push(...same); continue }
-    if (out.length) break
-    const far = (i: number) => Math.min(...out.map((k) => Math.abs(cells[i]![0] - cells[k]![0]) + Math.abs(cells[i]![1] - cells[k]![1])))
-    out.push(same[0]!)
-    while (out.length < FEW) out.push(same.filter((i) => !out.includes(i)).reduce((a, b) => (far(b) > far(a) ? b : a)))
-    break
-  }
-  return out
+export function marked(worths: readonly (Worth | null)[]): ('best' | 'good' | null)[] {
+  const heat = heatOf(worths), good = worths.filter((w) => gainOf(w) > 0).length, flat = heat.every((h) => h < 0.7)
+  return worths.map((w, i) => (gainOf(w) <= 0 ? null : heat[i]! >= 0.7 || (flat && good <= CROWD) ? 'best' : 'good'))
 }
 
 /** Счёт по одному предмету: какие места уже примерены и на чём остановились. */
-interface Count { key: string; city: object; weigh: boolean; spots: readonly Spot[]; gains: (number | null)[]; next: number; best: number | null }
+interface Count { key: string; city: object; weigh: boolean; spots: readonly Spot[]; gains: (Worth | null)[]; next: number; best: Worth | null }
 
 export class Heat {
   readonly mesh: THREE.Mesh
@@ -86,7 +87,7 @@ export class Heat {
   private readonly quiet = { value: 1 }
   private readonly skip = { value: new THREE.Vector2(-99, -99) }
   /** Что посчитано для этого города: вернулся к той же карте, считать заново не надо. */
-  private known = new WeakMap<object, Map<string, (number | null)[]>>()
+  private known = new WeakMap<object, Map<string, (Worth | null)[]>>()
   private now: Count | null = null
   private quietTo = 1
   private running = false
@@ -127,7 +128,7 @@ export class Heat {
   }
 
   /** Что посчитано. null: ещё считаем или показывать нечего. */
-  get ready(): { spots: readonly Spot[]; gains: readonly (number | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
+  get ready(): { key: string; spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
 
   hide() { if (!this.now) return; this.now = null; this.mesh.visible = false; this.stage.invalidate() }
 
@@ -159,11 +160,11 @@ export class Heat {
     const until = performance.now() + SLICE
     while (n.gains.length < n.spots.length && performance.now() < until) {
       const { tries } = n.spots[n.gains.length]!, gain = tries[n.next++]?.() ?? null
-      if (gain !== null) n.best = Math.max(n.best ?? -Infinity, gain)
+      if (gain && (!n.best || compare(gain, n.best) > 0)) n.best = gain
       if (n.next >= tries.length) { n.gains.push(n.best); n.next = 0; n.best = null }
     }
     if (n.gains.length < n.spots.length) return
-    const memo = this.known.get(n.city) ?? new Map<string, (number | null)[]>()
+    const memo = this.known.get(n.city) ?? new Map<string, (Worth | null)[]>()
     this.known.set(n.city, memo.set(n.key, n.gains))
     this.settle(n)
   }
@@ -171,8 +172,10 @@ export class Heat {
   /** Свет до примерки. Есть что поднять: дом зовёт первым, а клетки отступают, даже самые сильные. */
   private first(list: readonly Spot[]) { const called = list.some((s) => s.house); return list.map((s) => (!s.sure ? 0 : called && !s.house ? HUSH : 1)) }
   private settle(n: Count) {
-    const called = n.spots.some((s) => s.house), heat = n.weigh ? warmth(n.gains) : n.gains.map(() => 0)
-    this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? v * 0.5 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : called && !n.spots[i]!.house ? HUSH : 1)))
+    const called = n.spots.some((s) => s.house), heat = n.weigh ? heatOf(n.gains) : n.gains.map(() => 0), some = n.weigh && n.gains.some((g) => gainOf(g) > 0)
+    // Прибавки нет: клетка гаснет, чтобы свет без числа не обещал лишнего. Для дома, которому хорошо одинаково везде или нигде, места видны как были.
+    const idle = (i: number) => n.weigh && gainOf(n.gains[i]!) <= 0 && (some || !n.spots[i]!.sure)
+    this.write(heat.map((v, i) => (n.spots[i]!.house ? 1 : called ? v * 0.5 : v)), this.first(n.spots), n.gains.map((g, i) => (g === null ? 0 : idle(i) ? IDLE : called && !n.spots[i]!.house ? HUSH : 1)))
     this.onReady?.()
   }
 
@@ -217,7 +220,7 @@ void main() {
   if (vShow < .004) discard;
   float d = box(vAt, .98, .28), soft = fwidth(d) * 1.2, wide = .05 + .035 * vHeat;
   float line = 1. - smoothstep(wide - soft, wide + soft, abs(d + wide)), inside = 1. - smoothstep(-soft, soft, d);
-  float core = exp(-dot(vAt, vAt) * 1.5), lit = smoothstep(0., .08, vHeat), hot = smoothstep(.35, .85, vHeat);
+  float core = exp(-dot(vAt, vAt) * 1.5), lit = smoothstep(0., .3, vHeat), hot = smoothstep(.35, .85, vHeat);
   // Спокойная клетка это бледный свет поверх травы. Тёплая добавляет краску: золотую, а у лучших мест оранжевую, как уголь.
   // Яркость растёт ровно: каждое место сильнее прошлого и теплее, и светлее.
   vec3 ink = mix(vec3(1., .74, .25), vec3(1., .50, .11), hot);

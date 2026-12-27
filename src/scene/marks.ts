@@ -27,8 +27,8 @@ const FRAME = (() => {
 /** Одинаковые светлые метки одним вызовом отрисовки. Яркость задаёт сама краска: метки складываются со сценой, как свет. */
 export class Marks {
   readonly mesh: THREE.InstancedMesh
-  constructor(shape: 'frame' | 'dot', room = 96) {
-    this.mesh = new THREE.InstancedMesh(shape === 'frame' ? FRAME : new THREE.IcosahedronGeometry(0.062, 1), new THREE.MeshBasicMaterial({ vertexColors: shape === 'frame', transparent: true, depthWrite: false, blending: shape === 'frame' ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }), room)
+  constructor(shape: 'frame' | 'stone', room = 96) {
+    this.mesh = new THREE.InstancedMesh(shape === 'frame' ? FRAME : new THREE.BoxGeometry(0.15, 0.05, 0.15), new THREE.MeshBasicMaterial({ vertexColors: shape === 'frame', transparent: true, depthWrite: false, blending: shape === 'frame' ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }), room)
     this.mesh.frustumCulled = false
     this.mesh.count = 0
     this.mesh.renderOrder = 9

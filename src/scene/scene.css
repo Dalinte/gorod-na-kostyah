@@ -23,8 +23,12 @@
 .plan{z-index:3;display:grid;justify-items:center;gap:.25rem;padding:.4rem .95rem .5rem;border-radius:.45rem;background:url("/ui/paper.webp") center/100% 100%;color:#2a1a10;font-size:max(14px,1.25rem);line-height:1.2;font-weight:500;box-shadow:0 .35rem 1rem #000a,0 0 0 .12rem #6d4629;opacity:0;transition:opacity .09s}
 .plan.on{opacity:1}
 .plan b{font-weight:800}
-.plan-gain{font-size:2.05em;line-height:1;color:#7a614a}
-.plan-gain.up{color:#1f6d34}.plan-gain.down{color:#b0301a}
+.plan-gain{display:flex;align-items:center;gap:.1em;font-size:2.05em;line-height:1}
+.plan-gain .glyph{width:.84em;height:.84em}
+.plan .up{color:#1f6d34}.plan .down{color:#b0301a}
+/* Чем ещё обернётся стройка: монетами, очками навсегда */
+.plan-more{display:flex;gap:.6em;font-weight:800;font-size:1.12em;line-height:1}
+.plan-more span{display:flex;align-items:center;gap:.12em}
 .plan-road{display:flex;align-items:center;gap:.22rem;font-weight:800;font-size:1.12em;line-height:1}
 .plan-road i:not(.glyph){font-style:normal;opacity:.6}.plan-road .glyph{font-size:1.15em;margin-right:.12rem}
 .plan-road.long{color:#b0301a}

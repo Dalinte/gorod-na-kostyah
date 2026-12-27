@@ -25,6 +25,8 @@ export interface Label {
   on: boolean
   /** Стоит точно на своей точке и никому не уступает: число на клетке, сапог на границе. */
   still: boolean
+  /** Плотность от 0 до 1: второстепенное число бледнее главного. */
+  ink: number
 }
 interface Held extends Label { width: number; measured: string; shift: number; show: number; life: number; age: number; key: string }
 
@@ -93,7 +95,7 @@ export class Labels {
 
   /** Постоянная надпись: очки кубика, число пачки. Живёт, пока её не снимут через drop. */
   hang(size: number, color: string, rank = 0): Label {
-    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, still: false, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
+    const l: Held = { at: new THREE.Vector3(), text: '', size, color, lift: 0, rank, bump: 0, on: true, still: false, ink: 1, width: 0, measured: '', shift: 0, show: 0, life: 0, age: 0, key: '' }
     this.live.push(l)
     this.keep()
     return l
@@ -188,7 +190,7 @@ export class Labels {
       l.show += (target - l.show) * Math.min(1, dt * 18)
       if (l.life > 0 || l.bump > 0.01 || Math.abs(target - l.show) > 0.02 || Math.abs(want - l.shift) > 0.5) this.restless = true
       if (room) this.take(used++, x, y - want, w, h * 0.86)
-      if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show)
+      if (l.show > 0.02) this.write(l, x, y - l.shift, h * (1 + l.bump) * (l.life > 0 ? Math.min(1, 0.55 + k * 6) : 1), l.show * l.ink)
     }
     this.mesh.visible = this.count > 0
     this.geometry.instanceCount = this.count
@@ -204,6 +206,8 @@ export class Labels {
     return null
   }
 
+  /** Ширина надписи в пикселях: по ней её обходят таблички. */
+  wide(l: Label): number { return (this.measure(l.text) / FONT) * l.size * this.rem }
   private measure(text: string) { let w = 0; for (const ch of text) w += this.glyphs.get(ch === '\u00a0' ? ' ' : ch)?.advance ?? 0; return w }
 
   private write(l: Held, x: number, y: number, h: number, alpha: number) {

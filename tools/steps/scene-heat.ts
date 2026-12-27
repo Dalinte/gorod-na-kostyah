@@ -24,7 +24,7 @@ export default async (first: Page) => {
       const own = Object.getPrototypeOf(stage).run
       stage.run = function (...a) { from = performance.now(); own.apply(stage, a); frames.push(performance.now() - from); if (!ready && heat.now && heat.now.gains.length === heat.now.spots.length) ready = performance.now() - t0 }
       game.hold(${hand})
-      setTimeout(() => { delete stage.run; const n = heat.now; if (!n) { done('пусто: рука ' + game.hand.kind + ', земля ' + !!build.ground + ', занято ' + game.busy + ', фаза ' + game.run.phase); return } const lit = n.spots.map((s, i) => [heat.data[i * 8 + 4], n.gains[i], s.cell.join()]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0])
+      setTimeout(() => { delete stage.run; const n = heat.now; if (!n) { done('пусто: рука ' + game.hand.kind + ', земля ' + !!build.ground + ', занято ' + game.busy + ', фаза ' + game.run.phase); return } const lit = n.spots.map((s, i) => [heat.data[i * 8 + 4], n.gains[i]?.stars ?? 0, s.cell.join()]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0])
         done('мест ' + n.gains.filter((g) => g !== null).length + ', считали ' + ready.toFixed(0) + ' мс, самый долгий кадр ' + Math.max(...frames).toFixed(1) + ' мс, тёплых ' + lit.length + ': ' + lit.slice(0, 9).map((x) => x[2] + ' +' + Math.round(x[1]) + ' ' + x[0].toFixed(2)).join('  ')) }, 1400) })`)
     console.log(name.padEnd(22), out)
   }
@@ -72,7 +72,7 @@ export default async (first: Page) => {
     await p.page.mouse.move(330, 775)
     await take(p.run, '{ kind: "offer", offer: 0 }', 'первый забег, карта после хода')
     await p.shot('lesson')
-    // До первого броска места считаются по пробному: 6, 6, 4, 3, 1.
+    // Город меряют обычным броском, поэтому места известны и до первого хода.
     await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" })')
     await p.page.waitForFunction('game.run.land === "river" && !!scene.place("gate")', undefined, { timeout: 20000 })
     await p.page.waitForTimeout(900)

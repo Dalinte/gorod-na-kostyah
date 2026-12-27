@@ -21,10 +21,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const check = (what: string, value: unknown, good: boolean) => { if (!good) bad++; console.log((good ? 'да ' : 'НЕТ') + ' ' + what.padEnd(52), value) }
   const counted = () => page.waitForFunction('(() => { const h = scene.parts.build.heat, n = h.now; return n && n.gains.length === n.spots.length && h.mix.value === 1 })()', undefined, { timeout: 12000 })
   /** Светлые клетки: место, прибавка, тепло и яркость. */
-  const light = () => run<{ cell: string; gain: number | null; heat: number; show: number }[]>('(() => { const h = scene.parts.build.heat, n = h.now; return h.mesh.visible && n ? n.spots.map((s, i) => ({ cell: s.cell.join(), gain: n.gains[i], heat: h.data[i * 8 + 4], show: h.data[i * 8 + 6] })) : [] })()')
+  const light = () => run<{ cell: string; gain: number | null; heat: number; show: number }[]>('(() => { const h = scene.parts.build.heat, n = h.now; return h.mesh.visible && n ? n.spots.map((s, i) => ({ cell: s.cell.join(), gain: n.gains[i]?.stars ?? null, heat: h.data[i * 8 + 4], show: h.data[i * 8 + 6] })) : [] })()')
   const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ') ?? 'листка нет'`)
 
-  /** Огоньки у домов: горят, новые, потерянные. */
+  /** Камни касаний у домов: горят, новые, потерянные. */
   const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)
 
   // 1. Мышь над дорогой: светится, куда её потянуть, сильнее всего там, где прибавка больше.
@@ -35,10 +35,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const goal = hot.find((x) => x.gain === top)!.cell.split(',').map(Number) as [number, number]
   await m.down(); await m.move(...await at(goal), { steps: 14 }); await pause(250)
   const during = await plan('.plan.on:not(.stay)'), lit3 = await lamps()
-  check('3. листок во время перетаскивания', `${during} | огоньки ${lit3}`, /^\+\d+ \d+ \/ \d+$/.test(during) && lit3 === '3/2/0'); await shot('bend-2-drag')
+  check('3. листок во время перетаскивания', `${during} | камни ${lit3}`, /^\+\d+ \d+ \/ \d+$/.test(during) && lit3 === '3/2/0'); await shot('bend-2-drag')
   await m.up(); await pause(1300)
   const after = await plan('.plan.stay'), left = await lamps()
-  check('3. через 1,3 с после отпускания', `${after} | огоньки ${left}`, after === during && left === '3/0/0'); await shot('bend-3-after')
+  check('3. через 1,3 с после отпускания', `${after} | камни ${left}`, after === during && left === '3/0/0'); await shot('bend-3-after')
   await pause(1500); check('3. потом уходит', await plan('.plan.stay'), await plan('.plan.stay') === 'листка нет' && await run('scene.parts.build.stays === null'))
 
   // 2. Подсказка спрашивает место каждый кадр: сцена отвечает клеткой и светит, куда тянуть.
@@ -46,7 +46,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await run('(() => { window.asking = true; window.bend = null; const ask = () => { window.bend = scene.place("bend"); if (asking) requestAnimationFrame(ask) }; ask() })()')
   await page.waitForFunction('!!window.bend', undefined, { timeout: 12000 }); await counted(); await pause(300)
   const lead = await run<string>('JSON.stringify(scene.parts.build.shown)'), lit = await light()
-  check('2. место лучшего изгиба и свет без мыши', lead, lit.some((x) => x.heat > 0.69 && x.gain === JSON.parse(lead).gain)); await shot('bend-4-lesson')
+  check('2. место лучшего изгиба и свет без мыши', lead, lit.some((x) => x.heat > 0.69 && x.gain === JSON.parse(lead).gain.stars)); await shot('bend-4-lesson')
   await run('window.asking = false'); await pause(700); check('2. подсказка ушла, свет погас', (await light()).length, !(await light()).length)
 
   // Новичок: дорога уже лежит лучшим образом. Свет ровный, места для подсказки нет, а потеря видна.
@@ -57,6 +57,6 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   check('2. выгодного изгиба нет: места нет', await run('JSON.stringify([bend, scene.parts.build.bends.queue?.length])'), await run('bend === null && scene.parts.build.bends.queue?.length === 0')); await run('window.asking = false')
   await m.down(); await m.move(...await at([2, 0]), { steps: 14 }); await pause(120); const less = await lamps(); await m.up(); await pause(1000)
   const loss = await plan('.plan.stay')
-  check('3. потеря видна через секунду', `${loss} | огоньки ${less}`, /^−\d+/.test(loss) && less.split(' ').some((x) => !x.endsWith('/0'))); await shot('bend-6-loss')
+  check('3. потеря видна через секунду', `${loss} | камни ${less}`, /^−\d+/.test(loss) && less.split(' ').some((x) => !x.endsWith('/0'))); await shot('bend-6-loss')
   if (bad) throw new Error(`Не сошлось: ${bad}`)
 }

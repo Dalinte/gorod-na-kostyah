@@ -189,7 +189,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
       if (rode) { signs.launch(true); try { await ride.play(before, events, world.ground!, onBeat) } finally { signs.launch(false) } }
       if (!world.ground) return
       settle(after, true, events)
-      if (rode) signs.earn(after, (building) => app.loss(before, { building }))
+      if (rode) signs.earn(after, app.shares(before))
     },
     skip() { ride.skip() },
     place(what) {

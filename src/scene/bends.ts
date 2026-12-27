@@ -1,13 +1,21 @@
 import type { App } from '../app/contract.ts'
+import { core } from '../core/index.ts'
 import type { Cell, RunState, StreetId } from '../core/types.ts'
+import { needsRoad } from './here.ts'
 import { key, same } from './path.ts'
+import { compare, gainOf, worthOf, type Worth } from './worth.ts'
 
-/** Изгиб: какую клетку дороги куда потянуть и сколько это прибавит к прошлому броску. */
-export interface Bend { street: StreetId; grab: Cell; to: Cell; gain: number }
+/** Изгиб: какую клетку дороги куда потянуть и что это прибавит обычному ходу. */
+export interface Bend { street: StreetId; grab: Cell; to: Cell; gain: Worth }
+/**
+ * Почему от этой клетки ничего не выиграть. `other`: выгоднее потянуть за другую, вот она. `houses`: дорогу есть куда вести, но путь закрыли эти дома.
+ * `empty`: дорогу пока некуда вести, домов у неё нет. `best`: лучше уже не станет.
+ */
+export interface Stuck { why: 'other' | 'houses' | 'empty' | 'best'; cells: readonly Cell[] }
 
-/** Сколько миллисекунд подряд можно считать между кадрами. */
-const SLICE = 5
-/** Прибавка меньше этой доли броска не стоит подсказки. */
+/** Сколько миллисекунд подряд можно считать между кадрами. Дорога в это время лежит спокойно, а игрок ждёт ответа. */
+const SLICE = 8, BREATH = 3
+/** Прибавка меньше этой доли хода не стоит подсказки. */
 const WORTHY = 0.03
 
 /**
@@ -18,12 +26,18 @@ const WORTHY = 0.03
 export class Bends {
   private readonly app: App
   private of: RunState | null = null
-  private readonly lines = new Map<string, number | null>()
+  private readonly lines = new Map<string, Worth | null>()
+  /** Движения мыши, за которыми дорога пошла: «клетка дороги, клетка земли». */
+  private readonly paths = new Set<string>()
+  /** Ответ один на всю дорогу: иначе соседние её клетки спорили бы друг с другом. */
+  private readonly reasons = new Map<StreetId, Stuck>()
   private queue: { street: StreetId; grab: Cell; to: Cell }[] | null = null
   private top: Bend | null = null
-  /** Прибавка, с которой изгиб стоит показывать. */
-  private least = 0
+  /** Дорога, для которой сейчас ищем дома, вставшие на пути. */
+  private hunt: { street: StreetId; todo: { grab: Cell; to: Cell }[]; tried: Set<string>; houses: readonly Cell[]; gain: number } | null = null
   private timer = 0
+  /** Досчитали: причина, о которой спрашивали, готова. */
+  onReady: (() => void) | null = null
 
   constructor(app: App) { this.app = app }
 
@@ -33,34 +47,38 @@ export class Bends {
   /** Другой город: всё, что посчитано, уже неправда. */
   private fresh(): RunState | null {
     const run = this.app.run
-    if (run !== this.of) { this.of = run; this.lines.clear(); this.queue = null; this.top = null; clearTimeout(this.timer) }
+    if (run !== this.of) { this.of = run; this.lines.clear(); this.paths.clear(); this.reasons.clear(); this.queue = null; this.top = null; this.hunt = null; clearTimeout(this.timer) }
     return run
   }
 
-  /** Прибавка к прошлому броску, если потянуть `grab` к `to`. null: дорога туда не дойдёт или останется прежней. */
-  gain(street: StreetId, grab: Cell, to: Cell): number | null {
+  /** Что прибавится, если потянуть `grab` к `to`. null: дорога туда не дойдёт или останется прежней. */
+  gain(street: StreetId, grab: Cell, to: Cell): Worth | null {
     const run = this.fresh(), old = run?.board.streets.find((s) => s.id === street)?.cells, cells = old && this.app.bend(street, grab, to)
-    if (!cells || (cells.length === old.length && cells.every((c, i) => same(c, old[i]!)))) return null
+    if (!cells) return null
+    this.paths.add(key(grab) + ' ' + key(to))
+    if (cells.length === old.length && cells.every((c, i) => same(c, old[i]!))) return null
     const line = street + ':' + cells.map(key).join(' '), known = this.lines.get(line)
     if (known !== undefined) return known
-    const p = this.app.preview({ type: 'pave', street, cells }), gain = p.ok ? p.after - p.before : null
+    const gain = worthOf(this.app.preview({ type: 'pave', street, cells }))
     this.lines.set(line, gain)
     return gain
   }
 
-  /** Самый выгодный изгиб города. null: такого нет или он ещё считается. */
-  best(cells: readonly Cell[]): Bend | null {
+  /** Самый выгодный изгиб города, о котором стоит говорить. null: такого нет или он ещё считается. */
+  best(cells: readonly Cell[]): Bend | null { return this.search(cells) && this.top && this.top.gain.stars > this.app.worth() * WORTHY ? this.top : null }
+
+  /** Примерены ли все изгибы города. Первый вопрос запускает счёт. */
+  private search(cells: readonly Cell[]): boolean {
     const run = this.fresh()
-    if (!run) return null
+    if (!run) return false
     if (!this.queue) {
       this.queue = this.grabs(run).flatMap(({ street, grab }) => cells.filter((to) => !same(to, grab)).map((to) => ({ street, grab, to })))
       // Сначала короткие движения: из равных изгибов нужен тот, что проще показать.
       const far = (x: { grab: Cell; to: Cell }) => Math.abs(x.grab[0] - x.to[0]) + Math.abs(x.grab[1] - x.to[1])
       this.queue.sort((a, b) => far(b) - far(a))
-      this.least = Math.max(0, this.app.worth() * WORTHY)
       this.count()
     }
-    return this.queue.length ? null : this.top
+    return !this.queue.length
   }
 
   private count() {
@@ -68,8 +86,50 @@ export class Bends {
     if (run !== this.app.run || !this.queue) return
     while (this.queue.length && performance.now() < until) {
       const x = this.queue.pop()!, gain = this.gain(x.street, x.grab, x.to)
-      if (gain !== null && gain > (this.top?.gain ?? this.least)) this.top = { ...x, gain }
+      if (gain && gainOf(gain) > 0 && (!this.top || compare(gain, this.top.gain) > 0)) this.top = { ...x, gain }
     }
-    if (this.queue.length) this.timer = window.setTimeout(() => this.count(), 12)
+    this.timer = window.setTimeout(() => (this.queue?.length ? this.count() : this.onReady?.()), BREATH)
+  }
+
+  /** Почему эту дорогу тянуть незачем. null: ещё считаем. `cells` свободные клетки города. */
+  stuck(street: StreetId, cells: readonly Cell[]): Stuck | null {
+    const run = this.fresh(), known = this.reasons.get(street)
+    if (known || !run) return known ?? null
+    if (!run.board.buildings.some((b) => needsRoad(b.def))) return { why: 'empty', cells: [] }
+    if (!this.search(cells)) return null
+    if (this.top) return { why: 'other', cells: [this.top.grab] }
+    if (this.hunt?.street !== street) {
+      const todo = this.grabs(run).flatMap((g) => (g.street === street ? cells.filter((to) => !this.paths.has(key(g.grab) + ' ' + key(to))).map((to) => ({ grab: g.grab, to })) : []))
+      this.hunt = { street, todo, tried: new Set(), houses: [], gain: this.app.worth() * WORTHY }
+      this.seek()
+    }
+    return this.reasons.get(street) ?? null
+  }
+
+  private seek() {
+    clearTimeout(this.timer)
+    const until = performance.now() + SLICE, run = this.of, { hunt } = this
+    if (!run || run !== this.app.run || !hunt) return
+    const bare: RunState = { ...run, board: { ...run.board, buildings: [] } }
+    while (hunt.todo.length && performance.now() < until) this.probe(run, bare, hunt, hunt.todo.pop()!)
+    if (hunt.todo.length) { this.timer = window.setTimeout(() => this.seek(), BREATH); return }
+    this.reasons.set(hunt.street, hunt.houses.length ? { why: 'houses', cells: hunt.houses } : { why: 'best', cells: [] })
+    this.hunt = null
+    this.timer = window.setTimeout(() => this.onReady?.(), BREATH)
+  }
+
+  /**
+   * Мешают ли дома дотянуть дорогу до этой клетки. Ведём её так, будто домов нет, и сравниваем город без тех, что встали на пути:
+   * стало бы лучше, значит, мешают они. Один дом подвинуть проще, чем три, поэтому прибавку делим на их число.
+   */
+  private probe(run: RunState, bare: RunState, hunt: NonNullable<Bends['hunt']>, { grab, to }: { grab: Cell; to: Cell }) {
+    const { street, tried } = hunt, { board } = run, line = core.bendStreet(bare, street, grab, to), print = line?.map(key).join(' ') ?? ''
+    if (!line || tried.has(print)) return
+    tried.add(print)
+    const inWay = board.buildings.filter((b) => line.some((c) => same(c, b.cell)))
+    if (!inWay.length || inWay.length > 3) return
+    const open: RunState = { ...run, board: { ...board, buildings: board.buildings.filter((b) => !inWay.includes(b)) } }
+    const gain = (worthOf(core.previewBuild(open, { type: 'pave', street, cells: line }))?.stars ?? 0) / inWay.length
+    if (gain > hunt.gain) Object.assign(hunt, { houses: inWay.map((b) => b.cell), gain })
   }
 }

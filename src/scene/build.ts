@@ -4,7 +4,7 @@ import type { Board, BuildPreview, Cell, Command, Level, PlacedPiece, RunState, 
 import { LESSONS, PIECES, REFUSALS } from '../content/index.ts'
 import { core } from '../core/index.ts'
 import { roadCells } from '../ui/cells.ts'
-import { h, num } from '../ui/dom.ts'
+import { h } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { glyphSvg } from '../ui/glyphart.ts'
 import { sayNo } from '../ui/pop.ts'
@@ -12,31 +12,42 @@ import { hideTip, showTip } from '../ui/tip.ts'
 import type { City } from './city.ts'
 import { DUST, MOTES } from './faces.ts'
 import type { Fx } from './fx.ts'
-import { Heat, numbered, type Spot } from './heat.ts'
+import { Heat, marked, type Spot } from './heat.ts'
+import { needsRoad } from './here.ts'
 import { pic, type Label, type Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
 import { Bends, type Bend } from './bends.ts'
 import { Paving, slabsOf } from './paving.ts'
-import { between, EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, type Dir, type Ground } from './path.ts'
+import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, type Dir, type Ground } from './path.ts'
 import { EVERYWHERE, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
+import { compare, gainOf, giftsOf, SIGN, signed, worthOf, type Gift, type Worth } from './worth.ts'
 
-const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', PALE = '#ffe9c0'
+const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', STONE = '#fff0d2'
 const SIDES: readonly Dir[] = [NORTH, EAST, SOUTH, WEST]
 
-interface Aim { cell: Cell; dx: number; dy: number; building: number | null }
+interface Aim { cell: Cell; building: number | null }
 
 /** Сколько снизу занимает интерфейс: лоток, коробка с картами и кнопки над ней, в rem. */
 const BELOW = 20.4
 /** Сколько миллисекунд после отпускания видно, что вышло. */
 const STAY = 2400
+/** Столько мышь стоит над дорогой, прежде чем листок скажет, почему её незачем тянуть. Кто ведёт мышь мимо, того не дёргаем. */
+const HOLD = 260
+/** Выше этой доли своей высоты крыша отдаёт мышь дороге, которая идёт за домом. */
+const EAVES = 0.55
+/** Во сколько закрытых точек обходится листок посередине: угол лучше, пока он закрывает не больше. */
+const CENTRE = 160
+/** Почему за эту клетку тянуть незачем. */
+const STUCK = { other: 'Потяни за другую клетку.', houses: 'Мешают дома.', empty: 'Дороге пока нечего огибать.', best: 'Дорога уже лучшая.' } as const
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
 /** Перечёркнутый сапог: дальше кубик не доедет. */
 const noBoot = () => { const el = h('i', { class: 'glyph g-cells' }); el.innerHTML = glyphSvg('cells', true); return el }
-const signed = (n: number) => (n < 0 ? '−' : '+') + num(Math.abs(n))
+/** «+40 ★» */
+const gift = (tag: 'b' | 'span', w: Worth, g: Gift, cls = '') => h(tag, { class: `${cls} ${w[g] > 0 ? 'up' : 'down'}`.trim() }, signed(w[g]), glyph(SIGN[g]))
 /** Длина дороги в клетках кубика и сколько он проедет. */
 const roadOf = (run: RunState) => ({ way: roadCells(run), range: core.rulesOf(run).range })
 /**
@@ -83,13 +94,13 @@ export class Build {
   private readonly far: Paving
   private readonly glow = ghostPaint(YES, 1)
   private readonly frames = new Marks('frame')
-  private readonly dots = new Marks('dot')
+  private readonly dots = new Marks('stone')
   private readonly trail: Trail
   private readonly heat: Heat
   private readonly bends: Bends
   private readonly signs: Signs
-  /** Прибавки на клетках. */
-  private readonly numbers: { label: Label; cell: Cell }[] = []
+  /** Прибавки на клетках. `best`: место из лучших, его число важнее остальных. */
+  private readonly numbers: { label: Label; cell: Cell; best: boolean }[] = []
   private numbersFor: object | null = null
   /** Перечёркнутые сапоги там, где кубик встанет. */
   private readonly boots: Label[] = []
@@ -120,6 +131,7 @@ export class Build {
     this.heat = new Heat(stage)
     this.heat.onReady = () => this.count()
     this.bends = new Bends(app)
+    this.bends.onReady = () => this.tell()
     this.glow.emissiveIntensity = 0.12
     this.same = new Paving(models)
     this.fresh = new Paving(models, stoneGlow(), 0.13, 0.1)
@@ -268,16 +280,24 @@ export class Build {
     if (!g) return null
     const r = this.stage.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.stage.camera)
-    // С пустой рукой наводимся на сам дом, а не на клетку за его крышей.
+    const ground = this.under(g)
+    // С пустой рукой наводимся на сам дом, а не на клетку за его крышей. Но верх крыши заходит на дорогу позади, и там он уступает ей: иначе за дорогу не взяться.
     if (this.app.hand.kind === 'empty' && !this.drag) {
       const hit = this.picker.at(e, [...this.city.houses.values()].map((x) => x.group))
-      for (let o = hit?.object ?? null; o; o = o.parent) for (const x of this.city.houses.values()) if (x.group === o) return { cell: x.cell, dx: 0, dy: 0, building: x.id }
+      for (let o = hit?.object ?? null; o; o = o.parent) for (const x of this.city.houses.values()) if (x.group === o) {
+        const behind = !!ground && this.open && !this.fixed && !same(ground, x.cell) && hit!.point.y - x.group.position.y > EAVES * x.top && !!this.streetAt(ground)
+        return behind ? { cell: ground, building: null } : { cell: x.cell, building: x.id }
+      }
     }
+    return ground && { cell: ground, building: null }
+  }
+  /** Клетка земли под лучом мыши. */
+  private under(g: Ground): Cell | null {
     const p = new THREE.Vector3()
     for (const level of [2, 1, 0]) {
       if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -level * STEP), p)) continue
       const cell: Cell = [Math.round(p.x), Math.round(p.z)]
-      if (g.inside(cell) && g.level(cell) === level) return { cell, dx: p.x - cell[0], dy: p.z - cell[1], building: null }
+      if (g.inside(cell) && g.level(cell) === level) return cell
     }
     return null
   }
@@ -288,21 +308,12 @@ export class Build {
   /** Концы дороги закреплены у ворот и казны. */
   private isEnd(cell: Cell) { const s = this.app.run?.board.streets.find((x) => !x.from && x.cells.some((c) => same(c, cell))); return !!s && (same(s.cells[0]!, cell) || (!s.into && same(s.cells.at(-1)!, cell))) }
 
-  /** С какой стороны от направления дороги стоит мышь: туда дорога и обойдёт дом. */
-  private side(a: Aim): 'left' | 'right' {
-    const s = this.app.run!.board.streets.find((x) => x.cells.some((c) => same(c, a.cell)))
-    if (!s) return 'left'
-    const i = s.cells.findIndex((c) => same(c, a.cell)), before = s.cells[i - 1] ?? s.from ?? step(a.cell, WEST), after = s.cells[i + 1] ?? s.into ?? step(a.cell, EAST)
-    const d = between(before, after)
-    return a.dx * d[1] - a.dy * d[0] >= 0 ? 'left' : 'right'
-  }
-
-  /** Дом на дороге: обходим его со стороны мыши, а если там занято, то с другой. Отказ остаётся, когда не проходит ни одна. */
+  /** Дом на дороге: она обходит его той стороной, с которой прибавка больше. Эту же прибавку обещает клетка. Отказ остаётся, когда не проходит ни одна. */
   private around(a: Aim, make: (side: 'left' | 'right') => Command): Command {
-    const side = this.side(a), first = make(side)
-    if (!this.streetAt(a.cell) || this.app.preview(first).ok) return first
-    const second = make(side === 'left' ? 'right' : 'left')
-    return this.app.preview(second).ok ? second : first
+    const left = make('left')
+    if (!this.streetAt(a.cell)) return left
+    const right = make('right'), [one, two] = [left, right].map((c) => worthOf(this.app.preview(c)))
+    return two && (!one || compare(two, one) > 0) ? right : left
   }
 
   private wish(): Command | null {
@@ -337,7 +348,7 @@ export class Build {
     }
     const hand = this.app.hand, a = this.aim
     if (this.drag && this.mouse && !(a && same(a.cell, this.drag.grab))) this.drag.moved = true
-    const mark = JSON.stringify([a?.cell, a?.building, a && this.streetAt(a.cell) ? this.side(a) : 0, hand, this.drag, this.sign])
+    const mark = JSON.stringify([a?.cell, a?.building, hand, this.drag, this.sign])
     if (mark !== this.last) {
       this.last = mark
       this.clear()
@@ -365,7 +376,7 @@ export class Build {
 
   // ───────── Тепло мест ─────────
 
-  /** Осветить клетки, куда можно положить то, что в руке, или куда дотянется дорога. До первого хода берётся пробный бросок. Прогноз скрыт: светятся одинаково. */
+  /** Осветить клетки, куда можно положить то, что в руке, или куда дотянется дорога. Прогноз скрыт: светятся одинаково. */
   private warm() {
     const { hand, run } = this.app
     this.beckon()
@@ -396,10 +407,7 @@ export class Build {
     return map.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' && !taken.has(x + ',' + y) ? [[x, y] as Cell] : [])))
   }
 
-  /**
-   * Прибавки на клетках: видно, куда ставить и куда тянуть. Клетка под мышью молчит: о ней говорит листок.
-   * В уроке подписаны все клетки, где есть прибавка.
-   */
+  /** Прибавки на клетках: видно, куда ставить и куда тянуть. Подписано всё выгодное, лучшее крупнее. Клетка под мышью молчит: о ней говорит листок. */
   private count() {
     const ready = this.fog ? null : this.heat.ready, own = this.aim && !(this.app.hand.kind === 'empty' && !this.drag) ? this.aim.cell : null
     if (ready !== this.numbersFor) {
@@ -407,17 +415,50 @@ export class Build {
       for (const { label } of this.numbers.splice(0)) this.labels.drop(label)
       this.callsFor = ''
       this.beckon()
-      if (ready) for (const i of numbered(ready.spots.map((s) => s.cell), ready.gains.map((g, k) => (ready.spots[k]!.house ? null : g)), !!this.app.run?.lesson)) {
-        const spot = ready.spots[i]!, gain = Math.round(ready.gains[i]!), text = '+' + num(gain), label = this.labels.hang(text.length > 6 ? 1.45 : text.length > 5 ? 1.7 : 1.95, '#fff4d2', 80)
-        label.at.copy(spot.at); label.text = text; label.still = true; label.lift = -0.35; label.bump = 0.35
-        this.numbers.push({ label, cell: spot.cell })
-      }
+      const g = this.ground, wide = g ? Math.abs(this.stage.project(g.at([1, 1])).x - this.stage.project(g.at([0, 1])).x) / rem() : 6
+      if (ready) marked(ready.gains.map((w, i) => (ready.spots[i]!.house ? null : w))).forEach((how, i) => {
+        if (!how) return
+        const spot = ready.spots[i]!, w = ready.gains[i]!, [main] = giftsOf(w), text = signed(w[main!]) + pic(SIGN[main!]), best = how === 'best', em = 0.58 * text.length + 0.6
+        // Число не шире своей клетки: иначе соседние слились бы в одно.
+        const label = this.labels.hang(best ? Math.min(1.95, (0.94 * wide) / em) : Math.min(1.5, (0.8 * wide) / em), best ? '#fff4d2' : '#f5e9ca', best ? 82 : 80)
+        label.at.copy(spot.at); label.text = text; label.still = true; label.lift = label.size * -0.18; label.bump = 0.35; label.ink = best ? 1 : 0.86
+        this.numbers.push({ label, cell: spot.cell, best })
+      })
       // Числа появились позже листка: пусть он выберет место заново.
       this.corner = -1
     }
     for (const { label, cell } of this.numbers) label.on = !(own && same(own, cell))
     this.signs.yield(this.notes())
+    this.tell()
     this.follow()
+  }
+
+  private waiting = 0
+  /** Над дорогой нет ни одного числа: листок говорит, почему тянуть незачем, и показывает, в чём дело. */
+  private tell() {
+    clearTimeout(this.waiting)
+    const a = this.aim, { run, hand } = this.app, street = a && a.building === null ? this.streetAt(a.cell) : null
+    if (!this.open || !run || this.fixed || hand.kind !== 'empty' || !a || !street || (this.drag ? !same(a.cell, this.drag.grab) : this.pieceAt(a.cell))) return
+    let text = 'Концы дороги закреплены.', show = () => {}
+    if (!this.isEnd(a.cell)) {
+      const ready = this.fog ? null : this.heat.ready, stuck = ready && !ready.gains.some((w) => gainOf(w) > 0) ? this.bends.stuck(street, this.free(run)) : null
+      if (!stuck) return
+      text = STUCK[stuck.why]
+      show = () => {
+        for (const c of stuck.cells) this.frames.add(this.ground!.at(c, 0.1), stuck.why === 'houses' ? NO : GOLD, 1.6)
+        if (stuck.why === 'houses') this.signs.blame(stuck.cells)
+      }
+    }
+    const say = () => {
+      // Итог прошлого изгиба ещё на экране: сначала его дочитают.
+      if (this.stays) { this.waiting = window.setTimeout(say, HOLD); return }
+      show()
+      this.note(null, [text])
+      this.follow()
+      this.stage.invalidate()
+    }
+    if (this.drag) say()
+    else this.waiting = window.setTimeout(say, HOLD)
   }
 
   /** Изгиб, который показывает подсказка урока. */
@@ -443,7 +484,7 @@ export class Build {
   private beckon() {
     const { hand, run } = this.app, offer = this.open && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined
     const twins = offer?.kind === 'building' ? run!.board.buildings.filter((b) => b.def === offer.def && b.level < 3) : [], ready = this.fog ? null : this.heat.ready
-    const ups = new Map(twins.map((b) => [b.id, { level: Math.min(3, b.level + (offer as { level: number }).level), gain: ready?.gains[ready.spots.findIndex((s) => s.house && same(s.cell, b.cell))] ?? null }]))
+    const ups = new Map(twins.map((b) => [b.id, { level: Math.min(3, b.level + (offer as { level: number }).level), worth: ready?.gains[ready.spots.findIndex((s) => s.house && same(s.cell, b.cell))] ?? null }]))
     const mark = JSON.stringify([...ups])
     if (mark === this.callsFor) return
     this.callsFor = mark
@@ -454,7 +495,7 @@ export class Build {
   /** Все места для предмета в руке и чем проверить каждое. Считает их ядро, порядок и порции держит Heat. */
   private places(run: RunState, weigh: boolean): Spot[] {
     const g = this.ground!, { hand } = this.app, out: Spot[] = [], { board } = run, { tiles } = tilesOf(board), paved = board.streets.flatMap((s) => s.cells)
-    const gain = (command: Command) => { const p = this.app.preview(command); return p.ok ? p.after - p.before : null }
+    const gain = (command: Command) => worthOf(this.app.preview(command))
     const add = (cell: Cell, sure: boolean, tries: Spot['tries'], house = false) => {
       const road = tiles.get(key(cell)), up = road?.arms.filter((d) => higher(g, cell, d)) ?? []
       out.push({ cell, at: g.at(cell, road ? 0.1 : 0.035), rise: up.length === 1 ? up[0] : undefined, house, sure, tries })
@@ -474,7 +515,7 @@ export class Build {
       } else if (hand.kind === 'piece') {
         const { piece } = hand, branch = (from: Cell, into: Cell) => () => {
           const cells = this.app.sideStreet(from, into)
-          return cells && gain({ type: 'layPiece', piece, at: from, branch: { cells, into } })
+          return cells ? gain({ type: 'layPiece', piece, at: from, branch: { cells, into } }) : null
         }
         if (this.sign) { if (street && !same(cell, this.sign)) add(cell, true, [branch(this.sign, cell)]); continue }
         if (house || (!street && g.land.map[y]![x] !== '~')) continue
@@ -490,7 +531,7 @@ export class Build {
   private point() {
     const a = this.aim, canvas = this.stage.canvas, run = this.app.run!, g = this.ground!, road = !!a && a.building === null && this.streetAt(a.cell) !== null && !this.fixed
     hideTip(this)
-    canvas.style.cursor = !a || !this.open ? '' : a.building !== null ? 'pointer' : road ? 'grab' : ''
+    canvas.style.cursor = !a || !this.open ? '' : a.building !== null ? 'pointer' : road && !this.isEnd(a.cell) ? 'grab' : ''
     if (!a) return
     if (a.building !== null) { this.touch(touchesOf(run.board, a.cell).map((cell) => ({ cell, at: a.cell })), true); return }
     if (!road || !this.open) return
@@ -499,7 +540,8 @@ export class Build {
       const p = this.stage.project(g.at(a.cell, 0.4))
       showTip({ title: def.name, text: def.text, foot: piece.fixed ? 'Этот мост стоял здесь всегда.' : 'Щёлкни, чтобы взять. Потяни, чтобы согнуть дорогу.' }, { x: p.x, y: p.y }, this)
     }
-    this.frames.add(g.at(a.cell, 0.1), this.isEnd(a.cell) ? PALE : GOLD, this.isEnd(a.cell) ? 0.35 : 0.9)
+    // Концы дороги закреплены: они не светятся, будто за них можно взяться, а листок говорит почему.
+    if (!this.isEnd(a.cell)) this.frames.add(g.at(a.cell, 0.1), GOLD, 0.9)
   }
 
   /** Примерка: призрак дома, новой дороги и всё, что от этого изменится. */
@@ -522,7 +564,7 @@ export class Build {
     if (this.sign && !command) {
       const onRoad = !!this.streetAt(a.cell) && !same(a.cell, this.sign)
       if (onRoad) { canvas.style.cursor = 'not-allowed'; this.frames.add(g.at(a.cell, 0.1), NO, 1.2) }
-      this.note(onRoad ? false : null, [onRoad ? 'Сюда боковая дорога не пройдёт.' : 'Доведи боковую дорогу до любой клетки дороги.'])
+      this.note(onRoad ? false : null, [onRoad ? 'Сюда вторая дорога не пройдёт.' : 'Доведи вторую дорогу до любой клетки дороги.'])
     }
     if (this.drag && !command) {
       const stay = same(a.cell, this.drag.grab)
@@ -533,7 +575,7 @@ export class Build {
     if (!p) return
     this.explain(run, p)
     // Дороге не обойти это место: красным горят клетки, которые ей мешают.
-    if (p.refusal === 'streetBroken') for (const c of walls(run.board, g, a.cell)) this.frames.add(g.at(c, 0.1), NO, 1.6)
+    if (p.refusal === 'streetBroken') { const block = walls(run.board, g, a.cell); for (const c of block) this.frames.add(g.at(c, 0.1), NO, 1.6); this.signs.blame(block) }
     if (!p.ok || !p.board) return
     // Огоньки меняются на глазах: и у дома в руке, и у тех, мимо кого дорога теперь идёт иначе.
     const own = def ? p.board.buildings.find((b) => same(b.cell, a.cell)) : undefined, raised = own && run.board.buildings.some((b) => b.id === own.id && same(b.cell, own.cell))
@@ -542,14 +584,23 @@ export class Build {
     else this.touch(p.board.buildings.flatMap((b) => { const was = touchesOf(run.board, b.cell); return touchesOf(p.board!, b.cell).filter((c) => !was.some((w) => same(w, c))).map((cell) => ({ cell, at: b.cell })) }), true)
   }
 
-  /** Листок говорит две вещи: прибавку к прошлому броску и длину дороги, если она меняется. Отказ это одна фраза. */
+  /** Листок говорит две вещи: что прибавит обычный ход и какой станет дорога, если она меняется. Отказ это одна фраза. */
   private explain(run: RunState, p: BuildPreview) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
-    const lines: Node[] = [], gain = p.after - p.before, was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
+    const lines: (Node | string)[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
     // Испытание «Туман»: прогноза нет, листок говорит только о дороге.
-    if (!this.fog) lines.push(h('b', { class: `plan-gain${gain > 0 ? ' up' : gain < 0 ? ' down' : ''}` }, signed(gain)))
+    if (!this.fog) {
+      if (main) lines.push(gift('b', worth, main, 'plan-gain'))
+      else lines.push(this.idle(p.board!) ? 'Дорога сюда не доходит.' : 'Прибавки не будет.')
+      if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
+    }
     if (now.way !== was.way || now.range !== was.range) lines.push(h('div', { class: `plan-road${now.way > now.range ? ' long' : ''}` }, now.way > now.range ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
     if (lines.length) this.note(true, lines)
+  }
+  /** Дом в руке ждёт кубиков, а дорога его здесь не коснётся. */
+  private idle(next: Board) {
+    const { hand, run } = this.app, a = this.aim, card = hand.kind === 'offer' ? run!.offers?.[hand.offer] : hand.kind === 'building' ? run!.board.buildings.find((b) => b.id === hand.building) : undefined
+    return !!a && !!card && 'def' in card && needsRoad(card.def) && !touchesOf(next, a.cell).length
   }
 
   /** Листок у мыши. `ok` null: просто подсказка. */
@@ -566,7 +617,7 @@ export class Build {
     const [left, top] = this.stand(this.corner)
     this.plan.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
   }
-  /** Угол листка у мыши: 0 справа снизу, 1 слева снизу, 2 справа сверху, 3 слева сверху. −1: листок новый, выбрать заново. */
+  /** Место листка у мыши: 0 справа снизу, 1 слева снизу, 2 справа сверху, 3 слева сверху, дальше справа, слева и ровно под мышью. −1: листок новый, выбрать заново. */
   private corner = -1
   /** Ниже этой черты листок не спускается: там кнопки коробки с картами. Смотрим, где они на самом деле. */
   private floor = Infinity
@@ -574,28 +625,31 @@ export class Build {
     const tools = document.querySelector('.box-tools'), top = tools?.checkVisibility() ? tools.getBoundingClientRect().top : 0
     return Math.min(innerHeight - BELOW * rem(), top > innerHeight / 2 ? top - 0.6 * rem() : Infinity)
   }
-  /** Где окажется листок в этом углу. У края экрана он переходит на другую сторону мыши, у низа поднимается над надписями. */
+  /** Где окажется листок на этом месте. У края экрана он переходит на другую сторону мыши, у низа поднимается над надписями. */
   private stand(corner: number): [left: number, top: number] {
     const { clientX: x, clientY: y } = this.mouse!, w = this.plan.offsetWidth, tall = this.plan.offsetHeight, right = x + 26, left = x - 26 - w
-    const top = corner < 2 ? y + 14 : y - 14 - tall
-    return [corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right, Math.max(8, Math.min(this.floor - tall, top))]
+    const top = corner < 2 ? y + 14 : corner < 4 ? y - 14 - tall : corner < 6 ? y - tall / 2 : y + 34
+    const side = corner === 6 ? Math.max(8, Math.min(innerWidth - 8 - w, x - w / 2)) : corner % 2 ? (left < 8 ? right : left) : right + w > innerWidth - 8 ? left : right
+    return [side, Math.max(8, Math.min(this.floor - tall, top))]
   }
   /** Числа клеток, которые сейчас видны, и сколько места они занимают. */
   private notes(): Note[] {
     const u = rem()
-    return this.numbers.filter(({ label }) => label.on).map(({ label: l }) => ({ at: l.at, up: l.lift * u, w: l.text.length * l.size * 0.54 * u, h: l.size * 0.9 * u }))
+    return this.numbers.filter(({ label }) => label.on).map(({ label: l, best }) => ({ at: l.at, up: l.lift * u, w: this.labels.wide(l), h: l.size * 0.9 * u, best }))
   }
-  /** Угол, где листок не ляжет на таблички, у которых что-то меняется, на числа клеток и на надпись о месте. */
+  /** Место, где листок не ляжет на таблички, у которых что-то меняется, на числа клеток и на надпись о месте. При равных углы лучше: они не закрывают саму клетку. */
   private clearest(): number {
     const w = this.plan.offsetWidth, tall = this.plan.offsetHeight, call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
-    const signs = [...document.querySelectorAll('.house-sign.live .house-body, .house-sign[data-up] .house-body')].map((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, weight: 2 } })
-    for (const n of this.notes()) { const p = this.stage.project(n.at), y = p.y - n.up; signs.push({ x: p.x - n.w / 2, y: y - n.h / 2, r: p.x + n.w / 2, b: y + n.h / 2, weight: 1 }) }
-    if (call) signs.push({ x: call.left, y: call.top, r: call.right, b: call.bottom, weight: 2 })
-    const hidden = [0, 1, 2, 3].map((i) => { const [x, y] = this.stand(i); return signs.reduce((n, s) => n + s.weight * Math.max(0, Math.min(x + w, s.r) - Math.max(x, s.x)) * Math.max(0, Math.min(y + tall, s.b) - Math.max(y, s.y)), 0) })
+    /** Прямоугольники, которые жалко закрыть: середина, стороны и цена точки. */
+    const busy = this.signs.vivid().map((box) => ({ ...box, cost: 2 }))
+    for (const n of this.notes()) { const p = this.stage.project(n.at); busy.push({ x: p.x, y: p.y - n.up, w: n.w, h: n.h, cost: n.best ? 3 : 1 }) }
+    if (call) busy.push({ x: call.x + call.width / 2, y: call.y + call.height / 2, w: call.width, h: call.height, cost: 2 })
+    const hidden = [0, 1, 2, 3, 4, 5, 6].map((i) => { const [x, y] = this.stand(i); return busy.reduce((n, b) => n + b.cost * Math.max(0, Math.min(x + w, b.x + b.w / 2) - Math.max(x, b.x - b.w / 2)) * Math.max(0, Math.min(y + tall, b.y + b.h / 2) - Math.max(y, b.y - b.h / 2)), i > 3 ? CENTRE : 0) })
     return hidden.indexOf(Math.min(...hidden))
   }
 
   private clear() {
+    clearTimeout(this.waiting)
     this.frames.clear(); this.dots.clear(); this.trail.clear()
     this.same.group.visible = this.fresh.group.visible = this.far.group.visible = false
     this.city.street.visible = true
@@ -603,6 +657,7 @@ export class Build {
     this.plan.classList.remove('on')
     this.passes = []
     this.signs.trial(null)
+    this.signs.blame([])
     this.halt(this.rest())
     this.stage.invalidate()
   }
@@ -611,14 +666,8 @@ export class Build {
 
   // ───────── Докуда доедут ─────────
 
-  private known: { of: RunState; reach: Reach } | null = null
   /** Предел дороги, которая лежит сейчас. */
-  private rest(): Reach {
-    const { run } = this.app
-    if (!run || !this.ground) return EVERYWHERE
-    if (this.known?.of !== run) this.known = { of: run, reach: reachOf(run) }
-    return this.known.reach
-  }
+  private rest(): Reach { return this.app.run && this.ground ? reachOf(this.app.run) : EVERYWHERE }
   /** Перечёркнутый сапог стоит там, где кубик остановится. */
   private halt({ stops }: Reach) {
     const mark = JSON.stringify(stops)
@@ -664,14 +713,14 @@ export class Build {
     p.group.visible = true
   }
 
-  /** Точки на дороге и бегущие от них огоньки: по одному на каждое касание. */
+  /** Касания: клетка дороги светлеет, между ней и домом лежит такой же камень, как под табличкой, и от него бежит огонёк. */
   private touch(links: readonly { cell: Cell; at: Cell }[], dots: boolean) {
     const g = this.ground!
     for (const { cell, at } of links) {
       const from = g.at(cell, 0.1), to = g.at(at, 0.42)
       this.passes.push({ from, to })
-      if (dots) this.dots.add(g.at(cell).lerp(g.at(at), 0.4).setY(g.at(cell).y + 0.13), GOLD, 1.5)
-      this.frames.add(g.at(cell, 0.1), GOLD, 0.42)
+      if (dots) this.dots.add(g.at(cell).lerp(g.at(at), 0.4).setY(g.at(cell).y + 0.1), STONE, 1.25)
+      this.frames.add(g.at(cell, 0.1), STONE, 0.36)
     }
   }
   /** Камни встают на место, призрак долетает до клетки: это быстрое движение, ему нужен каждый кадр. */

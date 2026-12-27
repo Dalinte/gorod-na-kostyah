@@ -1,30 +1,26 @@
 import * as THREE from 'three'
-import { BUILDINGS } from '../content/index.ts'
-import type { Board, Building, Cell, Level, RunState } from '../core/types.ts'
+import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { badge, glyph } from '../ui/glyph.ts'
 import type { City } from './city.ts'
+import { needsRoad, placesOf } from './here.ts'
 import { same, touchesOf, type Ground } from './path.ts'
 import { spread, type Box } from './spread.ts'
 import type { Stage } from './stage.ts'
+import { gainOf, giftsOf, SIGN, signed, type Worth } from './worth.ts'
 import './signs.css'
-
-/** Дому нужна дорога: без неё он молчит. Остальные помогают соседям или слушают весь город. */
-export const needsRoad = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.some((e) => e.on === 'pass' || e.on === 'stall')
 
 /** Насколько табличка заходит на крышу, в rem: дорога за домом остаётся видна. Пока едут кубики, она садится ниже и не прячет их. */
 const SINK = 1.7, LOW = 2.5
-/** Дальше этого табличка на свой дом не спустится, даже чтобы открыть число на клетке за ним, в rem. */
-const DEEP = 4.8
 /** Дальше этого табличка от своего дома не уходит, в долях клетки. */
 const STRAY = 0.42
 /** Выше этой черты лежит полоса пути, в rem. */
 const ROOF = 7.9
-/** Шаг между огоньками вместе с просветом, в em: как в signs.css. */
-const LAMP = 1.12
+/** Шаг между камнями вместе с просветом, в em: как в signs.css. */
+const STONE = 1.04
 
-/** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. */
-export interface Note { at: THREE.Vector3; up: number; w: number; h: number }
+/** Число на клетке: точка сцены, насколько оно выше неё и какого размера, в пикселях. `best`: место из лучших. */
+export interface Note { at: THREE.Vector3; up: number; w: number; h: number; best: boolean }
 
 interface Sign {
   id: number
@@ -38,10 +34,14 @@ interface Sign {
   seat: HTMLElement
   body: HTMLElement
   plate: HTMLElement
+  /** Что сейчас написано на табличке. */
+  says: string
+  /** Камни дороги: по одному на касание. */
   dots: HTMLElement
-  /** Искра над огоньком того касания, на котором дом сработал. */
+  /** Искра над камнем того касания, на котором дом сработал. */
   spark: HTMLElement
   gain: HTMLElement
+  paid: string
   size: { w: number; h: number }
   shift: { x: number; y: number }
   lights: string
@@ -54,7 +54,7 @@ interface Sign {
 }
 
 /**
- * Таблички над домами: что делает дом, сколько раз его касается дорога и сколько он принёс за ход.
+ * Таблички над домами: сколько дом даёт на своём месте, сколько раз его касается дорога и сколько звёзд он принёс за ход.
  * Это обычные элементы страницы. Стоят они неподвижно, поэтому кадра не удорожают, а ездят только вместе с камерой.
  */
 export class Signs {
@@ -94,12 +94,12 @@ export class Signs {
   sync(run: RunState | null, ground: Ground | null) {
     this.run = run; this.ground = ground
     if (!run || !ground) { this.clear(); return }
-    const alive = new Map(run.board.buildings.map((b) => [b.id, b]))
+    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run)
     for (const [id, s] of this.signs) if (alive.get(id)?.def !== s.def) { s.el.remove(); this.signs.delete(id) }
     for (const b of run.board.buildings) {
       const s = this.signs.get(b.id) ?? this.make(b)
       this.signs.set(b.id, s)
-      if (s.level !== b.level) this.write(s, b.def, b.level)
+      this.write(s, here(b), b.level)
       s.cell = b.cell
       s.el.style.zIndex = String(b.cell[1] + 1)
       s.el.classList.toggle('shut', run.closedBuilding === b.id)
@@ -121,7 +121,11 @@ export class Signs {
   // ───────── Примерка ─────────
 
   /** В руке карта или дорога: таблички бледнеют, чтобы было видно клетки. */
-  pale(on: boolean) { this.root.classList.toggle('pale', on) }
+  pale(on: boolean) { if (this.root.classList.toggle('pale', on) !== this.dim) { this.dim = on; this.stale = true } }
+  private dim = false
+  /** Эти дома закрыли дороге путь: их таблички краснеют вместе с клетками под ними. Пусто: никто не мешает. */
+  blame(cells: readonly Cell[]) { for (const s of this.signs.values()) s.el.classList.toggle('wall', cells.some((c) => same(c, s.cell))) }
+
   /** На клетках стоят числа: табличка, которая закрыла такое число, спускается на свой дом. */
   yield(numbers: readonly Note[]) {
     if (!numbers.length && !this.numbers.length) return
@@ -131,37 +135,44 @@ export class Signs {
   }
 
   /**
-   * Город, каким он станет: огоньки меняются на глазах. Новое касание загорается бирюзовым, потерянное краснеет.
-   * `ghost`: дом в руке стоит на этой клетке. null: примерка кончилась.
+   * Город, каким он станет: таблички меняются на глазах. Камень нового касания загорается бирюзовым, потерянного краснеет, а число
+   * пересчитано: Сад рядом с новой дорогой даёт меньше. `ghost`: дом в руке стоит на этой клетке. null: примерка кончилась.
    */
   trial(board: Board | null, ghost: { def: string; level: Level; cell: Cell; top: number } | null = null) {
-    const run = this.run
-    for (const s of this.signs.values()) {
-      const was = run ? touchesOf(run.board, s.cell).length : 0, next = board?.buildings.find((b) => b.id === s.id)
-      // Дом, который несут, рассказывает о себе у мыши: на старом месте его табличка молчит.
-      const now = next && same(next.cell, s.cell) ? touchesOf(board!, s.cell).length : was, grown = !!next && next.level !== s.level
-      this.light(s, now, was)
-      s.el.classList.toggle('live', needsRoad(s.def) && now !== was)
-      if (grown !== s.el.classList.contains('grown')) { s.el.classList.toggle('grown', grown); s.plate.replaceChildren(...plateOf(s.def, grown ? next.level : (s.level as Level), grown)); this.stale = true }
+    const { run } = this
+    if (run) {
+      const was = placesOf(run), will = board ? placesOf(run, board) : was
+      for (const s of this.signs.values()) {
+        const old = run.board.buildings.find((b) => b.id === s.id), next = board?.buildings.find((b) => b.id === s.id)
+        if (!old) continue
+        // Дом, который несут, рассказывает о себе у мыши: на старом месте его табличка молчит.
+        const now = next && same(next.cell, s.cell) ? next : old, before = touchesOf(run.board, s.cell).length, after = now === next ? touchesOf(board!, s.cell).length : before, grown = now.level !== old.level
+        this.light(s, after, before)
+        const said = plateMark(was(old), old.level)
+        this.write(s, now === next ? will(next) : was(old), now.level, grown)
+        s.el.classList.toggle('live', (needsRoad(s.def) && after !== before) || (s.says !== said && !grown))
+        s.el.classList.toggle('grown', grown)
+      }
     }
-    if (!ghost || !this.ground) { if (this.ghost) { this.ghost.el.remove(); this.ghost = null; this.stage.invalidate() } return }
+    if (!ghost || !run || !board || !this.ground) { if (this.ghost) { this.ghost.el.remove(); this.ghost = null; this.stage.invalidate() } return }
     let g = this.ghost
     if (!g || g.def !== ghost.def || g.level !== ghost.level) { g?.el.remove(); g = this.ghost = this.make({ id: -1, ...ghost }); g.el.classList.add('live', 'ghost', 'placed') }
     g.at.copy(this.ground.at(ghost.cell, ghost.top)); g.cell = ghost.cell
+    this.write(g, placesOf(run, board)({ id: -1, ...ghost }), ghost.level)
     this.stale = true
     g.el.style.zIndex = '40'
-    this.light(g, board ? touchesOf(board, ghost.cell).length : 0)
+    this.light(g, touchesOf(board, ghost.cell).length)
     this.stage.invalidate()
   }
 
-  /** Карта в руке поднимет эти дома: их таблички зовут к себе. `gain`: сколько это прибавит, когда посчитано. */
-  call(ups: ReadonlyMap<number, { level: number; gain: number | null }>) {
+  /** Карта в руке поднимет эти дома: их таблички зовут к себе. `worth`: что это прибавит, когда посчитано. */
+  call(ups: ReadonlyMap<number, { level: number; worth: Worth | null }>) {
     for (const s of this.signs.values()) {
-      const up = ups.get(s.id), text = up ? `${up.level} ${up.gain ?? ''}` : ''
+      const up = ups.get(s.id), main = up && gainOf(up.worth) > 0 ? giftsOf(up.worth)[0]! : null, says = main && signed(up!.worth![main]), text = up ? `${up.level} ${says ?? ''}`.trim() : ''
       if ((s.el.dataset.up ?? '') === text) continue
       if (up) s.el.dataset.up = text; else delete s.el.dataset.up
       s.body.querySelector('.house-up')?.remove()
-      if (up) s.body.append(h('div', { class: 'house-up' }, glyph('level'), h('b', null, up.gain !== null && up.gain > 0 ? '+' + num(up.gain) : String(up.level))))
+      if (up) s.body.append(h('div', { class: 'house-up' }, glyph('level'), h('b', null, says ?? String(up.level)), main && glyph(SIGN[main])))
       this.stale = true
     }
     this.stage.invalidate()
@@ -179,16 +190,16 @@ export class Signs {
   }
   private readonly grows = new ResizeObserver(() => { this.stale = true })
 
-  /** Дом сработал: табличка подпрыгивает, вспыхивает и она сама, и огонёк того касания, где сейчас кубик. `power` ноль: без прыжка. */
+  /** Дом сработал: табличка подпрыгивает, вспыхивает и она сама, и камень того касания, где сейчас кубик. `power` ноль: без прыжка. */
   hit(id: number, cell: Cell, power = 1) {
     const s = this.signs.get(id), now = performance.now(), pace = Math.max(0.5, this.stage.speed)
     if (!s || !this.run) return
     // В толпе дом срабатывает чаще, чем успевает упасть: новый прыжок ждёт, пока кончится взлёт прошлого.
     const early = now - s.hit < 90 / pace
     const lamps = touchesOf(this.run.board, s.cell), lamp = lamps.findIndex((c) => same(c, cell))
-    // Сам огонёк не трогаем: искра на готовом слое вспыхивает поверх него, и табличку не приходится рисовать заново.
+    // Сам камень не трогаем: искра на готовом слое вспыхивает поверх него, и табличку не приходится рисовать заново.
     if (lamp >= 0 && (!early || power === 1)) {
-      s.spark.style.translate = `${((lamp - (lamps.length - 1) / 2) * LAMP).toFixed(2)}em 0`
+      s.spark.style.translate = `${((lamp - (lamps.length - 1) / 2) * STONE).toFixed(2)}em 0`
       s.spark.animate([{ opacity: 1, scale: 2.1 }, { opacity: 0, scale: 1 }], { duration: 380, easing: 'ease-out' }).updatePlaybackRate(pace)
     }
     if (early) return
@@ -200,17 +211,14 @@ export class Signs {
     s.plate.lastElementChild!.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).updatePlaybackRate(pace)
   }
 
-  /**
-   * Сколько итога принёс каждый дом: столько казна недосчиталась бы без него. Считает ядро, по дому за кадр,
-   * поэтому числа выскакивают одно за другим, от ворот к казне.
-   */
-  earn(run: RunState, loss: (building: number) => number) {
-    const of = markOf(run), gains = new Map<number, number>(), queue = [...this.signs.values()].sort((a, b) => a.cell[0] - b.cell[0] || a.cell[1] - b.cell[1]).map((s) => s.id)
-    const mine = (this.earned = { of, gains })
+  /** Сколько звёзд итога принёс каждый дом. Числа выскакивают одно за другим, по дому за кадр, от ворот к казне. */
+  earn(run: RunState, shares: ReadonlyMap<number, number>) {
+    const gains = new Map<number, number>(), queue = [...this.signs.values()].sort((a, b) => a.cell[0] - b.cell[0] || a.cell[1] - b.cell[1]).map((s) => s.id)
+    const mine = (this.earned = { of: markOf(run), gains })
     this.stage.animate(() => {
       const id = queue.shift(), s = id === undefined ? undefined : this.signs.get(id)
       if (this.earned !== mine) return false
-      if (s) { gains.set(s.id, loss(s.id)); this.pay(s, gains.get(s.id)!, true) }
+      if (s) { gains.set(s.id, shares.get(s.id) ?? 0); this.pay(s, gains.get(s.id)!, true) }
       return queue.length > 0
     })
   }
@@ -226,15 +234,22 @@ export class Signs {
   private make(b: Pick<Building, 'id' | 'def' | 'level' | 'cell'>): Sign {
     const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' }), spark = h('i', { class: 'house-spark' })
     const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain, spark)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
-    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, dots, spark, gain, size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
-    this.write(s, b.def, b.level)
+    const s: Sign = { id: b.id, def: b.def, level: 0, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, says: '', dots, spark, gain, paid: '', size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
     if (!needsRoad(b.def)) { dots.remove(); spark.remove() }
     this.root.append(el)
     return s
   }
-  private write(s: Sign, def: string, level: Level) { s.level = level; s.plate.replaceChildren(...plateOf(def, level)); this.stale = true }
+  /** Написать, что дом даёт на своём месте. `grown`: каким он станет с картой из руки. */
+  private write(s: Sign, def: BuildingDef, level: Level, grown = false) {
+    const says = plateMark(def, level)
+    if (s.says === says) return
+    s.says = says
+    if (!grown) s.level = level
+    s.plate.replaceChildren(badge(def, level), ...(grown ? [glyph('level', 'house-rise')] : []), h('i', { class: 'house-flash' }))
+    this.stale = true
+  }
 
-  /** Огоньки: один на касание. Ни одного касания: пустой, дом молчит. `was`: сколько их сейчас, пока идёт примерка. */
+  /** Камни дороги: один на касание. Ни одного касания: тёмный, дом молчит. `was`: сколько их сейчас, пока идёт примерка. */
   private light(s: Sign, now: number, was = now) {
     if (!needsRoad(s.def)) return
     const mark = `${now}/${was}`
@@ -245,42 +260,56 @@ export class Signs {
     this.stale = true
   }
 
-  /** Число под табличкой. Ноль пишем, только если кубики ехали мимо, а дом промолчал: без касаний об этом говорит пустой огонёк, а монета и клетки это тоже прибавка. */
+  /** Вклад дома под табличкой. Ноль пишем, только если кубики ехали мимо, а дом промолчал: без касаний об этом говорит тёмный камень, а монета и клетки это тоже прибавка. */
   private pay(s: Sign, gain: number | null, pop: boolean) {
-    const n = gain === null ? null : Math.round(gain), idle = n === 0 && !!this.run && !this.run.lastActs[s.id] && needsRoad(s.def) && touchesOf(this.run.board, s.cell).length > 0, text = n === null || (n === 0 && !idle) ? '' : (n < 0 ? '−' : '') + num(Math.abs(n))
-    if (s.gain.textContent === text) return
-    s.gain.textContent = text
-    s.gain.className = `house-gain${n !== null && n < 0 ? ' loss' : n === 0 ? ' none' : ''}`
+    const idle = gain === 0 && !!this.run && !this.run.lastActs[s.id] && needsRoad(s.def) && touchesOf(this.run.board, s.cell).length > 0, text = gain === null || (gain === 0 && !idle) ? '' : num(gain)
+    if (s.paid === text) return
+    s.paid = text
+    s.gain.replaceChildren(...(text ? [text, glyph('points')] : []))
+    s.gain.className = `house-gain${gain === 0 ? ' none' : ''}`
     this.stale = true
     if (pop && text) s.gain.animate([{ scale: 0.2, opacity: 0 }, { scale: 1.35, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.4,1)' })
   }
 
   // ───────── Место на экране ─────────
 
-  /** После кадра: таблички едут за камерой. Дом ещё падает с неба: его табличка ждёт. */
+  /** После кадра: таблички едут за камерой. */
   private follow() {
     if (!this.signs.size && !this.ghost) return
-    let still = !this.stale
-    for (const s of this.signs.values()) {
-      const house = this.city.houses.get(s.id)
-      if (!house) continue
-      if (house.home !== s.placed) { s.placed = house.home; s.el.classList.toggle('placed', house.home); this.stale = true; still = false }
-      if (!house.home || this.stale) this.city.roof(house, s.at)
-    }
+    this.arrange()
     // Камера стоит, дома на местах: таблички уже там, где нужно.
     const { camera } = this.stage
-    if (still && this.seen.equals(camera.matrixWorldInverse)) return
+    if (!this.fresh && this.seen.equals(camera.matrixWorldInverse)) return
+    this.fresh = false
     this.seen.copy(camera.matrixWorldInverse)
-    if (this.stale) this.posed(() => this.settle())
     this.taken.length = 0
     for (const s of this.signs.values()) this.move(s)
     if (this.ghost) this.move(this.ghost)
   }
+  /** Места пересчитаны, но таблички на них ещё не стоят. */
+  private fresh = false
+  /** Город, окно или числа сменились: найти табличкам новые места. Дом ещё падает с неба: его табличка ждёт. */
+  private arrange() {
+    for (const s of this.signs.values()) {
+      const house = this.city.houses.get(s.id)
+      if (!house) continue
+      if (house.home !== s.placed) { s.placed = house.home; s.el.classList.toggle('placed', house.home); this.stale = true }
+      if (!house.home || this.stale) this.city.roof(house, s.at)
+      if (!house.home) this.fresh = true
+    }
+    if (this.stale) { this.posed(() => this.settle()); this.fresh = true }
+  }
+  /** Где встанут таблички, на которые игрок сейчас смотрит: дом в руке, дома, у которых что-то меняется или которые зовут к себе. Листок у мыши их обходит. */
+  vivid(): Box[] {
+    this.arrange()
+    return [...this.signs.values(), ...(this.ghost ? [this.ghost] : [])].filter((s) => s === this.ghost || (s.placed && (s.el.classList.contains('live') || s.el.dataset.up !== undefined))).map((s) => this.box(s))
+  }
+  private box(s: Sign, p = this.stage.project(s.at)): Box { const h = s.size.h * this.size; return { x: p.x + s.shift.x, y: p.y + s.shift.y - h / 2, w: s.size.w * this.size, h } }
   private readonly seen = new THREE.Matrix4()
   private move(s: Sign) {
-    const p = this.stage.project(s.at), move = `${Math.round(p.x)}px ${Math.round(p.y)}px`, tall = s.size.h * this.size
+    const p = this.stage.project(s.at), move = `${Math.round(p.x)}px ${Math.round(p.y)}px`
     if (move !== s.moved) s.el.style.translate = s.moved = move
-    if (s.placed) this.taken.push({ x: p.x + s.shift.x, y: p.y + s.shift.y - tall / 2, w: s.size.w * this.size, h: tall })
+    if (s.placed) this.taken.push(this.box(s, p))
   }
 
   /** Расставить заново: сменился город, окно или числа. */
@@ -292,27 +321,32 @@ export class Signs {
     for (const s of [...list, ...(this.ghost ? [this.ghost] : [])]) s.size = { w: s.body.offsetWidth / this.size, h: s.body.offsetHeight / this.size }
     const notes = this.numbers.map((n): Box => { const p = this.stage.project(n.at); return { x: p.x, y: p.y - n.up, w: n.w, h: n.h } })
     const cell = Math.abs(this.stage.project(ground.at([1, 1])).x - this.stage.project(ground.at([0, 1])).x), points = list.map((s) => this.stage.project(s.at))
-    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p.x, p.y, s, notes), ...s.size } })
+    const want = list.map((s, i): Box => { const p = points[i]!; return { x: p.x, y: p.y + this.sink(p, s, notes, ground), ...s.size } })
     const walls = this.walls(ground), room = { roof: ROOF * this.rem, reach: STRAY * cell }, { size, shift } = spread(want, walls, { ...room, least: Math.max(0.6, 14 / (1.5 * this.rem)) })
     if (size !== this.size) { this.size = size; this.root.style.setProperty('--size', String(size)) }
     list.forEach((s, i) => { s.shift = { x: shift[i]!.x, y: shift[i]!.y + want[i]!.y - points[i]!.y }; this.seat(s) })
-    if (!this.ghost) return
-    // Призрак сторонится соседей сам: чужие таблички от движения мыши не прыгают.
-    const g = this.ghost, p = this.stage.project(g.at), own: Box = { x: p.x, y: p.y + SINK * this.rem, w: g.size.w * size, h: g.size.h * size }
     const near = list.map((s, i): Box => ({ x: points[i]!.x + s.shift.x, y: points[i]!.y + s.shift.y - (s.size.h * size) / 2, w: s.size.w * size, h: s.size.h * size }))
-    const [by] = spread([own], [...walls, ...near], { ...room, least: 1 }).shift
-    g.shift = { x: by!.x, y: by!.y + SINK * this.rem }
+    // Места не хватило: число под табличкой важнее её самой, пока в руке карта, и она уходит совсем.
+    near.forEach((b, i) => list[i]!.el.classList.toggle('under', notes.some((n) => covers(b, n))))
+    if (!this.ghost) return
+    // Призрак сторонится соседей сам: чужие таблички от движения мыши не прыгают. Число соседней клетки он не закрывает, а садится ниже, на сам дом.
+    const g = this.ghost, p = this.stage.project(g.at), low = this.sink(p, g, notes, ground), own: Box = { x: p.x, y: p.y + low, w: g.size.w * size, h: g.size.h * size }
+    const seen = near.filter((_, i) => !list[i]!.el.classList.contains('under') && list[i]!.el.classList.contains('live'))
+    const [by] = spread([own], [...walls, ...seen, ...notes], { ...room, least: 1 }).shift
+    g.shift = { x: by!.x, y: by!.y + low }
     this.seat(g)
   }
   private seat(s: Sign) { s.seat.style.translate = `${Math.round(s.shift.x)}px ${Math.round(s.shift.y)}px` }
-  /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него. */
-  private sink(x: number, y: number, s: Sign, notes: readonly Box[]): number {
+  /** На сколько пикселей ниже крыши стоит низ таблички. Закрыла число на клетке за домом: спускается под него, но не ниже порога своего дома. */
+  private sink({ x, y }: { x: number; y: number }, s: Sign, notes: readonly Box[], ground: Ground): number {
     const usual = (this.busy ? LOW : SINK) * this.rem, w = s.size.w * this.size, tall = s.size.h * this.size
     const hidden = notes.filter((n) => Math.abs(n.x - x) < (n.w + w) / 2 && Math.abs(n.y - (y + usual - tall / 2)) < (n.h + tall) / 2)
-    return hidden.length ? Math.min(DEEP * this.rem, Math.max(usual, ...hidden.map((n) => n.y + n.h / 2 + 4 + tall - y))) : usual
+    if (!hidden.length) return usual
+    const door = this.stage.project(ground.at(s.cell).add(DOOR)).y - y
+    return Math.min(Math.max(usual, door), Math.max(usual, ...hidden.map((n) => n.y + n.h / 2 + 4 + tall - y)))
   }
 
-  /** Место казны. Пока она считает, над ней стоит своя табличка. */
+  /** Чужие места: казна, её табличка, пока она считает, и подсказка «Выбери клетку» над верхним рядом. */
   private walls(ground: Ground): Box[] {
     const out: Box[] = []
     for (const [x, y] of ground.land.treasuries) {
@@ -320,6 +354,8 @@ export class Signs {
       const l = Math.min(...p.map((q) => q.x)), r = Math.max(...p.map((q) => q.x)), t = Math.min(...p.map((q) => q.y)), b = Math.max(...p.map((q) => q.y))
       out.push({ x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t })
     }
+    const call = document.querySelector('.aim-note.on')?.getBoundingClientRect()
+    if (call?.width) out.push({ x: call.x + call.width / 2, y: call.y + call.height / 2, w: call.width, h: call.height })
     const board = this.busy ? document.querySelector<HTMLElement>('.scales-board') : null
     if (board?.offsetWidth && this.scales) { const p = this.stage.project(this.scales), w = board.offsetWidth, tall = board.offsetHeight; out.push({ x: p.x, y: p.y - tall / 2, w, h: tall }) }
     return out
@@ -327,6 +363,11 @@ export class Signs {
 }
 
 const NOTHING: readonly Box[] = []
+/** Передний край клетки дома. */
+const DOOR = new THREE.Vector3(0, 0, 0.5)
+/** Табличка заметно легла на число. Краешек не в счёт. */
+const covers = (a: Box, b: Box) => (a.w + b.w) / 2 - Math.abs(a.x - b.x) > 3 && (a.h + b.h) / 2 - Math.abs(a.y - b.y) > 3
+/** По этому видно, что табличку пора переписать. */
+const plateMark = (def: BuildingDef, level: Level) => level + JSON.stringify(def.effects)
 /** Ход, которому принадлежат числа: другой забег или следующий ход, и числа уже не о нём. */
 const markOf = (run: RunState) => `${run.seed} ${run.lesson ?? ''} ${run.stats.launches}`
-const plateOf = (def: string, level: Level, grown = false): Node[] => [badge(BUILDINGS.find((b) => b.id === def)!, level), ...(grown ? [glyph('level', 'house-rise')] : []), h('i', { class: 'house-flash' })]

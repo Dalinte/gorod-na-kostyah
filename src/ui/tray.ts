@@ -264,7 +264,8 @@ export class Tray {
       count: () => this.order.length,
       center: (i) => { const r = this.row.getBoundingClientRect(); return r.left + r.width / 2 + this.plan(this.order).at[i]! },
       ready: () => !this.app.busy && !this.asking && this.app.run?.phase === 'tray',
-      click: () => this.toggle(seat),
+      // Мышь ушла, а фокус остался бы: после пробела рамка вокруг последнего кубика читалась бы как «выбран».
+      click: () => { this.toggle(seat); el.blur() },
       start: () => { hideTip(); this.held = { id: seat.id, x: seat.at.x, y: 0 }; el.classList.add('held'); this.el.classList.add('dragging') },
       move: (from, dx, dy, to) => {
         this.held = { id: seat.id, x: this.slotX(this.order, from) + dx / this.perUnit, y: Math.max(-0.1, -dy / this.perUnit) }
@@ -276,7 +277,7 @@ export class Tray {
         el.classList.remove('held'); this.el.classList.remove('dragging')
         if (from !== to) { this.order = moved(this.order, from, to); if (!this.app.send({ type: 'order', dice: this.order })) this.order = this.app.run!.tray.map((t) => t.die) }
         this.wake()
-        el.focus({ preventScroll: true })
+        el.blur()
       },
     })
     el.addEventListener('pointerenter', () => { this.hovered = seat.id; this.wake() })

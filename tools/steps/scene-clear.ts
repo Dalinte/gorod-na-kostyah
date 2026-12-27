@@ -58,7 +58,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const plates = [...(await signs()).filter((s) => !s.gone).map((s) => s.rect), ...(ghost ? [ghost] : [])]
     return Math.max(0, ...(await numbers()).flatMap((n) => plates.map((r) => over(n.rect, r))))
   }
-  const leaf = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход', '').trim() ?? 'листка нет'`)
+  const leaf = (which = '.plan.on:not(.stay)') => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход с Сетом', '').trim() ?? 'листка нет'`)
   const over = (a: Rect, b: Rect) => Math.min(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
   const needs = (def: string) => BUILDINGS.find((b) => b.id === def)!.effects.some((e) => e.on === 'pass' || e.on === 'stall')
 

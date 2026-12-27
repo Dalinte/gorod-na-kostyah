@@ -33,7 +33,7 @@ export class Roads {
     const next = Math.min(run.round + 1, land(run.land).tributes.length)
     // Без этого числа цель не с чем сравнить, и смелый путь похож на лотерею.
     const worth = this.app.rules().hideForecast ? 0 : this.app.worth()
-    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [' Обычный ход приносит ', h('b', null, num(worth)), glyph('points')] : []))
+    this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [' Ход с Сетом приносит ', h('b', null, num(worth)), glyph('points')] : []))
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
       const def = road(id)
       return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },

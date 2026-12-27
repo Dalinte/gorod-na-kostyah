@@ -22,7 +22,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const counted = () => page.waitForFunction('(() => { const h = scene.parts.build.heat, n = h.now; return n && n.gains.length === n.spots.length && h.mix.value === 1 })()', undefined, { timeout: 12000 })
   /** Светлые клетки: место, прибавка, тепло и яркость. */
   const light = () => run<{ cell: string; gain: number | null; heat: number; show: number }[]>('(() => { const h = scene.parts.build.heat, n = h.now; return h.mesh.visible && n ? n.spots.map((s, i) => ({ cell: s.cell.join(), gain: n.gains[i]?.stars ?? null, heat: h.data[i * 8 + 4], show: h.data[i * 8 + 6] })) : [] })()')
-  const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход', '') ?? 'листка нет'`)
+  const plan = (which: string) => run<string>(`document.querySelector(${JSON.stringify(which)})?.innerText.replace(/\\s+/g, ' ').replace(' за ход с Сетом', '') ?? 'листка нет'`)
 
   /** Камни касаний у домов: горят, новые, потерянные. */
   const lamps = () => run<string>(`[...document.querySelectorAll('.house-sign')].map((s) => ['lit', 'add', 'lost'].map((c) => s.querySelectorAll('.' + c).length).join('/')).join(' ')`)

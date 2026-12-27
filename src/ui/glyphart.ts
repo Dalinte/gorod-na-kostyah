@@ -48,7 +48,8 @@ const ART: Record<MarkId, string> = {
   turn: ball(16, 16, 12.8, GREEN) + shape('M12.4 9.2v13.6L23.4 16z', BONE, 'stroke-width="2"'),
 
   // ───────── Про кубик ─────────
-  die: die(4, 4, 24, 5),
+  // Любой кубик объёмный и без главной грани. Плоская грань на карте значит именно её: пятёрка на этом месте читалась как «только пятёркам».
+  die: shape('M16 2.8l11.6 6.7L16 16.2 4.4 9.5z', BONE) + shape('M4.4 9.5L16 16.2v13L4.4 22.5z', '#dcc59a') + shape('M27.6 9.5L16 16.2v13l11.6-6.7z', '#efdfba') + `<g fill="${INK}" stroke="none"><ellipse cx="16" cy="9.5" rx="2.7" ry="1.7"/><ellipse cx="7.6" cy="16.2" rx="1.5" ry="2"/><ellipse cx="12.8" cy="22.8" rx="1.5" ry="2"/><ellipse cx="19" cy="23.6" rx="1.4" ry="1.9"/><ellipse cx="21.8" cy="19.4" rx="1.4" ry="1.9"/><ellipse cx="24.7" cy="15.2" rx="1.4" ry="1.9"/></g>`,
   first: die(20, 18.5, 10.4, 0, DUSK) + die(2.4, 13.6, 15.6, 1) + `<path d="M12 14V2.4" fill="none" stroke-width="2.6"/>` + shape('M12 2.6h16.6l-3.4 4.6 3.4 4.6H12z', RED) + `<path d="M16.8 5.6l2.6-1.3v6" fill="none" stroke="${BONE}" stroke-width="2.2"/>`,
   last: die(1.6, 18.5, 10.4, 0, DUSK) + die(14, 13.6, 15.6, 1) + `<path d="M15.6 14V2.4" fill="none" stroke-width="2.6"/><rect x="15.6" y="2.4" width="14.4" height="9.6" fill="${BONE}"/>` + flat('M16.8 3.4h4v3.8h-4zM24.8 3.4h4v3.8h-4zM20.8 7.2h4V11h-4z', INK),
   prev: die(1.8, 15, 13.4, 1) + die(17.4, 15, 12.8, 0, DUSK) + line('M24 11.4C22 4.6 12.4 3.6 9.4 8', BLUE, 2.8, 2) + shape('M4.6 5.4l9 1.4-6.4 6.2z', BLUE, 'stroke-width="2"'),

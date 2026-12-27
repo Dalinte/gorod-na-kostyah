@@ -23,15 +23,17 @@ export const LESSONS: readonly LessonDef[] = [
   },
   {
     // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
-    id: 'house', name: 'Дом', news: 'house', seeds: ['house-44', 'house-146', 'house-35'],
-    goals: [220], turns: 3, rerolls: 2, range: 13, bend: false,
+    // У поворота дом касается дороги дважды: две клетки лучше остальных, и выбор места настоящий.
+    id: 'house', name: 'Дом', news: 'house', seeds: ['house-44', 'house-135', 'house-35'],
+    goals: [360], turns: 3, rerolls: 2, range: 13, bend: false,
+    street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
     cards: [['forge'], ['bakery']],
     desk: ['rounds', 'board', 'offers'],
     steps: [
       { id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
       { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rolled' },
     ],
-    retry: 'Ставь дома вплотную к дороге.',
+    retry: 'Ставь дом у поворота: дорога коснётся его дважды.',
   },
   {
     // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.

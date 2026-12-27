@@ -1,5 +1,7 @@
-import { LESSONS, NEWS } from '../content/index.ts'
-import type { NewsId, RunState } from '../core/types.ts'
+import { DICE, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
+import type { DieKindDef, NewsDef, NewsId, NumKey, PieceDef, RunState } from '../core/types.ts'
+import { num, plural } from '../ui/dom.ts'
+import { numAt } from '../ui/num.ts'
 import type { App, Ui } from './contract.ts'
 import { settings } from './settings.ts'
 
@@ -20,6 +22,19 @@ const FIRST: readonly { id: NewsId; now: (run: RunState) => boolean }[] = [
   { id: 'upgrade', now: (r) => !!r.shop?.items.some((i) => i.kind === 'decree') },
 ]
 
+/** Фраза предмета без разметки: числа на месте, от термина осталось слово. */
+const say = (def: DieKindDef | PieceDef) => def.text
+  .replace(/\{([abc])(?::([^|}]+)\|([^|}]+)\|([^}]+))?\}/g, (_, key: NumKey, one?: string, few?: string, many?: string) => { const n = numAt(def.num, key, 1); return one ? `${num(n)} ${plural(n, one, few!, many!)}` : num(n) })
+  .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, key: string, shown: string) => shown || key)
+/** Какой именно кубик, какая деталь, какое испытание пришли: карточка показывает их, а не слова вообще. */
+function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
+  const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
+  const def = id === 'dieKind' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : undefined
+  if (def) return { title: def.name, demo: def.id, text: say(def) }
+  const trial = id === 'trial' ? TRIALS.find((t) => t.id === run?.trials[0]) : undefined
+  return trial ? { title: trial.name, text: trial.text } : {}
+}
+
 /**
  * Карточки «Новое». Одна за раз и не больше одной между двумя ходами: остальные подождут следующего случая.
  * Экраны вне забега просят свою карточку сами: `app.news('oldCity')`.
@@ -36,7 +51,7 @@ export function mountNews(app: App, ui: Ui): void {
     if (open || !news || seen(id)) return
     open = true
     app.sendProfile({ type: 'hint', id: newsMark(id) })
-    try { await ui.announce(news) } finally { open = false }
+    try { await ui.announce({ ...news, ...detail(id, app.run) }) } finally { open = false }
     look()
   }
   const look = () => {

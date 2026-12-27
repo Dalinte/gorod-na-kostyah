@@ -1,11 +1,14 @@
 import type { NewsDef } from '../core/types.ts'
 
-/** Карточки «Новое». Каждую игрок видит один раз, в миг, когда вещь понадобилась. Когда именно, решает `src/app/news.ts`. */
+/**
+ * Карточки «Новое». Каждую игрок видит один раз, в миг, когда вещь понадобилась. Когда именно, решает `src/app/news.ts`:
+ * он же подставляет, какой кубик, какая деталь и какое испытание пришли.
+ */
 export const NEWS: readonly NewsDef[] = [
   // ───────── Уроки ─────────
-  { id: 'house', title: 'Дом', glyph: 'house', demo: 'forge', text: 'Дом у дороги помогает каждому кубику.' },
+  { id: 'house', title: 'Дом', glyph: 'house', demo: 'house', text: 'Дом у дороги помогает каждому кубику.' },
   { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Обогни дом: три касания вместо одного.' },
-  { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Перед каждым ходом бери одну из трёх.' },
+  { id: 'cards', title: 'Карты', glyph: 'fresh', demo: 'raise', text: 'Бери одну из трёх. Такая же усилит дом.' },
   { id: 'order', title: 'Порядок', glyph: 'first', demo: 'twinhouse', text: 'Левый кубик едет первым. Меняй их местами.' },
   { id: 'copy', title: 'Копия', glyph: 'copy', demo: 'mirrorshop', text: 'Копия едет следом и везёт половину очков.' },
   { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Амулет помогает до конца забега.' },

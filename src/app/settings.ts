@@ -2,7 +2,7 @@
 export interface Settings { music: number; sfx: number; speed: 1 | 2 | 4; calm: boolean; hints: boolean }
 
 const KEY = 'settings'
-const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true }
+const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, hints: true }
 const listeners = new Set<(s: Settings) => void>()
 
 function read(): Settings {

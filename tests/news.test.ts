@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mountNews, newsMark } from '../src/app/news.ts'
+import { Game } from '../src/app/app.ts'
+import type { Scene, Ui } from '../src/app/contract.ts'
+import { core } from '../src/core/index.ts'
+import type { NewsDef } from '../src/core/types.ts'
+
+const quiet: Scene = { show() {}, async play() {}, skip() {}, place: () => null }
+/** Игра, в которой карточку закрывают сразу. `shown` это всё, что увидел игрок. */
+function sit() {
+  const game = new Game(core, false), shown: NewsDef[] = []
+  mountNews(game, { announce: async (news: NewsDef) => { shown.push(news) } } as unknown as Ui)
+  game.start(quiet)
+  return { game, shown }
+}
+const settle = () => new Promise((ok) => setTimeout(ok, 0))
+
+test('перед уроком одна карточка, второй раз её не показывают', async () => {
+  const { game, shown } = sit()
+  game.startLesson('throw'); await settle()
+  assert.equal(shown.length, 0, 'у первого урока карточки нет')
+  game.startLesson('bend'); await settle()
+  game.startLesson('bend'); await settle()
+  assert.deepEqual(shown.map((n) => n.id), ['bend'])
+  assert.ok(game.profile.hints.includes(newsMark('bend')))
+})
+
+test('в забеге не больше одной карточки между двумя ходами', async () => {
+  const { game, shown } = sit()
+  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'карточки' }); await settle()
+  assert.deepEqual(shown.map((n) => n.id), ['guilds'])
+  // Золотой кубик среди карт и амулеты ждут следующего хода.
+  game.run = { ...game.run!, offers: [{ kind: 'die', def: 'gold' }, { kind: 'building', def: 'forge', level: 1 }] }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.length, 1)
+  game.run = { ...game.run, stats: { ...game.run.stats, launches: 1 } }
+  game.lock(Promise.resolve()); await settle()
+  assert.equal(shown.at(-1)!.id, 'dieKind')
+  assert.equal(shown.at(-1)!.demo, 'gold', 'карточка показывает именно пришедший кубик')
+  assert.doesNotMatch(shown.at(-1)!.text, /\[\[|\{/, 'разметки в словах не осталось')
+})
+
+test('испытание рассказывает своё правило', async () => {
+  const { game, shown } = sit()
+  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()
+  game.run = { ...game.run!, round: 3, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 5 } }
+  game.lock(Promise.resolve()); await settle()
+  assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.title], ['trial', 'Короткий день'])
+})
+
+test('экран вне забега просит карточку сам, и она тоже одна на всю жизнь', async () => {
+  const { game, shown } = sit()
+  game.news('oldCity'); await settle(); game.news('oldCity'); await settle()
+  assert.deepEqual(shown.map((n) => n.id), ['oldCity'])
+})

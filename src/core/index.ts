@@ -10,6 +10,7 @@ import { forecast, outcome } from './tray.ts'
 import type { CoreApi } from './types.ts'
 
 export const core: CoreApi = { newRun, apply, forecast, previewBuild, bendStreet, sideStreet, rulesOf, priceOf, applyProfile, tributeOf, totalOf: (state) => outcome(state).total }
+export { sizeOf as diceFor } from './combos.ts'
 export { candlesFor, newProfile, nodeReady } from './profile.ts'
 export { trialsOf } from './round.ts'
 export type * from './types.ts'

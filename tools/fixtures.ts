@@ -75,7 +75,7 @@ const simple = record('launch-simple', plan({
   dice: [['bone', 6], ['bone', 6], ['bone', 4], ['bone', 3], ['bone', 1]],
   amulets: [['horseshoe']],
 }))
-if (simple.total !== 320) throw new Error(`Пример из GDD даёт ${simple.total}, а должен 320`)
+if (simple.total !== 160) throw new Error(`Пример из GDD даёт ${simple.total}, а должен 160`)
 
 record('launch-rich', plan({
   land: 'hill', guilds: ['smith', 'mirror'], round: 6, range: 6, coins: 9, launch: 2, gathered: 9400,

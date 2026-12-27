@@ -34,10 +34,10 @@ test('краски складываются: Палитра платит за к
 })
 
 test('Алтарь забирает последний кубик в казну, Погост хоронит и гравирует, могилы считаются', () => {
-  const altar: Town = { dice: bones(6, 6, 3), buildings: [['altar', [3, 1]]] }
+  const altar: Town = { dice: bones(6, 6, 6, 3), buildings: [['altar', [3, 1]]] }
   const f = run(altar)
-  assert.deepEqual(f.runners.map((r) => r.fate), ['arrived', 'arrived', 'left'])
-  assert.deepEqual([f.sum, f.mult, f.combo], [15, 2 + num('altar'), 'pair'])
+  assert.deepEqual(f.runners.map((r) => r.fate), ['arrived', 'arrived', 'arrived', 'left'])
+  assert.deepEqual([f.sum, f.mult, f.combo], [21, 2 + num('altar'), 'three'])
   const s = town({ street: LINE, dice: bones(6, 5, 3), buildings: [['graveyard', [3, 1]]] }), l = launch(s, s.tray)
   const buried = l.dice.find((d) => d.buried)!
   assert.equal(l.graves, 1)
@@ -89,7 +89,7 @@ test('редкие стечения: Зеркальный ключ, Стекля
   assert.equal(run({ dice: [['glass', 6], ['bone', 5]], amulets: ['glassEye'] }).mult - run({ dice: [['glass', 6], ['bone', 5]] }).mult, num('glassEye'))
   const late: Town = { ...crash, buildings: [...forges.slice(0, -2), ['stainedglass', [6, 1]]] }
   assert.ok(run(late).events.some((e) => e.e === 'act' && e.building === Math.max(...town({ street: LINE, ...late }).board.buildings.map((b) => b.id))))
-  assert.equal(run({ dice: bones(6, 6), buildings: [['mausoleum', [1, 1]]], more: { graves: 13 } }).mult, 2 + Math.floor(13 / num('mausoleum')))
+  assert.equal(run({ dice: bones(6, 6), buildings: [['mausoleum', [1, 1]]], more: { graves: 13 } }).mult, 1 + Math.floor(13 / num('mausoleum')))
   assert.equal(core.rulesOf(town({ amulets: ['hourglass'] })).launches, 4)
 })
 

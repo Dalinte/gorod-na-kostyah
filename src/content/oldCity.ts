@@ -31,8 +31,8 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'forgedRack', name: 'Кованая вешалка', text: 'Добавляет шестой крючок для амулетов.', cost: 10, needs: ['jewelBox', 'cellar'], at: [940, 280], opens: { rules: { hooks: 1 } } },
 
   // ───────── Казённая улица ─────────
-  { id: 'treasurer', name: 'Дом казначея', text: 'Казна признаёт новые комбинации: Лестницу и Радугу.', cost: 4, needs: ['lampSquare'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
-  { id: 'snakePit', name: 'Змеиная яма', text: 'Казна признаёт Змеиный клубок и Семью.', cost: 6, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes', 'seven'] } },
+  { id: 'treasurer', name: 'Дом казначея', text: 'Казна признаёт Королевский стрит и Радугу.', cost: 4, needs: ['lampSquare'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
+  { id: 'snakePit', name: 'Змеиная яма', text: 'Казна признаёт Все единицы и Королевский покер.', cost: 6, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes', 'seven'] } },
   { id: 'bigShop', name: 'Большая лавка', text: 'В лавке лежат три амулета вместо двух.', cost: 6, needs: ['treasurer'], at: [470, 540], opens: { rules: { shopAmulets: 1 } } },
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр в лавке умеет золотить грань: она приносит монету.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
 

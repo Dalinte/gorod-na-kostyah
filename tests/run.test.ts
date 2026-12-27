@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { core } from '../src/core/index.ts'
+import { COMBOS } from '../src/content/index.ts'
+import { core, diceFor } from '../src/core/index.ts'
 import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
 import type { Command, NewRun, RunState } from '../src/core/types.ts'
 
@@ -137,11 +138,25 @@ test('обучение: известный бросок, одна карта, с
   go({ type: 'roll' })
   assert.deepEqual(s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips), [6, 6, 4, 3, 1])
   go({ type: 'launch' })
-  assert.equal(s.gathered, 40)
+  assert.equal(s.gathered, 20, 'две шестёрки ещё не комбинация')
   assert.deepEqual(s.offers, [{ kind: 'building', def: 'forge', level: 1 }])
   go({ type: 'take', offer: 0, at: [3, 2] })
   go({ type: 'roll' })
   go({ type: 'launch' })
   assert.equal(offers()!.length, 3)
   assert.ok(offers()!.every((o) => o.kind === 'building'))
+})
+
+test('лавка улучшает только комбинации, на которые хватит кубиков', () => {
+  let seen = 0
+  for (let i = 0; i < 80; i++) anyRun(`decree-${i}`, (_before, _command, after) => {
+    if (!after.shop || after.shop.items.some((x) => x.sold)) return
+    const dice = after.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0)
+    for (const x of after.shop.items) if (x.kind === 'decree' && after.shop.servicesUsed.length === 0) {
+      const def = COMBOS.find((c) => c.id === x.combo)!
+      seen++
+      assert.ok(def.up > 0 && diceFor(def) <= dice, `${def.name} на ${dice} кубиках`)
+    }
+  }, 6)
+  assert.ok(seen > 100)
 })

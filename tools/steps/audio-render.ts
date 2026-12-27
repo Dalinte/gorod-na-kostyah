@@ -25,7 +25,7 @@ const hands = (): Job => {
   const list = [
     { e: 'rolled', dice: tray, rerolled: [] }, { e: 'rolled', dice: tray, rerolled: [tray[0]!.die] }, { e: 'built', building: b }, { e: 'moved', building: b.id, from: [2, 2], to: [5, 3] }, { e: 'raised', building: b.id, level: 2 },
     { e: 'razed', building: b.id, coins: 1 }, { e: 'paved', street }, { e: 'pieceLaid', piece: { def: 'hill', cell: [3, 3] } }, { e: 'dieGained', die: run.dice[0]!, instead: null }, { e: 'faceChanged', die: 1, face: 1, to: { pips: 6 } },
-    { e: 'amuletHung', index: 0, amulet: { id: 'x', charge: 0 } }, { e: 'decree', combo: 'pair', level: 2 }, { e: 'money', coins: 6, why: 'round' }, { e: 'money', coins: -4, why: 'buy' },
+    { e: 'amuletHung', index: 0, amulet: { id: 'x', charge: 0 } }, { e: 'decree', combo: 'three', level: 2 }, { e: 'money', coins: 6, why: 'round' }, { e: 'money', coins: -4, why: 'buy' },
     { e: 'roundWon', round: 1, launchesSpared: 0 }, { e: 'roundStarted', round: 2, tribute: 100, trials: [] }, { e: 'shopOpened', shop: states.shop!.shop! },
   ] as unknown as CityEvent[]
   return { seconds: list.length * 1.6 + 1, settings: alone, states: [{ at: 0, run }], city: list.map((event, i) => ({ at: 0.3 + i * 1.6, event })) }

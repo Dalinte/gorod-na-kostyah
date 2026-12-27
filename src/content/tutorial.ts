@@ -24,7 +24,7 @@ export const TUTORIAL_RUN = {
  */
 export const TUTORIAL: readonly TutorialStep[] = [
   { id: 'roll', run: 1, scripted: true, when: 'runStart', at: 'rollButton', text: 'Брось кубики.', until: 'rolled' },
-  { id: 'reroll', run: 1, scripted: true, when: 'rolled', at: 'tray', text: 'Две шестёрки уже дают Пару. Выбери остальные кубики и перебрось их.', until: 'rerolled' },
+  { id: 'reroll', run: 1, scripted: true, when: 'rolled', at: 'tray', text: 'Выпали две шестёрки. Выбери остальные кубики и перебрось их.', until: 'rerolled' },
   { id: 'order', run: 1, when: 'orderPays', at: 'queue', insists: true, text: 'Порядок решает. Перетащи {кубик} {место}.', until: 'ordered' },
   { id: 'launch', run: 1, when: 'rerolled', at: 'launchButton', text: 'Запусти кубики. Они проедут по улице до казны.', until: 'launched' },
   { id: 'score', run: 1, when: 'scored', at: 'scales', text: 'Казна складывает очки кубиков и умножает сумму на комбинацию.', until: 'closed' },

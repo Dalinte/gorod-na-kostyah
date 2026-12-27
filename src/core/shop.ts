@@ -1,6 +1,7 @@
 // Лавка после раунда: полки, мастера, амулеты, награды и развилка.
 import { COMBOS, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts'
 import { raise, refreshOffersPrice } from './build.ts'
+import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { pickAmulets, pickDice } from './offers.ts'
 import { pick, weighted } from './rng.ts'
@@ -81,7 +82,9 @@ function makeShelves(s: Draft): ShopItem[] {
   const items: ShopItem[] = pickAmulets(s, r, rules.shopAmulets, waiting)
     .map((def) => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false }))
   for (const def of pickDice(s, r, 1)) items.push({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false })
-  items.push({ kind: 'decree', combo: pick(r, COMBOS.filter((c) => open.has(c.id))).id, price: PRICES.decree + up, sold: false })
+  // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
+  const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
+  items.push({ kind: 'decree', combo: pick(r, within).id, price: PRICES.decree + up, sold: false })
   return items
 }
 

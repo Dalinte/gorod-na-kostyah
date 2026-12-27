@@ -9,7 +9,7 @@ const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ')
 
 test('GDD называет те же дань, комбинации, дороги и ступени, что лежат в данных', () => {
   for (const land of LANDS) assert.ok(gdd.includes(land.tributes.map(spaced).join(', ')), `${land.name}: ${land.tributes.map(spaced).join(', ')}`)
-  for (const c of COMBOS) if (!c.hidden) assert.ok(gdd.includes(`| ${c.mult} | +${c.up} |`) && gdd.includes(c.name), c.name)
+  for (const c of COMBOS) if (!c.hidden && c.up) assert.ok(gdd.includes(`| ${c.mult} | +${c.up} |`) && gdd.includes(c.name), c.name)
   assert.ok(gdd.includes(PAINT_SETS.map((p, i) => `${p.count}${i ? '' : ' кубика'} +${p.mult}`).join(', ')), 'наборы краски')
   for (const r of ROADS) assert.ok(gdd.includes(`| ${r.name} | ${r.tributePct < 0 ? '−' : '+'}${Math.abs(r.tributePct)}% |`), r.name)
   for (const s of STEPS) for (const [pct] of s.text.matchAll(/\d+%/g)) assert.ok(gdd.includes(`+${pct} дани`) || gdd.includes(`дань +${pct}`), `ступень ${s.step}: ${pct}`)

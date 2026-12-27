@@ -88,8 +88,8 @@ const STYLES: readonly [name: string, how: string, is: (x: Outcome, n: RoundNote
   ['Одноцветный набор', 'от 5 кубиков одной краски', (_x, n) => n.life.painted >= 5],
   ['Стекло', 'от 2 стеклянных в казне', (_x, n) => n.life.glass >= 2],
   ['Похороны', 'от 8 могил', (_x, n) => n.life.graves >= 8],
-  ['Ряды', 'ряд в последнем раунде', (_x, n) => n.combos.some((c) => c === 'stairs' || c === 'longRun' || c === 'shortRun')],
-  ['Одинаковые грани', 'Пятерня и выше', (_x, n) => n.combos.some((c) => c === 'five' || c === 'six' || c === 'seven')],
+  ['Стриты', 'стрит в последнем раунде', (_x, n) => n.combos.some((c) => c === 'stairs' || c === 'longRun' || c === 'shortRun')],
+  ['Одинаковые грани', 'Покер и выше', (_x, n) => n.combos.some((c) => c === 'five' || c === 'six' || c === 'seven')],
 ]
 /** Какие города доходят до победы. Один город бывает сразу нескольких видов. */
 export function styles(all: readonly Outcome[]) {

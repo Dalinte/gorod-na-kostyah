@@ -4,7 +4,7 @@ import type { AmuletDef } from '../core/types.ts'
 export const AMULETS: readonly AmuletDef[] = [
   // ───────── Простые ─────────
   {
-    id: 'horseshoe', name: 'Подкова', rarity: 'common', num: { a: 2 },
+    id: 'horseshoe', name: 'Подкова', rarity: 'common', num: { a: 1 },
     effects: [{ on: 'score', do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает [[mult|множитель]] на {a}.',
   },
@@ -24,14 +24,14 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Даёт ещё один переброс.',
   },
   {
-    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 7 },
-    effects: [{ on: 'score', if: { combo: ['pair', 'twoPair'] }, do: { op: 'mult', add: 'a' } }],
-    text: 'Увеличивает [[mult|множитель]] на {a}, если собралась Пара или Две пары.',
+    id: 'cherries', name: 'Две вишни', rarity: 'common', num: { a: 3 },
+    effects: [{ on: 'score', if: { combo: ['three'] }, do: { op: 'mult', add: 'a' } }],
+    text: 'Увеличивает [[mult|множитель]] на {a}, если собрался Сет.',
   },
   {
-    id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: 7 },
+    id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: 4 },
     effects: [{ on: 'score', if: { combo: ['shortRun', 'longRun', 'stairs'] }, do: { op: 'mult', add: 'a' } }],
-    text: 'Увеличивает [[mult|множитель]] на {a}, если собрался ряд.',
+    text: 'Увеличивает [[mult|множитель]] на {a}, если собрался стрит.',
   },
   {
     id: 'merchantSeal', name: 'Купеческая печать', rarity: 'common', num: { a: 30 },
@@ -236,7 +236,7 @@ export const AMULETS: readonly AmuletDef[] = [
       { on: 'always', do: { op: 'rule', rule: 'rowGap', add: 'a' } },
       { on: 'score', if: { combo: ['shortRun', 'longRun', 'stairs'] }, do: { op: 'mult', add: 'b' } },
     ],
-    text: 'В ряду можно пропустить одну грань. Любой ряд увеличивает [[mult|множитель]] ещё на {b}.',
+    text: 'В стрите можно пропустить одну грань. Любой стрит увеличивает [[mult|множитель]] ещё на {b}.',
   },
   {
     id: 'hourglass', name: 'Песочные часы', rarity: 'rare', num: { a: 1, b: 15 },

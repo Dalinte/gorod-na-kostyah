@@ -16,7 +16,12 @@ export interface Made { def: ComboDef; runners: readonly number[] }
 /** Места, которые надо заполнить: грань и сколько таких нужно. Джокер подходит на любое. */
 type Need = readonly (readonly [face: number, count: number])[]
 
-/** Все собранные комбинации от слабой к сильной. Россыпь есть всегда. */
+/** Сколько кубиков нужно на эту комбинацию. Сросшийся идёт за два. */
+export function sizeOf({ shape: s }: ComboDef): number {
+  return 'same' in s ? s.same : 'run' in s ? s.run : 'house' in s ? 5 : 'all' in s ? s.min : 'kinds' in s ? s.kinds : 0
+}
+
+/** Все собранные комбинации от слабой к сильной. «Нет комбинации» есть всегда. */
 export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean, rowGap = false): Made[] {
   const out: Made[] = []
   const wilds = hand.filter((h) => h.wild)
@@ -82,8 +87,7 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
           needs.push(need)
         }
       } else {
-        const big = 'house' in s ? 3 : 2
-        needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, big], [b, 2]]))
+        needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, 3], [b, 2]]))
       }
       const need = best(needs)
       if (need) out.push({ def, runners: take(need) })

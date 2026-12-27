@@ -85,7 +85,7 @@ export const DICE: readonly DieKindDef[] = [
     id: 'double', name: 'Сросшийся кубик', rarity: 'rare', num: { a: 1 },
     effects: [{ on: 'always', do: { op: 'rule', rule: 'comboWeight', add: 'a' } }],
     text: 'В комбинации считается за два кубика.',
-    tip: 'С ним любая грань сразу становится парой.',
+    tip: 'С ним для Сета хватит двух кубиков.',
   },
   {
     id: 'snowball', name: 'Снежный кубик', rarity: 'common', num: { a: 1 },

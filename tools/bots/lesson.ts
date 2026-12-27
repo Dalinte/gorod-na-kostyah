@@ -16,16 +16,21 @@ export function tryLesson(lesson: LessonId, how: How, i: number, goals?: readonl
   const g = new Game(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson }).state)
   const r = makeRng(`${lesson}-${i}`, how), bot = how === 'random' ? new Random(g, r) : new Novice(g, r, how === 'without' ? lesson : undefined)
   const reach = () => { if (goals && !g.over && g.s.tribute !== goals[g.s.round - 1]) g.s = { ...g.s, tribute: goals[g.s.round - 1]! } }
-  for (let k = 0; !g.over && k < 400; k++) { reach(); bot.step() }
-  return { won: g.s.phase === 'won', turns: g.notes.map((n) => n.launches), gathered: g.notes.map((n) => n.gathered) }
+  /** Сколько собрано после каждого хода, по раундам. */
+  const track: number[][] = []
+  for (let k = 0; !g.over && k < 400; k++) {
+    reach()
+    const { round, stats } = g.s
+    bot.step()
+    if (g.s.stats.launches > stats.launches) (track[round - 1] ??= []).push(g.s.gathered)
+  }
+  return { won: g.s.phase === 'won', turns: track.map((x) => x.length), track }
 }
 
 /** `node tools/bots/lesson.ts`: таблица уроков для `docs/BALANCE.md`. */
 if (import.meta.main) {
-  const N = 40, share = (l: LessonId, how: How) => Math.round(100 * Array.from({ length: N }, (_, i) => tryLesson(l, how, i)).filter((x) => x.won).length / N) + '%'
-  console.log('| Урок | Цель | С новой вещью | Без неё | Наугад | Ходов на раунд |\n|---|---|---|---|---|---|')
-  for (const l of LESSONS) {
-    const turns = Array.from({ length: N }, (_, i) => tryLesson(l.id, 'with', i)).filter((x) => x.won).map((x) => x.turns), mean = l.goals.map((_, k) => (turns.reduce((n, t) => n + t[k]!, 0) / Math.max(1, turns.length)).toFixed(1).replace('.', ','))
-    console.log(`| ${l.name} | ${l.goals.join(', ')} | ${share(l.id, 'with')} | ${l.id === 'cards' ? 'это «Наугад»' : share(l.id, 'without')} | ${share(l.id, 'random')} | ${mean.join(' и ')} |`)
-  }
+  const N = 40, tries = (l: LessonId, how: How) => Array.from({ length: N }, (_, i) => tryLesson(l, how, i)), pct = (n: number) => `${Math.round((n / N) * 100)}%`
+  const share = (l: LessonId, how: How) => pct(tries(l, how).filter((x) => x.won).length)
+  console.log('| Урок | Цель | С новой вещью | Третий ход понадобился | Без неё | Наугад |\n|---|---|---|---|---|---|')
+  for (const l of LESSONS) console.log(`| ${l.name} | ${l.goals.join(', ')} | ${share(l.id, 'with')} | ${pct(tries(l.id, 'with').filter((x) => x.turns.at(-1) === 3).length)} | ${l.id === 'cards' ? 'это «Наугад»' : share(l.id, 'without')} | ${share(l.id, 'random')} |`)
 }

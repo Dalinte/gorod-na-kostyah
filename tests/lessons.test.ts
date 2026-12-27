@@ -23,6 +23,7 @@ test('урок берёт всё из своей записи: землю, чи�
     let s = begin(l.id)
     const rules = core.rulesOf(s)
     assert.deepEqual([s.land, s.step, s.guilds, s.coins, s.trials, s.nextTrials, s.pieceBox], ['suburb', 0, ['smith', 'mirror'], 0, [], [], []], l.id)
+    assert.equal(l.range, 13, 'во всех уроках и в первом своём городе кубик проедет одинаково')
     assert.deepEqual([rules.range, rules.rerolls, rules.launches, s.tribute], [l.range, l.rerolls, l.turns, l.goals[0]])
     assert.ok(s.dice.length === 5 && s.dice.every((d) => d.kind === 'bone' && d.faces.every((f) => !f.engraved)))
     assert.deepEqual(s.board.buildings.map((b) => [b.def, b.cell, b.level]), (l.houses ?? []).map((h) => [h.def, h.cell, h.level ?? 1]))
@@ -88,10 +89,10 @@ test('профиль: победа в уроке записана один ра�
 
 // ───────── Урок нельзя пройти мимо его новой вещи ─────────
 
-/** Доля побед и ходов на раунд: один игрок принимает сорок разных решений. */
+/** Доля побед и попыток, где понадобился третий ход: один игрок принимает сорок разных решений. */
 function share(id: LessonId, how: How) {
-  const all = Array.from({ length: 40 }, (_, i) => tryLesson(id, how, i)), won = all.filter((x) => x.won), turns = won.flatMap((x) => x.turns)
-  return { won: won.length / all.length, turns: turns.reduce((a, b) => a + b, 0) / Math.max(1, turns.length) }
+  const all = Array.from({ length: 40 }, (_, i) => tryLesson(id, how, i))
+  return { won: all.filter((x) => x.won).length / all.length, third: all.filter((x) => x.turns.at(-1) === 3).length / all.length }
 }
 /** Сколько побед прощаем тому, кто новую вещь обошёл. В «Картах» новое это сам выбор, и мимо него ходит «Наугад». */
 const PASS: Record<LessonId, number | null> = { throw: 0.1, house: 0.1, bend: 0.1, cards: null, order: 0.1, copy: 0.25, shop: 0.1 }
@@ -99,7 +100,8 @@ const PASS: Record<LessonId, number | null> = { throw: 0.1, house: 0.1, bend: 0.
 for (const l of LESSONS) test(`урок «${l.name}»: с новой вещью проходят, без неё и наугад нет`, () => {
   const now = share(l.id, 'with'), limit = PASS[l.id]
   assert.ok(now.won >= 0.85, `с новой вещью ${now.won}`)
-  assert.ok(now.turns >= 1.5 && now.turns <= 3, `ходов на раунд ${now.turns}`)
+  // Поддаваться игра не должна: третий ход нужен хотя бы в половине попыток.
+  assert.ok(now.third >= 0.5, `третий ход ${now.third}`)
   if (limit !== null) { const { won } = share(l.id, 'without'); assert.ok(won <= limit, `без неё ${won}`) }
   if (LESSONS.indexOf(l) >= 3) { const { won } = share(l.id, 'random'); assert.ok(won <= 0.15, `наугад ${won}`) }
 })
@@ -127,7 +129,7 @@ test('«Дорога»: изгиб окупается сразу, а второ�
   assert.ok(p.ok && p.after > p.before && p.stalled === 0)
   s = go({ ...go(go(s, { type: 'pave', street: 'main', cells }), { type: 'roll' }), tribute: 1e9 }, { type: 'launch' })
   const road = new Set(s.board.streets[0]!.cells.map(String))
-  assert.ok(brightest(s).some((c) => road.has(String(c))), brightest(s).join(' '))
+  assert.ok(brightest(s).every((c) => road.has(String(c))), brightest(s).join(' '))
 })
 
 test('«Порядок»: одинаковые грани рядом поднимают прогноз хотя бы вдвое', () => {
@@ -139,4 +141,21 @@ test('«Порядок»: одинаковые грани рядом подни�
 test('«Копия»: лучшая клетка для Зеркальной мастерской ближе к воротам, чем к казне', () => {
   const s = begin('copy'), gate = [0, 2], bank = [6, 2], far = (c: Cell, to: number[]) => Math.abs(c[0] - to[0]!) + Math.abs(c[1] - to[1]!)
   for (const c of brightest(s)) assert.ok(far(c, gate) < far(c, bank), String(c))
+})
+
+test('игра не подыгрывает: готовая комбинация с первого броска выпадает не чаще раза за раунд', () => {
+  for (const l of LESSONS) for (let round = 1; round <= l.goals.length; round++) {
+    let ready = 0
+    for (let launch = 1; launch <= l.turns; launch++) {
+      const s = go({ ...begin(l.id), round, launch, offers: null }, { type: 'roll' }), pips = pipsOf(s)
+      const same = [1, 2, 3, 4, 5, 6].some((p) => pips.filter((x) => x === p).length > 2), run = [1, 2, 3].some((a) => [0, 1, 2, 3].every((k) => pips.some((p) => p === a + k)))
+      if (same || run) ready++
+    }
+    assert.ok(ready <= 1, `${l.name}, раунд ${round}: ${ready}`)
+  }
+})
+
+test('после уроков кубик проедет столько же и в первом своём городе', () => {
+  const s = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'home', unlocked: [] }).state
+  assert.equal(core.rulesOf(s).range, LESSONS[0]!.range)
 })

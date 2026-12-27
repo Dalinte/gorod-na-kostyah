@@ -1,9 +1,10 @@
 // Живая игра для проверки руками: браузер остаётся открытым, действия приходят по одному, в ответ кадр.
 //   /srv/projects/city-builder/tools/heavy node tools/live.ts start     открыть на три минуты (в фоне), сохранение остаётся на следующий раз
 //   node tools/live.ts do "click 640 400" "wait 600"                    подействовать и получить кадр .shots/live-NN.png
+// Рядом растёт .shots/live-log.jsonl: каждый ход, сколько раз перед ним тянули дорогу руками и сколько звёзд на ней лежало. Играющему он не нужен.
 // Действия: click x y, right x y, move x y, drag x1 y1 x2 y2, key Space, wait мс. stop закрывает игру раньше срока.
 import { createServer, request } from 'node:http'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { open } from './browser.ts'
 
 const PORT = '.shots/live.port', SAVE = '.shots/live-save.json', LIFE = Number(process.env.LIFE ?? 175) * 1000
@@ -21,6 +22,17 @@ if (what !== 'start') {
   if (existsSync(SAVE)) { await s.page.evaluate(`for (const [k, v] of Object.entries(${readFileSync(SAVE, 'utf8')})) localStorage.setItem(k, v)`); await s.page.reload({ waitUntil: 'load' }) }
   await s.page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
   const until = Date.now() + LIFE
+  await s.page.evaluate(`(() => {
+    const log = window.liveLog = []; let bends = 0, held = game.run
+    game.on('state', ({ run, events }) => {
+      const was = held; held = run
+      if (events.some((e) => e.e === 'paved') && !events.some((e) => e.e === 'built' || e.e === 'moved')) bends++
+      if (!was || !events.some((e) => e.e === 'total')) return
+      const road = new Set(was.board.streets.flatMap((x) => x.cells.map(String))), stars = was.board.pieces.filter((p) => p.def === 'star')
+      log.push({ lesson: was.lesson, land: was.land, round: was.round, launch: was.launch, bends, stars: stars.length, taken: stars.filter((p) => road.has(String(p.cell))).length, road: road.size, total: events.find((e) => e.e === 'total').total, goal: was.tribute })
+      bends = 0
+    })
+  })()`)
   let count = existsSync('.shots/live.count') ? Number(readFileSync('.shots/live.count', 'utf8')) : 0
   const close = async () => {
     server.close()
@@ -54,6 +66,7 @@ if (what !== 'start') {
       const path = `.shots/live-${String(++count).padStart(3, '0')}.png`
       writeFileSync('.shots/live.count', String(count))
       await s.page.screenshot({ path })
+      for (const x of await s.page.evaluate('window.liveLog.splice(0)') as object[]) appendFileSync('.shots/live-log.jsonl', JSON.stringify({ frame: count, ...x }) + '\n')
       if (s.errors.length) said.push('Замечания браузера: ' + [...new Set(s.errors)].slice(-3).join('; '))
       res.end(`${[...said, path, `осталось ${Math.max(0, Math.round((until - Date.now()) / 1000))} с`].join('\n')}\n`)
     }) })

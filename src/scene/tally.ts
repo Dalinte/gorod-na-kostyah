@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { COMBOS } from '../content/index.ts'
-import type { LaunchEvent } from '../core/types.ts'
+import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
+import type { ComboId, LaunchEvent } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { COINS, CONFETTI, FLASH, GLINT, MOTES, SPARKS, STARS, WAVE } from './faces.ts'
@@ -22,6 +22,9 @@ export function tierOf(total: number, gathered: number, tribute: number): 0 | 1 
   const share = total / Math.max(1, tribute)
   return share >= 1 || (gathered >= tribute && gathered - total < tribute) ? 3 : share >= 0.4 ? 2 : share >= 0.12 ? 1 : 0
 }
+
+/** Насколько казна рада комбинации. 0: Пара, Две пары или ничего, их она просто называет. 1: Сет, Малый стрит, Фулл-хаус. 2: Каре и всё, что старше. */
+export const joyOf = (id: ComboId): 0 | 1 | 2 => (WEAK_COMBOS.has(id) ? 0 : COMBOS.find((c) => c.id === id)!.mult < 6 ? 1 : 2)
 
 /** Итог постоит над казной столько секунд, чтобы его прочли, и столько летит в полосу пути. */
 const HOLD = 0.8, FLY = 0.45
@@ -111,6 +114,7 @@ export class Scales {
     this.sum = this.shown = this.mult = this.landed = this.bonus = 0
     this.counted = false
     this.el.dataset.mode = 'live'
+    delete this.el.dataset.joy
     this.combo.textContent = this.total.textContent = this.right.textContent = ''
     this.total.style.visibility = ''
     for (const el of [this.times, this.left, this.total]) el.getAnimations().forEach((a) => a.cancel())
@@ -169,13 +173,16 @@ export class Scales {
     if (e.e === 'combo') {
       this.sum = this.shown = e.sum
       this.left.textContent = num(e.sum); this.multiply(e.mult)
+      const joy = joyOf(e.combo)
       this.combo.textContent = nameOf(e.combo)
-      this.weigh(1 + Math.min(2, Math.floor(e.mult / 6)), skipped)
+      this.el.dataset.joy = String(joy)
+      this.weigh(1 + joy, skipped)
       if (skipped) return
-      this.beat(this.combo, 1.7); this.beat(this.times, 1.8)
-      this.fx.burst(GLINT, 4, at); this.fx.burst(SPARKS, 8, at)
+      this.beat(this.combo, [1.15, 1.7, 2.1][joy]!); this.beat(this.times, [1.25, 1.8, 2.3][joy]!)
+      if (joy) { this.fx.burst(GLINT, 4 * joy, at); this.fx.burst(SPARKS, joy > 1 ? 26 : 8, at) }
+      if (joy > 1) { this.fx.burst({ ...FLASH, size: 1.5, life: 0.3 }, 1, at); this.fx.burst({ ...WAVE, shape: 'hoop', size: 0.5, grow: 3.2, life: 0.45, alpha: 0.55 }, 1, this.mouth.setY(this.at!.y + 0.06)) }
       // Кубики комбинации подпрыгивают в чаше.
-      for (const r of this.heap) if (e.runners.includes(r.id)) this.fx.burst(MOTES, 3, r.object.getWorldPosition(new THREE.Vector3()))
+      if (joy) for (const r of this.heap) if (e.runners.includes(r.id)) this.fx.burst(MOTES, 3 * joy, r.object.getWorldPosition(new THREE.Vector3()))
     } else if (e.e === 'scoreStep' || e.e === 'paintSet') {
       const mult = e.mult, sum = e.e === 'scoreStep' ? e.sum : this.sum, grew = mult / Math.max(0.1, Number(this.right.dataset.v ?? 1))
       if (sum !== this.sum) { this.sum = this.shown = sum; this.left.textContent = num(sum); if (!skipped) this.beat(this.left, 1.5) }

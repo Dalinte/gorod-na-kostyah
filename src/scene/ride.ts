@@ -15,7 +15,7 @@ import { Rider } from './rider.ts'
 import { isCount, score, TRIFLE, type Cue } from './score.ts'
 import type { Signs } from './signs.ts'
 import type { Stage } from './stage.ts'
-import { SMALL, tierOf, type Scales } from './tally.ts'
+import { joyOf, SMALL, tierOf, type Scales } from './tally.ts'
 import type { World } from './world.ts'
 
 /** На клетке видно не больше стольких кубиков, остальные едут в той же пачке, и над ней стоит число. */
@@ -613,7 +613,7 @@ export class Ride {
   private reckon(e: LaunchEvent, skipped: boolean) {
     this.scales.count(e, skipped)
     if (skipped && e.e !== 'total') return
-    if (e.e === 'combo') { this.world.shake(0.16); this.city.glow(null) }
+    if (e.e === 'combo') { const joy = joyOf(e.combo); if (joy) this.world.shake(joy > 1 ? 0.32 : 0.16); this.city.glow(null) }
     if (e.e === 'scoreStep' || e.e === 'paintSet') this.world.shake(0.13)
     if (e.e !== 'total') return
     const tier = tierOf(e.total, e.gathered, e.tribute), share = e.total / Math.max(1, e.tribute)

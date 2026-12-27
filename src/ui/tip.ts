@@ -32,10 +32,13 @@ const terms = new Map<string, Term>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */
 export function defineTerms(list: Record<string, Term>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }
 
+/** Предлог и союз не висят в конце строки: они едут со следующим словом. */
+const glue = (text: string) => text.replace(/(?<=^|[\s(])([а-яё]{1,2}) /gi, '$1\u00a0')
+
 /** Текст с терминами в узлы: перед термином стоит его значок. found собирает встреченные термины. */
 export function rich(text: string, found?: Set<string>): Node[] {
   return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map((part) => {
-    if (!part.startsWith('[[')) return document.createTextNode(part)
+    if (!part.startsWith('[[')) return document.createTextNode(glue(part))
     const [key, shown] = part.slice(2, -2).split('|') as [string, string?]
     if (terms.has(key)) found?.add(key)
     else console.warn(`Нет термина «${key}» в словаре`)
@@ -94,6 +97,8 @@ export function hideTip(by: unknown = null) {
   waiting = null
   layer.classList.remove('on')
   owner = null
+  // Спрятанная сценка не должна играть дальше: без страницы она останавливается сама.
+  window.setTimeout(() => { if (!layer.classList.contains('on')) layer.replaceChildren() }, 180)
 }
 
 /** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. */

@@ -6,7 +6,7 @@
 | Вкладка | Задание | Состояние |
 |---|---|---|
 | Правила | `docs/tasks/clear-rules.md` | **готово** (742bf52 … 8675d10): уроки без новой вещи не проходятся, наугад тоже, боты «Наугад» и «ученик» стоят в таблице |
-| Значки | `docs/tasks/clear-glyphs.md` | в работе: значки и строка значков готовы, дальше сценки, карты, тексты |
+| Значки | `docs/tasks/clear-glyphs.md` | **готово** (ed7dc0b … последний коммит вкладки): `glyph`, `formula`, `badge` в `src/ui/glyph.ts`, сценки `demo(id, { level })` в `src/ui/demo.ts`, общая карта в `src/ui/card.ts`, все слова `src/content`, `docs/TEXTS.md`. Снимки `docs/shots/clear-glyph-*.webp`. Новому дому нужна картинка для сценки: `heavy --quick node tools/demoart.ts <код>`. Поменялись числа и покраснел `tests/demo.test.ts`: сценка больше не доказывает свой совет, поправь её город в `src/content/demos.ts` |
 | Стол | `docs/tasks/clear-table.md` | в работе: полоса пути, формула, запас, свиток, карточка «Новое» готовы (441c2d2) |
 | Сцена | `docs/tasks/clear-scene.md` | в работе |
 | Баланс | `docs/tasks/clear-balance.md` | ждёт свободного места; продолжает тот же исполнитель, что делал «Правила» |

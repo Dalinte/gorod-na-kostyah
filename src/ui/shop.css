@@ -2,7 +2,8 @@
 .shop{background-image:url("/ui/shop.webp")}
 .shop::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a0503b0,#0a050300 14%,#0a050300 62%,#0a050366);pointer-events:none}
 .shop>*{z-index:1}
-.shop-title{position:absolute;left:0;right:0;top:1.1rem;text-align:center}
+/* Полоса пути видна и в лавке: заголовок и строка о прошлом броске стоят под ней */
+.shop-title{position:absolute;left:0;right:0;top:8.3rem;text-align:center}
 .shelf{position:absolute;left:50%;top:calc(50vh - 6.15*var(--u) - 9.6rem);transform:translateX(-50%);display:flex;justify-content:center;gap:1rem}
 .ware{position:relative;width:17.2rem;display:grid;grid-template-rows:9.6rem auto;justify-items:center;text-align:center}
 .shelf.fresh .ware{animation:rise .45s var(--soft) calc(var(--i)*70ms) backwards}
@@ -22,7 +23,7 @@
 .smith.comes>.smith-tag{position:relative;z-index:1}.smith.comes>.sp{animation:come .62s calc(var(--turn)*.18s + .3s) both}
 @keyframes come{0%{transform:translateY(12.5rem)}66%{transform:translateY(-.7rem)}100%{transform:none}}
 .smith-tag{width:100%;min-height:11.3rem;padding:1rem .7rem .55rem;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;gap:.22rem;line-height:1.15;--wide:14.2rem}
-.shop-worth{position:absolute;left:0;right:0;top:4.5rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
+.shop-worth{position:absolute;left:0;right:0;top:12rem;text-align:center;color:#ecd9b0;font-size:max(15px,1.35rem)}.shop-worth b{color:var(--points);font-size:1.25em}.shop-worth .glyph{width:1.5em;height:1.5em;margin-left:.2em}
 .price .glyph{width:1.35em;height:1.35em;vertical-align:0}
 .smith.off>.sp{filter:grayscale(.75) brightness(.55)}.smith.off .smith-tag{filter:brightness(.76)}
 .shop-side{position:absolute;right:1.4rem;bottom:1.2rem;width:14.6rem;display:grid;gap:1rem;justify-items:stretch}

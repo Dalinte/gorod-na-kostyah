@@ -44,13 +44,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
         })
         return best
       })()`)
-      if (!best) { await page.getByRole('button', { name: /Отказаться/ }).click(); continue }
+      if (!best) { await page.getByRole('button', { name: /^Пропустить [+]/ }).click(); continue }
       await page.keyboard.press(String(best.offer + 1)); await page.waitForTimeout(160)
       if (best.at) {
         const p = await run<[number, number]>(`(() => { const p = scene.place({ cell: [${best.at}] }); return [p.x + p.w / 2, p.y + p.h] })()`)
         await page.mouse.move(p[0] - 2, p[1] - 14, { steps: 3 }); await page.waitForTimeout(170); await first('place')
         await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(500)
-        if (await run('game.hand.kind !== "empty"')) { await say('клетка не принята ' + best.at); await page.keyboard.press('Escape'); await page.getByRole('button', { name: /Отказаться/ }).click() }
+        if (await run('game.hand.kind !== "empty"')) { await say('клетка не принята ' + best.at); await page.keyboard.press('Escape'); await page.getByRole('button', { name: /^Пропустить [+]/ }).click() }
       } else await page.waitForTimeout(350)
       continue
     }

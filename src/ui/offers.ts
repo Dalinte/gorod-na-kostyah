@@ -3,7 +3,7 @@ import type { Offer, RunState } from '../core/types.ts'
 import { RUN } from '../content/index.ts'
 import { peek } from '../scene/peek.ts'
 import { cardFig, cardKind, cardTag, cardTip, offerFace } from './card.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph } from './glyph.ts'
 import { hasFeature } from './look.ts'
@@ -28,7 +28,9 @@ export class Offers {
   private readonly tools = h('div', { class: 'box-tools' })
   private readonly say = h('span', { class: 'box-left', role: 'status' })
   /** Пока карта в руке, смотрят на город: надпись висит наверху и не закрывает нижний ряд клеток. */
-  readonly call = h('div', { class: 'aim-note', role: 'status' }, 'Выбери клетку. Правая кнопка вернёт карту.')
+  readonly call = h('div', { class: 'aim-note', role: 'status' })
+  /** С какого числа карт начался этот ход: одну уже взял, и надпись говорит «ещё». */
+  private turn = { key: '', cards: 0 }
   private shown: readonly Offer[] | null = null
   private town = ''
 
@@ -36,7 +38,7 @@ export class Offers {
     this.app = app
     this.tray = tray
     this.spots = spots
-    this.el = h('section', { class: 'box', 'aria-label': 'Карты' }, h('div', { class: 'box-body' }), this.tools, this.cards)
+    this.el = h('section', { class: 'box', 'aria-label': 'Карты' }, h('div', { class: 'box-body' }), h('div', { class: 'box-sign' }, 'Карты'), this.tools, this.cards)
   }
 
   /** `held`: карты уже ждут, но коробка приедет позже. `refuse`: игрок уже знает, что такое монеты, и может взять их вместо карты. */
@@ -64,13 +66,25 @@ export class Offers {
 
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
-    const run = this.app.run, left = run?.picksLeft ?? 0, holding = hand.kind === 'offer', then = left ? `, потом ещё ${left}` : ''
-    // Раунд собран, а карты всё идут: игрок должен знать, что это плата за сбережённые ходы.
-    const spared = !!run && !run.lesson && run.gathered >= run.tribute && run.launchesLeft > 0
-    this.say.textContent = spared ? `За лишний ход возьми карту${then}` : (run?.offers?.length ?? 0) > 1 ? `Возьми одну${then}` : 'Возьми карту'
-    this.call.classList.toggle('on', holding)
-    this.tools.classList.toggle('away', holding)
+    const run = this.app.run, held = hand.kind === 'offer' ? run?.offers?.[hand.offer] : undefined
+    this.say.replaceChildren(...(run?.offers ? this.howMany(run) : []))
+    this.say.classList.toggle('long', this.say.textContent!.length > 24)
+    // Карта улучшения зовёт к своему зданию, а не на пустую клетку.
+    if (held) this.call.textContent = `${offerFace(held, run, this.app.rules().trayMax).better ? 'Улучши здание' : 'Выбери клетку'}. Правая кнопка вернёт карту.`
+    this.call.classList.toggle('on', !!held)
+    this.tools.classList.toggle('away', !!held)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))
+  }
+
+  /** Сколько карт можно взять. Раунд собран, а карты всё идут: игрок должен знать, что это плата за сбережённые ходы. */
+  private howMany(run: RunState): (Node | string)[] {
+    const cards = 1 + run.picksLeft, key = [run.seed, run.round, run.stats.launches, run.launchesLeft].join(), spared = !run.lesson && run.gathered >= run.tribute && run.launchesLeft > 0
+    this.turn = { key, cards: key === this.turn.key ? Math.max(cards, this.turn.cards) : cards }
+    const many = h('b', null, `${cards} ${plural(cards, 'карту', 'карты', 'карт')}`)
+    if (run.offers!.length < 2) return ['Возьми карту']
+    if (cards < this.turn.cards) return ['Можно взять ', h('b', null, `ещё ${cards}`)]
+    if (spared) return cards > 1 ? ['За лишние ходы можно взять ', many] : ['За лишний ход можно взять ', h('b', null, 'карту')]
+    return cards > 1 ? ['Можно взять ', many] : ['Выбери ', h('b', null, 'одну карту')]
   }
 
   /** Напомнить о себе: игрок хочет бросить кубики, а карты ещё ждут. */

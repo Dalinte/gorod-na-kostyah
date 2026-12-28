@@ -794,6 +794,8 @@ export interface RunState {
   offers: readonly Offer[] | null
   picksLeft: number
   offerRefreshes: number
+  /** Карты, которые игрок сменил за монеты в этом выборе, от первых к последним: пока есть другие, они не возвращаются. */
+  swapped?: readonly string[]
 
   shop: Shop | null
   roads: readonly RoadId[] | null

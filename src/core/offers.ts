@@ -58,6 +58,16 @@ class Greeter {
 
 // ───────── Карты ─────────
 
+/**
+ * За монету приходят другие карты, иначе платить не за что: в первый ход у гильдии всего три подходящих здания, и смена возвращала бы те же.
+ * Сначала то, чего игрок в этом выборе ещё не менял, потом сменённое давно, но не только что. Списки идут от лучшего к запасным, последний открыт весь.
+ */
+function others<T extends { id: string }>(s: Draft, gone: readonly string[], usual: readonly (readonly T[])[], spare: readonly T[]): readonly T[] {
+  const last = gone.slice(-rulesNow(s).offerCards), left = (list: readonly T[], not: readonly string[]) => list.filter((x) => !not.includes(x.id))
+  const found = [...usual.map((l) => left(l, gone)), ...usual.map((l) => left(l, last)), left(spare, gone)]
+  return found.find((l) => l.length) ?? usual[0]!
+}
+
 interface Cards { taken: Set<string>; greet: Greeter }
 
 /** `opener`: только дома, которые приносят очки сразу и сами. */
@@ -73,6 +83,7 @@ function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, gree
   // Совсем новая гильдия всё же представится, но не двумя картами сразу.
   const met = BUILDINGS.some((b) => from.includes(b.guild) && greet.knows(b.id))
   if (greet.full && (greet.strange || met) && !own.some((b) => greet.knows(b.id))) own = greet.only(list([null, ...s.guilds]))
+  if (s.swapped) { const wide = list([null, ...s.guilds]); own = others(s, s.swapped, [own, greet.only(wide)], wide) }
   const def = pickByRarity<BuildingDef>(r, own, act, (b) => (raisable.has(b.id) ? OWNED_WEIGHT : 1))
   if (!def) return null
   const level = weighted(r, [1, 2, 3] as const, (l) => OFFER_LEVEL_WEIGHTS[act - 1]![l - 1]!) as Level
@@ -85,8 +96,8 @@ function openDice(s: Draft) {
   return DICE.filter((d) => open.has(d.id) && !(d.unique && (waiting.includes(d.id) || s.dice.some((x) => x.kind === d.id))))
 }
 
-function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter): DieKindId[] {
-  const list = openDice(s), out: DieKindId[] = []
+function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list = openDice(s)): DieKindId[] {
+  const out: DieKindId[] = []
   while (out.length < n) {
     const die = pickByRarity(r, greet.only(list.filter((d) => !out.includes(d.id))), actOf(s.round))
     if (!die) break
@@ -130,13 +141,14 @@ function lotCard(s: Draft, cards: Cards): Offer {
   const more = Math.max(1, ...GUILDS.filter((g) => s.guilds.includes(g.id)).map((g) => g.pieceWeight ?? 1))
   const lots = Object.entries(THIRD_CARD_WEIGHTS) as [keyof typeof THIRD_CARD_WEIGHTS, number][]
   const lot = weighted(r, lots, ([k, w]) => (k === 'piece' ? w * more : w))[0]
-  const fits = (list: readonly { id: string }[]) => !greet.full || list.some((x) => greet.knows(x.id))
-  if (lot === 'die' && fits(openDice(s))) {
-    const [def] = diceFrom(s, r, 1, greet)
+  const fits = (list: readonly { id: string }[]) => !greet.full || list.some((x) => greet.knows(x.id)), left = (x: { id: string }) => !s.swapped?.includes(x.id)
+  const dice = openDice(s).filter(left)
+  if (lot === 'die' && fits(dice)) {
+    const [def] = diceFrom(s, r, 1, greet, dice)
     if (def) return { kind: 'die', def }
   }
   if (lot === 'piece') {
-    const list = PIECES.filter((p) => open.pieces.has(p.id)), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
+    const list = PIECES.filter((p) => open.pieces.has(p.id) && left(p)), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
     if (def) return { kind: 'piece', def: def.id }
   }
   return buildingCard(s, [null, ...s.guilds], cards) ?? { kind: 'die', def: 'bone' }
@@ -160,7 +172,7 @@ function drawCards(s: Draft): readonly Offer[] {
   if (s.lesson) return lessonCards(s).map(namedCard)
   // Первый особый кубик новичок встречает рано и наверняка. Место новинки в этом раунде его, поэтому остальные карты знакомые.
   const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1
-  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || s.metIn === s.round) }
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (s.metIn === s.round && !s.swapped)) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.stats.launches === 0) {
@@ -183,6 +195,7 @@ export function lessonOffers(s: Draft, ev: Events) {
 
 /** Показать следующее предложение или закончить с ними. */
 export function nextOffers(s: Draft, ev: Events, more: number) {
+  delete s.swapped
   if (more <= 0) {
     s.offers = null
     s.picksLeft = 0

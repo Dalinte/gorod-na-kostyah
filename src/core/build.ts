@@ -82,6 +82,7 @@ export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
   if (s.coins < price) return 'notEnoughCoins'
   s.coins -= price
   s.offerRefreshes++
+  s.swapped = [...(s.swapped ?? []), ...s.offers!.map((o) => o.def)]
   s.offers = makeOffers(s)
   ev.push({ e: 'money', coins: -price, why: 'buy' }, { e: 'offered', offers: s.offers, picksLeft: s.picksLeft })
 }

@@ -117,3 +117,26 @@ test('в начале забега приходят только дома, ко�
     }
   }
 })
+
+test('за монету приходят другие карты: прежние не возвращаются ни в первый ход, ни дальше, а новинка у новичка по-прежнему одна', () => {
+  const names = (s: RunState) => s.offers!.map((o) => o.def), rich = (s: RunState): RunState => ({ ...s, coins: 99 })
+  // Столько игрок знает после уроков и первой игры, а Меняльный ряд раньше не зажечь.
+  const known = ['bone', 'jade', 'forge', 'furnace', 'hammer', 'coalyard', 'mirrorshop', 'gallery', 'twinhouse', 'echo', 'bakery', 'mill', 'garden', 'junkshop', 'gatehouse']
+  const next = (s: RunState, type: 'skipOffer' | 'roll' | 'launch' | 'refreshOffers') => { const r = core.apply(s, { type }); assert.ok(r.ok, type); return r.state }
+  let checked = 0
+  for (let i = 0; i < 60; i++) for (const guilds of [['smith', 'mirror'], ['mirror', 'smith'], ['cheat', 'road'], ['glass', 'grave']] as const) for (const newcomer of [true, false]) {
+    let s = rich(core.newRun({ ...setup, land: i % 2 ? 'river' : 'suburb', guilds, seed: `смена-${i}`, unlocked: ['lampSquare', 'changers'], ...(newcomer ? { known } : null) }).state)
+    for (let turn = 0; turn < 4 && s.phase === 'build' && s.offers && !s.rewards.length; turn++) {
+      const first = names(s), a = next(s, 'refreshOffers'), second = names(a), b = next(a, 'refreshOffers'), third = names(b)
+      assert.equal(second.length, first.length)
+      assert.deepEqual(second.filter((x) => first.includes(x)), [], `${guilds}, ход ${turn}: ${first} → ${second}`)
+      assert.deepEqual(third.filter((x) => second.includes(x)), [], `${guilds}, ход ${turn}: ${second} → ${third}`)
+      if (newcomer) for (const x of [a, b]) assert.ok(x.offers!.filter((o) => o.fresh).length < 2, 'две новинки сразу')
+      checked++
+      // Дальше по забегу: обе карты первого хода, потом бросок.
+      s = rich(next(s, 'skipOffer'))
+      if (!s.offers) s = rich(next(next(s, 'roll'), 'launch'))
+    }
+  }
+  assert.ok(checked > 1000, String(checked))
+})

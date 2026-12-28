@@ -11,6 +11,7 @@ import { BuildingCard } from './buildingcard.ts'
 import { chooseDie } from './choose.ts'
 import { openCodex } from './codex.ts'
 import { ComboBoard } from './combos.ts'
+import { reflow } from './count.ts'
 import { familiar, onDesk } from './desk.ts'
 import { h } from './dom.ts'
 import { End } from './end.ts'
@@ -187,7 +188,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     }
     if (next !== finish.el) finish.leave()
     if (next !== city.el) city.leave()
-    desk.classList.toggle('hide', !run || !!away)
+    const hidden = desk.classList.contains('hide')
+    if (!desk.classList.toggle('hide', !run || !!away) && hidden) reflow()
     desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next === finish.el ? 'dim' : next ? 'full' : ''
     if (next === place) return
     hushTips(); closePop()

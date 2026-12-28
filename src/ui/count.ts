@@ -16,12 +16,17 @@ export function countTo(el: HTMLElement, to: number, ms = 700, show: (n: number)
   requestAnimationFrame(step)
 }
 
-/** Позвать, когда ширина слов меняется без нас: загрузился шрифт игры или сменился размер окна. */
+const acts: (() => void)[] = []
+/** Позвать, когда ширина слов меняется без нас: загрузился шрифт игры, сменился размер окна или стол вышел из-за заставки. */
 export function onReflow(act: () => void) {
+  acts.push(act)
   void document.fonts.ready.then(act)
   let wait = 0
   addEventListener('resize', () => { clearTimeout(wait); wait = window.setTimeout(act, 120) })
 }
+
+/** Стол снова виден. Пока его закрывали заставка или старый город, ширины у него не было, и подгонять было нечего. */
+export const reflow = () => { for (const act of acts) act() }
 
 /** Текст стоит в своей рамке, каким бы длинным ни вышло число: лишнее ужимается целиком. */
 export function squeeze(el: HTMLElement, room: number) {

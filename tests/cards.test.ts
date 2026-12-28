@@ -140,3 +140,17 @@ test('за монету приходят другие карты: прежние
   }
   assert.ok(checked > 1000, String(checked))
 })
+
+test('и в лавке за монету приходят другие вещи: ни одна с прежней полки не возвращается', () => {
+  const goods = (s: RunState) => s.shop!.items.map((x) => (x.kind === 'decree' ? x.combo : x.def))
+  let checked = 0
+  for (let i = 0; i < 60; i++) anyRun(`полка-${i}`, (before, _command, after) => {
+    if (after.phase !== 'shop' || !after.shop || after.rewards.length || before?.shop) return
+    const next = (s: RunState) => { const r = core.apply({ ...s, coins: 99 }, { type: 'refreshShop' }); assert.ok(r.ok); return r.state }
+    const a = next(after), b = next(a), [first, second, third] = [goods(after), goods(a), goods(b)]
+    assert.deepEqual(second.filter((x) => first.includes(x)), [], `${first} → ${second}`)
+    assert.deepEqual(third.filter((x) => second.includes(x)), [], `${second} → ${third}`)
+    checked++
+  }, 6)
+  assert.ok(checked > 100, String(checked))
+})

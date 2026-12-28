@@ -4,7 +4,7 @@ import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { lessonOf } from './lesson.ts'
-import { meet, newTo, pickAmulets, pickDice, pickWares } from './offers.ts'
+import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
 import { chance, pick, weighted } from './rng.ts'
 import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
@@ -100,11 +100,11 @@ function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
   return items
 }
 
-/** На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. */
-function makeShelves(s: Draft): ShopItem[] {
+/** На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. `gone`: что игрок с неё уже сменил за монеты. */
+function makeShelves(s: Draft, gone?: Swapped): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
   const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : []))
-  const withDie = chance(r, 0.5), { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting, withDie), fresh = newTo(s)
+  const withDie = chance(r, 0.5), { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting, withDie, gone), fresh = newTo(s)
   const items: ShopItem[] = [
     ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
     ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),
@@ -113,7 +113,7 @@ function makeShelves(s: Draft): ShopItem[] {
   if (kinds.length) return items
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
-  items.push({ kind: 'decree', combo: pick(r, within).id, price: PRICES.decree + up, sold: false })
+  items.push({ kind: 'decree', combo: pick(r, others(gone, [within])).id, price: PRICES.decree + up, sold: false })
   return items
 }
 
@@ -154,7 +154,8 @@ export const refreshShop: Handler<'refreshShop'> = (s, _c, ev) => {
   const shop = s.shop!, times = (shop.refreshes ?? 0) + 1
   if (s.coins < shop.refreshPrice) return 'notEnoughCoins'
   pay(s, ev, shop.refreshPrice)
-  s.shop = { ...shop, items: makeShelves(s), refreshes: times, refreshPrice: refreshPrice(s, times) }
+  const swapped = [...(shop.swapped ?? []), ...shop.items.map((x) => (x.kind === 'decree' ? x.combo : x.def))]
+  s.shop = { ...shop, items: makeShelves(s, { ids: swapped, shown: shop.items.length }), swapped, refreshes: times, refreshPrice: refreshPrice(s, times) }
   ev.push({ e: 'shopOpened', shop: s.shop })
 }
 

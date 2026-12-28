@@ -8,7 +8,7 @@ import { propped } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import { actOf, type Draft, type Events } from './state.ts'
-import type { AmuletId, BuildingDef, DieKindId, GuildId, Level, Offer, Rarity, RngState } from './types.ts'
+import type { AmuletId, BuildingDef, DieKindDef, DieKindId, GuildId, Level, Offer, Rarity, RngState } from './types.ts'
 
 const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare']
 
@@ -18,6 +18,22 @@ export function pickByRarity<T extends { rarity: Rarity }>(r: RngState, list: re
   if (!full.length) return null
   const rarity = weighted(r, full, (k) => RARITY_WEIGHTS[k][act - 1]!)
   return weighted(r, list.filter((x) => x.rarity === rarity), weight)
+}
+
+// ───────── За монету приходит другое ─────────
+
+/** Что игрок уже сменил за монеты, от первого к последнему, и сколько последних вещей лежит сейчас. */
+export interface Swapped { ids: readonly string[]; shown: number }
+/**
+ * За монету приходит другое, иначе платить не за что: в первый ход у гильдии всего три подходящих здания, и смена возвращала бы те же.
+ * Сначала то, чего игрок здесь ещё не менял, потом сменённое давно, но не только что. Списки идут от лучшего к запасным.
+ * Новичку знакомого может не хватить. Картам тогда годится и вторая незнакомая (`spare`), а в лавке вернётся прежнее: новинка на полке одна.
+ */
+export function others<T extends { id: string }>(gone: Swapped | undefined, lists: readonly (readonly T[])[], spare: readonly T[] = []): readonly T[] {
+  if (!gone) return lists[0]!
+  const left = (list: readonly T[], not: readonly string[]) => list.filter((x) => !not.includes(x.id))
+  const found = [...lists.map((l) => left(l, gone.ids)), ...lists.map((l) => left(l, gone.ids.slice(-gone.shown))), left(spare, gone.ids)]
+  return found.find((l) => l.length) ?? lists[0]!
 }
 
 // ───────── Знакомство по одному ─────────
@@ -58,15 +74,6 @@ class Greeter {
 
 // ───────── Карты ─────────
 
-/**
- * За монету приходят другие карты, иначе платить не за что: в первый ход у гильдии всего три подходящих здания, и смена возвращала бы те же.
- * Сначала то, чего игрок в этом выборе ещё не менял, потом сменённое давно, но не только что. Списки идут от лучшего к запасным, последний открыт весь.
- */
-function others<T extends { id: string }>(s: Draft, gone: readonly string[], usual: readonly (readonly T[])[], spare: readonly T[]): readonly T[] {
-  const last = gone.slice(-rulesNow(s).offerCards), left = (list: readonly T[], not: readonly string[]) => list.filter((x) => !not.includes(x.id))
-  const found = [...usual.map((l) => left(l, gone)), ...usual.map((l) => left(l, last)), left(spare, gone)]
-  return found.find((l) => l.length) ?? usual[0]!
-}
 
 interface Cards { taken: Set<string>; greet: Greeter }
 
@@ -83,7 +90,7 @@ function buildingCard(s: Draft, from: readonly (GuildId | null)[], { taken, gree
   // Совсем новая гильдия всё же представится, но не двумя картами сразу.
   const met = BUILDINGS.some((b) => from.includes(b.guild) && greet.knows(b.id))
   if (greet.full && (greet.strange || met) && !own.some((b) => greet.knows(b.id))) own = greet.only(list([null, ...s.guilds]))
-  if (s.swapped) { const wide = list([null, ...s.guilds]); own = others(s, s.swapped, [own, greet.only(wide)], wide) }
+  if (s.swapped) { const wide = list([null, ...s.guilds]); own = others({ ids: s.swapped, shown: rulesNow(s).offerCards }, [own, greet.only(wide)], wide) }
   const def = pickByRarity<BuildingDef>(r, own, act, (b) => (raisable.has(b.id) ? OWNED_WEIGHT : 1))
   if (!def) return null
   const level = weighted(r, [1, 2, 3] as const, (l) => OFFER_LEVEL_WEIGHTS[act - 1]![l - 1]!) as Level
@@ -96,7 +103,7 @@ function openDice(s: Draft) {
   return DICE.filter((d) => open.has(d.id) && !(d.unique && (waiting.includes(d.id) || s.dice.some((x) => x.kind === d.id))))
 }
 
-function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list = openDice(s)): DieKindId[] {
+function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readonly DieKindDef[] = openDice(s)): DieKindId[] {
   const out: DieKindId[] = []
   while (out.length < n) {
     const die = pickByRarity(r, greet.only(list.filter((d) => !out.includes(d.id))), actOf(s.round))
@@ -107,11 +114,11 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list = openD
   return out
 }
 /** Амулеты, которых ещё нет на крючках и которым в этом городе есть за что платить. */
-function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter): AmuletId[] {
+function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped): AmuletId[] {
   const open = openOf(s.unlocked).amulets, useful = propped(s), out: AmuletId[] = []
   while (out.length < n) {
     const list = AMULETS.filter((a) => open.has(a.id) && useful(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
-    const amulet = pickByRarity(r, greet.only(list), actOf(s.round))
+    const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round))
     if (!amulet) break
     greet.show(amulet.id)
     out.push(amulet.id)
@@ -122,17 +129,17 @@ function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId
 export const pickDice = (s: Draft, r: RngState, n: number) => diceFrom(s, r, n, new Greeter(s))
 export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []) => amuletsFrom(s, r, n, except, new Greeter(s))
 
-/** Полка лавки: амулеты и, если просят, один кубик. */
-export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean): { amulets: AmuletId[]; dice: DieKindId[] } {
-  const greet = new Greeter(s)
-  if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet), dice: [] }
+/** Полка лавки: амулеты и, если просят, один кубик. `gone`: что игрок с неё уже сменил. */
+export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean, gone?: Swapped): { amulets: AmuletId[]; dice: DieKindId[] } {
+  const greet = new Greeter(s), kinds = others(gone, [openDice(s)])
+  if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet, gone), dice: [] }
   // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
-  if (s.known && !openDice(s).some((d) => greet.knows(d.id))) {
-    const dice = diceFrom(s, r, 1, greet)
-    return { dice, amulets: amuletsFrom(s, r, n, except, greet) }
+  if (s.known && !kinds.some((d) => greet.knows(d.id))) {
+    const dice = diceFrom(s, r, 1, greet, kinds)
+    return { dice, amulets: amuletsFrom(s, r, n, except, greet, gone) }
   }
-  const amulets = amuletsFrom(s, r, n, except, greet)
-  return { amulets, dice: diceFrom(s, r, 1, greet) }
+  const amulets = amuletsFrom(s, r, n, except, greet, gone)
+  return { amulets, dice: diceFrom(s, r, 1, greet, kinds) }
 }
 
 /** Третья карта. Если выпавшего жребия нет среди открытого или он был бы второй новинкой, приходит здание. */

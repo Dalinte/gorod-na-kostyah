@@ -190,7 +190,7 @@ const smith: BuildingDef[] = [
     num: { a: [18, 45, 95] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
     text: 'Добавляет треть очков кубика. Максимум {a}.',
-    tip: 'Ставь в конце дороги, на изгибе дороги.',
+    tip: 'Ставь в конце дороги, на изгибе.',
   },
 ]
 
@@ -354,14 +354,14 @@ const road: BuildingDef[] = [
     num: { a: [3, 5, 8] },
     effects: [{ on: 'pass', once: true, do: { op: 'range', add: 'a' } }],
     text: 'Кубик проедет дальше [[once|раз за ход]].',
-    tip: 'Ставь в начале дороги, чтобы хватило на длинную дорогу.',
+    tip: 'Ставь в начале дороги: кубики едут дальше.',
   },
   {
     id: 'milestone', name: 'Верстовая башня', guild: 'road', rarity: 'common', opener: true,
     num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'steps', each: 'a' } } }],
     text: 'Добавляет очки за пройденный путь.',
-    tip: 'Ставь в конце дороги, в конце длинной дороги.',
+    tip: 'Ставь в конце дороги. Чем она длиннее, тем лучше.',
   },
   {
     id: 'tavern', name: 'Трактир', guild: 'road', rarity: 'common',

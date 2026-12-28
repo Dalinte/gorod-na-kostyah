@@ -9,6 +9,7 @@ import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { OLD_CITY } from '../content/index.ts'
 import { building, figure, icon, land, landCard, pip, stand, token } from './look.ts'
+import { anew } from './menus.ts'
 import { DEAF } from './news.ts'
 import { candlesFor } from './text.ts'
 import { tip } from './tip.ts'
@@ -99,7 +100,7 @@ export class End {
       h('div', { class: 'end-doors' },
         h('div', { class: 'end-door' }, door('Переиграть раунд', () => this.replay(), !quit), h('small', null, run.start?.phase === 'shop' ? 'Начнёшь с лавки перед раундом.' : 'Город вернётся к началу раунда.')),
         h('div', { class: 'end-door' }, door('Закончить', () => this.leave(), quit, candles > 0 && h('span', { class: 'cost' }, `+${candles}`, icon('candle'))), candles > 0 && h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why))),
-        run.round > 1 && h('div', { class: 'end-door over' }, door('Начать с первого раунда', () => this.fromStart(), false), h('small', null, candles > 0 ? 'Земля и гильдии останутся, свечи ты тоже получишь.' : 'Земля и гильдии останутся.'))),
+        run.round > 1 && h('div', { class: 'end-door over' }, anew(() => this.fromStart()), h('small', null, candles > 0 ? 'Земля и гильдии останутся, свечи ты тоже получишь.' : 'Земля и гильдии останутся.'))),
     ]
   }
 

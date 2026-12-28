@@ -3,6 +3,7 @@ import type { DeskItem } from '../core/types.ts'
 import { onSettings, set, settings, type Settings } from '../app/settings.ts'
 import { onDesk } from './desk.ts'
 import { h } from './dom.ts'
+import { glyph } from './glyph.ts'
 import type { Screens } from './screens.ts'
 import { candlesFor } from './text.ts'
 
@@ -75,16 +76,19 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   screens.show(el)
 }
 
+/** «Начать с первого раунда»: на паузе и на экране проигрыша это одна кнопка, своего цвета и со значком. */
+export const anew = (act: () => void) => h('button', { class: 'patch anew', type: 'button', onclick: act }, glyph('anew'), 'Начать с первого раунда')
+
 /** Сколько свечей принесёт нынешняя игра, если закончить её сейчас. */
 export const reaps = (app: App) => (app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за эту игру пока нет.')
 
 export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void; restart: () => void; giveUp: () => void }) {
   const item = (label: string, act: () => void, cls = 'patch', focus = false) => h('button', { class: cls, type: 'button', autofocus: focus, onclick: act }, label), leave = (act: () => void) => () => { screens.close(el); act() }
   const lesson = !!app.run?.lesson
-  const el = h('div', { class: 'veil' }, h('div', { class: 'board menu' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
+  const el = h('div', { class: 'veil' }, h('div', { class: 'board menu pause' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
+    // Вторая после главной. До первого хода её нет: игра и так в самом начале.
+    !lesson && !!app.run?.stats.launches && anew(() => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, карты придут другие. ${reaps(app)}`, 'Начать', leave(go.restart))),
     ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('На заставку', leave(go.title)),
-    // До первого хода возвращаться некуда: игра и так в самом начале.
-    ...(!lesson && app.run?.stats.launches ? [item('Начать с первого раунда', () => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, карты придут другие. ${reaps(app)}`, 'Начать', leave(go.restart)))] : []),
     lesson ? item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')
       : item('Сдаться', () => confirm(screens, 'Закончить игру?', reaps(app), 'Сдаться', leave(go.giveUp)))))
   const was = app.paused

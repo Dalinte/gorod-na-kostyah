@@ -15,7 +15,8 @@
 .board h2{font-size:max(23px,2.4rem);color:var(--points)}
 .menu{display:grid;gap:.85rem;justify-items:center;min-width:31rem;padding:1rem 2rem 1.2rem;text-align:center;filter:drop-shadow(0 1rem 2rem #000d);transform:translateY(.8rem);transition:transform .3s var(--spring)}
 .screen.on .menu,.screen.on .chooser,.screen.on .codex{transform:none}
-.menu>.patch,.menu>.plate{min-width:19rem}.menu .lead{max-width:30rem}
+/* Пауза: главная кнопка крупнее всех, под ней вторая по важности, дальше служебные */
+.menu>.patch,.menu>.plate{min-width:19rem}.pause>.plate{min-width:23rem;min-height:3.8rem;margin-bottom:.35rem;font-size:max(19px,1.8rem)}.pause>.anew{min-width:23rem;min-height:3.1rem;margin-bottom:.5rem;font-size:max(15px,1.4rem)}.menu .lead{max-width:30rem}
 .slip-row{display:flex;gap:.8rem;justify-content:center;align-items:center}
 .settings{min-width:46rem;justify-items:stretch}.settings>.plate{justify-self:center}.settings h2{text-align:center}
 .opt{display:grid;grid-template-columns:18.5rem 1fr 4.2rem;align-items:center;gap:1rem;min-height:3.3rem;text-align:left;font-size:max(16px,1.45rem)}

@@ -67,7 +67,7 @@ export class Shop {
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(
       // Полка урока всегда одна и та же, менять на ней нечего.
-      ...(run.lesson ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, 'Реролл', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
+      ...(run.lesson ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, glyph('renew'), 'Обновить', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
       ...(mustBuy(run) ? [] : [h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше')]))
   }
 

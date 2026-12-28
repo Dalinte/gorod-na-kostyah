@@ -28,7 +28,7 @@
 .home.lights>.lamp{animation:ignite .9s var(--spring) .6s backwards}.home.lights .home-glow{animation:bloom 1.3s ease-out .6s backwards}
 @keyframes ignite{0%{opacity:0;transform:scale(.97)}35%{opacity:1;transform:scale(1.17)}}@keyframes bloom{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.5)}}
 .home-mark{position:absolute;left:-1.05rem;top:-.2rem;width:2.8rem;height:2.8rem;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 40% 32%,#4a3020,#20130b);box-shadow:0 0 0 .16rem #8a6a36,0 .25rem .4rem #000a;overflow:hidden}
-.home-mark .fig,.home-mark .sp{width:2.3rem;height:2.3rem;object-fit:contain}.home-mark .mark-land{width:3.1rem;height:3.1rem;object-fit:cover;max-width:none}
+.home-mark .glyph{width:2.1rem;height:2.1rem;vertical-align:0}.home-mark .fig,.home-mark .sp{width:2.3rem;height:2.3rem;object-fit:contain}.home-mark .mark-land{width:3.1rem;height:3.1rem;object-fit:cover;max-width:none}
 .home.lit .home-mark{box-shadow:0 0 0 .2rem #ffd675,0 0 1rem #ffb84aaa}.home.open .home-mark{box-shadow:0 0 0 .14rem #7d89a6,0 .25rem .4rem #000a}.home.open .home-mark>*{filter:brightness(.82) saturate(.7)}
 .emblem-pips{display:flex;gap:.1rem}.emblem-pips .pip{width:1.35rem;height:1.35rem}
 .home-label{position:absolute;z-index:950;transform:translate(-50%,.1rem);display:grid;justify-items:center;gap:.05rem;pointer-events:none}
@@ -46,11 +46,11 @@
 .city-told.on{opacity:1;visibility:visible;transition:none;animation:told .5s .75s var(--spring) backwards}
 @keyframes told{0%{opacity:0;scale:.6}45%{opacity:1}}
 .city-told b{font:800 max(18px,1.75rem)/1.15 "Alegreya",serif;text-wrap:balance}
-.told-pics{display:flex;align-items:center;justify-content:center;gap:.5rem}.told-pics>.fig,.told-pics>.sp{width:4.6rem;height:4.6rem;object-fit:contain;filter:drop-shadow(0 .25rem .2rem #5a341a88)}.told-pics>.mark-land{width:9rem;height:auto}
+.told-pics{display:flex;align-items:center;justify-content:center;gap:.5rem}.told-pics>.fig,.told-pics>.sp{width:4.6rem;height:4.6rem;object-fit:contain;filter:drop-shadow(0 .25rem .2rem #5a341a88)}.told-pics>.glyph{width:4.2rem;height:4.2rem;vertical-align:0}.told-pics>.mark-land{width:9rem;height:auto}
 .told-pics.rows{display:grid;gap:.35rem}.told-pics .combo-dice{display:flex;gap:.16rem;margin:0}.told-pics .combo-dice .pip{width:2rem;height:2rem}.told-pics .combo-dice .fig{width:2.3rem;height:2.3rem}
 
 /* Что изменится, когда дом загорится: у каждой вещи картинка, значки и фраза */
-.change{display:grid;gap:.6rem;justify-items:center}.change-say{font-size:var(--f-body);text-align:center}.change-where{color:var(--ink-2);font-size:var(--f-small)}
+.change{display:grid;gap:.6rem;justify-items:center}.change-say{font-size:var(--f-body);text-align:center}
 /* Один узкий столбец: широкий листок закрывал бы соседние дома. Имя и значки в строку, фраза под ними */
 .gains{display:grid;gap:.4rem;grid-template-columns:24rem}.gains.wide{grid-template-columns:27rem}
 .gain{display:grid;grid-template-columns:3.7rem 1fr;gap:.6rem;align-items:center;padding:.25rem .7rem .35rem .4rem;border-radius:.6rem;background:#8a5a2a1f}
@@ -59,7 +59,7 @@
 .gain-about .card-row{min-height:1.85rem;--row:1.3rem;--wide:16rem}.gain-about .card-text{flex-basis:100%;font-size:max(14px,1.12rem);line-height:1.14;text-wrap:pretty}
 .gains.wide .gain{grid-template-columns:auto 1fr}.gains.wide .gain-pic{width:auto;min-height:3.2rem}.gain .combo-dice{display:flex;gap:.16rem;margin:0}.gain .combo-dice .pip{width:1.42rem;height:1.42rem}.gain .combo-dice .fig{width:1.75rem;height:1.75rem}
 .gain .combo-mult{color:#a3341a;font-size:max(17px,1.5rem)}
-/* Реролл: три карты, три другие и под ними кнопка, какой она будет у карт. Это рисунок, мышь её не замечает */
+/* Обновление карт: три карты, три другие и под ними кнопка, какой она будет у карт. Это рисунок, мышь её не замечает */
 .swap{display:grid;justify-items:center;gap:.5rem}.swap>div{display:flex;align-items:center;gap:.6rem}.swap>.patch{pointer-events:none;gap:.45rem}.swap-cards{display:flex}.swap-cards .fig{width:3.6rem;height:3.6rem;object-fit:contain;margin:0 -.4rem;filter:drop-shadow(0 .2rem .15rem #5a341a77)}
 .gain-land{display:grid;justify-items:center;gap:.3rem}.gain-land .fig{width:15rem;height:auto;border-radius:.4rem}.gain-land p{display:flex;align-items:center;gap:.35rem;font-weight:800}.gain-land .sp{width:1.8rem;margin:-.3rem -.1rem -.2rem .4rem}
 .tip:has(.change){max-width:46rem;text-align:center}.slip:has(.change){max-width:min(48rem,96vw)}

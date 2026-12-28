@@ -5,7 +5,7 @@ import type { Token } from './glyphrow.ts'
 // Здесь только строки SVG, без страницы: лист значков собирает и обычный скрипт.
 
 /** Вспомогательные рисунки: их нет в общем словаре понятий, они живут только внутри строки. */
-export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back'
+export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back' | 'renew'
 export type MarkId = GlyphId | ExtraId
 
 const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', ORANGE = '#e8692a', BONE = '#fbf1dc', DUSK = '#cdb489'
@@ -72,6 +72,10 @@ const ART: Record<MarkId, string> = {
   level: shape('M5 22.6L16 13l11 9.6v6.6L16 19.6 5 29.2z', BRONZE) + shape('M5 12.8L16 3.2l11 9.6v6.6L16 9.8 5 19.4z', GOLD),
   unique: shape('M9 4.6h14l6.6 8.2L16 28.8 2.4 12.8z', '#b27be0') + flat('M10 5.8h12l1.6 6H8.4z', '#e6cdf8') + `<path d="M3.4 12.8h25.2M11.6 12.8L16 27.4l4.4-14.6" fill="none" stroke-width="1.7"/>`,
   repeat: line('M5.6 15.6v-2.8c0-2.8 1.4-4.2 4.2-4.2h11', BLUE, 3.2, 2) + shape('M20.4 3.2l9 5.4-9 5.4z', BLUE, 'stroke-width="2"') + line('M26.4 16.4v2.8c0 2.8-1.4 4.2-4.2 4.2h-11', BLUE, 3.2, 2) + shape('M11.6 18l-9 5.4 9 5.4z', BLUE, 'stroke-width="2"'),
+
+  // Те же стрелки, что у переброса, но вокруг карты, а не кубика: обновить карты или полки лавки.
+  renew: line('M5 12.5A12 12 0 0 1 26 9.4', GREEN, 3) + line('M27 19.5A12 12 0 0 1 6 22.6', GREEN, 3) + shape('M29.4 3.4l.6 9.2-8.6-3.2z', GREEN, 'stroke-width="2"') + shape('M2.6 28.6L2 19.4l8.6 3.2z', GREEN, 'stroke-width="2"')
+    + `<rect x="10.8" y="8.8" width="10.4" height="14.4" rx="2.2" fill="${BONE}" stroke-width="2"/>` + shape('M16 11.4l3.4 3.2h-1v3.2h-4.8v-3.2h-1z', RED, 'stroke="none"'),
 
   // ───────── Как часто ─────────
   once: ball(14.6, 14.6, 11.8, BONE) + `<path d="M10.8 10.8l4.6-2.6v13" fill="none" stroke-width="3.8"/>` + line('M18.6 24.6l3.4 3.2 6.8-8', GREEN, 3, 2),
@@ -160,7 +164,7 @@ export const GLYPH_NAMES: Record<GlyphId, string> = {
 export const EXTRA_NAMES: Record<ExtraId, string> = {
   pips: 'точки грани',
   crowd: 'все кубики на дороге', dyed: 'крашеный кубик', dyes: 'все краски', red: 'красная краска', blue: 'синяя краска', yellow: 'жёлтая краска', lastTurn: 'последний ход',
-  wood: 'деревянный кубик', trade: 'торговое здание', kinds: 'разные кубики', blank: 'пустое место', back: 'назад',
+  wood: 'деревянный кубик', trade: 'торговое здание', kinds: 'разные кубики', blank: 'пустое место', back: 'назад', renew: 'обновить',
 }
 const PAIR_NAMES = { '=': 'как у прошлого', '>': 'меньше прошлого', '<': 'на 1 больше прошлого', '+': 'в сумме 7', '≠': 'новая грань' } as const
 /** Строка словами: для чтения вслух. */

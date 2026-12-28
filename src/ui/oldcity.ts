@@ -41,11 +41,11 @@ function emblem(def: NodeDef): HTMLElement | null {
     case 'startAmulet': return amuletArt('horseshoe')
     case 'startDie': return dieFigure('gold')
     case 'engraveGold': return icon('coin')
-    case 'refreshOffers': return icon('reroll')
+    case 'refreshOffers': return glyph('renew')
   }
   if (o.rules?.hooks) return amuletArt('skeletonKey')
   if (o.rules?.shopAmulets) return amuletArt('purse')
-  if (o.rules?.freeRefreshes) return amuletArt('merchantSeal')
+  if (o.rules?.freeRefreshes) return glyph('renew')
   if (o.rules?.roundCoins) return icon('coin')
   return null
 }
@@ -55,15 +55,14 @@ const gain = (pic: Node, name: string, row: Node | null, text: Node[]) =>
   h('div', { class: 'gain' }, h('span', { class: 'gain-pic' }, pic), h('div', { class: 'gain-about' }, h('b', null, name), row && h('span', { class: 'card-row' }, row), h('p', { class: 'card-text' }, text)))
 const thing = (face: Face) => gain(face.figure(), face.name, face.row(), face.text())
 
-/** Реролл картинкой: три карты сменились тремя другими, под ними та самая кнопка, которая появится у карт. Все здания знакомы по урокам. */
+/** Обновление карт картинкой: три карты сменились тремя другими, под ними та самая кнопка, которая появится у карт. Все здания знакомы по урокам. */
 const swap = () => {
   const cards = (list: readonly string[]) => h('span', { class: 'swap-cards' }, list.map((id) => figure(id)))
-  return h('div', { class: 'swap' }, h('div', null, cards(['forge', 'bakery', 'mill']), h('i', { class: 'g-then' }), cards(['hammer', 'garden', 'mirrorshop'])), h('span', { class: 'patch' }, 'Реролл', h('span', { class: 'pays' }, '−1', glyph('coin'))))
+  return h('div', { class: 'swap' }, h('div', null, cards(['forge', 'bakery', 'mill']), h('i', { class: 'g-then' }), cards(['hammer', 'garden', 'mirrorshop'])), h('span', { class: 'patch' }, glyph('renew'), 'Обновить', h('span', { class: 'pays' }, '−1', glyph('coin'))))
 }
 
 /**
  * Что изменится, когда дом загорится: гильдия знаменем, каждая вещь своей строкой значков и фразой.
- * Последняя строка говорит, где игрок всё это встретит.
  */
 function change(def: NodeDef): HTMLElement {
   const o = def.opens, faces = [...(o.buildings ?? []).map((id) => houseFace(id)), ...(o.dice ?? []).map((id) => dieFace(id)), ...(o.pieces ?? []).map((id) => pieceFace(id)), ...(o.amulets ?? []).map((id) => amuletFace(id))]
@@ -71,13 +70,12 @@ function change(def: NodeDef): HTMLElement {
     const c = combo(id), dice = diceFor(c)
     return gain(comboSample(id), c.name, h('b', { class: 'combo-mult' }, `×${c.mult}`), [document.createTextNode(dice > RUN.startDice ? `Нужно ${dice} кубиков, в начале их ${RUN.startDice}.` : `${c.needs}.`)])
   })
-  const lines = [...faces.map(thing), ...combos], where = o.amulets && faces.length === o.amulets.length ? 'Их продаёт лавка.' : o.dice ? 'Они приходят среди карт и лежат в лавке.' : o.buildings || o.pieces ? 'Они приходят среди карт.' : ''
+  const lines = [...faces.map(thing), ...combos]
   return h('div', { class: 'change' }, def.text && h('p', { class: 'change-say' }, def.text),
     o.guild && [banners([o.guild]), h('p', { class: 'change-say' }, guild(o.guild).motto)],
     lines.length > 0 && h('div', { class: `gains${combos.length ? ' wide' : ''}` }, lines),
     o.feature === 'refreshOffers' && swap(),
-    o.land && h('div', { class: 'gain-land' }, landCard(o.land, 'fig'), h('p', null, `${land(o.land).tributes.length} ${plural(land(o.land).tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(land(o.land).tributes.at(-1)!))),
-    where && !o.guild && h('p', { class: 'change-where' }, where))
+    o.land && h('div', { class: 'gain-land' }, landCard(o.land, 'fig'), h('p', null, `${land(o.land).tributes.length} ${plural(land(o.land).tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(land(o.land).tributes.at(-1)!))))
 }
 
 /** Рисунки того, что дом открыл: герб гильдии и каждая вещь. У дома, который меняет правило, его знак. */
@@ -86,8 +84,8 @@ function openedPics(def: NodeDef): Node[] {
   return sign ? [sign] : pics
 }
 
-/** Отметка в профиле: о реролле карт этому игроку уже сказано. */
-const REROLL = 'oldCity:reroll'
+/** Отметка в профиле: об обновлении карт этому игроку уже сказано. */
+const TOLD = 'oldCity:renew'
 const W = 1000, H = 620
 /** Сколько миллисекунд дом рассказывает, что открыл. Рассказ начинается, когда свет до него добежал. */
 const TELL = 4600
@@ -115,7 +113,7 @@ export class OldCity {
 
   private readonly bar = h('div', { class: 'city-bar' })
   /** Подсказки старого города. «Понятно» есть только у той, что ничего не требует. */
-  private readonly guide = new Guide(() => { this.guide.hide(); this.app.sendProfile({ type: 'hint', id: REROLL }) })
+  private readonly guide = new Guide(() => { this.guide.hide(); this.app.sendProfile({ type: 'hint', id: TOLD }) })
   private readonly go: { play: () => void; resume: () => void; codex: () => void; settings: () => void; title: () => void }
 
   constructor(app: App, go: OldCity['go']) {
@@ -143,7 +141,7 @@ export class OldCity {
   /** Игрок уже зажигал другие дома, а Меняльный ряд нет: зовём и его, но выбирать не мешаем. */
   private missed(profile: ProfileState): NodeDef | null {
     const def = node(FIRST_NODE)
-    return this.bought(profile) > 0 && this.state(def, profile) === 'open' && def.cost <= profile.candles && !profile.hints.includes(REROLL) ? def : null
+    return this.bought(profile) > 0 && this.state(def, profile) === 'open' && def.cost <= profile.candles && !profile.hints.includes(TOLD) ? def : null
   }
 
   private step: 'must' | 'missed' | 'more' | '' = ''
@@ -158,7 +156,7 @@ export class OldCity {
     if (goal) {
       // Листок дома открыт: рука ведёт к его кнопке, а слова ушли, чтобы его не закрывать.
       const key = () => document.querySelector('.slip .plate'), here = () => rect(popOwner() === goal.id ? key() : popOwner() ? null : this.houses.get(goal.id))
-      this.guide.show({ id: 'oldCity', text: `У тебя ${left}. Зажги ${goal.name}: он откроет реролл карт.`, at: () => (popOwner() ? null : here()), closes: !must, hand: { from: here } })
+      this.guide.show({ id: 'oldCity', text: `У тебя ${left}. Зажги ${goal.name}: он обновляет карты.`, at: () => (popOwner() ? null : here()), closes: !must, hand: { from: here } })
       return
     }
     // Дом ещё рассказывает, что открыл, или открыт листок другого: подсказка ждёт.
@@ -226,14 +224,8 @@ export class OldCity {
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
       h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
-    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), foot: this.why(def), avoid: '.home.open, .home.lit, .city-candles, .city-head h1, .city-bar' }), 90)
+    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), avoid: '.home.open, .home.lit, .city-candles, .city-head h1, .city-bar' }), 90)
     return el
-  }
-
-  private why(def: NodeDef): string | undefined {
-    if (this.state(def, this.app.profile) === 'lit') return 'Горит'
-    const lack = def.cost - this.app.profile.candles
-    return lack > 0 ? `Не хватает ${lack} ${plural(lack, 'свечи', 'свечей', 'свечей')}` : undefined
   }
 
   /** Дом загорелся и коротко говорит, что открыл: иначе о новой гильдии игрок узнаёт только на сборах. */
@@ -259,8 +251,9 @@ export class OldCity {
   private open(def: NodeDef, el: HTMLElement) {
     this.hush()
     if (popOwner() === def.id) { closePop(); return }
-    const { profile } = this.app, can = this.state(def, profile) === 'open' && def.cost <= profile.candles, why = this.why(def)
-    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), change(def),
-      can ? h('button', { class: 'plate', type: 'button', onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }); this.tell(def) } }, 'Зажечь', h('span', { class: 'cost' }, icon('candle'), String(def.cost))) : h('p', { class: 'kind' }, why ?? ''))
+    const { profile } = this.app, poor = def.cost > profile.candles
+    // Горящий дом продавать нечего. На дом, до которого не хватает свечей, кнопка погашена, и цена на ней красная: слова снизу игрок попросил убрать.
+    const buy = this.state(def, profile) === 'open' && h('button', { class: 'plate', type: 'button', disabled: poor, onclick: () => { closePop(); this.app.sendProfile({ type: 'lightNode', node: def.id }); this.tell(def) } }, 'Зажечь', h('span', { class: `cost${poor ? ' poor' : ''}` }, icon('candle'), String(def.cost)))
+    showPop(el.getBoundingClientRect(), def.id, h('h3', null, def.name), change(def), ...(buy ? [buy] : []))
   }
 }

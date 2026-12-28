@@ -64,7 +64,7 @@ export class Offers {
     const change = canRefreshOffers(run) ? this.app.price('refreshOffers') : null
     this.tools.replaceChildren(
       this.say,
-      ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, 'Реролл', pays(-change))]),
+      ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, glyph('renew'), 'Обновить', pays(-change))]),
       // Единственную карту первого урока берут, от неё не отказываются. И пока монет на столе нет, их не предлагают.
       offers.length > 1 && refuse && h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'skipOffer' }) }, 'Пропустить', pays(RUN.skipCoins)) || '')
     this.hand(this.app.hand)

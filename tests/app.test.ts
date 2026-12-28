@@ -75,12 +75,12 @@ test('дом, зажжённый посреди игры, действует в 
   const game = new Game(core, false)
   game.start(quiet)
   game.profile = { ...game.profile, candles: 9 }
-  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: 'реролл' })
-  const first = game.run!.offers!.map((o) => o.def), reroll = () => game.send({ type: 'refreshOffers' })
-  assert.ok(!reroll(), 'Меняльный ряд не горит')
+  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: 'обновить' })
+  const first = game.run!.offers!.map((o) => o.def), renew = () => game.send({ type: 'refreshOffers' })
+  assert.ok(!renew(), 'Меняльный ряд не горит')
   game.sendProfile({ type: 'lightNode', node: 'changers' })
   assert.ok(game.run!.unlocked.includes('changers') && game.run!.start!.unlocked.includes('changers'))
-  assert.ok(reroll() && game.run!.offers!.every((o) => !first.includes(o.def)))
+  assert.ok(renew() && game.run!.offers!.every((o) => !first.includes(o.def)))
   // Законченная игра уже не меняется, а уроков старый город не касается.
   for (const run of [{ ...game.run!, phase: 'lost' as const }, { ...game.run!, lesson: 'cards' as const }]) {
     const before = { ...run, unlocked: ['lampSquare'] }

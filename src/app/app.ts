@@ -39,7 +39,7 @@ export class Game implements App {
   start(scene: Scene, state?: RunState) {
     this.scene = scene
     const saved = this.keep ? runSlot.load() : null
-    this.run = state ?? (saved && intact(saved) ? saved : null)
+    this.run = state ?? (saved && intact(saved) ? this.opened(saved) : null)
     scene.show(this.run)
     this.emit('state', { run: this.run, events: [] })
   }
@@ -198,5 +198,17 @@ export class Game implements App {
     this.profile = profile
     if (this.keep) profileSlot.save(profile)
     this.emit('profile', profile)
+    const run = this.run && this.opened(this.run)
+    if (!run || run === this.run) return
+    this.past = this.past.map((x) => this.opened(x))
+    this.run = run
+    this.store(run)
+    this.emit('state', { run, events: [] })
+  }
+  /** Дом, зажжённый посреди игры, действует в ней сразу, и после «Переиграть раунд» тоже. Уроков старый город не касается, а законченная игра уже не меняется. */
+  private opened(run: RunState): RunState {
+    if (run.lesson || run.phase === 'won' || run.phase === 'lost' || this.profile.lit.every((id) => run.unlocked.includes(id))) return run
+    const unlocked = [...new Set([...run.unlocked, ...this.profile.lit])]
+    return { ...run, unlocked, ...(run.start ? { start: { ...run.start, unlocked } } : null) }
   }
 }

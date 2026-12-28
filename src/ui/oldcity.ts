@@ -55,10 +55,10 @@ const gain = (pic: Node, name: string, row: Node | null, text: Node[]) =>
   h('div', { class: 'gain' }, h('span', { class: 'gain-pic' }, pic), h('div', { class: 'gain-about' }, h('b', null, name), row && h('span', { class: 'card-row' }, row), h('p', { class: 'card-text' }, text)))
 const thing = (face: Face) => gain(face.figure(), face.name, face.row(), face.text())
 
-/** Смена карт картинкой: три карты, монета и три другие. Все здания знакомы по урокам. */
+/** Реролл картинкой: три карты сменились тремя другими, под ними та самая кнопка, которая появится у карт. Все здания знакомы по урокам. */
 const swap = () => {
   const cards = (list: readonly string[]) => h('span', { class: 'swap-cards' }, list.map((id) => figure(id)))
-  return h('div', { class: 'swap' }, cards(['forge', 'bakery', 'mill']), h('span', { class: 'swap-pay' }, '−1', glyph('coin')), h('i', { class: 'g-then' }), cards(['hammer', 'garden', 'mirrorshop']))
+  return h('div', { class: 'swap' }, h('div', null, cards(['forge', 'bakery', 'mill']), h('i', { class: 'g-then' }), cards(['hammer', 'garden', 'mirrorshop'])), h('span', { class: 'patch' }, 'Реролл', h('span', { class: 'pays' }, '−1', glyph('coin'))))
 }
 
 /**
@@ -86,6 +86,8 @@ function openedPics(def: NodeDef): Node[] {
   return sign ? [sign] : pics
 }
 
+/** Отметка в профиле: о реролле карт этому игроку уже сказано. */
+const REROLL = 'oldCity:reroll'
 const W = 1000, H = 620
 /** Сколько миллисекунд дом рассказывает, что открыл. Рассказ начинается, когда свет до него добежал. */
 const TELL = 4600
@@ -112,8 +114,8 @@ export class OldCity {
   private telling = 0
 
   private readonly bar = h('div', { class: 'city-bar' })
-  /** В первый раз рука ведёт к дому, на который хватает свечей, а потом к кнопке в его листке. */
-  private readonly guide = new Guide(() => {})
+  /** Подсказки старого города. «Понятно» есть только у той, что ничего не требует. */
+  private readonly guide = new Guide(() => { this.guide.hide(); this.app.sendProfile({ type: 'hint', id: REROLL }) })
   private readonly go: { play: () => void; resume: () => void; codex: () => void; settings: () => void; title: () => void }
 
   constructor(app: App, go: OldCity['go']) {
@@ -138,18 +140,25 @@ export class OldCity {
     return !this.bought(profile) && this.state(def, profile) === 'open' && def.cost <= profile.candles ? def : null
   }
 
-  private step: 'must' | 'more' | '' = ''
+  /** Игрок уже зажигал другие дома, а Меняльный ряд нет: зовём и его, но выбирать не мешаем. */
+  private missed(profile: ProfileState): NodeDef | null {
+    const def = node(FIRST_NODE)
+    return this.bought(profile) > 0 && this.state(def, profile) === 'open' && def.cost <= profile.candles && !profile.hints.includes(REROLL) ? def : null
+  }
+
+  private step: 'must' | 'missed' | 'more' | '' = ''
   /** Первый раз в старом городе: рука ведёт к Меняльному ряду и к его кнопке. Он загорелся: рамка обводит дома, из которых игрок выбирает второй уже сам. */
   private lead(profile: ProfileState) {
-    const must = this.must(profile), step = must ? 'must' : this.bought(profile) === 1 && this.can(profile) ? 'more' : ''
+    const must = this.must(profile), missed = this.missed(profile), step = must ? 'must' : missed ? 'missed' : this.bought(profile) === 1 && this.can(profile) ? 'more' : ''
     if (step !== this.step) { this.step = step; this.guide.hide() }
     if (!step || this.guide.now) return
     const free = () => this.el.classList.contains('on') && !document.querySelector('.veil'), rect = (el: Element | null | undefined) => { const r = free() ? el?.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
     const left = `${num(profile.candles)} ${plural(profile.candles, 'свеча', 'свечи', 'свечей')}`
-    if (must) {
+    const goal = must ?? missed
+    if (goal) {
       // Листок дома открыт: рука ведёт к его кнопке, а слова ушли, чтобы его не закрывать.
-      const key = () => document.querySelector('.slip .plate'), here = () => rect(key() ?? this.houses.get(must.id))
-      this.guide.show({ id: 'oldCity', text: `У тебя ${left}. Зажги ${must.name}.`, at: () => (key() ? null : here()), closes: false, hand: { from: here } })
+      const key = () => document.querySelector('.slip .plate'), here = () => rect(popOwner() === goal.id ? key() : popOwner() ? null : this.houses.get(goal.id))
+      this.guide.show({ id: 'oldCity', text: `У тебя ${left}. Зажги ${goal.name}: он откроет реролл карт.`, at: () => (popOwner() ? null : here()), closes: !must, hand: { from: here } })
       return
     }
     // Дом ещё рассказывает, что открыл, или открыт листок другого: подсказка ждёт.

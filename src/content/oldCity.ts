@@ -7,7 +7,7 @@ import type { LandId, NodeDef } from '../core/types.ts'
 export const OLD_CITY: readonly NodeDef[] = [
   { id: 'lampSquare', name: 'Фонарная площадь', text: 'Отсюда начинается старый город.', cost: 0, needs: [], at: [500, 310], opens: {} },
   // Первая покупка у всех одна: менять карты нужно каждому, а заметить это самому трудно. Игрок прошёл все земли и не узнал, что так можно.
-  { id: 'changers', name: 'Меняльный ряд', text: 'Карты можно сменить за монеты.', cost: 3, needs: ['lampSquare'], at: [503, 220], opens: { feature: 'refreshOffers' } },
+  { id: 'changers', name: 'Меняльный ряд', text: 'Открывает реролл карт за монету.', cost: 3, needs: ['lampSquare'], at: [503, 220], opens: { feature: 'refreshOffers' } },
 
   // ───────── Гильдии ─────────
   { id: 'cheatHouse', name: 'Дом шулеров', text: 'Открывает гильдию шулеров.', cost: 4, needs: ['lampSquare'], at: [430, 210], opens: { guild: 'cheat' } },
@@ -44,7 +44,7 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'marketplace', name: 'Дом у площади', text: 'Добавляет Площадь и три указателя.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['signEven', 'signSmall', 'signLoop', 'square'] } },
   { id: 'archive', name: 'Городской архив', text: 'Добавляет в город три здания.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
   { id: 'oldBelfry', name: 'Старая звонница', text: 'Добавляет в город три здания.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
-  { id: 'shopRow', name: 'Лавочный ряд', text: 'Первый раз обновить лавку можно бесплатно.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { rules: { freeRefreshes: 1 } } },
+  { id: 'shopRow', name: 'Лавочный ряд', text: 'Первый реролл лавки бесплатный.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { rules: { freeRefreshes: 1 } } },
   { id: 'threeRoads', name: 'Дом у трёх дорог', text: 'Каждый раунд приносит на 1 монету больше.', cost: 6, needs: ['shopRow'], at: [930, 420], opens: { rules: { roundCoins: 1 } } },
 
   // ───────── Дальние кварталы: четыре молодые гильдии ─────────

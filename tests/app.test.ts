@@ -70,3 +70,22 @@ test('карта из руки не переходит в другую игру:
     leave(); assert.equal(game.hand.kind, 'empty')
   }
 })
+
+test('дом, зажжённый посреди игры, действует в ней сразу, и после «Переиграть раунд» тоже', () => {
+  const game = new Game(core, false)
+  game.start(quiet)
+  game.profile = { ...game.profile, candles: 9 }
+  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: 'реролл' })
+  const first = game.run!.offers!.map((o) => o.def), reroll = () => game.send({ type: 'refreshOffers' })
+  assert.ok(!reroll(), 'Меняльный ряд не горит')
+  game.sendProfile({ type: 'lightNode', node: 'changers' })
+  assert.ok(game.run!.unlocked.includes('changers') && game.run!.start!.unlocked.includes('changers'))
+  assert.ok(reroll() && game.run!.offers!.every((o) => !first.includes(o.def)))
+  // Законченная игра уже не меняется, а уроков старый город не касается.
+  for (const run of [{ ...game.run!, phase: 'lost' as const }, { ...game.run!, lesson: 'cards' as const }]) {
+    const before = { ...run, unlocked: ['lampSquare'] }
+    game.run = before
+    game.sendProfile({ type: 'seen', ids: [`нечто ${run.phase}`] })
+    assert.equal(game.run, before)
+  }
+})

@@ -110,7 +110,7 @@ function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
       case 'noHelp': return { when: [], does: [mark('near', true)] }
       case 'rain': return { when: [], does: [mark('forever', true), mark('paint', true)] }
       case 'hideForecast': return { when: [mark('die')], does: [n('?')] }
-      case 'comboOnce': return { when: [mark('repeat')], does: [mark('mult'), n('1', true)] }
+      case 'comboOnce': return { when: [], does: [mark('repeat', true)] }
       case 'strikeTop': case 'immune': return { when: [], does: [mark('house', true)] }
       case 'firm': return { when: [], does: [mark('flip', true)] }
       case 'gain': return { when: [], does: [mark('points'), n(`×${add + 1}`)] }

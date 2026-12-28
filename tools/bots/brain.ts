@@ -2,7 +2,8 @@
 // Толковый смотрит на ход вперёд. Мастер ведёт замысел: видит рост до конца забега, копит могилы и гравировку, перекладывает кольца,
 // сносит слабое ради сильного, меняет плохие карты и полки за монеты, перебирает очередь по парам.
 import { LANDS } from '../../src/content/index.ts'
-import { amuletDef, buildingDef, compiled, openOf, pieceDef } from '../../src/core/defs.ts'
+import { canRefreshOffers } from '../../src/core/build.ts'
+import { amuletDef, buildingDef, compiled, pieceDef } from '../../src/core/defs.ts'
 import { graphOf } from '../../src/core/board.ts'
 import { core } from '../../src/core/index.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
@@ -240,7 +241,7 @@ export class Brain implements Bot {
     }
     // Слабые карты дешевле сменить, чем взять.
     const price = core.priceOf(s, 'refreshOffers')
-    if (top - base < (TUNE.picky ?? this.k.picky) && price <= 2 && s.coins >= price && openOf(s.unlocked).features.has('refreshOffers') && this.g.do({ type: 'refreshOffers' })) return
+    if (top - base < (TUNE.picky ?? this.k.picky) && price <= 2 && s.coins >= price && canRefreshOffers(s) && this.g.do({ type: 'refreshOffers' })) return
     for (const c of best) if (!this.g.do(c)) return void this.g.do({ type: 'skipOffer' })
   }
 
@@ -643,7 +644,7 @@ function wayOf(s: RunState): number {
   return 1 + Math.max(...g.gates.map((x) => g.dist[x]!))
 }
 
-const GIFTS: Record<string, number> = { fair: 0.12, quarry: 0.07, carvers: 0.09, builders: 0.12, jewellers: 0.18 }
+const GIFTS: Record<string, number> = { fair: 0.08, quarry: 0.06, carvers: 0.07, bigFair: 0.2, builders: 0.2, jewellers: 0.24 }
 const WIDTH: Record<string, number> = { suburb: 7, river: 8, hill: 9, harbor: 9 }
 const raisable = (s: RunState): Building[] => s.board.buildings.filter((b) => b.level < 3)
 /** Касания улицы каждым зданием. */

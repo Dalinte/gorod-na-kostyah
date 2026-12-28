@@ -1,7 +1,7 @@
 // Собирает docs/CONTENT.md из src/content: npm run docs
 import { writeFileSync } from 'node:fs'
 import {
-  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROADS, SERVICES, STEPS, TERMS, TRIALS,
+  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, PIECES, ROAD_LEVELS, ROADS, SERVICES, STEPS, TERMS, TRIALS,
 } from '../src/content/index.ts'
 import type { Level, NumTable, Rarity, Text } from '../src/core/types.ts'
 import { rowWords } from '../src/ui/glyphart.ts'
@@ -58,7 +58,7 @@ write('Город на костях', [
   section('Земли', ['Земля', 'Код', 'Поле', 'Раундов', 'Клеток', 'Цель'],
     LANDS.map((l) => [l.name, `\`${l.id}\``, l.size.join('×'), l.tributes.length, BASE_RULES.range + l.range, l.tributes.map((t) => t.toLocaleString('ru-RU')).join(', ')])),
   section('Испытания', ['Испытание', 'Код', 'Значки', 'Правило', 'С круга'], TRIALS.map((t) => [t.name, `\`${t.id}\``, signs(t), t.text, t.fromAct])),
-  section('Развилка', ['Путь', 'Код', 'Цель', 'Что даёт', 'Вес'], ROADS.map((r) => [r.name, `\`${r.id}\``, `${r.tributePct < 0 ? '−' : '+'}${Math.abs(r.tributePct)}%`, r.text, r.weight])),
+  section('Развилка', ['Трудность', 'Код', 'Цель', 'Награда', 'Вес'], ROADS.map((r) => { const { name, tributePct: up } = ROAD_LEVELS[r.level]; return [name, `\`${r.id}\``, [...new Set(up)].map((x) => `${x < 0 ? '−' : '+'}${Math.abs(x)}%`).join(', '), r.text, r.weight] })),
   section('Мастера', ['Мастер', 'Работа', 'Цена', 'Дорожает на'], Object.values(SERVICES).map((s) => [s.name, s.text, s.price, s.priceUp ?? ''])),
   section('Сложность', ['Номер', 'Имя', 'Правило'], STEPS.map((s) => [s.step, s.name, s.text])),
   section('Старый город', ['Дом', 'Код', 'Что открывает', 'Свечи', 'Рядом с', 'После победы'],

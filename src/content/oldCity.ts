@@ -32,7 +32,7 @@ export const OLD_CITY: readonly NodeDef[] = [
 
   // ───────── Казна и лавка ─────────
   { id: 'treasurer', name: 'Дом казначея', text: 'Открывает Королевский стрит и Радугу.', cost: 4, needs: ['boneCarver', 'signWorkshop'], at: [450, 430], opens: { combos: ['stairs', 'rainbow'] } },
-  { id: 'snakePit', name: 'Змеиная яма', text: 'Открывает Все единицы и Королевский покер.', cost: 6, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes', 'seven'] } },
+  { id: 'snakePit', name: 'Змеиная яма', text: 'Открывает комбинацию «Все единицы».', cost: 4, needs: ['treasurer'], at: [360, 500], opens: { combos: ['snakes'] } },
   { id: 'bigShop', name: 'Большая лавка', text: 'В лавке лежат три амулета вместо двух.', cost: 6, needs: ['treasurer'], at: [470, 540], opens: { rules: { shopAmulets: 1 } } },
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр научится золотить грани.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
 
@@ -42,8 +42,8 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'marketplace', name: 'Дом у площади', text: 'Добавляет Площадь и три указателя.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['signEven', 'signSmall', 'signLoop', 'square'] } },
   { id: 'archive', name: 'Городской архив', text: 'Добавляет в город три здания.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
   { id: 'oldBelfry', name: 'Старая звонница', text: 'Добавляет в город три здания.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
-  { id: 'changers', name: 'Меняльный ряд', text: 'Карты можно сменить за монеты.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { feature: 'refreshOffers' } },
-  { id: 'threeRoads', name: 'Дом у трёх дорог', text: 'На развилке будет три пути вместо двух.', cost: 6, needs: ['changers'], at: [930, 420], opens: { feature: 'thirdRoad' } },
+  { id: 'changers', name: 'Меняльный ряд', text: 'Первый раз обновить лавку можно бесплатно.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { rules: { freeRefreshes: 1 } } },
+  { id: 'threeRoads', name: 'Дом у трёх дорог', text: 'Каждый раунд приносит на 1 монету больше.', cost: 6, needs: ['changers'], at: [930, 420], opens: { rules: { roundCoins: 1 } } },
 
   // ───────── Дальние кварталы: четыре молодые гильдии ─────────
   { id: 'painterHouse', name: 'Дом красильщиков', text: 'Открывает гильдию красильщиков и два амулета.', cost: 8, needs: ['cheatLoft', 'roadLoft', 'roadHouse'], at: [440, 45], opens: { guild: 'painter', amulets: ['brush', 'ribbon'] } },

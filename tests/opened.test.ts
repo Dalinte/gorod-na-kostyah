@@ -15,7 +15,8 @@ test('гильдию называем по имени, вещи считаем, 
   assert.equal(say('jeweller'), 'Открыто 5 амулетов')
   assert.equal(say('signWorkshop'), 'Открыты 2 детали дороги')
   assert.equal(say('treasurer'), 'Открыты 2 комбинации')
-  assert.equal(say('changers'), 'Карты можно сменить за монеты.')
+  assert.equal(say('snakePit'), 'Открыта комбинация Все единицы')
+  assert.equal(say('changers'), 'Первый раз обновить лавку можно бесплатно.')
 })
 
 test('фраза не длиннее восьми слов у каждого дома, который зажигают за свечи', () => {
@@ -23,6 +24,6 @@ test('фраза не длиннее восьми слов у каждого д�
     const text = openedSay(n), words = text.split(/\s+/).length
     assert.ok(words <= 8 && /^[А-ЯЁ]/.test(text) && !/undefined|NaN/.test(text), `${n.name}: ${words}, «${text}»`)
     const [thing] = [n.opens.buildings, n.opens.dice, n.opens.pieces, n.opens.combos].filter(Boolean)
-    if (thing) assert.ok(text.includes(String(thing.length)), `${n.name}: «${text}»`)
+    if (thing && thing.length > 1) assert.ok(text.includes(String(thing.length)), `${n.name}: «${text}»`)
   }
 })

@@ -17,6 +17,7 @@ import { Signs } from './signs.ts'
 import { Scales } from './tally.ts'
 import { Stage } from './stage.ts'
 import { Wait } from './wait.ts'
+import { Weather } from './weather.ts'
 import { candleRoom, World } from './world.ts'
 import './scene.css'
 
@@ -46,7 +47,7 @@ export interface CityScene extends Scene {
 export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay: HTMLElement): Promise<CityScene> => {
   const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.62, exposure: 1.12, sun: { color: '#ffd8a8', intensity: 3.5, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
-  const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), fx = new Fx(stage), labels = new Labels(stage, overlay)
+  const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), weather = new Weather(stage, grade), fx = new Fx(stage), labels = new Labels(stage, overlay)
   const city = new City(stage, models, fx, halos), signs = new Signs(stage, city, overlay), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, signs, labels, fx, scales, world, grade)
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
@@ -118,9 +119,11 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     city.paving.shade((run ? reachOf(run) : EVERYWHERE).beyond)
     signs.sync(run, ground)
     signs.star(run ? city.stars.all : [])
+    weather.show(run, ground.land.size)
   }
   /** Пустой тёмный стол: город ещё в пути или меняется земля. Табличка казны прячется вместе с казной. */
   const curtain = () => {
+    weather.show(null, [7, 5])
     city.clear(); signs.clear(); scales.stand(null); scales.hide(); build.enter(null)
     world.group.visible = false
     halos.power.value = 0
@@ -149,7 +152,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
 
   const scene: CityScene & { stage: Stage; parts: object } = {
     /** Для снимков и замеров: ручной ход кадров, число вызовов отрисовки, внутренности. */
-    stage, parts: { city, signs, world, fx, labels, scales, ride, grade, halos, build },
+    stage, parts: { city, signs, world, fx, labels, scales, ride, grade, halos, build, weather },
     async load() {
       begin()
       for (;;) {

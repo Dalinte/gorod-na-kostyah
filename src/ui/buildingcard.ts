@@ -4,7 +4,8 @@ import { RUN } from '../content/index.ts'
 import { faceTip, houseFace } from './card.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { building } from './look.ts'
+import { repeated, repeats } from '../core/index.ts'
+import { building, figure } from './look.ts'
 import { closePop, showPop } from './pop.ts'
 import { numAt } from './num.ts'
 import { hideTip, onTipsWake, showTip, type Place } from './tip.ts'
@@ -49,8 +50,16 @@ export class BuildingCard {
   private find(id: number) { return this.app.run?.board.buildings.find((b) => b.id === id) ?? null }
 
   private tip(b: Building, place: Place) {
-    const closed = this.app.run?.closedBuilding === b.id
-    showTip(faceTip(houseFace(b.def, b.level, undefined, false, this.app.run), { body: () => h('div', null, counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), place, this)
+    const { run } = this.app, closed = run?.closedBuilding === b.id
+    showTip(faceTip(houseFace(b.def, b.level, undefined, false, run), { body: () => h('div', null, this.echo(b), counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), place, this)
+  }
+
+  /** Кого сейчас повторяет Дом эха: рисунок и имя. Кубики брошены, тогда по этому самому броску. */
+  private echo(b: Building): HTMLElement | null {
+    const { run } = this.app
+    if (!run || !repeats(b.def)) return null
+    const guess = run.phase === 'tray' && !this.app.rules().hideForecast ? this.app.forecast() : null, id = repeated(run, guess?.events).get(b.id), who = run.board.buildings.find((x) => x.id === id)
+    return h('p', { class: 'tip-echo' }, who ? ['Сейчас повторяет: ', figure(who.def), h('b', null, building(who.def).name)] : 'Сейчас повторять некого: перед ним нет зданий.')
   }
 
   private open(id: number) {

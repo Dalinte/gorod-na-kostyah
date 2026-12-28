@@ -5,6 +5,7 @@ import type { NodeDef, NodeId, ProfileState } from '../core/types.ts'
 import { OLD_CITY, RUN } from '../content/index.ts'
 import { banners } from './banner.ts'
 import { countTo } from './count.ts'
+import { Guide } from './guide.ts'
 import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
 import { comboSample } from './combos.ts'
 import { dieFigure } from './dieart.ts'
@@ -39,11 +40,11 @@ function emblem(def: NodeDef): HTMLElement | null {
     case 'startAmulet': return amuletArt('horseshoe')
     case 'startDie': return dieFigure('gold')
     case 'engraveGold': return icon('coin')
-    case 'refreshOffers': return icon('reroll')
-    case 'thirdRoad': return figure('signTurns')
   }
   if (o.rules?.hooks) return amuletArt('skeletonKey')
   if (o.rules?.shopAmulets) return amuletArt('purse')
+  if (o.rules?.freeRefreshes) return icon('reroll')
+  if (o.rules?.roundCoins) return icon('coin')
   return null
 }
 
@@ -102,6 +103,8 @@ export class OldCity {
   private telling = 0
 
   private readonly bar = h('div', { class: 'city-bar' })
+  /** В первый раз рука ведёт к дому, на который хватает свечей, а потом к кнопке в его листке. */
+  private readonly guide = new Guide(() => {})
   private readonly go: { play: () => void; resume: () => void; codex: () => void; settings: () => void; title: () => void }
 
   constructor(app: App, go: OldCity['go']) {
@@ -117,6 +120,21 @@ export class OldCity {
       this.bar)
     app.on('profile', (profile) => { if (this.el.isConnected) this.update(profile) })
   }
+
+  /** Игрок здесь впервые: за свечи он ещё ничего не зажигал, а свечей хватает. Говорим, сколько их и что с ними делать, и показываем дом. */
+  private lead(profile: ProfileState) {
+    const first = this.can(profile) && profile.lit.every((id) => !node(id).cost)
+    if (!first) { this.guide.hide(); return }
+    // Гильдия меняет игру заметнее всего, поэтому рука ведёт к ней.
+    const ready = OLD_CITY.filter((d) => this.state(d, profile) === 'open' && d.cost <= profile.candles), goal = ready.find((d) => d.opens.guild) ?? ready[0]!
+    const rect = (el: Element | null | undefined) => { const r = this.el.classList.contains('on') && !document.querySelector('.veil') ? el?.getBoundingClientRect() : null; return r?.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
+    // Листок дома открыт: рука ведёт к его кнопке, а слова ушли, чтобы его не закрывать.
+    const key = () => document.querySelector('.slip .plate'), here = () => rect(key() ?? this.houses.get(goal.id))
+    if (this.guide.now) return
+    this.guide.show({ id: 'oldCity', text: `У тебя ${num(profile.candles)} ${plural(profile.candles, 'свеча', 'свечи', 'свечей')}. Выбери дом и зажги его.`, at: () => (key() ? null : here()), closes: false, hand: { from: here } })
+  }
+  /** Экран уходит: рука больше ни на что не показывает. */
+  leave() { this.guide.hide() }
 
   state(def: NodeDef, profile: ProfileState): State {
     if (profile.lit.includes(def.id)) return 'lit'
@@ -149,6 +167,7 @@ export class OldCity {
     // Недоигранный забег ждёт на столе: большая кнопка возвращает к нему.
     this.bar.replaceChildren(patch('На заставку', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [patch('Новая игра', this.go.play), plate('Продолжить', this.go.resume)] : [plate('Играть', this.go.play)]))
     this.hint.textContent = this.can(profile) ? 'Зажги дом, и он откроет новое.' : 'Свечи приносит каждая игра.'
+    this.lead(profile)
   }
 
   private drawStreets(profile: ProfileState, fresh: readonly NodeId[]) {

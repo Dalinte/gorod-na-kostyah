@@ -71,7 +71,8 @@ export const seal = (id: TrialId, cls = '') => { const i = TRIAL_ART.indexOf(id)
 const MASTER_ART: readonly (ServiceId | null)[] = ['architect', 'engraver', 'mason', null, 'joiner', 'buyer']
 export const master = (id: ServiceId, cls = '') => sprite('masters', 3, 2, MASTER_ART.indexOf(id), cls)
 const ROAD_ART: readonly RoadId[] = ['quiet', 'fair', 'quarry', 'carvers', 'builders', 'jewellers']
-export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id), cls)
+/** Большая ярмарка нарисована той же вывеской, что и простая. */
+export const roadSign = (id: RoadId, cls = '') => sprite('roads', 3, 2, ROAD_ART.indexOf(id === 'bigFair' ? 'fair' : id), cls)
 export const house = (i: number, cls = '') => sprite('houses', 4, 3, i, cls)
 
 // Открытки земель: у новой земли картинка появляется позже правил, до этого показываем изнанку открытки.

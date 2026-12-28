@@ -9,6 +9,8 @@ import { boxAt, boxesOf, findSpot, type Box } from './room.ts'
 // игроку не надо ловить мышью вложенные подсказки.
 export interface Tip {
   title?: string
+  /** Значок после заголовка: «Кубик привезёт 329 ★». */
+  sign?: GlyphId
   text?: string
   /** Готовая разметка между заголовком и текстом: числа, теги, картинка. */
   body?: () => Node
@@ -95,7 +97,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
   const live = tip.demo && hasDemo(tip.demo) ? demo(tip.demo, { level: tip.level }) : null, words = !!(tip.title || tip.body || text)
   const best = tip.best && h('p', { class: 'tip-best' }, h('b', null, 'Как лучше: '), tip.best[0]!.toLowerCase() + tip.best.slice(1))
-  const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title, tip.sign && [' ', glyph(tip.sign)]), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const lead = tip.lead && h('p', { class: 'tip-lead' }, tip.lead())
   const show = (live || lead || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, lead, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('p', { class: 'tip-term' }, t.glyph ? glyph(t.glyph) : h('i'), h('span', null, h('b', null, `${t.title}.`), ` ${glue(t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))}`)) })

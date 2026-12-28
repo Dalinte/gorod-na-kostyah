@@ -7,11 +7,12 @@ import type { Stage } from './stage.ts'
  */
 export class Grade {
   private readonly uniforms = {
-    uAspect: { value: 1 }, uEdge: { value: 1 }, uDim: { value: 0 }, uSpot: { value: new THREE.Vector3(0, 0, 1) }, uFocus: { value: 0 },
+    uAspect: { value: 1 }, uEdge: { value: 1 }, uDim: { value: 0 }, uSpot: { value: new THREE.Vector3(0, 0, 1) }, uFocus: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
   }
   private readonly stage: Stage
   private dimTo = 0
   private focusTo = 0
+  private readonly tintTo = new THREE.Vector3(1, 1, 1)
   private running = false
 
   constructor(stage: Stage) {
@@ -21,7 +22,7 @@ export class Grade {
       blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
       vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: /* glsl */`
-        varying vec2 vAt; uniform float uAspect, uEdge, uDim, uFocus; uniform vec3 uSpot;
+        varying vec2 vAt; uniform float uAspect, uEdge, uDim, uFocus; uniform vec3 uSpot, uTint;
         void main() {
           vec2 p = vec2(vAt.x * uAspect, vAt.y);
           float far = length(vec2(vAt.x * 1.02, (vAt.y - .06) * 1.06));
@@ -32,7 +33,7 @@ export class Grade {
           c *= mix(vec3(1.), vec3(.24, .16, .13), edge * uEdge);
           float off = smoothstep(uSpot.z, uSpot.z * 2.3, length(p - vec2(uSpot.x * uAspect, uSpot.y)));
           c *= mix(vec3(1.), vec3(.46, .4, .42), off * uFocus);
-          c *= mix(vec3(1.), vec3(.42, .36, .4), uDim);
+          c *= mix(vec3(1.), vec3(.42, .36, .4), uDim) * uTint;
           gl_FragColor = vec4(c, 1.);
         }`,
     }))
@@ -52,16 +53,20 @@ export class Grade {
     this.wake()
   }
 
+  /** Погода испытания красит весь город: луна холодным, закат рыжим. */
+  tint(to: readonly [number, number, number]) { this.tintTo.set(...to); this.wake() }
+
   private wake() {
     this.stage.invalidate()
     if (this.running) return
     this.running = true
     this.stage.animate((dt) => {
-      const { uDim, uFocus } = this.uniforms, k = 1 - Math.exp(-dt * 5)
+      const { uDim, uFocus, uTint } = this.uniforms, k = 1 - Math.exp(-dt * 5)
+      uTint.value.lerp(this.tintTo, 1 - Math.exp(-dt * 2))
       uDim.value += (this.dimTo - uDim.value) * k
       uFocus.value += (this.focusTo - uFocus.value) * k
-      if (Math.abs(uDim.value - this.dimTo) + Math.abs(uFocus.value - this.focusTo) > 0.004) return true
-      uDim.value = this.dimTo; uFocus.value = this.focusTo
+      if (Math.abs(uDim.value - this.dimTo) + Math.abs(uFocus.value - this.focusTo) + uTint.value.distanceTo(this.tintTo) > 0.004) return true
+      uDim.value = this.dimTo; uFocus.value = this.focusTo; uTint.value.copy(this.tintTo)
       return (this.running = false)
     })
   }

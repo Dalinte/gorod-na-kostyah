@@ -1,5 +1,5 @@
 // Лавка после раунда: полки, мастера, амулеты, награды и развилка.
-import { COMBOS, COUNTER, LANDS, PRICES, ROADS, RUN, SERVICES } from '../content/index.ts'
+import { COMBOS, COUNTER, LANDS, PRICES, ROAD_LEVELS, ROADS, RUN, SERVICES } from '../content/index.ts'
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
@@ -9,7 +9,7 @@ import { chance, pick, weighted } from './rng.ts'
 import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
-import type { AmuletId, Face, Refusal, RoadId, RunState, ServiceId, ShopItem } from './types.ts'
+import type { AmuletId, Face, Refusal, RoadLevel, RunState, ServiceId, ShopItem } from './types.ts'
 
 // ───────── Деньги после раунда ─────────
 
@@ -226,9 +226,9 @@ export const leaveShop: Handler<'leaveShop'> = (s, _c, ev) => {
   s.shop = null
   // Развилки бывают со второй земли и только перед обычным раундом.
   if (s.land === LANDS[0]!.id || isTrialRound(next) || next > roundsIn(s)) return startRound(s, ev, next, null)
-  const r = s.rng.roads, roads: RoadId[] = [ROADS[0]!.id]
-  const more = openOf(s.unlocked).features.has('thirdRoad') ? 2 : 1
-  for (let i = 0; i < more; i++) roads.push(weighted(r, ROADS.filter((x) => !roads.includes(x.id)), (x) => x.weight).id)
+  // Улучшать нечего: такую награду не предлагаем.
+  const grown = s.board.buildings.every((b) => b.level > 2)
+  const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade)), (x) => x.weight).id)
   s.phase = 'roads'
   s.roads = roads
   ev.push({ e: 'roadsShown', roads })

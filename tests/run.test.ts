@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BASE_RULES } from '../src/content/index.ts'
-import { core } from '../src/core/index.ts'
+import { BASE_RULES, LANDS, ROADS } from '../src/content/index.ts'
+import { core, roadPct, trialsOf } from '../src/core/index.ts'
 import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
 import type { Command, NewRun, RunState } from '../src/core/types.ts'
 
@@ -95,9 +95,9 @@ test('после раунда приходят деньги, ход растёт
   assert.equal(s.picksLeft, 1, 'два лишних хода, две карты')
   assert.equal(core.apply(s, { type: 'openShop' }).ok, false)
   for (let i = 0; i < 2; i++) go({ type: 'skipOffer' })
-  const { coins } = s, range = core.rulesOf(s).range
+  const { coins } = s, { range, roundCoins } = core.rulesOf(s)
   go({ type: 'openShop' })
-  assert.equal(s.coins, coins + 5, 'второй раз за лишние ходы лавка не платит')
+  assert.equal(s.coins, coins + roundCoins + ROADS.find((r) => r.id === 'jewellers')!.reward.coins!, 'второй раз за лишние ходы лавка не платит')
   assert.equal(core.rulesOf(s).range, range + BASE_RULES.roundRange)
   assert.deepEqual(s.rewards.map((r) => r.kind), ['amulet', 'amulet'])
   assert.equal(core.apply(s, { type: 'leaveShop' }).ok, false)
@@ -106,7 +106,12 @@ test('после раунда приходят деньги, ход растёт
   assert.equal(s.amulets.length, 1)
   go({ type: 'leaveShop' })
   assert.equal(s.phase, 'roads')
-  assert.equal(s.roads![0], 'quiet')
+  // На развилке всегда три цели: лёгкая, средняя и сложная, в этом порядке.
+  assert.deepEqual(s.roads!.map((id) => ROADS.find((r) => r.id === id)!.level), ['easy', 'normal', 'hard'])
+  const goals = s.roads!.map((id) => core.tributeOf(s, 4, id)), base = LANDS.find((l) => l.id === s.land)!.tributes[3]!
+  assert.deepEqual(goals, [0.85, 1.25, 2].map((k) => Math.round(base * k / 10) * 10))
+  // Сложная цель отрывается дальше с каждым кругом, лёгкая и средняя стоят на месте.
+  assert.deepEqual([2, 5, 8].map((round) => ['quiet', 'fair', 'builders'].map((id) => roadPct(id, round))), [[-15, 25, 75], [-15, 25, 100], [-15, 25, 150]])
   go({ type: 'chooseRoad', index: 1 })
   assert.equal(s.round, 4)
   assert.equal(s.nextTrials.length, 1)
@@ -128,6 +133,40 @@ test('испытания видны заранее, не повторяются,
     assert.equal(new Set(seen).size, 4)
     assert.equal(seen[0], state.nextTrials[0])
   }
+})
+
+test('Туман приходит первым испытанием Реки к тому, кто его не видел, и второй раз за игру не приходит', () => {
+  const known = ['bone', 'forge']
+  for (let i = 0; i < 30; i++) {
+    const { state } = core.newRun({ ...setup, seed: `f${i}`, known })
+    assert.deepEqual([state.nextTrials, trialsOf(state, 3)], [['fog'], ['fog']])
+    assert.ok(!trialsOf(state, 6).includes('fog'), `зерно ${i}`)
+    assert.ok(!core.newRun({ ...setup, land: 'hill', seed: `f${i}`, known }).state.debut)
+  }
+  // Кто Туман уже видел, получает испытание по жребию.
+  const again = new Set(Array.from({ length: 30 }, (_, i) => core.newRun({ ...setup, seed: `f${i}`, known: [...known, 'fog'] }).state.nextTrials[0]))
+  assert.ok(again.size > 3, [...again].join())
+})
+
+test('редкая комбинация приносит приз: монеты сразу, амулет на выбор', () => {
+  const hand = (n: number) => {
+    let { state: s } = core.newRun({ ...setup, land: 'hill', seed: 'prize' })
+    const die = s.dice[0]!
+    s = { ...s, extraRules: { trayMax: 2 }, dice: Array.from({ length: n }, (_, i) => ({ ...die, id: 900 + i, kind: 'bone' as const })), offers: null, picksLeft: 0, tribute: 1e9, phase: 'tray' }
+    s = { ...s, tray: s.dice.map((d) => ({ die: d.id, face: d.faces.findIndex((f) => f.pips === 4), freeRerollsLeft: 0 })) }
+    const r = core.apply(s, { type: 'launch' })
+    assert.ok(r.ok)
+    return { coins: r.state.coins - s.coins, rewards: r.state.rewards, combo: r.events.find((e) => e.e === 'combo')?.combo, paid: r.events.flatMap((e) => (e.e === 'money' && e.why === 'combo' ? [e.coins] : [])) }
+  }
+  const six = hand(6), seven = hand(7), eight = hand(8)
+  assert.deepEqual([six.combo, six.paid, six.rewards.length], ['six', [], 0])
+  assert.deepEqual([seven.combo, seven.paid, seven.rewards.length], ['seven', [3], 0])
+  assert.deepEqual([eight.combo, eight.paid, eight.rewards.map((r) => r.kind === 'amulet' && r.options.length)], ['eight', [8], [3]])
+})
+
+test('карты меняют за монеты со второй земли, в первом городе и в уроках этого нет', () => {
+  const asks = (land: 'suburb' | 'river') => { const { state } = core.newRun({ ...setup, land, unlocked: [] }), r = core.apply(state, { type: 'refreshOffers' }); return r.ok ? state.coins - r.state.coins : r.refusal }
+  assert.deepEqual([asks('suburb'), asks('river')], ['wrongPhase', 1])
 })
 
 test('испытание кончается вместе с раундом: в лавке и на развилке его правил уже нет', () => {
@@ -182,5 +221,5 @@ test('сохранение, где раунд выигран по прежним
   const { spared: _, ...old } = s, { coins } = s
   s = { ...old, coins: coins - 4 }
   go({ type: 'openShop' })
-  assert.equal(s.coins, coins + 5)
+  assert.equal(s.coins, coins + core.rulesOf(s).roundCoins)
 })

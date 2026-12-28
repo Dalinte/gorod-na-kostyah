@@ -23,6 +23,8 @@ export interface Order {
   measure?: boolean
   /** Чего игроку нельзя: `road` ни тянуть дорогу, ни ставить на неё здания, `hands` только тянуть. Так видно, чего стоит главная механика. */
   ban?: 'road' | 'hands'
+  /** Любимое здание ученика: берёт его всегда и улучшает первым. Так видно, не решает ли оно всю игру. */
+  love?: string
   /** Первый забег: игрок знает только то, что было в уроках, и новое приходит по одному. */
   fresh?: boolean
   /** Сколько раз игрок согласен переиграть один и тот же раунд. */
@@ -64,6 +66,7 @@ const TAUGHT: readonly string[] = [...new Set(['bone', ...LESSONS.flatMap((l) =>
 export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
   Game.ban = o.ban ?? null
+  Novice.love = o.love ?? null
   const g = new Game({
     land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)

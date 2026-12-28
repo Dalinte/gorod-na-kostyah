@@ -50,9 +50,10 @@ test('обещанного хватает: три настоящих хода с
   }
 })
 
-test('город сам поворачивает грани: лишнего не обещаем', () => {
-  // Здесь Сет и так приезжает Большим покером: ни Каре, ни Покер ничего не добавят.
-  const run = states.roads!, { worth, need } = planOf(run)
+test('грани и так одинаковые: лишнего не обещаем', () => {
+  // Гравёр вырезал на всех кубиках шестёрки, и Сет приезжает Большим покером: ни Каре, ни Покер ничего не добавят.
+  const six = (id: number): Die => ({ ...bone(id), faces: bone(id).faces.map(() => ({ pips: 6, engraved: 0 })) })
+  const run = { ...states.roads!, dice: Array.from({ length: 6 }, (_, i) => six(700 + i)), sample: [] }, { worth, need } = planOf(run)
   assert.ok(usualRuns(run).every((l) => l.combo === 'six'))
   assert.equal(need(worth * 3).combo, 'three')
   assert.equal(need(worth * 3 + 3).combo, null)

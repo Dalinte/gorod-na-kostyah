@@ -1,5 +1,7 @@
 import './roads.css'
 import type { App } from '../app/contract.ts'
+import { ROAD_LEVELS } from '../content/index.ts'
+import { roadPct } from '../core/index.ts'
 import type { Reward, RunState } from '../core/types.ts'
 import { amuletFace, cardTag, cardTip, dieFace } from './card.ts'
 import { houseList } from './choose.ts'
@@ -7,7 +9,7 @@ import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
 import { planner, usualWith, WITH, type Need } from './ladder.ts'
-import { land, road, roadSign, stand, token } from './look.ts'
+import { combo, land, road, roadSign, stand, token } from './look.ts'
 import { tip } from './tip.ts'
 
 /**
@@ -22,10 +24,13 @@ function needed({ turns, all, combo }: Need, usual: string): HTMLElement {
   return el
 }
 
+/** На сколько цель ниже или выше обычной. Большую прибавку проще понять разами. */
+const higher = (pct: number) => (pct === 100 ? 'Цель вдвое выше' : pct > 100 ? `Цель выше в ${String(1 + pct / 100).replace('.', ',')} раза` : `Цель ${pct < 0 ? 'ниже' : 'выше'} на ${Math.abs(pct)}%`)
+
 /** Каким по счёту ляжет новый кубик, если в лотке уже столько: новичок думал, что он заменит один из пяти. */
 const NTH = ['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым', 'седьмым', 'восьмым']
 
-/** Развилка: вывески висят на балке, под каждой бирка с целью и наградой. */
+/** Развилка: три цели висят на балке, лёгкая, средняя и сложная. Под каждой бирка: сама цель, на сколько она выше, сколько ходов уйдёт и награда словами. */
 export class Roads {
   readonly el: HTMLElement
   private readonly app: App
@@ -34,7 +39,7 @@ export class Roads {
 
   constructor(app: App) {
     this.app = app
-    this.el = h('section', { class: 'roads place-screen', 'aria-label': 'Развилка' }, h('div', { class: 'headline' }, h('h1', null, 'Выбери путь'), this.lead), h('div', { class: 'beam' }), this.row)
+    this.el = h('section', { class: 'roads place-screen', 'aria-label': 'Развилка' }, h('div', { class: 'headline' }, h('h1', null, 'Выбери цель'), this.lead), h('div', { class: 'beam' }), this.row)
   }
 
   update(run: RunState) {
@@ -43,12 +48,13 @@ export class Roads {
     const worth = this.app.rules().hideForecast ? 0 : this.app.worth(), usual = usualWith(run), plan = worth ? planner(run, worth) : null
     this.lead.replaceChildren(`Раунд ${next}.`, ...(worth ? [` Ход ${usual} приносит `, h('b', null, num(worth)), glyph('points')] : []))
     this.row.replaceChildren(...(run.roads ?? []).map((id, i) => {
-      const def = road(id)
-      return h('button', { class: 'sign', type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
-        roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, roadFormula(def)),
+      const def = road(id), { name } = ROAD_LEVELS[def.level], goal = this.app.tribute(next, id), gift = Object.keys(def.reward).length > 0
+      return h('button', { class: `sign ${def.level}`, type: 'button', style: { '--i': i }, onclick: () => this.app.send({ type: 'chooseRoad', index: i }) },
+        roadSign(id), h('span', { class: 'sheet sign-tag' }, h('span', { class: 'card-name' }, name),
           // Сама цель крупно: проценты ничего не говорят, пока не знаешь, от чего их считать.
-          h('b', { class: 'sign-goal' }, num(this.app.tribute(next, id))), plan && needed(plan(this.app.tribute(next, id)), usual),
-          h('span', { class: 'card-text' }, def.text)))
+          h('b', { class: 'sign-goal' }, token('flag'), num(goal)), h('span', { class: 'sign-up' }, higher(roadPct(id, next))), plan && needed(plan(goal), usual),
+          // Награда названа словом: игрок видел значки и не понимал, что это плата за цель повыше.
+          h('span', { class: 'sign-gift' }, gift && h('span', { class: 'card-row' }, h('b', null, 'Награда:'), roadFormula(def)), h('span', { class: 'card-text' }, gift ? def.text[0]!.toLowerCase() + def.text.slice(1) : def.text))))
     }))
   }
   pick(i: number) { if (this.app.run?.roads?.[i]) this.app.send({ type: 'chooseRoad', index: i }) }
@@ -80,14 +86,14 @@ export class RewardBox {
     this.el.classList.toggle('upgrade', reward.kind === 'upgrade')
     if (reward.kind === 'upgrade') {
       const { lead, list } = houseList(this.app, { command: (building) => ({ type: 'takeReward', building }) }, (building) => { this.app.send({ type: 'takeReward', building }) })
-      this.head.replaceChildren(h('h1', null, 'Подними одно здание на уровень'), h('p', { class: 'lead' }, lead))
+      this.head.replaceChildren(h('h1', null, 'Улучши одно здание на уровень'), h('p', { class: 'lead' }, lead))
       this.row.replaceChildren()
       this.homes.replaceChildren(list)
       return
     }
     this.homes.replaceChildren()
     const isAmulet = reward.kind === 'amulet', full = run.dice.length >= this.app.rules().trayMax
-    this.head.replaceChildren(h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : full ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет в лоток ${NTH[run.dice.length]} и останется до конца игры.`))
+    this.head.replaceChildren(h('h1', null, reward.kind === 'amulet' && reward.combo ? `${combo(reward.combo).name}! Выбери амулет` : isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : full ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет в лоток ${NTH[run.dice.length]} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, full)
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },

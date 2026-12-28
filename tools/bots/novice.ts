@@ -6,11 +6,13 @@ import { chance, int, pick, shuffle, type RngState } from '../../src/core/rng.ts
 import { graphOf } from '../../src/core/board.ts'
 import { buildingDef, compiled, openOf } from '../../src/core/defs.ts'
 import { pavedAt } from '../../src/core/street.ts'
+import { ARRIVED } from '../../src/core/effects.ts'
+import { launch } from '../../src/core/launch.ts'
 import { outcome } from '../../src/core/tray.ts'
 import { core } from '../../src/core/index.ts'
 import { needOf } from './sense.ts'
 import type { Command, LessonId, RunState } from '../../src/core/types.ts'
-import { GOALS, line, stay } from './dice.ts'
+import { GOALS, line, ORDERS, stay } from './dice.ts'
 import { finishRound, Game, type Bot } from './game.ts'
 import { bends, cellValues, shorter, spots } from './street.ts'
 
@@ -31,6 +33,11 @@ function memoOf(s: RunState): Map<string, number | null> {
 }
 
 export class Novice implements Bot {
+  /**
+   * Любимое здание: ученик берёт его всегда, ставит у ворот, улучшает первым и оставляет кубики, которые доедут одинаковыми.
+   * Так видно, не решает ли одно здание всю игру: игрок с Часовней третьего уровня каждый ход собирал Большой покер.
+   */
+  static love: string | null = null
   private readonly g: Game
   private readonly r: RngState
   /** Чего он ещё не умеет: в уроке это всё, что будет в следующих. `without` отнимает одно умение для проверки урока. */
@@ -48,8 +55,8 @@ export class Novice implements Bot {
     if (s.rewards.length) return this.reward(s)
     if (s.phase === 'tray') return this.tray(s)
     if (s.phase === 'shop') return this.shop(s)
-    // Дорогу с большей данью берёт, только если прошлый раунд дался без последнего запуска.
-    if (s.phase === 'roads') return void this.g.do({ type: 'chooseRoad', index: s.launchesLeft > 0 ? int(this.r, 0, s.roads!.length - 1) : 0 })
+    // Цель повыше берёт, только если прошлый раунд дался легче: остался лишний ход, значит, средняя, остались два, значит, и сложная.
+    if (s.phase === 'roads') return void this.g.do({ type: 'chooseRoad', index: int(this.r, 0, Math.min(s.launchesLeft, s.roads!.length - 1)) })
     if (s.offers) return this.offer(s)
     if (s.gathered >= s.tribute) return void this.g.do({ type: 'openShop' })
     this.build()
@@ -112,7 +119,21 @@ export class Novice implements Bot {
     return best.length ? { c: pick(this.r, best).c, gain: best[0]!.gain } : null
   }
 
+  /** Ближе всех к воротам, из равных там, где дорога касается чаще. */
+  private atGate(s: RunState, offer: number): Command | null {
+    const g = graphOf(s.land, s.board), own = s.board.buildings.find((b) => b.def === Novice.love && b.level < 3)
+    if (own) return { type: 'take', offer, at: own.cell }
+    const free = g.land.cells.flatMap((at, i) => {
+      const touch = g.cell.flatMap((c, k) => (g.land.near[c]!.includes(i) ? [k] : []))
+      return g.land.ground[i] === 'grass' && !g.paved[i] && g.buildingAt[i]! < 0 && touch.length ? [{ at, rank: touch[0]! - touch.length * 0.5 }] : []
+    })
+    const best = free.sort((a, b) => a.rank - b.rank)[0]
+    return best ? { type: 'take', offer, at: best.at } : null
+  }
+
   private offer(s: RunState) {
+    const loved = Novice.love ? s.offers!.findIndex((o) => o.kind === 'building' && o.def === Novice.love) : -1, there = loved >= 0 ? this.atGate(s, loved) : null
+    if (there && this.g.do(there)) return
     const cards = shuffle(this.r, s.offers!.map((_, i) => i)).flatMap((i) => this.card(s, i) ?? [])
     // Не всегда берёт что приглянулось, но чаще сравнивает карты по яркости.
     if (this.can('cards') && chance(this.r, WISE)) cards.sort((a, b) => b.gain - a.gain)
@@ -156,21 +177,32 @@ export class Novice implements Bot {
     // Когда одинаковых поровну, выбирает на вкус, а не только старшие.
     const most = Math.max(...pips.map((p) => pips.filter((x) => x === p).length)), even = [...new Set(pips.filter((p) => pips.filter((x) => x === p).length === most))]
     if (even.length > 1 && chance(this.r, 0.4)) { const face = pick(this.r, even); keep = pips.map((p) => p === face) }
+    if (Novice.love && s.board.buildings.some((b) => b.def === Novice.love)) keep = this.landed(s)
     const again = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
     // Готовые стрит и фулл-хаус не ломает: имя комбинации и множитель стоят перед глазами.
     const ready = combosOf(s.tray.map((q, i) => ({ id: q.die, pips: dice[i]!.faces[q.face]!.pips, kind: dice[i]!.kind, wild: false, weight: 1 })), openOf(s.unlocked).combos, false)
     // Собранным Сетом иногда доволен и не рискует.
-    const holds = ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2)
+    const holds = !Novice.love && (ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2))
     if (this.can('throw') && !holds && s.rerollsLeft > 0 && again.length && this.g.do({ type: 'reroll', dice: again })) return
-    if (this.can('order') && (s.lesson === 'order' || chance(this.r, SORTS))) this.g.do({ type: 'order', dice: line(dice, s.tray.map((q) => q.face), 'group').map((q) => q.die) })
+    if (Novice.love) {
+      const orders = ORDERS.map((o) => line(dice, s.tray.map((q) => q.face), o).map((q) => q.die)).map((order) => { const next = Game.try(s, { type: 'order', dice: order }); return { order, total: typeof next === 'string' ? -1 : outcome(next).total } })
+      this.g.do({ type: 'order', dice: orders.sort((a, b) => b.total - a.total)[0]!.order })
+    } else if (this.can('order') && (s.lesson === 'order' || chance(this.r, SORTS))) this.g.do({ type: 'order', dice: line(dice, s.tray.map((q) => q.face), 'group').map((q) => q.die) })
     this.g.do({ type: 'launch' })
+  }
+
+  /** Какие кубики доедут одинаковыми: город уже меняет грани, и смотреть надо на конец дороги. */
+  private landed(s: RunState): boolean[] {
+    const { runners } = launch(s, s.tray, { quiet: true }), end = s.tray.map((q) => runners.find((r) => r.of === null && r.die?.id === q.die && r.state === ARRIVED)?.pips ?? 0)
+    const count = (p: number) => end.filter((x) => x === p).length, best = [6, 5, 4, 3, 2, 1].reduce((a, b) => (count(b) > count(a) ? b : a))
+    return end.map((p) => p === best)
   }
 
   private reward(s: RunState) {
     const reward = s.rewards[0]!, rules = core.rulesOf(s)
     if (reward.kind === 'upgrade') {
       const low = s.board.buildings.filter((b) => b.level < 3)
-      return void this.g.do({ type: 'takeReward', building: low.length ? pick(this.r, low).id : undefined })
+      return void this.g.do({ type: 'takeReward', building: low.length ? (low.find((b) => b.def === Novice.love) ?? pick(this.r, low)).id : undefined })
     }
     if (!reward.options.length || (reward.kind === 'amulet' && s.amulets.length >= rules.hooks)) return void this.g.do({ type: 'takeReward' })
     const swap = reward.kind === 'die' && s.dice.length >= rules.trayMax ? this.spare(s) : undefined
@@ -187,7 +219,8 @@ export class Novice implements Bot {
       // Амулеты лежат на виду и нравятся всем.
       list.push(buy, ...(x.kind === 'amulet' ? [buy, buy] : []))
     })
-    const low = s.board.buildings.filter((b) => b.level < 3)
+    const low = s.board.buildings.filter((b) => b.level < 3), dear = low.find((b) => b.def === Novice.love)
+    if (dear && (s.shop!.services ?? ['architect']).includes('architect') && !used.includes('architect') && core.priceOf(s, { service: 'architect', building: dear.id }) <= s.coins && this.g.do({ type: 'service', service: 'architect', building: dear.id })) return
     if (!s.lesson && low.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, low).id })
     if (!s.lesson) list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
     const can = list.filter((c) => c.type !== 'service' || ((s.shop!.services ?? [c.service]).includes(c.service) && !used.includes(c.service) && core.priceOf(s, { service: c.service, building: c.building }) <= s.coins && !(c.service === 'joiner' && rules.trayMax >= 8)))

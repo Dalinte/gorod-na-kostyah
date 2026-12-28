@@ -26,7 +26,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'cherries', name: 'Вишни', rarity: 'common', num: { a: 3 },
     // И Фулл-хаус, и Каре: пока вишни усиливали один Сет, четыре одинаковых оказывались хуже трёх.
-    effects: [{ on: 'score', if: { combo: ['three', 'house', 'four', 'five', 'six', 'seven', 'snakes'] }, do: { op: 'mult', add: 'a' } }],
+    effects: [{ on: 'score', if: { combo: ['three', 'house', 'four', 'five', 'six', 'seven', 'eight', 'snakes'] }, do: { op: 'mult', add: 'a' } }],
     text: 'Увеличивает множитель за одинаковые грани.',
   },
   {
@@ -111,7 +111,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'handbell', name: 'Колокольчик', rarity: 'uncommon', num: { a: 3 },
     effects: [{ on: 'arrive', to: 'street', do: { op: 'points', add: 'a' } }],
-    text: 'Кубик в казне добавляет очки остальным.',
+    text: 'Доехавший кубик добавляет очки тем, кто ещё едет.',
   },
   {
     id: 'candleEnd', name: 'Огарок', rarity: 'uncommon', num: { a: 1.5 },
@@ -166,12 +166,12 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'brush', name: 'Кисточка', rarity: 'common', num: { a: 15 },
     effects: [{ on: 'arrive', if: { painted: true }, do: { op: 'points', add: 'a' } }],
-    text: 'Усиливает [[paint|крашеные]] кубики в казне.',
+    text: 'Добавляет очки [[paint|крашеным]] кубикам в конце дороги.',
   },
   {
     id: 'censer', name: 'Кадило', rarity: 'common', num: { a: 18 },
     effects: [{ on: 'arrive', if: { pips: [6] }, do: { op: 'points', add: 'a' } }],
-    text: 'Усиливает шестёрки в казне.',
+    text: 'Добавляет очки шестёркам в конце дороги.',
   },
   {
     id: 'glassEye', name: 'Стеклянный глаз', rarity: 'common', num: { a: 1, b: 3 },

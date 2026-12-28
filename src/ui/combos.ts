@@ -19,7 +19,11 @@ const known = (run: RunState): readonly ComboDef[] => openCombos(run.unlocked).f
 /** Хватает ли на комбинацию кубиков в лотке. */
 const enough = (run: RunState, c: ComboDef) => diceFor(c) <= run.dice.reduce((n, d) => n + weightOf(d.kind), 0)
 /** Комбинации, которые можно собрать прямо сейчас. Таблица у лотка говорит только о них. */
-const possible = (run: RunState): readonly ComboDef[] => known(run).filter((c) => enough(run, c))
+const possible = (run: RunState): readonly ComboDef[] => {
+  const list = known(run).filter((c) => enough(run, c))
+  // Семь кубиков на шесть граней: Пара есть в любом броске и лучшей не бывает. Строку отдаём редким комбинациям.
+  return list.some((c) => c.id === 'seven') ? list.filter((c) => c.id !== 'pair') : list
+}
 
 // ───────── Множители ─────────
 
@@ -79,7 +83,7 @@ export class ComboBoard {
       h('span', { class: 'combo-mult', role: 'img', 'aria-label': `Множитель ${amount(now)}${grown ? `, без амулетов ${amount(was)}` : ''}` }, grown && h('i', null, `×${amount(was)}`), h('b', null, `×${amount(now)}`)))
     const help = grown ? raisers(run, c.id) : []
     tip(row, () => ({
-      title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была.' : ''}`,
+      title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была.' : ''}${c.prize ? ` Приз: ${c.prize.coins} ${plural(c.prize.coins ?? 0, 'монета', 'монеты', 'монет')}${c.prize.amulets ? ' и амулет' : ''}.` : ''}`,
       body: () => h('div', null, comboSample(c.id), help.length > 0 && h('p', { class: 'combo-help' }, help.map((a) => amuletArt(a.id)), h('b', null, `+${amount(now - was)}`))),
     }), 200)
     this.rows.set(c.id, row)

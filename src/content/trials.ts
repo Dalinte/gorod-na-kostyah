@@ -38,7 +38,8 @@ export const TRIALS: readonly TrialDef[] = [
     text: 'Повторная комбинация приносит только ×1.',
   },
   {
-    id: 'glaze', name: 'Гололёд', fromAct: 2,
+    // О касаниях оно спрашивает того, кто уже строит карусели: раньше третьего круга его правило ничего не меняет.
+    id: 'glaze', name: 'Гололёд', fromAct: 3,
     effects: [{ on: 'always', do: { op: 'rule', rule: 'visitLimit', add: -97 } }],
     text: 'Здание замечает кубик максимум дважды.',
   },

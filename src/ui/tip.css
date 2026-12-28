@@ -19,4 +19,7 @@ body>.tips{flex-direction:column;align-items:stretch;gap:.4rem}body>.tips>.tip{m
 .term{white-space:nowrap}
 .term .glyph{width:1.2em;height:1.2em;vertical-align:-.26em;margin-right:.18em}
 /* Счёт проездов бусинами: сколько уже было и скоро ли сработает */
+.tip-echo{display:flex;align-items:center;justify-content:center;gap:.35rem;margin-top:.35rem;font-weight:800}
+.tip-echo .fig{width:2.5rem;height:2.5rem;object-fit:contain;margin:-.4rem 0}
+.tip-title .glyph{width:1.05em;height:1.05em}
 .tip-count{display:flex;justify-content:center;gap:.28rem;margin-top:.3rem}.tip-count i{width:.75rem;height:.75rem;border-radius:50%;background:#8a5a2a33;box-shadow:inset 0 0 0 .1rem #8a5a2a88}.tip-count i.on{background:#f0c04c;box-shadow:0 0 0 .1rem #8a5a1a}

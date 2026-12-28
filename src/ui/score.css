@@ -25,6 +25,7 @@
 .helper{display:flex;align-items:center;gap:.12rem;height:2.2rem;padding:0 .5rem 0 .1rem;border-radius:1.2rem;background:#140a05b8;box-shadow:0 0 0 .08rem #8a6630;cursor:default;transition:background .15s}
 .helper:hover{background:#4a2d17}.helper .fig{width:2.1rem;height:2.1rem;object-fit:contain}.helper .fig-mark{display:grid;place-items:center}
 .helper b{font:800 max(14px,1.25rem)/1 "Alegreya Sans",sans-serif}.helper.points b{color:#ffe2a0}.helper.mult b{color:#ff9a7e}.helper .glyph{font-size:max(12px,.95rem)}.helper.more{padding:0 .8rem}.helper.more b{color:#dcc79c}
+.helper.prize{gap:.25rem;padding:0 .7rem;background:#5a3c0a;box-shadow:0 0 0 .1rem #ffd35a,0 0 .9rem #ffb84a88}.helper.prize b{color:#ffe9a0}.helper.prize .glyph{font-size:max(15px,1.35rem)}
 .score-bar{display:flex;justify-content:center;width:100%}
 .score .go{min-width:18rem;min-height:4.2rem}
 /* Игрок выбирает, что перебросить: доска ждёт */

@@ -8,7 +8,7 @@ import { usualRuns } from '../core/usual.ts'
 /** С чем: «три хода с Каре». Есть у каждой комбинации, у закрытой тоже. */
 export const WITH: Readonly<Record<ComboId, string>> = {
   scatter: 'без комбинации', pair: 'с Парой', twoPairs: 'с Двумя парами', three: 'с Сетом', shortRun: 'с Малым стритом', house: 'с Фулл-хаусом', four: 'с Каре',
-  longRun: 'с Большим стритом', rainbow: 'с Радугой', five: 'с Покером', snakes: 'со Всеми единицами', stairs: 'с Королевским стритом', six: 'с Большим покером', seven: 'с Королевским покером',
+  longRun: 'с Большим стритом', rainbow: 'с Радугой', five: 'с Покером', snakes: 'со Всеми единицами', stairs: 'с Королевским стритом', six: 'с Большим покером', seven: 'с Королевским покером', eight: 'с Джекпотом',
 }
 /** Что стоит обещать, от лёгкой к трудной. Тайных и самых редких здесь нет: на них раунд не строят. */
 const LADDER: readonly ComboId[] = ['three', 'shortRun', 'house', 'four', 'longRun', 'five']

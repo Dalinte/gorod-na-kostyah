@@ -171,6 +171,7 @@ export const mountUi: MountUi = (app, root, scene) => {
       if (next === reward.el) reward.update(run)
     }
     if (next !== finish.el) finish.leave()
+    if (next !== city.el) city.leave()
     desk.classList.toggle('hide', !run || !!away)
     desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next === finish.el ? 'dim' : next ? 'full' : ''
     if (next === place) return
@@ -269,7 +270,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     moment?.over()
     moment = null
     // За лишние ходы монеты приходят в миг победы, остальные награды раунда при выходе в лавку.
-    const paid = events.some((e) => e.e === 'money' && (e.why === 'round' || e.why === 'spare')), last = run?.phase === 'won'
+    const paid = events.some((e) => e.e === 'money' && (e.why === 'round' || e.why === 'spare' || e.why === 'combo')), last = run?.phase === 'won'
     if (paid && run) purse.income.note(run, events)
     const cash = run && !away && paid ? purse.cash(events, { prize: path.prize, spare: path.spare, amulets: hooks.el }, won ? SEEN : 0) : null
     if (won) hold(last && run.lesson ? 1150 : FEAST, () => { cash?.skip(); path.rest() }, true)

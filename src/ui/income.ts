@@ -79,7 +79,7 @@ export class Income {
     switch (p.why) {
       case 'round': return 'За раунд'
       case 'spare': return 'За лишний ход'
-      case 'road': return p.id ? road(p.id).name : 'За путь'
+      case 'road': return 'Награда за цель'
       case 'amulet': return p.id ? amulet(p.id).name : 'От амулета'
     }
   }

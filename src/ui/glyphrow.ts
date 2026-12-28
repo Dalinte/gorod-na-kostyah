@@ -317,14 +317,12 @@ export function badgeParts(def: Rowed, level: Level = 1): { when: Token[]; does:
 }
 export const badgeOf = (def: Rowed, level: Level = 1): Token[] => { const { when, does } = badgeParts(def, level); return [...when, ...does] }
 
-/** Развилка: на сколько выше цель и что за это дают. */
-export function roadRow(def: RoadDef): Token[] {
-  const r = def.reward, up = def.tributePct
-  const gift: Token[] = [
-    ...(r.coins ? [signed(r.coins), mark('coin')] : []), ...(r.range ? [signed(r.range), mark('cells')] : []), ...(r.dice ? [mark('die')] : []),
-    ...(r.upgrade ? [mark('house'), mark('level')] : []), ...(r.amulets ? [mark('amulet')] : []),
+/** Развилка: что дадут за эту цель. На сколько она выше, сказано словами. */
+export function roadRow({ reward: r }: RoadDef): Token[] {
+  return [
+    ...(r.upgrade ? [mark('house'), mark('level')] : []), ...(r.amulets ? [mark('amulet')] : []), ...(r.dice ? [mark('die')] : []),
+    ...(r.coins ? [signed(r.coins), mark('coin')] : []), ...(r.range ? [signed(r.range), mark('cells')] : []),
   ]
-  return [mark('goal'), n(`${up < 0 ? '−' : '+'}${Math.abs(up)}%`, up > 0), ...(gift.length ? [{ is: 'then' } as Token, ...gift] : [])]
 }
 
 /** Чем занята гильдия. У неё нет эффектов, поэтому её дело названо здесь. */

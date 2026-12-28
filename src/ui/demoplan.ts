@@ -23,7 +23,7 @@ const bend = (id: string, say: readonly [string, string] = ['Одно касан
 })
 /** То же здание в конце и в начале дороги. Посередине Кузница. */
 const gate = (id: string, dice: readonly DemoDie[] = [6, 4, 3], helper = 'forge', level: Level = 2): Pair => ({
-  plain: { say: 'У казны', houses: [[id, 5, 1], [helper, ...MID, level]], dice }, smart: { say: 'У ворот', houses: [[id, 1, 1], [helper, ...MID, level]], dice },
+  plain: { say: 'В конце дороги', houses: [[id, 5, 1], [helper, ...MID, level]], dice }, smart: { say: 'В начале дороги', houses: [[id, 1, 1], [helper, ...MID, level]], dice },
 })
 const end = (id: string, dice: readonly DemoDie[] = [6, 5, 4], helper = 'forge', level: Level = 3): Pair => {
   const { plain, smart } = gate(id, dice, helper, level)

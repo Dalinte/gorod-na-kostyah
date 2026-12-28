@@ -1,5 +1,5 @@
 import type { NodeDef } from '../core/types.ts'
-import { GUILDS } from '../content/index.ts'
+import { COMBOS, GUILDS } from '../content/index.ts'
 import { plural } from './dom.ts'
 
 type Words = readonly [one: string, few: string, many: string]
@@ -14,7 +14,9 @@ export function openedSay({ opens: o, text }: NodeDef): string {
     [o.buildings, ['здание', 'здания', 'зданий']], [o.dice, ['кубик', 'кубика', 'кубиков']], [o.pieces, ['деталь дороги', 'детали дороги', 'деталей дороги']],
     [o.amulets, AMULETS], [o.combos, ['комбинация', 'комбинации', 'комбинаций']],
   ]
+  // Одну вещь называем по имени, несколько считаем.
+  if (o.combos?.length === 1) return `Открыта комбинация ${COMBOS.find((c) => c.id === o.combos![0])!.name}`
   const [list, words] = things.find(([x]) => x?.length) ?? []
-  // Вещей в одном доме всегда две и больше: «Открыты 3», но «Открыто 5».
+  // Вещей здесь две и больше: «Открыты 3», но «Открыто 5».
   return list && words ? `${plural(list.length, 'Открыт', 'Открыты', 'Открыто')} ${count(list.length, words)}` : text
 }

@@ -51,14 +51,14 @@ function calm(s: RunState): RunState {
   return between ? { ...s, trials: [], closedBuilding: null, usedCombos: [], launchesLeft: 99 } : s
 }
 
-/** Шесть запусков обычного броска. */
-export function usualRuns(state: RunState, mults = false): Launched[] {
+/** Шесть запусков обычного броска. `quiet`: журнал не нужен, так вдвое быстрее. */
+export function usualRuns(state: RunState, mults = false, quiet = true): Launched[] {
   const s = calm(state), { rerolls } = rulesOf(s)
   return FACES.map((_, turn) => {
     // Сет редко выпадает сразу: в четырёх бросках из шести один переброс потрачен.
     const used = Math.min(rerolls, turn % 3 === 1 ? 0 : 1)
     // Правила у всех шести общие, а состояние своё только числом перебросов.
-    return launch(s, usualQueue(s, turn), { quiet: true, mults, rerolls: { left: rerolls - used, used } })
+    return launch(s, usualQueue(s, turn), { quiet, mults, rerolls: { left: rerolls - used, used } })
   })
 }
 

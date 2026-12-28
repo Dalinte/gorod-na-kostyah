@@ -1,5 +1,5 @@
 // Раунд: дань, испытания, развилка, конец забега.
-import { TRIALS } from '../content/index.ts'
+import { ROAD_LEVELS, TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
@@ -24,7 +24,7 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
     for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
       const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id))
       if (!list.length) break
-      const trial = pick(r, list).id
+      const trial = k === 3 && !i && s.debut && list.some((t) => t.id === s.debut) ? s.debut : pick(r, list).id
       used.push(trial)
       now.push(trial)
     }
@@ -32,9 +32,11 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   }
 }
 
+/** На сколько процентов этот путь поднимает или снижает цель раунда. */
+export const roadPct = (road: RoadId, round: number): number => ROAD_LEVELS[roadDef(road).level].tributePct[actOf(round) - 1]!
 const tributeFor = (s: Pick<RunState, 'land' | 'lesson'>, round: number, road: RoadId | null, pct: number) => {
   const base = goalsOf(s)[round - 1]!
-  return Math.round((base * (100 + pct + (road ? roadDef(road).tributePct : 0))) / 1000) * 10
+  return Math.round((base * (100 + pct + (road ? roadPct(road, round) : 0))) / 1000) * 10
 }
 /** Дань будущего раунда. Испытание прошлого раунда на неё уже не действует. */
 export const tributeOf = (s: RunState, round: number, road: RoadId | null): number =>

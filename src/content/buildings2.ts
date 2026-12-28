@@ -9,14 +9,14 @@ const painter: BuildingDef[] = [
     num: { a: [3, 4, 6], b: [4, 7, 12] },
     effects: [{ on: 'pass', if: { lacks: 'red' }, perLaunch: 'a', do: [{ op: 'paint', color: 'red' }, { op: 'points', add: 'b' }] }],
     text: '[[paint|Красит]] {a:кубик|кубика|кубиков} в красный.',
-    tip: 'Довези до казны три красных кубика.',
+    tip: 'Довези три красных кубика до конца дороги.',
   },
   {
     id: 'blueDye', name: 'Лазурная красильня', guild: 'painter', rarity: 'common', opener: true,
     num: { a: [4, 5, 7], b: [2, 3, 4] },
     effects: [{ on: 'pass', if: { lacks: 'blue' }, perLaunch: 'a', do: [{ op: 'paint', color: 'blue' }, { op: 'range', add: 'b' }] }],
     text: '[[paint|Красит]] {a:кубик|кубика|кубиков} в синий.',
-    tip: 'Ставь у ворот: синие кубики едут дальше.',
+    tip: 'Ставь в начале дороги: синие кубики едут дальше.',
   },
   {
     id: 'yellowDye', name: 'Шафрановая красильня', guild: 'painter', rarity: 'common', tags: ['trade'], opener: true,
@@ -26,7 +26,7 @@ const painter: BuildingDef[] = [
       { on: 'pass', if: { lacks: 'yellow' }, perLaunch: 'a', do: { op: 'paint', color: 'yellow' } },
     ],
     text: '[[paint|Красит]] в жёлтый. Первый приносит монеты.',
-    tip: 'Довези до казны три жёлтых кубика.',
+    tip: 'Довези три жёлтых кубика до конца дороги.',
   },
   {
     id: 'dryer', name: 'Сушильня', guild: 'painter', rarity: 'common',
@@ -61,7 +61,7 @@ const painter: BuildingDef[] = [
     num: { a: [3, 5, 8], b: [10, 16, 26] },
     effects: [{ on: 'pass', once: true, perLaunch: 'a', do: [{ op: 'paint', color: 'all' }, { op: 'points', add: 'b' }] }],
     text: '[[paint|Красит]] {a:кубик|кубика|кубиков} во все краски.',
-    tip: 'Довези до казны три таких кубика.',
+    tip: 'Довези три таких кубика до конца дороги.',
   },
   {
     id: 'tapestry', name: 'Гобеленовая', guild: 'painter', rarity: 'rare',
@@ -83,17 +83,18 @@ const monk: BuildingDef[] = [
   },
   {
     id: 'oratory', name: 'Молельня', guild: 'monk', rarity: 'common', opener: true,
+    // Очки за каждое касание, а грань только раз: иначе у изгиба шестёрками доезжали почти все кубики.
     num: { a: [4, 8, 14] },
-    effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, do: [{ op: 'face', add: 1 }, { op: 'points', add: 'a' }] }],
-    text: 'Поднимает грань на 1. Шестёрку не трогает.',
-    tip: 'Ставь у изгиба дороги: тройка доедет шестёркой.',
+    effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, once: true, do: { op: 'face', add: 1 } }, { on: 'pass', do: { op: 'points', add: 'a' } }],
+    text: 'Поднимает грань на 1 [[once|раз за ход]]. Добавляет очки.',
+    tip: 'Ставь у изгиба: очки приносит каждое касание.',
   },
   {
     id: 'hermitage', name: 'Скит', guild: 'monk', rarity: 'common', opener: true,
     num: { a: [12, 20, 32], b: 2 },
     effects: [{ on: 'pass', if: { maxActs: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки, пока сработало мало зданий.',
-    tip: 'Ставь у ворот, раньше других зданий.',
+    tip: 'Ставь в начале дороги, раньше других зданий.',
   },
   {
     id: 'cloister', name: 'Монастырский двор', guild: 'monk', rarity: 'common', opener: true,
@@ -107,13 +108,13 @@ const monk: BuildingDef[] = [
     num: { a: [3, 6, 10] },
     effects: [{ on: 'pass', if: { order: 'last' }, do: [{ op: 'leave', give: 1 }, { op: 'mult', add: 'a' }] }],
     text: '[[last|Последний кубик]] остаётся здесь. Казна получает его очки.',
-    tip: 'Ставь у казны. Последним пускай лишний кубик.',
+    tip: 'Ставь в конце дороги. Последним пускай лишний кубик.',
   },
   {
     id: 'vespers', name: 'Вечерний звон', guild: 'monk', rarity: 'uncommon',
     num: { a: [5, 8, 13] },
     effects: [{ on: 'arrive', if: { pips: [6] }, to: 'street', do: { op: 'points', add: 'a' } }],
-    text: 'Шестёрка в казне добавляет очки остальным.',
+    text: 'Доехавшая шестёрка добавляет очки тем, кто ещё едет.',
     tip: 'Пускай шестёрки первыми. Дорога ему не нужна.',
   },
   {
@@ -132,10 +133,10 @@ const monk: BuildingDef[] = [
   },
   {
     id: 'reliquary', name: 'Реликварий', guild: 'monk', rarity: 'rare',
-    num: { a: [3, 5, 8] },
+    num: { a: [2, 3, 4] },
     effects: [{ on: 'pass', if: { pips: [1, 2, 3, 4, 5] }, once: true, perLaunch: 'a', do: { op: 'face', add: 5 } }],
     text: 'Превращает {a:кубик|кубика|кубиков} в шестёрки.',
-    tip: 'Ставь у ворот: дальше здания увидят шестёрки.',
+    tip: 'Ставь в начале дороги: дальше здания увидят шестёрки.',
   },
 ]
 
@@ -150,7 +151,7 @@ const glass: BuildingDef[] = [
       'Первые {a} кубика становятся [[glass|стеклянными]] на ход.',
       'Первые {a} кубика становятся [[glass|стеклянными]] на ход.',
     ],
-    tip: 'Ставь у казны: стекло не успеет разбиться.',
+    tip: 'Ставь в конце дороги: стекло не успеет разбиться.',
   },
   {
     id: 'annealer', name: 'Печь отжига', guild: 'glass', rarity: 'common', gentle: true, opener: true,
@@ -177,7 +178,7 @@ const glass: BuildingDef[] = [
     num: { a: [8, 13, 21], b: 4 },
     effects: [{ on: 'pass', if: { minActs: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Ждёт, пока сработают {b} здания. [[glass|Стекло]] не бьёт.',
-    tip: 'Ставь у казны, после других зданий.',
+    tip: 'Ставь в конце дороги, после других зданий.',
   },
   {
     id: 'chandelier', name: 'Люстра', guild: 'glass', rarity: 'uncommon',
@@ -186,7 +187,7 @@ const glass: BuildingDef[] = [
       { on: 'arrive', if: { kind: 'glass' }, to: 'street', do: { op: 'points', add: 'a' } },
       { on: 'broken', to: 'street', do: { op: 'points', add: 'a' } },
     ],
-    text: '[[glass|Стекло]] в казне добавляет очки остальным.',
+    text: 'Доехавшее [[glass|стекло]] добавляет очки тем, кто ещё едет.',
     tip: 'Пускай стекло первым. Дорога ей не нужна.',
   },
   {
@@ -198,7 +199,7 @@ const glass: BuildingDef[] = [
       { on: 'pass', do: { op: 'points', add: { base: 'b', per: 'charge' } } },
     ],
     text: 'Добавляет очки. За доехавшее и разбитое [[glass|стекло]] больше.',
-    tip: 'Ставь у казны, а стекло пускай первым.',
+    tip: 'Ставь в конце дороги, а стекло пускай первым.',
   },
   {
     id: 'bellows', name: 'Меха', guild: 'glass', rarity: 'uncommon',
@@ -251,7 +252,7 @@ const grave: BuildingDef[] = [
     num: { a: [12, 20, 32], b: [20, 50, 120] },
     effects: [{ on: 'pass', if: { maxPoints: 'b' }, do: { op: 'points', add: 'a' } }],
     text: 'Добавляет очки слабым кубикам.',
-    tip: 'Ставь у ворот, пока кубики слабые.',
+    tip: 'Ставь в начале дороги, пока кубики слабые.',
   },
   {
     id: 'crypt', name: 'Склеп', guild: 'grave', rarity: 'uncommon',
@@ -285,7 +286,7 @@ const grave: BuildingDef[] = [
     id: 'hearse', name: 'Катафалк', guild: 'grave', rarity: 'rare',
     num: { a: [2, 3, 4] },
     effects: [{ on: 'grave', do: { op: 'sum', add: { per: 'points', times: 'a' } } }],
-    text: 'Погибший кубик отдаёт казне больше очков.',
+    text: 'Погибший кубик отдаёт больше очков.',
     tip: 'Построй ещё Погост. Дорога ему не нужна.',
   },
 ]

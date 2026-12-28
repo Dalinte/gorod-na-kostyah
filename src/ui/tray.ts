@@ -635,7 +635,7 @@ export class Tray {
     if (!run || !guess) return null
     const fate = guess.runners.find((r) => r.die === seat.id)
     if (fate?.fate !== 'arrived') return { title: this.fateWords(seat.die.faces[seat.face]!.pips, guess, fate) }
-    return { title: `Кубик привезёт ${num(fate.points)}`, body: () => rowOfParts(partsOf(run, guess, [fate.runner])), text: [...this.turns(seat.id).map((x) => x.text), ...(fate.points > 0 && !fate.pays ? ['Казна их не зачтёт.'] : [])].join('\n') || undefined }
+    return { title: `Кубик привезёт ${num(fate.points)}`, sign: 'points', body: () => rowOfParts(partsOf(run, guess, [fate.runner])), text: [...this.turns(seat.id).map((x) => x.text), ...(fate.points > 0 && !fate.pays ? ['Казна их не зачтёт.'] : [])].join('\n') || undefined }
   }
 
   private thud() {
@@ -711,7 +711,7 @@ export class Tray {
     if (!run || !own || this.app.busy || this.held) return null
     const names = [...new Set(own.makers.map((s) => makerOf(run, s, () => 'bone').name))], many = names.length > 1 || kinOf(names[0]!) === 'pl', guess = this.app.forecast(), home = guess?.runners.filter((r) => own.runners.includes(r.runner) && r.fate === 'arrived').map((r) => r.runner) ?? []
     return {
-      title: !own.home ? (n > 1 ? 'Копии не доедут' : 'Копия не доедет') : n > 1 ? `Копии привезут ${num(own.points)}` : `Копия привезёт ${num(own.points)}`,
+      title: !own.home ? (n > 1 ? 'Копии не доедут' : 'Копия не доедет') : n > 1 ? `Копии привезут ${num(own.points)}` : `Копия привезёт ${num(own.points)}`, ...(own.home ? { sign: 'points' as const } : null),
       body: () => (guess && home.length ? rowOfParts(partsOf(run, guess, home)) : h('span')),
       text: `${names.join(' и ')} ${many ? 'копируют' : 'копирует'} этот кубик.${own.home && own.home < n ? ` Копий ${n}, доедут ${own.home}.` : ''}${own.points > 0 && !own.pays ? '\nКазна их очки не зачтёт.' : ''}`,
     }

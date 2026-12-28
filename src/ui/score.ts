@@ -1,7 +1,7 @@
 import './score.css'
 import type { App } from '../app/contract.ts'
 import { WEAK_COMBOS } from '../content/index.ts'
-import type { ComboId, LaunchForecast, RunState } from '../core/types.ts'
+import type { ComboDef, ComboId, LaunchForecast, RunState } from '../core/types.ts'
 import { accountOf, did, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
@@ -76,7 +76,7 @@ export class Score {
     this.mult.textContent = amount(guess.mult)
     // Рамку мерим по конечным числам: пока они набегают, строка не дёргается.
     this.sum.textContent = num(guess.sum); this.total.textContent = num(guess.total)
-    this.help.replaceChildren(...this.helpers(helpersOf(a)))
+    this.help.replaceChildren(...(def.prize && !run.lesson ? [prizeOf(def)] : []), ...this.helpers(helpersOf(a)))
     this.fit()
     countTo(this.sum, guess.sum, 320); countTo(this.total, guess.total, 460)
     this.total.classList.toggle('enough', guess.enough)
@@ -102,6 +102,9 @@ export class Score {
     return [...list.slice(0, room).map(chip), more]
   }
 }
+
+/** Приз за редкую комбинацию: виден ещё до запуска, рядом с итогом. */
+const prizeOf = ({ prize = {} }: ComboDef) => h('span', { class: 'helper prize' }, h('b', null, 'Приз'), prize.coins && [h('b', null, `+${prize.coins}`), glyph('coin')], prize.amulets && glyph('amulet'))
 
 /** Помощники в том порядке, в каком их считает казна: сначала очки, потом множитель. Копии стоят в лотке за своими кубиками, улучшение комбинации видно в таблице. */
 function helpersOf(a: NonNullable<ReturnType<typeof accountOf>>): Helper[] {

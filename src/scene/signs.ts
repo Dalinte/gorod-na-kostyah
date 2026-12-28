@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { badge, glyph } from '../ui/glyph.ts'
+import { figure } from '../ui/look.ts'
+import { rank } from '../ui/rank.ts'
+import { repeated, repeats } from '../core/index.ts'
 import type { City } from './city.ts'
 import { needsRoad, placesOf, touching } from './here.ts'
 import { key, same, touchesOf, type Ground } from './path.ts'
@@ -103,12 +106,12 @@ export class Signs {
   sync(run: RunState | null, ground: Ground | null) {
     this.run = run; this.ground = ground
     if (!run || !ground) { this.clear(); return }
-    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run)
+    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run), echo = echoOf(run, run.board)
     for (const [id, s] of this.signs) if (alive.get(id)?.def !== s.def) { s.el.remove(); this.signs.delete(id) }
     for (const b of run.board.buildings) {
       const s = this.signs.get(b.id) ?? this.make(b)
       this.signs.set(b.id, s)
-      this.write(s, here(b), b.level)
+      this.write(s, here(b), b.level, false, echo(b))
       s.cell = b.cell
       s.el.style.zIndex = String(b.cell[1] + 1)
       s.el.classList.toggle('shut', run.closedBuilding === b.id)
@@ -176,15 +179,15 @@ export class Signs {
     const { run } = this
     this.root.classList.toggle('aimed', aimed)
     if (run) {
-      const was = placesOf(run), will = board ? placesOf(run, board) : was
+      const was = placesOf(run), will = board ? placesOf(run, board) : was, echoed = echoOf(run, run.board), echoes = board ? echoOf(run, board) : echoed
       for (const s of this.signs.values()) {
         const old = run.board.buildings.find((b) => b.id === s.id), next = board?.buildings.find((b) => b.id === s.id)
         if (!old) continue
         // Дом, который несут, рассказывает о себе у мыши: на старом месте его табличка молчит.
         const now = next && same(next.cell, s.cell) ? next : old, before = touching(run, run.board, old).length, after = now === next ? touching(run, board!, next).length : before, grown = now.level !== old.level
         this.light(s, after, before)
-        const said = plateMark(was(old), old.level)
-        this.write(s, now === next ? will(next) : was(old), now.level, grown)
+        const said = plateMark(was(old), old.level, echoed(old))
+        this.write(s, now === next ? will(next) : was(old), now.level, grown, now === next ? echoes(next) : echoed(old))
         s.el.classList.toggle('live', (needsRoad(s.def) && after !== before) || (s.says !== said && !grown))
         s.el.classList.toggle('grown', grown)
       }
@@ -194,7 +197,7 @@ export class Signs {
     let g = this.ghost
     if (!g || g.def !== ghost.def || g.level !== ghost.level) { g?.el.remove(); g = this.ghost = this.make({ id: -1, ...ghost }); g.el.classList.add('live', 'ghost', 'placed') }
     g.at.copy(this.ground.at(ghost.cell, ghost.top)); g.cell = ghost.cell
-    this.write(g, placesOf(run, board)({ id: -1, ...ghost }), ghost.level)
+    this.write(g, placesOf(run, board)({ id: -1, ...ghost }), ghost.level, false, echoOf(run, board)(board.buildings.find((b) => same(b.cell, ghost.cell)) ?? { id: -1, def: ghost.def }))
     this.stale = true
     g.el.style.zIndex = '40'
     this.light(g, touching(run, board, ghost).length)
@@ -288,13 +291,16 @@ export class Signs {
     this.root.append(el)
     return s
   }
-  /** Написать, что дом даёт на своём месте. `grown`: каким он станет с картой из руки. */
-  private write(s: Sign, def: BuildingDef, level: Level, grown = false) {
-    const says = plateMark(def, level)
+  /** Написать, что дом даёт на своём месте. `grown`: каким он станет с картой из руки. `echo`: кого он повторяет. */
+  private write(s: Sign, def: BuildingDef, level: Level, grown = false, echo?: string | null) {
+    const says = plateMark(def, level, echo)
     if (s.says === says) return
     s.says = says
     if (!grown) s.level = level
-    s.plate.replaceChildren(badge(def, level), ...(grown ? [glyph('level', 'house-rise')] : []), h('i', { class: 'house-flash' }))
+    const sheet = badge(def, level)
+    sheet.prepend(rank(level))
+    if (echo !== undefined) sheet.append(echo ? figure(echo, 'house-echo') : h('i', { class: 'house-echo none' }))
+    s.plate.replaceChildren(sheet, ...(grown ? [glyph('level', 'house-rise')] : []), h('i', { class: 'house-flash' }))
     this.stale = true
   }
 
@@ -436,6 +442,15 @@ const paved = (board: Board, cell: Cell) => board.streets.some((x) => x.cells.so
 /** Табличка заметно легла на число. Краешек не в счёт. */
 const covers = (a: Box, b: Box) => (a.w + b.w) / 2 - Math.abs(a.x - b.x) > 3 && (a.h + b.h) / 2 - Math.abs(a.y - b.y) > 3
 /** По этому видно, что табличку пора переписать. */
-const plateMark = (def: BuildingDef, level: Level) => level + JSON.stringify(def.effects)
+const plateMark = (def: BuildingDef, level: Level, echo?: string | null) => level + JSON.stringify(def.effects) + (echo === undefined ? '' : `>${echo}`)
+/** Кого повторяет Дом эха: код этого здания, null, если перед ним никого нет. У остальных зданий пусто. */
+function echoOf(run: RunState, board: Board): (b: Pick<Building, 'id' | 'def'>) => string | null | undefined {
+  let found: ReturnType<typeof repeated> | null = null
+  return (b) => {
+    if (!repeats(b.def)) return undefined
+    const id = (found ??= repeated(board === run.board ? run : { ...run, board })).get(b.id)
+    return board.buildings.find((x) => x.id === id)?.def ?? null
+  }
+}
 /** Ход, которому принадлежат числа: другой забег или следующий ход, и числа уже не о нём. */
 const markOf = (run: RunState) => `${run.seed} ${run.lesson ?? ''} ${run.stats.launches}`

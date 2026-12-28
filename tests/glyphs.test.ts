@@ -19,7 +19,7 @@ test('у каждого предмета есть строка значков, �
     assert.ok(!/undefined|NaN/.test(rowHtml(row) + rowWords(row)), name)
     assert.ok(row[0]!.is !== 'then' && row.at(-1)!.is !== 'then' && row.at(-1)!.is !== 'gap', `${name}: строка обрывается`)
   }
-  for (const r of ROADS) assert.ok(drawn(roadRow(r)) <= MOST, r.name)
+  for (const r of ROADS) assert.ok(drawn(roadRow(r)) <= MOST, r.id)
   for (const g of GUILDS) assert.ok(GUILD_ROWS[g.id].length > 2, g.name)
 })
 

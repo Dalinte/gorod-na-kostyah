@@ -1,6 +1,7 @@
 import type { App, Hand } from '../app/contract.ts'
 import type { DieKindId, Offer, RunState } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
+import { canRefreshOffers } from '../core/build.ts'
 import { RUN } from '../content/index.ts'
 import { peek } from '../scene/peek.ts'
 import { cardFig, cardKind, cardTag, cardTip, offerFace } from './card.ts'
@@ -8,7 +9,6 @@ import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph } from './glyph.ts'
-import { hasFeature } from './look.ts'
 import { hideTip, tip, type Tip } from './tip.ts'
 import type { Tray } from './tray.ts'
 
@@ -61,7 +61,7 @@ export class Offers {
       this.cards.classList.toggle('fresh', fresh)
       this.cards.replaceChildren(...offers.map((offer, i) => this.card(offer, i, run)))
     }
-    const change = hasFeature(run, 'refreshOffers') ? this.app.price('refreshOffers') : null
+    const change = canRefreshOffers(run) ? this.app.price('refreshOffers') : null
     this.tools.replaceChildren(
       this.say,
       ...(change === null ? [] : [h('button', { class: 'patch', type: 'button', disabled: run.coins < change, onclick: () => this.app.send({ type: 'refreshOffers' }) }, 'Сменить', pays(-change))]),

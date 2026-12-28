@@ -376,6 +376,8 @@ export interface ComboDef {
     | { any: true }
   /** Открывается домом на карте старого города. */
   hidden?: true
+  /** Приз за редкую комбинацию: монеты сразу, амулет на выбор из стольких. */
+  prize?: { coins?: number; amulets?: number }
 }
 
 export interface TrialDef {
@@ -434,6 +436,8 @@ export interface LandDef {
   tributes: readonly number[]
   /** Какие испытания здесь бывают. Нет поля: любые. */
   trials?: readonly TrialId[]
+  /** Первым здесь приходит это испытание, если игрок его ещё не видел. */
+  debut?: TrialId
 }
 
 export interface StepDef {
@@ -447,11 +451,12 @@ export interface StepDef {
 }
 
 /** Развилка: какой раунд играть дальше. */
+/** Трудность цели на развилке. */
+export type RoadLevel = 'easy' | 'normal' | 'hard'
 export interface RoadDef {
   id: RoadId
-  name: string
+  level: RoadLevel
   text: string
-  tributePct: number
   reward: { coins?: number; range?: number; amulets?: number; dice?: number; upgrade?: number }
   weight: number
 }
@@ -485,9 +490,7 @@ export interface NodeDef {
 export type Feature =
   | 'startAmulet'     // в начале забега выбрать амулет из трёх
   | 'startDie'        // в начале забега заменить костяной кубик одним из трёх
-  | 'refreshOffers'   // менять предложения за монеты
   | 'engraveGold'     // гравёр делает золотую грань
-  | 'thirdRoad'       // на развилке три дороги вместо двух
 
 export interface TermDef {
   id: TermId
@@ -605,6 +608,8 @@ export type TutorialMoment =
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'pieceLaid' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
   | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
+  /** Все лишние кубики одной рамкой: перебросить можно несколько сразу. */
+  | 'spares'
   /** Кубик, который стоит перебросить. Первая карта. Лучшая клетка для карты в руке. Куда тянуть дорогу. Куда поставить кубик в очереди. */
   | 'spare' | 'card' | 'bendTo' | 'queueTo' | 'rerollButton' | 'shopItem'
   /** Карта, которая улучшит здание, и само это здание. */
@@ -706,7 +711,8 @@ export type Offer =
 
 /** Награда на выбор. Кубик в начале забега ложится вместо костяного. `upgrade` поднимает одно здание. */
 export type Reward =
-  | { kind: 'amulet'; options: readonly AmuletId[] }
+  /** `combo`: это приз за редкую комбинацию. */
+  | { kind: 'amulet'; options: readonly AmuletId[]; combo?: ComboId }
   | { kind: 'die'; options: readonly DieKindId[] }
   | { kind: 'upgrade' }
 
@@ -753,6 +759,8 @@ export interface RunState {
   again?: number
   /** Всё, что игрок уже видел: среди всех карт раунда и на полке не больше одной вещи не из этого списка. Нет поля: известно всё. */
   known?: readonly string[]
+  /** Первое испытание этого забега: земля знакомит с ним того, кто его ещё не видел. Решено в начале забега. */
+  debut?: TrialId
   /** Раунд, в котором среди карт уже была незнакомая вещь: второй до следующего раунда не будет. */
   metIn?: number
 
@@ -998,7 +1006,7 @@ export type CityEvent =
   | { e: 'decree'; combo: ComboId; level: number }
   | { e: 'ruleGained'; rule: RuleId; to: number }
   /** Прибавка со знаком: сколько монет пришло или ушло. */
-  | { e: 'money'; coins: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' }
+  | { e: 'money'; coins: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' | 'combo' }
   | { e: 'roundWon'; round: number; launchesSpared: number }
   | { e: 'shopOpened'; shop: Shop }
   | { e: 'roadsShown'; roads: readonly RoadId[] }

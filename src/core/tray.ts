@@ -1,12 +1,12 @@
 // Лоток: бросок, перебросы, очередь и запуск.
-import { RUN } from '../content/index.ts'
+import { COMBOS, RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
 import { lessonOf, lessonRoll } from './lesson.ts'
-import { lessonOffers, nextOffers } from './offers.ts'
+import { lessonOffers, nextOffers, pickAmulets } from './offers.ts'
 import { int, makeRng } from './rng.ts'
-import { paySpared, roundsIn, strike } from './round.ts'
+import { giveReward, paySpared, roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { usual, usualRuns } from './usual.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -147,6 +147,7 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   }
   s.phase = 'build'
   s.offerRefreshes = 0
+  payPrize(s, ev, l.combo)
   if (s.lesson) {
     // Раунд собран: лишних карт не будет, дальше лавка или следующий раунд.
     if (won) return
@@ -163,6 +164,16 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
     strike(s, ev)
     nextOffers(s, ev, 1)
   }
+}
+/** Редкая комбинация приносит приз: монеты сразу, амулет на выбор. В уроке столько кубиков не бывает. */
+function payPrize(s: Draft, ev: Events, combo: ComboId) {
+  const { prize } = COMBOS.find((c) => c.id === combo)!
+  if (!prize || s.lesson) return
+  if (prize.coins) {
+    s.coins += prize.coins
+    ev.push({ e: 'money', coins: prize.coins, why: 'combo' })
+  }
+  if (prize.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, prize.amulets), combo })
 }
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x, i) => x === b[i])
 

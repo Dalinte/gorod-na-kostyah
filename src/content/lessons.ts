@@ -14,8 +14,8 @@ export const LESSONS: readonly LessonDef[] = [
     desk: ['rounds', 'board'],
     steps: [
       { id: 'throw.roll', when: 'runStart', at: 'rollButton', hand: { click: 'rollButton' }, text: 'Брось кубики.', until: 'rolled' },
-      { id: 'throw.spare', when: 'rolled', at: 'tray', hand: { click: 'spare' }, text: 'Собираем шестёрки: выбери остальные кубики.', until: 'chosen' },
-      { id: 'throw.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, text: 'Перебрось их.', until: 'rerolled' },
+      { id: 'throw.spare', when: 'rolled', at: 'spares', hand: { click: 'spare' }, text: 'Оставь шестёрки. Выбери три остальных кубика.', until: 'chosen' },
+      { id: 'throw.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, text: 'Перебрось все три сразу.', until: 'rerolled' },
       { id: 'throw.launch', when: 'rerolled', at: 'launchButton', hand: { click: 'launchButton' }, text: 'Запусти кубики в казну.', until: 'launched' },
       { id: 'throw.goal', when: 'scored', at: 'rounds', text: 'Дойди до цели за три хода.', until: 'closed' },
     ],

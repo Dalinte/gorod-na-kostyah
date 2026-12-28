@@ -36,6 +36,9 @@ export default async (page: Page) => {
     const hide = (o: any) => () => { const was = o.visible; o.visible = false; return () => { o.visible = was } }
     const find = (test: (o: any) => boolean) => { const l: any[] = []; stage.scene.traverse((o: any) => { if (test(o)) l.push(o) }); return l }
     const hideAll = (l: any[]) => () => { const was = l.map((o) => o.visible); l.forEach((o) => { o.visible = false }); return () => l.forEach((o, i) => { o.visible = was[i] }) }
+    // Погода испытаний: включаем каждую на полную силу поверх обычного города.
+    const { weather } = parts
+    for (const [name, sky] of [['с туманом', 'fog'], ['с дождём', 'rain'], ['со снегом', 'snow']]) { const o = weather.make(sky); o.visible = false; test(name!, () => { o.visible = true; weather.shared.uPower.value = 1; return () => { o.visible = false; weather.shared.uPower.value = 0 } }) }
     test('без стола', hide(world.table))
     test('стол рисуется последним', () => { world.table.renderOrder = 6; return () => { world.table.renderOrder = 0 } })
     const soil = find((o) => o.material === world.soil)

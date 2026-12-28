@@ -69,7 +69,7 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'act', if: { minActs: 'b' }, do: { op: 'break' } },
       { on: 'arrive', do: { op: 'points', mul: 'a' } },
     ],
-    text: 'Утраивает очки в казне. Бьётся на {b}-м здании.',
+    text: 'Утраивает очки в конце дороги. Бьётся на {b}-м здании.',
     tip: 'Веди мимо немногих сильных зданий.',
   },
   {

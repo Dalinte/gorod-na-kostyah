@@ -88,9 +88,9 @@ test('что работает вне запуска: Кошель, Заячья 
   assert.equal(nimble.freeRerollsLeft, 2)
   const y = core.apply(x.state, { type: 'reroll', dice: [nimble.die] })
   assert.ok(y.ok && y.state.rerollsLeft === 3 && y.state.tray.find((q) => q.die === nimble.die)!.freeRerollsLeft === 1)
-  const z = core.apply({ ...town({ amulets: ['purse'] }), phase: 'build', gathered: 5, tribute: 1, coins: 12, launchesLeft: 0 }, { type: 'openShop' })
+  const rich: RunState = { ...town({ amulets: ['purse'] }), phase: 'build', gathered: 5, tribute: 1, coins: 12, launchesLeft: 0 }, z = core.apply(rich, { type: 'openShop' }), now = 12 + core.rulesOf(rich).roundCoins
   assert.ok(z.ok)
-  assert.equal(z.state.coins, 12 + 5 + Math.min(num('purse', 'b'), Math.floor((12 + 5) / num('purse'))))
+  assert.equal(z.state.coins, now + Math.min(num('purse', 'b'), Math.floor(now / num('purse'))))
 })
 
 // ───────── Ловушки ─────────
@@ -228,6 +228,7 @@ test('комбинации: джокер, сросшийся, колпак, ра
   assert.equal(combo({ dice: bones(1, 2, 3, 4, 5, 6) }), 'stairs')
   assert.equal(combo({ dice: bones(1, 1, 1, 1) }), 'snakes')
   assert.equal(combo({ dice: bones(3, 3, 3, 3, 3, 3, 3) }), 'seven')
+  assert.equal(combo({ dice: bones(3, 3, 3, 3, 3, 3, 3, 3) }), 'eight')
   assert.equal(combo({ dice: [['bone', 1], ['gold', 3], ['jade', 6], ['loaded', 1], ['nimble', 4], ['marble', 4]] }), 'rainbow')
   assert.equal(combo({ dice: bones(2, 3, 4, 5) }), 'shortRun')
   assert.equal(combo({ dice: bones(2, 2, 5, 5, 5) }), 'house')

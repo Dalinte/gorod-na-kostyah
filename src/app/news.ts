@@ -1,5 +1,5 @@
 import { BUILDINGS, DICE, LANDS, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
-import type { DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState, TrialId } from '../core/types.ts'
+import type { BuildingDef, DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState, TrialId } from '../core/types.ts'
 import { isStar } from '../core/stars.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
@@ -40,15 +40,18 @@ const FIRST: readonly { id: NewsId; now: (run: RunState, profile: App['profile']
   { id: 'piece', now: (r) => !!r.offers?.some((o) => o.kind === 'piece') },
 ]
 
-/** Фраза предмета без разметки: числа на месте, от термина осталось слово. */
-const say = (def: PieceDef | DieKindDef) => def.text
+/** Фраза предмета без разметки: числа на месте, от термина осталось слово. Пояснений под карточкой нет, поэтому «навсегда» сказано прямо. */
+const say = (def: PieceDef | DieKindDef | BuildingDef) => (typeof def.text === 'string' ? def.text : def.text[0])
   .replace(/\{([abc])(?::([^|}]+)\|([^|}]+)\|([^}]+))?\}/g, (_, key: NumKey, one?: string, few?: string, many?: string) => { const n = numAt(def.num, key, 1); return one ? `${num(n)} ${plural(n, one, few!, many!)}` : num(n) })
-  .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, key: string, shown: string) => shown || key)
+  .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, key: string, shown: string) => shown || key).replace('навсегда', 'до конца игры')
 /** Какой именно кубик, какая деталь, какое испытание пришли: карточка показывает их, а не слова вообще. */
 function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
   const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
   const def = id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : id === 'die' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
+  // Здание, а не слово «Навсегда»: игрок видел карточку и не понимал, к чему она.
+  const house = id === 'forever' ? BUILDINGS.find((b) => lasts(b.id) && cards.some((c) => c.kind === 'building' && c.def === b.id)) : undefined
+  if (house) return { title: house.name, building: house.id, demo: house.id, text: say(house) }
   const trial = id === 'trial' ? TRIALS.find((t) => t.id === trialOf(run)) : undefined
   return trial ? { ribbon: 'Испытание', title: trial.name, text: trial.text } : {}
 }

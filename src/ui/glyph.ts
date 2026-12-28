@@ -38,7 +38,7 @@ export function badge(def: Rowed, level: Level = 1): HTMLElement {
   if (when.length && does.length) el.innerHTML = `<span class="when">${rowHtml(when)}</span>${rowHtml(does)}`
   return el
 }
-/** Развилка: «цель +20% ▸ 6 монет». */
+/** Развилка: награда за цель, «+4 монеты». */
 export const roadFormula = (def: RoadDef): HTMLElement => row(roadRow(def), 'formula')
 /** Чем занята гильдия. */
 export const guildFormula = (id: GuildId): HTMLElement => row(GUILD_ROWS[id], 'formula')

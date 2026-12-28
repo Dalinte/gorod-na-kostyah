@@ -70,10 +70,15 @@ const town: BuildingDef[] = [
   },
   {
     id: 'chapel', name: 'Часовня', guild: null, rarity: 'uncommon',
-    num: { a: [1, 2, 3] },
-    effects: [{ on: 'pass', once: true, do: { op: 'face', add: 'a' } }],
-    text: 'Поднимает грань [[once|раз за ход]].',
-    tip: 'Ставь у ворот: дальше здания увидят новую грань.',
+    // Грань растёт только на 1, на любом уровне. Когда третий уровень поднимал на 3, шестёрками приезжали почти все кубики, и Большой покер выходил каждый ход.
+    num: { a: [0, 14, 32] },
+    effects: [{ on: 'pass', once: true, do: [{ op: 'face', add: 1 }, { op: 'points', add: 'a' }] }],
+    text: [
+      'Поднимает грань на 1 [[once|раз за ход]].',
+      'Поднимает грань на 1 [[once|раз за ход]]. Добавляет очки.',
+      'Поднимает грань на 1 [[once|раз за ход]]. Добавляет очки.',
+    ],
+    tip: 'Ставь в начале дороги: дальше здания увидят новую грань.',
   },
   {
     id: 'belfry', name: 'Колокольня', guild: null, rarity: 'uncommon',
@@ -160,7 +165,7 @@ const smith: BuildingDef[] = [
     num: { a: [10, 18, 30], b: 20 },
     effects: [{ on: 'pass', if: { minPoints: 'b' }, do: { op: 'points', add: { base: 'a', per: 'points', each: 'b' } } }],
     text: 'Добавляет очки кубику, который уже набрал {b}.',
-    tip: 'Ставь у казны, после других зданий.',
+    tip: 'Ставь в конце дороги, после других зданий.',
   },
   {
     id: 'mint', name: 'Монетный двор', guild: 'smith', rarity: 'uncommon', tags: ['trade'],
@@ -171,7 +176,7 @@ const smith: BuildingDef[] = [
       'Приносит монеты за {a} сильных кубика.',
       'Приносит монеты за {a} сильных кубика.',
     ],
-    tip: 'Ставь у казны: там кубики уже сильные.',
+    tip: 'Ставь в конце дороги: там кубики уже сильные.',
   },
   {
     id: 'brander', name: 'Клеймильня', guild: 'smith', rarity: 'rare',
@@ -185,7 +190,7 @@ const smith: BuildingDef[] = [
     num: { a: [18, 45, 95] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'points', each: 3, max: 'a' } } }],
     text: 'Добавляет треть очков кубика. Максимум {a}.',
-    tip: 'Ставь у казны, на изгибе дороги.',
+    tip: 'Ставь в конце дороги, на изгибе дороги.',
   },
 ]
 
@@ -200,7 +205,7 @@ const mirror: BuildingDef[] = [
       '[[copy|Копирует]] первые {a} кубика.',
       '[[copy|Копирует]] первые {a} кубика.',
     ],
-    tip: 'Ставь у ворот: копия соберёт очки по пути.',
+    tip: 'Ставь в начале дороги: копия соберёт очки по пути.',
   },
   {
     id: 'twinhouse', name: 'Дом близнецов', guild: 'mirror', rarity: 'common', opener: true,
@@ -246,7 +251,7 @@ const mirror: BuildingDef[] = [
     num: { a: [1.5, 1.75, 2] },
     effects: [{ on: 'pass', if: { twin: true }, once: true, do: { op: 'points', mul: 'a' } }],
     text: 'Умножает очки [[copy|копии]] [[once|раз за ход]].',
-    tip: 'Ставь у казны: копии уже набрали очки.',
+    tip: 'Ставь в конце дороги: копии уже набрали очки.',
   },
   {
     id: 'hall', name: 'Зеркальный зал', guild: 'mirror', rarity: 'rare',
@@ -267,7 +272,7 @@ const mirror: BuildingDef[] = [
     num: { a: [5, 4, 3] },
     effects: [{ on: 'pass', if: { nth: 'a' }, once: true, do: { op: 'twin', evenTwins: true } }],
     text: '[[copy|Копирует]] каждый {a}-й кубик, даже копию.',
-    tip: 'Ставь у казны, когда кубиков уже много.',
+    tip: 'Ставь в конце дороги, когда кубиков уже много.',
   },
 ]
 
@@ -289,10 +294,11 @@ const cheat: BuildingDef[] = [
   },
   {
     id: 'grinder', name: 'Точильня', guild: 'cheat', rarity: 'common', opener: true,
-    num: { a: [8, 14, 22] },
-    effects: [{ on: 'pass', if: { pips: [2, 3, 4, 5, 6] }, do: [{ op: 'face', add: -1 }, { op: 'points', add: 'a' }] }],
-    text: 'Стачивает грань на 1. Единицу не трогает.',
-    tip: 'Ставь у изгиба дороги: тройка доедет единицей.',
+    // Очки за каждое касание, а грань только раз: иначе у изгиба все кубики доезжали единицами.
+    num: { a: [6, 11, 18] },
+    effects: [{ on: 'pass', if: { pips: [2, 3, 4, 5, 6] }, once: true, do: { op: 'face', add: -1 } }, { on: 'pass', do: { op: 'points', add: 'a' } }],
+    text: 'Стачивает грань на 1 [[once|раз за ход]]. Добавляет очки.',
+    tip: 'Ставь у изгиба: очки приносит каждое касание.',
   },
   {
     id: 'cardtable', name: 'Шулерский стол', guild: 'cheat', rarity: 'common', opener: true,
@@ -316,7 +322,7 @@ const cheat: BuildingDef[] = [
     num: { a: [1, 2, 3] },
     effects: [{ on: 'pass', if: { order: 'first' }, once: true, do: [{ op: 'points', mul: 0.5 }, { op: 'coins', add: 'a' }] }],
     text: '[[first|Первый кубик]] меняет половину очков на монеты.',
-    tip: 'Ставь у ворот, вперёд пускай слабый кубик.',
+    tip: 'Ставь в начале дороги, вперёд пускай слабый кубик.',
   },
   {
     id: 'filer', name: 'Краплёный цех', guild: 'cheat', rarity: 'uncommon',
@@ -348,14 +354,14 @@ const road: BuildingDef[] = [
     num: { a: [3, 5, 8] },
     effects: [{ on: 'pass', once: true, do: { op: 'range', add: 'a' } }],
     text: 'Кубик проедет дальше [[once|раз за ход]].',
-    tip: 'Ставь у ворот, чтобы хватило на длинную дорогу.',
+    tip: 'Ставь в начале дороги, чтобы хватило на длинную дорогу.',
   },
   {
     id: 'milestone', name: 'Верстовая башня', guild: 'road', rarity: 'common', opener: true,
     num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'steps', each: 'a' } } }],
     text: 'Добавляет очки за пройденный путь.',
-    tip: 'Ставь у казны, в конце длинной дороги.',
+    tip: 'Ставь в конце дороги, в конце длинной дороги.',
   },
   {
     id: 'tavern', name: 'Трактир', guild: 'road', rarity: 'common',
@@ -383,7 +389,7 @@ const road: BuildingDef[] = [
     num: { a: [3, 2, 1] },
     effects: [{ on: 'pass', do: { op: 'points', add: { per: 'range', each: 'a' } } }],
     text: 'Добавляет очки за оставшиеся [[cells|клетки]].',
-    tip: 'Ставь у ворот, пока клеток много.',
+    tip: 'Ставь в начале дороги, пока клеток много.',
   },
   {
     id: 'inn', name: 'Постоялый двор', guild: 'road', rarity: 'uncommon',

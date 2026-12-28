@@ -1,14 +1,14 @@
 // Стройка: карты предложений и здания.
-import { PRICES, RUN } from '../content/index.ts'
+import { LANDS, PRICES, RUN } from '../content/index.ts'
 import { roadFixed } from './lesson.ts'
 import { idx, landOf, same } from './board.ts'
-import { buildingDef, openOf, pieceDef } from './defs.ts'
+import { buildingDef, pieceDef } from './defs.ts'
 import { makeOffers, nextOffers } from './offers.ts'
 import { rulesNow } from './rules.ts'
 import { isStar } from './stars.ts'
 import { addDie, type Draft, type Events, type Handler } from './state.ts'
 import { changeBoard, detour, pavedAt } from './street.ts'
-import type { Building, BuildingId, Cell, Level, Refusal } from './types.ts'
+import type { Building, BuildingId, Cell, Level, Refusal, RunState } from './types.ts'
 
 /** Поставить здание на пустую клетку или на улицу, которая его обойдёт. */
 function place(s: Draft, ev: Events, building: Building, side?: 'left' | 'right'): Refusal | void {
@@ -72,9 +72,11 @@ export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {
   nextOffers(s, ev, s.picksLeft)
 }
 
+/** Сменить карты за монеты можно везде, кроме уроков и первого города: там игрок ещё учится выбирать из того, что пришло. */
+export const canRefreshOffers = (s: Pick<RunState, 'lesson' | 'land' | 'offers'>) => !s.lesson && !!s.offers && s.land !== LANDS[0]!.id
 export const refreshOffersPrice = (s: { offerRefreshes: number }) => PRICES.refreshOffers + s.offerRefreshes
 export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
-  if (s.phase !== 'build' || !s.offers || s.lesson || !openOf(s.unlocked).features.has('refreshOffers')) return 'wrongPhase'
+  if (s.phase !== 'build' || !canRefreshOffers(s)) return 'wrongPhase'
   if (s.rewards.length) return 'offerWaiting'
   const price = refreshOffersPrice(s)
   if (s.coins < price) return 'notEnoughCoins'

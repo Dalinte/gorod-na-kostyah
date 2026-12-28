@@ -68,6 +68,7 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
   return {
     tray: () => rect(tray.el), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) },
     queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, queueTo: () => { const move = bestMove(app); return move && tray.slot(move.to) },
+    spares: () => (app.run?.phase === 'tray' ? around(...spareDice(app.run).map((die) => tray.seat(die))) : null),
     spare: () => { const id = app.run?.phase === 'tray' ? spareDice(app.run).find((die) => !tray.chosen.has(die)) : undefined; return id === undefined ? null : rect(tray.seat(id)) },
     // Кубики над кнопкой закрывать нельзя, поэтому подсказка о броске стоит справа от неё.
     rollButton: () => side(o.go, 'right'), launchButton: () => rect(o.go), rerollButton: () => side(o.again, 'right'),

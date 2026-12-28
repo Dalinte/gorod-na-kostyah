@@ -56,8 +56,10 @@ export class Game implements App {
     // Забег сохраняется сразу: перезагрузка посреди анимации не вернёт запуск назад.
     this.store(result.state)
     const settle = () => {
-      this.run = result.state
-      this.meet(result.state)
+      // Дом в старом городе могли зажечь, пока ехали кубики.
+      this.run = this.opened(result.state)
+      if (this.run !== result.state) this.store(this.run)
+      this.meet(this.run)
       this.emit('state', { run: this.run, events: result.events })
     }
     if (command.type === 'launch') {
@@ -160,11 +162,13 @@ export class Game implements App {
   startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], lesson: id, attempt: this.tries.get(id) ?? 0 }) }
   nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
-  candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run }).candles : 0 }
+  /** Забег, который бросили посередине, кончается как сданный: свечи за пройденные раунды уже заработаны. */
+  private ended(run: RunState): RunState { return run.phase === 'won' || run.phase === 'lost' ? run : { ...run, phase: 'lost' } }
+  candles() { return this.run ? this.core.applyProfile(this.profile, { type: 'finishRun', run: this.ended(this.run) }).candles : 0 }
 
   leaveRun() {
     if (!this.run) return
-    const { lesson, phase } = this.run, done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.run })
+    const { lesson, phase } = this.run, done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.ended(this.run) })
     if (lesson && phase === 'lost') this.tries.set(lesson, (this.tries.get(lesson) ?? 0) + 1)
     this.hold({ kind: 'empty' })
     this.setProfile(done.profile)

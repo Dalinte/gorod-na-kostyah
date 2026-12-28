@@ -2,12 +2,12 @@ import './news.css'
 import type { App } from '../app/contract.ts'
 import { BASE_RULES, LANDS } from '../content/index.ts'
 import type { DieKindId, GlyphId, NewsDef } from '../core/types.ts'
-import { banners, giftBanners } from './banner.ts'
+import { banners, crew, giftBanners, giftOf } from './banner.ts'
 import { demo, hasDemo } from './demo.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { building, combo, figure, house, icon, pip, seal, stand, token } from './look.ts'
+import { building, combo, crest, figure, guild, house, icon, pip, seal, stand, token } from './look.ts'
 import type { Screens } from './screens.ts'
 import { starFigure } from './starart.ts'
 
@@ -44,10 +44,11 @@ const journey = (goals: readonly number[]) => h('div', { class: 'news-stage plai
 /** Свеча зажигает дом, и он что-то открывает. */
 const lights = () => h('div', { class: 'news-stage plain spared lights' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))
 
-/** Картинка карточки: у своего города его раунды, у гильдий их знамёна, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
+/** Картинка карточки: у своего города его раунды, у гильдий их знамёна, у новой гильдии её здания, у монет лишние ходы, у старого города свеча и дом, у испытания его печать, у остального сценка или значок. */
 export function stageOf(app: App, news: NewsDef): HTMLElement {
   if (news.id === 'town') return journey(LANDS[0]!.tributes)
   if (news.id === 'guilds') return h('div', { class: 'news-stage guilds' }, banners(app.run?.guilds ?? ['smith', 'mirror']))
+  if (news.id === 'guild') return h('div', { class: 'news-stage crew' }, crew(news.guilds![0]!))
   if (news.id === 'gifts') return h('div', { class: 'news-stage guilds' }, giftBanners(news.guilds ?? []))
   if (news.id === 'coins') return spared()
   if (news.id === 'oldCity') return lights()
@@ -64,19 +65,21 @@ export interface CardFace {
   /** Картинка в середине. */
   show: HTMLElement
   text: string
+  /** Что стоит под фразой: подарок новой гильдии. */
+  more?: HTMLElement
   button: string
 }
 /** Лицо карточки «Новое»: одно и то же поверх стола и в конце урока. */
 export const faceOf = (app: App, news: NewsDef): Omit<CardFace, 'button'> => ({
   ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text,
-  ...(news.building ? { figure: figure(news.building) } : news.id === 'star' ? { figure: starFigure() } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
+  ...(news.id === 'guild' ? { figure: crest(news.guilds![0]!), more: giftOf(guild(news.guilds![0]!)) } : news.building ? { figure: figure(news.building) } : news.id === 'star' ? { figure: starFigure() } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
 })
 /** Карточка лежит на боку: слева картинка или сценка, справа лента, рисунок или значок с именем, одна фраза и большая кнопка. Она не выше половины экрана. */
 export function paperCard(o: CardFace, act: () => void): HTMLElement {
   // Тот же знак уже крупно стоит на картинке: рядом с именем он был бы вторым.
   const drawn = !o.figure && !!o.show.querySelector(`:scope>.g-${o.sign}`)
   return h('div', { class: `news-card framed${o.ribbon ? ' ribboned' : ''}` }, o.show, h('div', { class: 'news-side' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
-    h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? (!drawn && glyph(o.sign)), h('span', null, o.title)), h('p', null, o.text),
+    h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? (!drawn && glyph(o.sign)), h('span', null, o.title)), h('p', null, o.text), o.more,
     h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button)))
 }
 

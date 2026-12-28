@@ -1,10 +1,10 @@
 import './setup.css'
 import type { App } from '../app/contract.ts'
+import { newGuilds, newsMark } from '../app/news.ts'
 import { settings } from '../app/settings.ts'
 import type { GuildDef, GuildId, LandDef, LandId } from '../core/types.ts'
-import { BUILDINGS, GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
-import { brief, giftPicture, guildFace, shutBanners } from './banner.ts'
-import { dieFace, pieceFace } from './card.ts'
+import { GUILDS, LANDS, OLD_CITY, OPEN_FROM_START, STEPS } from '../content/index.ts'
+import { giftOf, guildFace, shutBanners } from './banner.ts'
 import { h, num, plural } from './dom.ts'
 import { formula } from './glyph.ts'
 import { icon, land, landCard, node, token } from './look.ts'
@@ -16,13 +16,6 @@ const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens
 const REAL_LANDS = LANDS.filter((l) => OPEN_FROM_START.lands.includes(l.id) || OLD_CITY.some((n) => n.opens.land === l.id))
 /** В первой земле гильдии подарков не присылают. */
 const PLAIN_LAND = LANDS[0]!.id
-
-/** Подарок под знаменем: что это, скажет подпись, а подробности наведение. */
-function giftOf(g: GuildDef): HTMLElement {
-  const { dice, pieces } = g.gift, el = h('span', { class: 'guild-gift' }, h('small', null, 'Подарок'), giftPicture(g))
-  tip(el, () => (dice?.[0] ? brief(dieFace(dice[0])) : pieces?.[0] ? brief(pieceFace(pieces[0])) : { title: 'Подарок', text: g.gift.text }))
-  return el
-}
 
 /**
  * Сборы в забег. Сверху вопрос, где строить: выбранная земля крупная и в золотой раме, остальные меньше и темнее.
@@ -76,9 +69,12 @@ export class Setup {
     this.aim()
     this.built = ''
     this.update()
-    // Знамёна игрок видит здесь впервые: в первом городе гильдии сами не выбирают, и о них молчим.
-    this.app.news('guilds')
-    if (this.topStep > 0) this.app.news('difficulty')
+    // Новую гильдию представляем, как только её знамя повисло: чем занята, какие здания и подарок принесла. За раз не больше двух карточек.
+    const { profile } = this.app, fresh = newGuilds(profile).map((g) => `guild:${g}`).filter((id) => !profile.hints.includes(newsMark(id))).slice(0, 2)
+    for (const id of fresh) this.app.news(id)
+    // Знамёна игрок видит здесь впервые: в первом городе гильдии сами не выбирают, и о них молчим. Карточка новой гильдии рассказывает то же подробнее.
+    if (!fresh.length) this.app.news('guilds')
+    if (this.topStep > 0 && fresh.length < 2) this.app.news('difficulty')
   }
 
   /** Разложить открытки и знамёна. Дальше меняется только то, что выбрано. */
@@ -153,9 +149,9 @@ export class Setup {
 
   /** Знамя гильдии: герб, чем занята, три её дома и подарок. */
   private banner(g: GuildDef, free: boolean) {
-    const fresh = !(OPEN_FROM_START.guilds as readonly GuildId[]).includes(g.id) && !BUILDINGS.some((b) => b.guild === g.id && this.app.profile.seen.includes(b.id))
+    const fresh = newGuilds(this.app.profile).includes(g.id)
     return h('button', { class: `banner${free ? '' : ' fixed'}`, type: 'button', 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
-      fresh && h('span', { class: 'banner-new' }, 'Новое'), guildFace(g.id, true), giftOf(g))
+      fresh && h('span', { class: 'banner-new' }, 'Новая гильдия'), guildFace(g.id, true), giftOf(g))
   }
 
   /** Третья гильдия вытесняет ту, что выбрана раньше, и надпись говорит, кого: молча снятое знамя легко не заметить. */

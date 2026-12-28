@@ -18,7 +18,7 @@ import type { Spots } from './fly.ts'
 import { Hooks } from './hooks.ts'
 import { Ledger } from './ledger.ts'
 import { LessonEnd } from './lesson.ts'
-import { confirm, openPause, openSettings, skipLessons } from './menus.ts'
+import { confirm, openPause, openSettings, reaps, skipLessons } from './menus.ts'
 import { announce } from './news.ts'
 import { Offers } from './offers.ts'
 import { OldCity } from './oldcity.ts'
@@ -37,7 +37,6 @@ import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { Signposts } from './signposts.ts'
 import { setupTerms } from './terms.ts'
-import { candlesFor } from './text.ts'
 import { hushTips } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
@@ -113,16 +112,31 @@ export const mountUi: MountUi = (app, root, scene) => {
   // ───────── Большие экраны: в каждый миг открыт один или ни одного ─────────
   const codex = () => openCodex(app, screens), options = () => openSettings(app, screens, { lessons: () => { app.sendProfile({ type: 'lessons', set: 'reset' }); screens.closeAll(); chain(() => app.startLesson(app.nextLesson()!)) } })
   const shop = new Shop(app, screens, spots), roads = new Roads(app), reward = new RewardBox(app, spots)
+  /** Пока едут кубики, забег на столе ещё прежний, и новый он бы затёр. Поэтому ход мгновенно доезжает, и только потом идёт дело. */
+  const settled = (act: () => void) => {
+    if (!app.busy) { act(); return }
+    const off = app.on('busy', (on) => { if (!on) { off(); act() } })
+    app.pause(false)
+    scene.skip()
+  }
+  const isOver = () => app.run?.phase === 'won' || app.run?.phase === 'lost'
   /** Урок записан в профиль, и сразу начинается следующий: экранов между ними нет. */
   let hop = false
-  const chain = (start: () => void) => { hop = true; app.leaveRun(); hop = false; start() }
+  const chain = (start: () => void) => settled(() => { hop = true; app.leaveRun(); hop = false; start() })
   const finish = new LessonEnd(app, chain)
-  const end = new End(app, turns, () => { away = afterRun(); app.leaveRun() })
+  /** Та же земля и те же гильдии с первого раунда: прошлая игра кончается, отдаёт свечи, и сразу начинается новая. Последний ход доехал до победы: тогда показываем её. */
+  const restart = () => settled(() => {
+    if (!app.run || app.run.phase === 'won') return
+    const { land, step, guilds } = app.run
+    chain(() => app.startRun({ land, step, guilds }))
+  })
+  const giveUp = () => settled(() => { if (!isOver()) app.send({ type: 'giveUp' }) })
+  const end = new End(app, turns, () => { away = afterRun(); app.leaveRun() }, restart)
   /** Прошлый забег ещё идёт: спрашиваем, прежде чем его закончить. */
   const guard = (start: () => void) => {
     if (!app.run) { start(); return }
-    if (app.run.lesson || app.run.phase === 'won' || app.run.phase === 'lost') { chain(start); return }
-    confirm(screens, 'Закончить прошлую игру?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за неё пока нет.', 'Начать новую', () => chain(start))
+    if (app.run.lesson || isOver()) { chain(start); return }
+    confirm(screens, 'Закончить прошлую игру?', reaps(app), 'Начать новую', () => chain(start))
   }
   /** Откуда игрок пришёл на сборы: туда вернёт и «Назад». */
   let from: 'title' | 'city' = 'title'
@@ -135,7 +149,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     else setup.start()
   }
   const city = new OldCity(app, { play, resume: () => go2(null), codex, settings: options, title: () => go2('title') })
-  const title = new Title(app, { resume: () => go2(null), play, skip: () => skipLessons(screens, () => { app.sendProfile({ type: 'lessons', set: 'skip' }); if (app.run?.lesson) app.leaveRun(); play() }), city: () => go2('city'), codex, settings: options })
+  const title = new Title(app, { resume: () => go2(null), play, skip: () => skipLessons(screens, () => settled(() => { app.sendProfile({ type: 'lessons', set: 'skip' }); if (app.run?.lesson) app.leaveRun(); play() })), city: () => go2('city'), codex, settings: options })
   /** Где игрок вне забега. null: он за столом, экран выбирает забег. */
   let away: 'title' | 'city' | 'setup' | null = ['state', 'fixture'].some((key) => new URLSearchParams(location.search).has(key)) ? null : 'title'
   let place: HTMLElement | null = null
@@ -308,13 +322,13 @@ export const mountUi: MountUi = (app, root, scene) => {
 
   // ───────── Клавиши ─────────
   const pick = (i: number) => { if (place === roads.el) roads.pick(i); else if (place === reward.el) reward.pick(i); else if (!place && here.has('offers') && !moment) void offers.pick(i) }
-  const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title'), settings: options, skip: () => { app.sendProfile({ type: 'lessons', set: 'skip' }); chain(play) } })
+  const pause = () => openPause(app, screens, { codex, board: () => toggleBoard(), title: () => go2('title'), settings: options, restart, giveUp, skip: () => { app.sendProfile({ type: 'lessons', set: 'skip' }); chain(play) } })
   screens.onEscape = () => {
     if (closePop() || ledger.close() || tray.cancel()) return
     if (away === 'setup') go2(from)
     else if (away === 'city') go2('title')
     else if (place === finish.el) go2('title')
-    else if (!away && app.run && app.run.phase !== 'won' && app.run.phase !== 'lost') pause()
+    else if (!away && app.run && !isOver()) pause()
   }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })
   // За столом пробел всегда главное действие, даже если фокус стоит на другой кнопке: её нажимает Enter.

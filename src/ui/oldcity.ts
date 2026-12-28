@@ -3,7 +3,7 @@ import type { App } from '../app/contract.ts'
 import { diceFor } from '../core/index.ts'
 import type { NodeDef, NodeId, ProfileState } from '../core/types.ts'
 import { FIRST_NODE, OLD_CITY, RUN } from '../content/index.ts'
-import { banners } from './banner.ts'
+import { fullBanner } from './banner.ts'
 import { countTo } from './count.ts'
 import { Guide } from './guide.ts'
 import { amuletFace, dieFace, houseFace, pieceFace, type Face } from './card.ts'
@@ -53,12 +53,17 @@ function emblem(def: NodeDef): HTMLElement | null {
 /** Одна строка «что появится»: картинка, имя, что делает значками и фраза. */
 const gain = (pic: Node, name: string, row: Node | null, text: Node[]) =>
   h('div', { class: 'gain' }, h('span', { class: 'gain-pic' }, pic), h('div', { class: 'gain-about' }, h('b', null, name), row && h('span', { class: 'card-row' }, row), h('p', { class: 'card-text' }, text)))
-const thing = (face: Face) => gain(face.figure(), face.name, face.row(), face.text())
+/** Имя, значки и фраза стоят на листке сразу, а как вещь работает, покажет сценка по наведению. */
+const thing = (face: Face) => {
+  const el = gain(face.figure(), face.name, face.row(), face.text())
+  tip(el, () => ({ demo: face.id, beside: '.slip' }))
+  return el
+}
 
-/** Обновление карт картинкой: три карты сменились тремя другими, под ними та самая кнопка, которая появится у карт. Все здания знакомы по урокам. */
+/** Обновление карт картинкой: монета и знак обновления меняют три карты на три другие. Самой кнопки здесь нет: нарисованную пробовали нажать. Все здания знакомы по урокам. */
 const swap = () => {
-  const cards = (list: readonly string[]) => h('span', { class: 'swap-cards' }, list.map((id) => figure(id)))
-  return h('div', { class: 'swap' }, h('div', null, cards(['forge', 'bakery', 'mill']), h('i', { class: 'g-then' }), cards(['hammer', 'garden', 'mirrorshop'])), h('span', { class: 'patch' }, glyph('renew'), 'Обновить', h('span', { class: 'pays' }, '−1', glyph('coin'))))
+  const cards = (list: readonly string[]) => h('span', { class: 'swap-cards' }, list.map((id, i) => h('span', { class: 'sheet', style: { '--i': i - 1 } }, figure(id))))
+  return h('div', { class: 'swap' }, cards(['forge', 'bakery', 'mill']), h('span', { class: 'swap-for' }, glyph('renew'), h('b', null, '−1', glyph('coin'))), cards(['hammer', 'garden', 'mirrorshop']))
 }
 
 /**
@@ -72,7 +77,7 @@ function change(def: NodeDef): HTMLElement {
   })
   const lines = [...faces.map(thing), ...combos]
   return h('div', { class: 'change' }, def.text && h('p', { class: 'change-say' }, def.text),
-    o.guild && [banners([o.guild]), h('p', { class: 'change-say' }, guild(o.guild).motto)],
+    o.guild && [fullBanner(o.guild), h('p', { class: 'change-say' }, guild(o.guild).motto)],
     lines.length > 0 && h('div', { class: `gains${combos.length ? ' wide' : ''}` }, lines),
     o.feature === 'refreshOffers' && swap(),
     o.land && h('div', { class: 'gain-land' }, landCard(o.land, 'fig'), h('p', null, `${land(o.land).tributes.length} ${plural(land(o.land).tributes.length, 'раунд', 'раунда', 'раундов')}`, token('flag'), num(land(o.land).tributes.at(-1)!))))
@@ -224,7 +229,7 @@ export class OldCity {
     const el = h('button', { class: 'home', type: 'button', style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, 'z-index': Math.round(y) }, onclick: () => this.open(def, el) },
       h('span', { class: 'home-glow' }), house(HOUSES[def.id] ?? 8, `base${turn}`), house(HOUSES[def.id] ?? 8, `lamp${turn}`), mark && h('span', { class: 'home-mark' }, mark))
     this.labels.set(def.id, h('div', { style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` } }))
-    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), avoid: '.home.open, .home.lit, .city-candles, .city-head h1, .city-bar' }), 90)
+    tip(el, () => (popOwner() === def.id ? null : { title: def.name, body: () => change(def), stay: true, avoid: '.home.open, .home.lit, .city-candles, .city-head h1, .city-bar' }), 90)
     return el
   }
 

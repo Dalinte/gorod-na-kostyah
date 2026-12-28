@@ -1,5 +1,5 @@
-import { BUILDINGS, DICE, LANDS, LESSONS, NEWS, PIECES, TRIALS } from '../content/index.ts'
-import type { BuildingDef, DieKindDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, RunState, TrialId } from '../core/types.ts'
+import { BUILDINGS, DICE, GUILDS, LANDS, LESSONS, NEWS, OLD_CITY, PIECES, TRIALS } from '../content/index.ts'
+import type { BuildingDef, DieKindDef, GuildDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, ProfileState, RunState, TrialId } from '../core/types.ts'
 import { isStar } from '../core/stars.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
@@ -18,6 +18,11 @@ export const newsMark = (id: NewsId) => `news:${id}`
 const giftMark = (id: GuildId) => `gift:${id}`
 /** И у каждого испытания: правило у него своё, и первая карточка о втором ничего не сказала. */
 const trialMark = (id: TrialId) => `trial:${id}`
+/** Карточка новой гильдии у каждой своя: `guild:cheat`. */
+const guildOf = (id: NewsId): GuildDef | undefined => GUILDS.find((g) => id === `guild:${g.id}`)
+/** Гильдии, которые открыл старый город, а игрок ни одного их здания ещё не видел. Открытая последней идёт первой. */
+export const newGuilds = (profile: ProfileState): GuildId[] => [...profile.lit].reverse()
+  .flatMap((id) => OLD_CITY.find((n) => n.id === id)?.opens.guild ?? []).filter((g) => !BUILDINGS.some((b) => b.guild === g && profile.seen.includes(b.id)))
 /** Испытание, которое идёт или ждёт впереди. */
 const trialOf = (run: RunState | null) => run?.trials[0] ?? run?.nextTrials[0]
 
@@ -46,6 +51,8 @@ const say = (def: PieceDef | DieKindDef | BuildingDef) => (typeof def.text === '
   .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, key: string, shown: string) => shown || key).replace('навсегда', 'до конца игры')
 /** Какой именно кубик, какая деталь, какое испытание пришли: карточка показывает их, а не слова вообще. */
 function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
+  const guild = guildOf(id)
+  if (guild) return { title: guild.name, text: guild.motto, guilds: [guild.id] }
   const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
   const def = id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : id === 'die' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
@@ -61,7 +68,7 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
  * Экраны вне забега просят свою карточку сами: `app.news('oldCity')`.
  */
 export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
-  const marksOf = (id: NewsId, guilds?: readonly GuildId[]) => { const trial = id === 'trial' ? trialOf(app.run) : undefined; return guilds?.map(giftMark) ?? (trial ? [newsMark(id), trialMark(trial)] : [newsMark(id)]) }
+  const marksOf = (id: NewsId, guilds?: readonly GuildId[]) => { const trial = id === 'trial' ? trialOf(app.run) : undefined; return guilds?.map(giftMark) ?? (trial ? [newsMark(id), trialMark(trial)] : guildOf(id) ? [newsMark(id), newsMark('guilds')] : [newsMark(id)]) }
   const seen = (id: NewsId) => marksOf(id).every((mark) => app.profile.hints.includes(mark))
   /** Ход и экран, на котором карточку уже показали. */
   let shown = ''
@@ -82,7 +89,7 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
   const held = () => pressed || app.hand.kind !== 'empty'
 
   const tell = async (id: NewsId, guilds?: readonly GuildId[]) => {
-    const news = NEWS.find((n) => n.id === id)
+    const news = NEWS.find((n) => n.id === (guildOf(id) ? 'guild' : id))
     if (open || !news || (seen(id) && !guilds)) return
     open = true
     for (const mark of marksOf(id, guilds)) app.sendProfile({ type: 'hint', id: mark })

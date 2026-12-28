@@ -75,13 +75,18 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   screens.show(el)
 }
 
-export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void }) {
+/** Сколько свечей принесёт нынешняя игра, если закончить её сейчас. */
+export const reaps = (app: App) => (app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за эту игру пока нет.')
+
+export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void; restart: () => void; giveUp: () => void }) {
   const item = (label: string, act: () => void, cls = 'patch', focus = false) => h('button', { class: cls, type: 'button', autofocus: focus, onclick: act }, label), leave = (act: () => void) => () => { screens.close(el); act() }
   const lesson = !!app.run?.lesson
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
     ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('На заставку', leave(go.title)),
+    // До первого хода возвращаться некуда: игра и так в самом начале.
+    ...(!lesson && app.run?.stats.launches ? [item('Начать с первого раунда', () => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, карты придут другие. ${reaps(app)}`, 'Начать', leave(go.restart)))] : []),
     lesson ? item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')
-      : item('Сдаться', () => confirm(screens, 'Закончить игру?', app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за неё пока нет.', 'Сдаться', leave(() => void app.send({ type: 'giveUp' }))))))
+      : item('Сдаться', () => confirm(screens, 'Закончить игру?', reaps(app), 'Сдаться', leave(go.giveUp)))))
   const was = app.paused
   screens.show(el, { onClose: () => app.pause(was) })
   app.pause(true)

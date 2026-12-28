@@ -71,7 +71,7 @@ test('карта из руки не переходит в другую игру:
   }
 })
 
-test('дом, зажжённый посреди игры, действует в ней сразу, и после «Переиграть раунд» тоже', () => {
+test('дом, зажжённый посреди игры, действует в ней сразу, и после «Переиграть раунд» тоже', async () => {
   const game = new Game(core, false)
   game.start(quiet)
   game.profile = { ...game.profile, candles: 9 }
@@ -81,6 +81,13 @@ test('дом, зажжённый посреди игры, действует в 
   game.sendProfile({ type: 'lightNode', node: 'changers' })
   assert.ok(game.run!.unlocked.includes('changers') && game.run!.start!.unlocked.includes('changers'))
   assert.ok(renew() && game.run!.offers!.every((o) => !first.includes(o.def)))
+  // Дом зажгли, пока ехали кубики: итог хода его не гасит.
+  game.sendProfile({ type: 'seen', ids: ['ход'] }); game.profile = { ...game.profile, candles: 9 }
+  while (game.run!.offers) game.send({ type: 'skipOffer' })
+  game.send({ type: 'roll' }); game.send({ type: 'launch' }); assert.ok(game.busy)
+  game.sendProfile({ type: 'lightNode', node: 'jeweller' })
+  while (game.busy) await new Promise((ok) => setTimeout(ok, 0))
+  assert.ok(game.run!.unlocked.includes('jeweller') && game.run!.stats.launches === 1)
   // Законченная игра уже не меняется, а уроков старый город не касается.
   for (const run of [{ ...game.run!, phase: 'lost' as const }, { ...game.run!, lesson: 'cards' as const }]) {
     const before = { ...run, unlocked: ['lampSquare'] }
@@ -88,4 +95,24 @@ test('дом, зажжённый посреди игры, действует в 
     game.sendProfile({ type: 'seen', ids: [`нечто ${run.phase}`] })
     assert.equal(game.run, before)
   }
+})
+
+test('игра, брошенная посередине, отдаёт свечи за пройденные раунды, как и сданная', () => {
+  const game = new Game(core, false), setup = { land: 'river', step: 0, guilds: ['smith', 'mirror'] } as const
+  game.start(quiet)
+  game.profile = { ...game.profile, runs: 4 }
+  game.startRun({ ...setup, seed: 'свечи' })
+  assert.equal(game.candles(), 0, 'пока не за что')
+  game.run = { ...game.run!, round: 5, stats: { ...game.run!.stats, roundsWon: 4 } }
+  const now = game.candles(), gave = { ...game.run, phase: 'lost' as const }
+  assert.ok(now > 0)
+  assert.equal(core.applyProfile(game.profile, { type: 'finishRun', run: gave }).candles, now)
+  // С первого раунда: та же земля и те же гильдии, свечи уже получены, кубики и карты другие.
+  const { land, step, guilds, seed } = game.run
+  game.leaveRun(); game.startRun({ land, step, guilds })
+  assert.deepEqual([game.profile.candles, game.profile.runs, game.run!.round, game.run!.land, game.run!.guilds], [now, 5, 1, 'river', ['smith', 'mirror']])
+  assert.notEqual(game.run!.seed, seed)
+  // Урок свечей не приносит, а брошенный не считается пройденным.
+  game.startLesson('house'); assert.equal(game.candles(), 0); game.leaveRun()
+  assert.equal(game.nextLesson(), 'throw')
 })

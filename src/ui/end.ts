@@ -43,6 +43,7 @@ export class End {
   private readonly app: App
   private readonly turns: Turns
   private readonly next: () => void
+  private readonly restart: () => void
   private shown: RunState | null = null
   /** Когда экран открылся: пробел, которым игрок торопил кубики, его не закроет. */
   private since = 0
@@ -51,7 +52,8 @@ export class End {
   private studied: RunState | null = null
   private timer = 0
 
-  constructor(app: App, turns: Turns, next: () => void) { this.app = app; this.turns = turns; this.next = next }
+  /** `next` заканчивает игру, `restart` начинает её же с первого раунда. */
+  constructor(app: App, turns: Turns, next: () => void, restart: () => void) { this.app = app; this.turns = turns; this.next = next; this.restart = restart }
 
   /** Раунд проигран, игрок ещё смотрит на город: в это время ищем, что он упустил. Открыл итоги раньше или после перезагрузки: совет на экране уточнится сам. */
   prepare(run: RunState) {
@@ -82,9 +84,10 @@ export class End {
 
   private ready() { return performance.now() - this.since > DEAF }
   private leave() { if (this.ready()) this.next() }
+  private fromStart() { if (this.ready()) { clearTimeout(this.timer); this.restart() } }
   private replay() { if (this.ready()) { clearTimeout(this.timer); this.app.send({ type: 'replayRound' }) } }
 
-  /** Раунд проигран: сколько не хватило, что изменить и две двери. Под каждой написано, что за ней. */
+  /** Раунд проигран: сколько не хватило, что изменить и две двери. Под каждой написано, что за ней. Третья, поменьше, ведёт в самое начало: в первом раунде она повторила бы первую. */
   private lost(run: RunState, quit: boolean) {
     const all = land(run.land).tributes.length, candles = this.app.candles(), part = Math.min(1, run.gathered / Math.max(1, run.tribute))
     const door = (label: string, act: () => void, main: boolean, ...more: (Node | false)[]) => h('button', { class: main ? 'plate' : 'patch', type: 'button', onclick: act }, label, more)
@@ -95,7 +98,8 @@ export class End {
       !enough(run) && this.say(adviceOf(run, this.turns, this.found)),
       h('div', { class: 'end-doors' },
         h('div', { class: 'end-door' }, door('Переиграть раунд', () => this.replay(), !quit), h('small', null, run.start?.phase === 'shop' ? 'Начнёшь с лавки перед раундом.' : 'Город вернётся к началу раунда.')),
-        h('div', { class: 'end-door' }, door('Закончить', () => this.leave(), quit, candles > 0 && h('span', { class: 'cost' }, `+${candles}`, icon('candle'))), candles > 0 && h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why)))),
+        h('div', { class: 'end-door' }, door('Закончить', () => this.leave(), quit, candles > 0 && h('span', { class: 'cost' }, `+${candles}`, icon('candle'))), candles > 0 && h('div', { class: 'candle-whys' }, candleParts(this.app.profile, run).map(why))),
+        run.round > 1 && h('div', { class: 'end-door over' }, door('Начать с первого раунда', () => this.fromStart(), false), h('small', null, candles > 0 ? 'Земля и гильдии останутся, свечи ты тоже получишь.' : 'Земля и гильдии останутся.'))),
     ]
   }
 

@@ -5,7 +5,7 @@ import { core, diceFor } from '../core/index.ts'
 import type { ComboDef, ComboId, RunState } from '../core/types.ts'
 import { h, plural } from './dom.ts'
 import { dieFigure } from './dieart.ts'
-import { amulet, amuletArt, combo, dieKind, icon, openCombos, pip } from './look.ts'
+import { amulet, amuletArt, combo, dieKind, icon, openCombos, pip, seal, trial } from './look.ts'
 import { amount } from './text.ts'
 import { tip } from './tip.ts'
 
@@ -43,6 +43,14 @@ export const multAt = (run: RunState, id: ComboId, level: number): number =>
 const raisers = (run: RunState, id: ComboId) => run.amulets.filter((a) => amulet(a.id).effects.some((e) =>
   e.on === 'score' && (!e.if?.combo || e.if.combo.includes(id)) && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'mult')))
 
+/** Что собралось бы из этих же кубиков, не будь Ревизора. null: он ничего не отнял. Ядро прикидывает весь ход, поэтому считаем один раз на бросок. */
+let lost: { of: RunState; id: ComboId | null } | null = null
+function lostNow(run: RunState, made: ComboId): ComboId | null {
+  if (!run.usedCombos.length) return null
+  if (lost?.of !== run) { const best = core.forecast({ ...run, usedCombos: [] }).combo; lost = { of: run, id: best !== made && run.usedCombos.includes(best) ? best : null } }
+  return lost.id
+}
+
 /** Столько строк встаёт в один столбец. Дальше столбцов два, и слабая комбинация в них вот настолько ниже остальных. */
 const COLUMN = 8, LOW = 0.62
 /** Ширина размытого имени у закрытых строк. */
@@ -62,7 +70,6 @@ export class ComboBoard {
   constructor(cls = '', whole = false) { this.whole = whole; this.el = h('section', { class: `combos ${cls}`, 'aria-label': 'Комбинации' }, this.grid) }
 
   update(app: App) {
-    // «Ревизор» не платит за комбинацию второй раз за раунд: её множитель уже посчитан, строка только бледнеет.
     const run = app.run!, open = known(run), list = this.whole ? open : possible(run), real = multsNow(app), once = app.rules().comboOnce > 0
     const key = JSON.stringify([list.map((c) => [c.id, real[c.id], enough(run, c)]), run.comboLevels, run.amulets.map((a) => a.id), once && run.usedCombos])
     if (key === this.key) return
@@ -78,12 +85,14 @@ export class ComboBoard {
 
   private row(run: RunState, c: ComboDef, real: Partial<Record<ComboId, number>>, once: boolean): HTMLElement {
     const level = run.comboLevels[c.id] ?? 0, spent = once && run.usedCombos.includes(c.id), was = bare(c, level), now = real[c.id] ?? was, grown = now - was > 0.04, lacks = !enough(run, c), need = diceFor(c)
+    // Ревизор не считает комбинацию второй раз за раунд. Бледная строка этого не объясняла: теперь вместо граней и множителя написано, кто её запретил.
     const row = h('div', { class: `combo-row${WEAK_COMBOS.has(c.id) ? ' weak' : ''}${level || grown ? ' raised' : ''}${spent ? ' spent' : ''}${lacks ? ' lacks' : ''}` },
-      h('span', { class: 'combo-name' }, c.name, lacks && h('small', null, `Нужно ${need} ${plural(need, 'кубик', 'кубика', 'кубиков')}`)), comboSample(c.id),
-      h('span', { class: 'combo-mult', role: 'img', 'aria-label': `Множитель ${amount(now)}${grown ? `, без амулетов ${amount(was)}` : ''}` }, grown && h('i', null, `×${amount(was)}`), h('b', null, `×${amount(now)}`)))
+      h('span', { class: 'combo-name' }, c.name, lacks && h('small', null, `Нужно ${need} ${plural(need, 'кубик', 'кубика', 'кубиков')}`)),
+      spent ? [h('b', { class: 'combo-ban' }, `${trial('auditor').name} запретил`), seal('auditor')] : [comboSample(c.id),
+        h('span', { class: 'combo-mult', role: 'img', 'aria-label': `Множитель ${amount(now)}${grown ? `, без амулетов ${amount(was)}` : ''}` }, grown && h('i', null, `×${amount(was)}`), h('b', null, `×${amount(now)}`))])
     const help = grown ? raisers(run, c.id) : []
     tip(row, () => ({
-      title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была.' : ''}${c.prize ? ` Приз: ${c.prize.coins} ${plural(c.prize.coins ?? 0, 'монета', 'монеты', 'монет')}${c.prize.amulets ? ' и амулет' : ''}.` : ''}`,
+      title: c.name, text: `${c.needs}.${level ? ` Улучшено на ${c.up * level}.` : ''}${spent ? ' В этом раунде уже была, второй раз Ревизор её не засчитает.' : ''}${c.prize ? ` Приз: ${c.prize.coins} ${plural(c.prize.coins ?? 0, 'монета', 'монеты', 'монет')}${c.prize.amulets ? ' и амулет' : ''}.` : ''}`,
       body: () => h('div', null, comboSample(c.id), help.length > 0 && h('p', { class: 'combo-help' }, help.map((a) => amuletArt(a.id)), h('b', null, `+${amount(now - was)}`))),
     }), 200)
     this.rows.set(c.id, row)
@@ -95,7 +104,10 @@ export class ComboBoard {
   /** Комбинация прогноза, если её можно показывать. */
   follow(app: App) {
     const guess = app.run?.phase === 'tray' && !app.busy && !app.rules().hideForecast ? app.forecast() : null
-    this.light(guess ? combo(guess.combo).id : null)
+    // Кубики сложились в запрещённую комбинацию: обводим её, а горит та, которую казна посчитает вместо неё. Считать нечего: не горит никто.
+    const run = app.run, made = guess ? combo(guess.combo).id : null, gone = !made || !app.rules().comboOnce ? null : run!.usedCombos.includes(made) ? made : lostNow(run!, made)
+    this.light(made === gone ? null : made)
+    for (const [key, row] of this.rows) row.classList.toggle('lost', key === gone)
   }
 }
 

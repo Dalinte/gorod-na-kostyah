@@ -28,7 +28,9 @@
 .end-swing{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:.4rem;padding-top:.7rem;box-shadow:0 -.1rem 0 #8a5a2a33;font-size:max(17px,1.6rem)}.end-swing .pip{width:2.7rem;height:2.7rem;vertical-align:0}.end-swing .pip.moved{margin:0 .2rem;border-radius:.6rem;box-shadow:0 0 0 .2rem #e0a92e,0 .3rem .5rem #7a4a1066;transform:translateY(-.25rem)}
 .end-swing>span{margin-left:.9rem;color:var(--ink-2)}.end-swing>b{color:#1f6d34;font-size:1.25em;line-height:1}.end-swing .glyph{width:1.5em;height:1.5em;vertical-align:0}
 .end-house{flex:none;width:5.4rem}.end-house .fig{width:5.4rem;height:5.4rem;margin:-.6rem 0;object-fit:contain;filter:drop-shadow(0 .3rem .25rem #5a341a88)}
-.end-doors{display:flex;align-items:start;justify-content:center;gap:1.8rem;width:100%}
+.end-doors{display:flex;flex-wrap:wrap;align-items:start;justify-content:center;gap:1rem 1.8rem;width:100%}
 .end-door{display:grid;justify-items:center;gap:.55rem}.end-door>small{color:var(--ink-2);font-size:max(14px,1.15rem)}
 .end-door>.plate{min-height:4.4rem;font-size:max(22px,2.2rem)}.end-door>.patch{min-height:4rem;font-size:max(17px,1.6rem)}.end-door .cost .sp{width:1.7em;margin:-.3em -.15em}
 .end-door .candle-whys{margin:0;gap:.2rem 1rem}
+/* Третья дверь стоит под двумя первыми и меньше их */
+.end-door.over{flex:0 0 100%;gap:.35rem;padding-top:.9rem;box-shadow:0 -.1rem 0 #8a5a2a33}.end-door.over>.patch{min-height:3.2rem;font-size:max(15px,1.35rem)}

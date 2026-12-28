@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mountNews, newsMark } from '../src/app/news.ts'
+import { mountNews, newGuilds, newsMark } from '../src/app/news.ts'
 import { Game } from '../src/app/app.ts'
 import type { Scene, Ui } from '../src/app/contract.ts'
 import { core } from '../src/core/index.ts'
@@ -104,4 +104,18 @@ test('подарок каждой гильдии представлен один
   assert.deepEqual(gifts(), [], 'в Предместье подарков нет')
   for (const [i, guilds] of ([['smith', 'cheat'], ['smith', 'cheat'], ['smith', 'road']] as const).entries()) { game.startRun({ land: 'river', step: 0, guilds, seed: `подарки-${i}` }); await settle() }
   assert.deepEqual(gifts(), [['smith', 'cheat'], ['road']])
+})
+
+test('новая гильдия представляется один раз: чем занята и чья она', async () => {
+  const { game, shown } = sit()
+  assert.deepEqual(newGuilds(game.profile), [], 'с кем игрок начинал, те не новые')
+  game.profile = { ...game.profile, lit: ['lampSquare', 'cheatHouse', 'jeweller', 'roadHouse'] }
+  assert.deepEqual(newGuilds(game.profile), ['road', 'cheat'], 'открытая последней идёт первой')
+  game.news('guild:road'); await settle(); game.news('guild:road'); await settle()
+  assert.deepEqual(shown.map((n) => [n.id, n.ribbon, n.title, n.text, n.guilds]), [['guild', 'Новая гильдия', 'Дорожники', 'Платят за длинную дорогу и повороты.', ['road']]])
+  // Что такое гильдия, эта карточка уже показала: общую после неё не ждём.
+  game.news('guilds'); await settle()
+  assert.equal(shown.length, 1)
+  game.sendProfile({ type: 'seen', ids: ['den'] })
+  assert.deepEqual(newGuilds(game.profile), ['road'], 'здание Шулеров игрок уже видел')
 })

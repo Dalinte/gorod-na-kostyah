@@ -31,7 +31,6 @@ button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-
 .banners{position:absolute;left:0;right:0;top:37.8rem;display:flex;justify-content:center;gap:1.3rem;--b:min(19rem,(100vw - 6rem - var(--shut)*7.4rem)/var(--n) - 1.3rem)}
 .setup .banner{gap:.42rem;padding:.75rem .7rem 2.7rem}.setup .banner>.sp{width:min(6.4rem,60%);margin-top:.2rem}.setup .banner .formula{height:2.4rem}.setup .banner-houses>span{max-width:4.7rem}
 .setup .banner::before{clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 1.9rem),0 100%)}.banners.plain .guild-gift{display:none}
-.guild-gift small{font-size:max(13px,1.05rem);font-weight:500;color:#e8cf9c;margin-right:.2rem}.guild-gift{display:flex;align-items:center;gap:.3rem;padding:.15rem .9rem .15rem .6rem;border-radius:1.6rem;background:#1a0d06d9;color:#ffe9b0;font-size:max(15px,1.35rem);box-shadow:0 .2rem .4rem #0007}.guild-gift .fig{width:2.6rem;height:2.6rem;margin:-.2rem 0;object-fit:contain}
 .banner-new{position:absolute;left:50%;top:-1.2rem;z-index:2;transform:translateX(-50%) rotate(-3deg);padding:.2rem .9rem .15rem;border-radius:.35rem;background:var(--good);color:#0d2f2a;font-weight:800;font-size:max(14px,1.15rem);line-height:1.15}
 .many .banner{padding-inline:.4rem!important}.many .banner-name{font-size:max(15px,1.4rem)}.many .banner .formula{font-size:max(13px,1.15rem);padding:0 .5rem}
 .banners-shut{display:grid;align-content:start;justify-items:center;gap:1.1rem;padding-left:.7rem}.shut-row{display:flex;gap:.7rem}

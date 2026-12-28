@@ -8,24 +8,33 @@
 .combo-mult{justify-self:end;display:flex;align-items:baseline;gap:.4rem;font:800 max(16px,1.4rem)/1 "Alegreya Sans",sans-serif;color:var(--mult)}
 .combo-mult>i{font-style:normal;font-size:.8em;color:#d9c39a;opacity:.55}
 .combo-dice{display:flex;gap:.2rem;justify-self:start}.combo-dice .pip{width:1.42rem;height:1.42rem;vertical-align:0}
-.combo-row.raised .combo-mult{color:#ffd970}.combo-row.spent{opacity:.45}
+.combo-row.raised .combo-mult{color:#ffd970}
 .combo-row.now{background:linear-gradient(90deg,#ffc7663d,#ffc76614);color:#fff3cf;border-bottom-color:#0000;box-shadow:inset 0 0 0 .13rem #f0c057,0 0 .9rem #ffb84a44}
 /* Пара и Две пары: выпадают почти всегда, поэтому без золота */
 .combo-row.weak .combo-name{color:#cdbb95}.combo-row.weak .combo-mult{color:#d39c86}.combo-row.weak .pip{opacity:.8}
 .combo-row.weak.now{background:#ffffff14;box-shadow:inset 0 0 0 .1rem #b59a6a99}.combo-row.weak.now .combo-name{color:#f3e6c8}
+/* Ревизор запретил комбинацию до конца раунда: строка красная, вместо граней сказано почему, вместо множителя его печать */
+.combo-row.spent{background:linear-gradient(90deg,#b0301f73,#7a1d1259);border-bottom-color:#0000;box-shadow:inset 0 0 0 .08rem #d0523f8c}
+.combo-row.spent .combo-name{color:#f0cdbb}.combo-row.spent small{display:none}
+.combo-ban{color:#ff9d85;font:800 max(14px,1.2rem)/1 "Alegreya Sans",sans-serif;white-space:nowrap}.combo-row.spent>.sp{width:1.9rem;margin:-.3rem 0;justify-self:end}
+/* Эти же кубики собрали бы её: видно, что отнял Ревизор */
+.combo-row.spent:is(.lost,.now){background:linear-gradient(90deg,#b0301f8c,#7a1d1273);box-shadow:inset 0 0 0 .15rem #ff7a5e,0 0 1rem #ff5a3c66;animation:lost .5s var(--spring)}.combo-row.spent:is(.lost,.now) .combo-name{color:#fff3e6}.combo-row.spent:is(.lost,.now) .combo-ban{color:#ffc3b1}
+@keyframes lost{0%{transform:scale(.96)}50%{transform:scale(1.03)}}
 .dock{right:1rem;bottom:.35rem;width:32.9rem;height:16.6rem;transform:translateY(21rem);transition:transform .45s var(--soft);visibility:hidden}
 .dock.in{transform:none;visibility:visible}
-.dock .combo-row{grid-template-columns:minmax(0,1fr) 9.4rem 6.4rem}
+.dock .combo-row{grid-template-columns:minmax(0,1fr) 9.4rem 6.4rem}.dock .combo-row.spent{grid-template-columns:minmax(0,1fr) auto 1.9rem}
 /* Больше восьми комбинаций: два столбца, грани уходят под имя. Слабые остаются одной строкой */
 .dock.two .combo-row{max-height:none;grid-template-columns:minmax(0,1fr) auto;padding:0 .5rem}
 .dock.two .combo-name{font-size:max(13px,1.08rem)}.dock.two .combo-dice{grid-row:2;gap:.14rem}.dock.two .combo-dice .pip{width:1.02rem;height:1.02rem}.dock.two .combo-mult{grid-row:1/3;grid-column:2;gap:.3rem;font-size:max(15px,1.3rem)}
-.dock.two .combo-row.weak{flex-grow:.62;grid-template-columns:auto minmax(0,1fr) auto}.dock.two .weak .combo-name{grid-area:1/1}.dock.two .weak .combo-dice{grid-area:1/2}.dock.two .weak .combo-mult{grid-area:1/3;font-size:max(14px,1.15rem)}
+.dock.two .combo-row.spent{grid-template-columns:minmax(0,1fr) 1.9rem}.dock.two .combo-ban{grid-row:2;grid-column:1;font-size:max(12px,1rem)}.dock.two .spent>.sp{grid-row:1/3;grid-column:2}
+.dock.two .combo-row.weak{flex-grow:.62;grid-template-columns:auto minmax(0,1fr) auto}.dock.two .combo-row.weak.spent{grid-template-columns:auto minmax(0,1fr)}.dock.two .weak .combo-ban{grid-area:1/2;justify-self:end}.dock.two .weak.spent>.sp{display:none}.dock.two .weak .combo-name{grid-area:1/1}.dock.two .weak .combo-dice{grid-area:1/2}.dock.two .weak .combo-mult{grid-area:1/3;font-size:max(14px,1.15rem)}
 .combo-dice.kinds{display:inline-flex}.combo-dice.kinds .fig{width:1.5rem;height:1.5rem;margin:-.1rem}.dock.two .combo-dice.kinds .fig{width:1.15rem;height:1.15rem;margin:-.12rem -.06rem}
 .tip .combo-dice{display:flex;gap:.2rem;margin:.15rem 0 .35rem;font-size:1.25em}
 /* Большое окно: под собранным лежит то, на что не хватает кубиков, и закрытое */
 .big.combos{width:52rem;border-width:1.7rem;border-image-width:2.4rem}
 .big .combo-grid{height:auto;flex-direction:column;gap:0}.big .combo-row{flex:none;height:3.55rem;max-height:none;grid-template-columns:minmax(0,1fr) auto 9.4rem;padding:0 1.4rem}
 .big .combo-name{font:800 max(19px,1.8rem)/1 "Alegreya",serif}.big .combo-dice .pip{width:2rem;height:2rem}.big .combo-mult{font-size:max(20px,2.1rem)}.big .combo-dice.kinds .fig{width:2.3rem;height:2.3rem}
+.big .combo-row.spent{grid-template-columns:minmax(0,1fr) auto 3rem}.big .combo-ban{font-size:max(17px,1.6rem)}.big .combo-row.spent>.sp{width:3rem}
 .big .combo-col>.combo-row:last-child{border-bottom:.08rem solid #00000059}
 .combo-name small{display:block;margin-top:.12rem;font:500 max(14px,1.15rem)/1 "Alegreya Sans",sans-serif;color:#f0c37c}
 .combo-row.lacks .combo-name{color:#b9a67f}.combo-row.lacks .combo-dice{opacity:.5}.combo-row.lacks .combo-mult{opacity:.55}

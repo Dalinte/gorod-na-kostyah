@@ -38,7 +38,8 @@ export interface Tip {
  */
 export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom'; on?: Box; grip?: true }
 
-interface Term { title: string; text: string; glyph?: GlyphId }
+/** `live`: пояснение посреди игры, когда можно показать сами здания, а не примеры. */
+interface Term { title: string; text: string; glyph?: GlyphId; live?: () => { text: string; body: HTMLElement } | null }
 const terms = new Map<string, Term>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */
 export function defineTerms(list: Record<string, Term>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }
@@ -100,7 +101,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const main = (words || (tip.foot && !live && !best)) && h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title, tip.sign && [' ', glyph(tip.sign)]), tip.body?.(), text, !live && best, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const lead = tip.lead && h('p', { class: 'tip-lead' }, tip.lead())
   const show = (live || lead || (best && !main)) && h('div', { class: `tip tip-demo${tip.late ? ' late' : ''}` }, lead, live, best, !main && tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!; return h('p', { class: 'tip-term' }, t.glyph ? glyph(t.glyph) : h('i'), h('span', null, h('b', null, `${t.title}.`), ` ${glue(t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))}`)) })
+  const side = [...found].slice(0, tip.words?.length ? 3 : 2).map((k) => { const t = terms.get(k)!, now = t.live?.(); return h('p', { class: 'tip-term' }, t.glyph ? glyph(t.glyph) : h('i'), h('span', null, h('b', null, `${t.title}.`), ` ${glue((now?.text ?? t.text).replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))}`, now?.body)) })
   if (!main && !show && !side.length) { hideTip(); return }
   // Листки стоят столбиком: слова сразу под фразой, где они встретились, сценка дальше всех от предмета. Она приходит позже, и дыры между листками нет.
   layer.replaceChildren(...[main, side.length && h('div', { class: 'tip tip-side' }, side), show].filter((x): x is HTMLDivElement => !!x))

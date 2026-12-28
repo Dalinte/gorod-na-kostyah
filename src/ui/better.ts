@@ -30,7 +30,7 @@ function phrase(a: Action, up: { often: boolean; more: boolean; every: boolean; 
     case 'range': return 'Кубик проедет ещё дальше.'
     case 'back': return 'Вернёт кубик ещё дальше.'
     case 'twin': return 'Сделает больше копий.'
-    case 'repeat': return 'Повторит прошлое здание каждый раз.'
+    case 'repeat': return 'Повторит здание каждый раз.'
     case 'encore': return 'Соседи сработают дважды каждый раз.'
     case 'boost': return up.born ? 'Ещё и усилит соседей.' : 'Усилит соседей ещё больше.'
     case 'engrave': return 'Усилит грань ещё больше.'

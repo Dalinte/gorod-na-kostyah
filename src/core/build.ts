@@ -1,8 +1,8 @@
 // Стройка: карты предложений и здания.
-import { LANDS, PRICES, RUN } from '../content/index.ts'
+import { PRICES, RUN } from '../content/index.ts'
 import { roadFixed } from './lesson.ts'
 import { idx, landOf, same } from './board.ts'
-import { buildingDef, pieceDef } from './defs.ts'
+import { buildingDef, openOf, pieceDef } from './defs.ts'
 import { makeOffers, nextOffers } from './offers.ts'
 import { rulesNow } from './rules.ts'
 import { isStar } from './stars.ts'
@@ -72,8 +72,8 @@ export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {
   nextOffers(s, ev, s.picksLeft)
 }
 
-/** Сменить карты за монеты можно везде, кроме уроков и первого города: там игрок ещё учится выбирать из того, что пришло. */
-export const canRefreshOffers = (s: Pick<RunState, 'lesson' | 'land' | 'offers'>) => !s.lesson && !!s.offers && s.land !== LANDS[0]!.id
+/** Сменить карты за монеты учит Меняльный ряд: первый дом, который игрок зажигает в старом городе. */
+export const canRefreshOffers = (s: Pick<RunState, 'lesson' | 'unlocked' | 'offers'>) => !s.lesson && !!s.offers && openOf(s.unlocked).features.has('refreshOffers')
 export const refreshOffersPrice = (s: { offerRefreshes: number }) => PRICES.refreshOffers + s.offerRefreshes
 export const refreshOffers: Handler<'refreshOffers'> = (s, _c, ev) => {
   if (s.phase !== 'build' || !canRefreshOffers(s)) return 'wrongPhase'

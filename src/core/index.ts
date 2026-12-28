@@ -12,6 +12,6 @@ import type { CoreApi } from './types.ts'
 export const core: CoreApi = { newRun, apply, forecast, previewBuild, bendStreet, sideStreet, rulesOf, priceOf, applyProfile, tributeOf, totalOf: (state) => outcome(state).total, multsOf }
 export { sizeOf as diceFor } from './combos.ts'
 export { candlesFor, newProfile, nodeReady } from './profile.ts'
-export { repeated, repeats } from './echo.ts'
+export { byFaces, repeated, repeats, type Echoed } from './echo.ts'
 export { roadPct, trialsOf } from './round.ts'
 export type * from './types.ts'

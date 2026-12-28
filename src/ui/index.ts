@@ -36,7 +36,8 @@ import { Screens } from './screens.ts'
 import { Setup } from './setup.ts'
 import { Shop } from './shop.ts'
 import { Signposts } from './signposts.ts'
-import { candlesFor, setupTerms } from './text.ts'
+import { setupTerms } from './terms.ts'
+import { candlesFor } from './text.ts'
 import { hushTips } from './tip.ts'
 import { Title } from './title.ts'
 import { Tools } from './tools.ts'
@@ -51,7 +52,7 @@ const FEAST = 1500, SEEN = 350
 interface Moment { skip: () => void; over: () => void; feast?: boolean }
 
 export const mountUi: MountUi = (app, root, scene) => {
-  setupTerms()
+  setupTerms(() => app.run)
   onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
   startPulse()
   const screens = new Screens(root)

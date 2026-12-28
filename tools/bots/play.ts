@@ -53,7 +53,7 @@ export interface Outcome {
 
 /** Дома, которые обычно горят к первым забегам на Холме: около 50 свечей. */
 const SOME: readonly NodeId[] = [
-  'lampSquare', 'cheatHouse', 'roadHouse', 'smithLoft', 'mirrorLoft', 'cheatLoft', 'boneCarver', 'iceHouse', 'jeweller', 'antiquary',
+  'lampSquare', 'changers', 'cheatHouse', 'roadHouse', 'smithLoft', 'mirrorLoft', 'cheatLoft', 'boneCarver', 'iceHouse', 'jeweller', 'antiquary',
   'treasurer', 'signWorkshop', 'roundabout', 'archive', 'riverGate', 'hillGate',
 ]
 export function opened(name: OpenName): readonly NodeId[] {

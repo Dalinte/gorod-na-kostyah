@@ -825,11 +825,11 @@ function rowOfParts(parts: readonly Part[]): HTMLElement {
   return h('div', { class: 'parts' }, parts.map((p, i) => h('span', { class: 'part', role: 'img', 'aria-label': `${p.who.name}: ${p.add}` }, pic(p), h('b', { class: p.add < 0 ? 'bad' : '' }, `${p.add < 0 ? '−' : i ? '+' : ''}${num(Math.abs(p.add))}`), p.times > 1 && h('small', null, `${p.times} ${plural(p.times, 'раз', 'раза', 'раз')}`))))
 }
 
-/** Подсказка кубика: вид, что он умеет, и все шесть граней с постоянными прибавками. */
+/** Подсказка кубика: вид, что он умеет, и все шесть граней с постоянными прибавками. Слова из фразы раскрыты рядом: у деревянного видно, какие здания его подожгут. */
 export function dieTip(die: Die, face?: number) {
   const def = dieKind(die.kind)
   return {
-    title: def.name,
+    title: def.name, about: def.text,
     body: () => h('div', null,
       h('p', null, describe(def)),
       h('div', { class: 'faces' }, die.faces.map((f, i) => h('span', { class: i === face ? 'now' : '' }, pip(f.pips, f.gold ? 'gold' : ''), f.engraved ? `+${f.engraved}` : '\u00a0'))),

@@ -28,7 +28,6 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
     rng: { roll: makeRng(seed, 'roll'), offers: makeRng(seed, 'offers'), shop: makeRng(seed, 'shop'), roads: makeRng(seed, 'roads') },
     land: setup.land, step: setup.step, guilds: setup.guilds, unlocked: setup.unlocked,
     ...(setup.lesson ? { lesson: setup.lesson } : null), ...(setup.known ? { known: setup.known } : null),
-    ...(land.debut && setup.known && !setup.known.includes(land.debut) ? { debut: land.debut } : null),
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: lesson ? 0 : RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
     board: {

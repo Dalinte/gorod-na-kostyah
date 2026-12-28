@@ -436,8 +436,8 @@ export interface LandDef {
   tributes: readonly number[]
   /** Какие испытания здесь бывают. Нет поля: любые. */
   trials?: readonly TrialId[]
-  /** Первым здесь приходит это испытание, если игрок его ещё не видел. */
-  debut?: TrialId
+  /** Первым здесь всегда приходит это испытание, дальше решает жребий. */
+  first?: TrialId
 }
 
 export interface StepDef {
@@ -490,6 +490,7 @@ export interface NodeDef {
 export type Feature =
   | 'startAmulet'     // в начале забега выбрать амулет из трёх
   | 'startDie'        // в начале забега заменить костяной кубик одним из трёх
+  | 'refreshOffers'   // менять предложения за монеты
   | 'engraveGold'     // гравёр делает золотую грань
 
 export interface TermDef {
@@ -759,8 +760,6 @@ export interface RunState {
   again?: number
   /** Всё, что игрок уже видел: среди всех карт раунда и на полке не больше одной вещи не из этого списка. Нет поля: известно всё. */
   known?: readonly string[]
-  /** Первое испытание этого забега: земля знакомит с ним того, кто его ещё не видел. Решено в начале забега. */
-  debut?: TrialId
   /** Раунд, в котором среди карт уже была незнакомая вещь: второй до следующего раунда не будет. */
   metIn?: number
 

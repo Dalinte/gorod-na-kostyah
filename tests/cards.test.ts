@@ -33,7 +33,8 @@ test('подарки гильдий ждут за Предместьем: там
 
 test('в Предместье бывают только простые испытания: клеток, прогноза и перебросов они не отнимают', () => {
   const seen = new Set<string>()
-  for (let i = 0; i < 60; i++) for (const id of core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state.nextTrials) seen.add(id)
+  // На пятой сложности их в последнем раунде два.
+  for (let i = 0; i < 60; i++) for (const step of [0, 5]) for (const id of core.newRun({ ...setup, land: 'suburb', step, seed: `easy-${i}` }).state.nextTrials) seen.add(id)
   assert.deepEqual([...seen].sort(), ['collector', 'shortDay'])
 })
 

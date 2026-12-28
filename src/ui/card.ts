@@ -1,7 +1,8 @@
 import './card.css'
-import type { AmuletId, BuildingId, BuildingTag, ComboId, DieKindId, Level, Offer, PieceId, Rarity, RunState } from '../core/types.ts'
+import type { AmuletId, BuildingId, ComboId, DieKindId, Level, Offer, PieceId, Rarity, RunState } from '../core/types.ts'
 import { dieFigure } from './dieart.ts'
 import { betterOf } from './better.ts'
+import { marksOf } from './cares.ts'
 import { h } from './dom.ts'
 import { comboFormula, formula, glyph } from './glyph.ts'
 import type { MarkId } from './glyphart.ts'
@@ -42,15 +43,6 @@ export interface Face {
 
 const FRESH = ['Новое', 'fresh'] as const, UNIQUE = ['Уникальный', 'unique'] as const, BETTER = ['Улучшение', 'level'] as const
 const lineOf = (text: string | readonly string[], level: Level) => (typeof text === 'string' ? text : text[level - 1]!)
-
-/** Огонь и торговлю показываем, только когда у игрока есть на что они подействуют: иначе это лишний вопрос. */
-const CARES: Record<BuildingTag, { mark: MarkId; dice: readonly DieKindId[]; amulets: readonly AmuletId[] }> = {
-  fire: { mark: 'fire', dice: ['wood'], amulets: ['ember', 'ashes'] }, trade: { mark: 'trade', dice: [], amulets: ['merchantSeal'] },
-}
-const marksOf = (id: BuildingId, run: RunState | null | undefined): readonly MarkId[] => (building(id).tags ?? []).flatMap((tag) => {
-  const c = CARES[tag]
-  return run && (run.dice.some((d) => c.dice.includes(d.kind)) || run.amulets.some((a) => c.amulets.includes(a.id))) ? [c.mark] : []
-})
 
 /** Дом: какого уровня он станет и каким был. `run`: по вещам игрока видно, какие метки дома ему важны. */
 export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh = false, run?: RunState | null): Face {

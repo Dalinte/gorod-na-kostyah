@@ -17,14 +17,14 @@ const goalsOf = (s: Pick<RunState, 'land' | 'lesson'>): readonly number[] => les
 /** Испытания раунда. Весь список известен зерну с начала забега, поэтому не повторяется. */
 export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   if (s.lesson || !isTrialRound(round) || round > roundsIn(s)) return []
-  const r = makeRng(s.seed, 'trials'), here = landDef(s.land).trials, used: TrialId[] = [], last = roundsIn(s)
+  const r = makeRng(s.seed, 'trials'), { trials: here, first } = landDef(s.land), used: TrialId[] = [], last = roundsIn(s)
   const twice = stepsUpTo(s.step).some((x) => x.doubleLastTrial)
   for (let k = 3; ; k += 3) {
     const now: TrialId[] = []
     for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
       const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id))
       if (!list.length) break
-      const trial = k === 3 && !i && s.debut && list.some((t) => t.id === s.debut) ? s.debut : pick(r, list).id
+      const trial = first && !used.length ? first : pick(r, list).id
       used.push(trial)
       now.push(trial)
     }

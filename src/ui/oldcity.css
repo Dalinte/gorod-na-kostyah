@@ -23,6 +23,8 @@
 .home.open>.lamp{transition:none;opacity:calc(.14*var(--pulse,1))}
 .home.open .home-glow{transition:none;opacity:calc(.3 + .55*var(--pulse,1));background:radial-gradient(closest-side,#a9c0f266,#7f98d02b 55%,#7f98d000)}
 .home.open.poor>.base{filter:brightness(.6) saturate(.4)}.home.open.poor>.lamp{opacity:0}.home.open.poor .home-glow{opacity:.22}
+/* Первая покупка задана: остальные дома видны, но ждут своей очереди */
+.home.open.wait>.base{filter:brightness(.36) saturate(.3)}.home.open.wait>.lamp,.home.open.wait .home-glow{opacity:0}.home.wait .home-mark{opacity:.4}.home-label.wait{opacity:.4}
 .home.lights>.lamp{animation:ignite .9s var(--spring) .6s backwards}.home.lights .home-glow{animation:bloom 1.3s ease-out .6s backwards}
 @keyframes ignite{0%{opacity:0;transform:scale(.97)}35%{opacity:1;transform:scale(1.17)}}@keyframes bloom{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.5)}}
 .home-mark{position:absolute;left:-1.05rem;top:-.2rem;width:2.8rem;height:2.8rem;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 40% 32%,#4a3020,#20130b);box-shadow:0 0 0 .16rem #8a6a36,0 .25rem .4rem #000a;overflow:hidden}
@@ -57,6 +59,8 @@
 .gain-about .card-row{min-height:1.85rem;--row:1.3rem;--wide:16rem}.gain-about .card-text{flex-basis:100%;font-size:max(14px,1.12rem);line-height:1.14;text-wrap:pretty}
 .gains.wide .gain{grid-template-columns:auto 1fr}.gains.wide .gain-pic{width:auto;min-height:3.2rem}.gain .combo-dice{display:flex;gap:.16rem;margin:0}.gain .combo-dice .pip{width:1.42rem;height:1.42rem}.gain .combo-dice .fig{width:1.75rem;height:1.75rem}
 .gain .combo-mult{color:#a3341a;font-size:max(17px,1.5rem)}
+/* Смена карт: три карты, монета, три другие */
+.swap{display:flex;align-items:center;gap:.7rem}.swap-cards{display:flex}.swap-cards .fig{width:4.2rem;height:4.2rem;object-fit:contain;margin:0 -.35rem;filter:drop-shadow(0 .2rem .15rem #5a341a77)}.swap-pay{display:inline-flex;align-items:center;font:800 max(18px,1.7rem)/1 "Alegreya Sans",sans-serif}.swap-pay .glyph{width:1.35em;height:1.35em;margin-left:.1em}
 .gain-land{display:grid;justify-items:center;gap:.3rem}.gain-land .fig{width:15rem;height:auto;border-radius:.4rem}.gain-land p{display:flex;align-items:center;gap:.35rem;font-weight:800}.gain-land .sp{width:1.8rem;margin:-.3rem -.1rem -.2rem .4rem}
 .tip:has(.change){max-width:46rem;text-align:center}.slip:has(.change){max-width:min(48rem,96vw)}
 .change .flags{padding-top:.7rem;--b:15.5rem}.change-say{max-width:19rem;text-wrap:balance}.change:has(.gains) .change-say{max-width:none}

@@ -30,8 +30,8 @@ const lasts = (def: string) => !!BUILDINGS.find((b) => b.id === def)?.effects.so
  */
 const FIRST: readonly { id: NewsId; now: (run: RunState, profile: App['profile']) => boolean }[] = [
   { id: 'town', now: (r, p) => !p.runs && r.stats.launches === 0 },
-  // В лавке перед своим раундом: там к испытанию ещё можно подготовиться. Дальше о нём напоминает печать.
-  { id: 'trial', now: (r) => (r.phase === 'shop' ? r.nextTrials.length > 0 && (r.round + 1) % 3 === 0 : r.phase === 'build' && r.trials.length > 0 && r.launch === 1) },
+  // В самом раунде, а не в лавке перед ним: там правило ещё не действует, и карточка путает. Заранее о нём говорит печать на полосе пути.
+  { id: 'trial', now: (r) => r.phase === 'build' && r.trials.length > 0 && r.launch === 1 },
   // До выбора, а не после: иначе игрок берёт такую карту вслепую.
   { id: 'star', now: (r) => r.phase === 'build' && r.board.pieces.some(isStar) },
   { id: 'forever', now: (r) => !!r.offers?.some((o) => o.kind === 'building' && lasts(o.def)) },

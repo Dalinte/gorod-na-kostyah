@@ -25,4 +25,6 @@
 .rank[data-level="3"] i.on{background:#ffe9a0}
 /* Кого повторяет Дом эха: рисунок этого здания прямо на табличке. Повторять некого: пустая рамка */
 .house-echo{width:1.5em;height:1.5em;margin:-.22em -.12em -.22em .02em;object-fit:contain;filter:drop-shadow(0 .06em .06em #000a)}
+.house-echo+.house-echo{margin-left:-.1em}
+.house-marks{display:inline-flex;gap:.1em;margin-left:.15em}
 .house-echo.none{display:inline-block;width:1em;height:1em;margin:0 0 0 .1em;border:.1em dashed #a98f62;border-radius:.2em}

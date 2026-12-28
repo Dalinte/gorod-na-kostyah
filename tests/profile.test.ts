@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { CANDLES } from '../src/content/index.ts'
 import { core, newProfile } from '../src/core/index.ts'
 import type { ProfileState, RunState } from '../src/core/types.ts'
 import { town } from './play.ts'
@@ -13,7 +14,7 @@ const finish = (p: ProfileState, run: RunState) => core.applyProfile(p, { type: 
 test('свечи: раунды, испытания, победа и первая победа на ступени', () => {
   const p = newProfile()
   assert.deepEqual(p.lit, ['lampSquare'])
-  assert.equal(finish(p, end('suburb', 'lost', 0)).candles, 4, 'первый забег приносит не меньше четырёх')
+  assert.equal(finish(p, end('suburb', 'lost', 0)).candles, CANDLES.firstRunMin, 'первый забег приносит не меньше')
   const old = { ...p, runs: 3 }
   assert.equal(finish(old, end('suburb', 'lost', 0)).candles, 0)
   const won = finish(old, end('suburb', 'won', 3))

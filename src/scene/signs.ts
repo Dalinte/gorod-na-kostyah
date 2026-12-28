@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
+import { marksOf } from '../ui/cares.ts'
 import { badge, glyph } from '../ui/glyph.ts'
 import { figure } from '../ui/look.ts'
 import { rank } from '../ui/rank.ts'
@@ -292,14 +293,16 @@ export class Signs {
     return s
   }
   /** Написать, что дом даёт на своём месте. `grown`: каким он станет с картой из руки. `echo`: кого он повторяет. */
-  private write(s: Sign, def: BuildingDef, level: Level, grown = false, echo?: string | null) {
-    const says = plateMark(def, level, echo)
+  private write(s: Sign, def: BuildingDef, level: Level, grown = false, echo?: readonly string[]) {
+    const marks = marksOf(def.id, this.run), says = plateMark(def, level, echo) + marks
     if (s.says === says) return
     s.says = says
     if (!grown) s.level = level
     const sheet = badge(def, level)
     sheet.prepend(rank(level))
-    if (echo !== undefined) sheet.append(echo ? figure(echo, 'house-echo') : h('i', { class: 'house-echo none' }))
+    if (echo) sheet.append(...(echo.length ? echo.map((id) => figure(id, 'house-echo')) : [h('i', { class: 'house-echo none' })]))
+    // У игрока деревянный кубик: огонь горит и на табличке, иначе не понять, где он сгорит.
+    if (marks.length) sheet.append(h('span', { class: 'house-marks' }, marks.map((m) => glyph(m))))
     s.plate.replaceChildren(sheet, ...(grown ? [glyph('level', 'house-rise')] : []), h('i', { class: 'house-flash' }))
     this.stale = true
   }
@@ -442,14 +445,16 @@ const paved = (board: Board, cell: Cell) => board.streets.some((x) => x.cells.so
 /** Табличка заметно легла на число. Краешек не в счёт. */
 const covers = (a: Box, b: Box) => (a.w + b.w) / 2 - Math.abs(a.x - b.x) > 3 && (a.h + b.h) / 2 - Math.abs(a.y - b.y) > 3
 /** По этому видно, что табличку пора переписать. */
-const plateMark = (def: BuildingDef, level: Level, echo?: string | null) => level + JSON.stringify(def.effects) + (echo === undefined ? '' : `>${echo}`)
-/** Кого повторяет Дом эха: код этого здания, null, если перед ним никого нет. У остальных зданий пусто. */
-function echoOf(run: RunState, board: Board): (b: Pick<Building, 'id' | 'def'>) => string | null | undefined {
+const plateMark = (def: BuildingDef, level: Level, echo?: readonly string[]) => level + JSON.stringify(def.effects) + (echo ? `>${echo}` : '')
+/** Больше стольких рисунков у Дома эха не помещается. */
+const ECHOES = 2
+/** Кого повторяет Дом эха: коды этих зданий, пустой список, если перед ним никого нет. У остальных зданий ничего. */
+function echoOf(run: RunState, board: Board): (b: Pick<Building, 'id' | 'def'>) => readonly string[] | undefined {
   let found: ReturnType<typeof repeated> | null = null
   return (b) => {
     if (!repeats(b.def)) return undefined
-    const id = (found ??= repeated(board === run.board ? run : { ...run, board })).get(b.id)
-    return board.buildings.find((x) => x.id === id)?.def ?? null
+    const list = (found ??= repeated(board === run.board ? run : { ...run, board })).get(b.id) ?? []
+    return [...new Set(list.flatMap((x) => board.buildings.find((y) => y.id === x.building)?.def ?? []))].slice(0, ECHOES)
   }
 }
 /** Ход, которому принадлежат числа: другой забег или следующий ход, и числа уже не о нём. */

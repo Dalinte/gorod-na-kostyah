@@ -4,8 +4,8 @@ import { RUN } from '../content/index.ts'
 import { faceTip, houseFace } from './card.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { repeated, repeats } from '../core/index.ts'
-import { building, figure } from './look.ts'
+import { byFaces, repeated, repeats } from '../core/index.ts'
+import { building, figure, pip } from './look.ts'
 import { closePop, showPop } from './pop.ts'
 import { numAt } from './num.ts'
 import { hideTip, onTipsWake, showTip, type Place } from './tip.ts'
@@ -54,12 +54,19 @@ export class BuildingCard {
     showTip(faceTip(houseFace(b.def, b.level, undefined, false, run), { body: () => h('div', null, this.echo(b), counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), place, this)
   }
 
-  /** Кого сейчас повторяет Дом эха: рисунок и имя. Кубики брошены, тогда по этому самому броску. */
+  /**
+   * Кого сейчас повторяет Дом эха. Молотобойня на мелких гранях молчит, и тогда он повторяет того, кто сработал раньше: такие здания показаны каждое со своими гранями.
+   * Кубики брошены, тогда по этому самому броску.
+   */
   private echo(b: Building): HTMLElement | null {
     const { run } = this.app
     if (!run || !repeats(b.def)) return null
-    const guess = run.phase === 'tray' && !this.app.rules().hideForecast ? this.app.forecast() : null, id = repeated(run, guess?.events).get(b.id), who = run.board.buildings.find((x) => x.id === id)
-    return h('p', { class: 'tip-echo' }, who ? ['Сейчас повторяет: ', figure(who.def), h('b', null, building(who.def).name)] : 'Сейчас повторять некого: перед ним нет зданий.')
+    const guess = run.phase === 'tray' && !this.app.rules().hideForecast ? this.app.forecast() : null, list = repeated(run, guess?.events).get(b.id) ?? []
+    const who = list.flatMap((x) => { const def = run.board.buildings.find((y) => y.id === x.building)?.def; return def ? [{ def, faces: x.faces }] : [] }), face = (id: string) => [figure(id), h('b', null, building(id).name)]
+    if (!who.length) return h('p', { class: 'tip-echo' }, 'Повторять некого: перед ним нет зданий.')
+    if (who.length === 1) return h('p', { class: 'tip-echo' }, 'Сейчас повторяет:', face(who[0]!.def))
+    const split = byFaces(list)
+    return h('div', { class: 'tip-echo many' }, h('p', null, 'Сейчас повторяет:'), who.map((x) => h('p', null, split && h('span', { class: 'tip-faces' }, x.faces.map((p) => pip(p))), face(x.def))))
   }
 
   private open(id: number) {

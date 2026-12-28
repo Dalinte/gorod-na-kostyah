@@ -1,8 +1,7 @@
 import type { Level, NumKey, NumTable, Text } from '../core/types.ts'
-import { TERMS } from '../content/index.ts'
 import { h, num, plural } from './dom.ts'
 import { numAt } from './num.ts'
-import { defineTerms, rich } from './tip.ts'
+import { rich } from './tip.ts'
 
 /** Всё, у чего есть описание с подстановками: здание, кубик, деталь, амулет. */
 export interface Described { text: Text; num?: NumTable }
@@ -51,5 +50,3 @@ export const candlesFor = (n: number) => `${num(n)} ${plural(n, 'свечу', '�
 export const FACES = ['', 'единица', 'двойка', 'тройка', 'четвёрка', 'пятёрка', 'шестёрка'] as const
 /** Кого: «перетащи пятёрку», «перерисует пятёрку в двойку». */
 export const FACES_WHOM = ['', 'единицу', 'двойку', 'тройку', 'четвёрку', 'пятёрку', 'шестёрку'] as const
-
-export const setupTerms = () => defineTerms(Object.fromEntries(TERMS.map((t) => [t.id, { title: t.name, text: t.text, glyph: t.glyph }])))

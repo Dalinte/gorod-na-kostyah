@@ -12,7 +12,7 @@ export { PIECES, STAR } from './pieces.ts'
 export { REFUSALS } from './refusals.ts'
 export { ROAD_LEVELS, ROADS } from './roads.ts'
 export {
-  BASE_RULES, STARS, CANDLES, COUNTER, FIRST_DIE, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PRICES, RARITY_WEIGHTS, RUN, SERVICES, THIRD_CARD_WEIGHTS,
+  BASE_RULES, STARS, CANDLES, COUNTER, FIRST_DIE, FIRST_NODE, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PRICES, RARITY_WEIGHTS, RUN, SERVICES, THIRD_CARD_WEIGHTS,
 } from './rules.ts'
 export { STEPS } from './steps.ts'
 export { TERMS } from './terms.ts'

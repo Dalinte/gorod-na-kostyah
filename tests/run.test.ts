@@ -135,17 +135,18 @@ test('испытания видны заранее, не повторяются,
   }
 })
 
-test('Туман приходит первым испытанием Реки к тому, кто его не видел, и второй раз за игру не приходит', () => {
-  const known = ['bone', 'forge']
+test('в Предместье первым всегда Короткий день, на Реке Туман, и второй раз за игру он не приходит', () => {
   for (let i = 0; i < 30; i++) {
-    const { state } = core.newRun({ ...setup, seed: `f${i}`, known })
-    assert.deepEqual([state.nextTrials, trialsOf(state, 3)], [['fog'], ['fog']])
-    assert.ok(!trialsOf(state, 6).includes('fog'), `зерно ${i}`)
-    assert.ok(!core.newRun({ ...setup, land: 'hill', seed: `f${i}`, known }).state.debut)
+    const at = (land: 'suburb' | 'river', step = 0) => core.newRun({ ...setup, land, step, seed: `f${i}` }).state
+    assert.deepEqual([at('suburb').nextTrials, trialsOf(at('suburb'), 3)], [['shortDay'], ['shortDay']])
+    assert.deepEqual([at('river').nextTrials, trialsOf(at('river'), 3)], [['fog'], ['fog']])
+    assert.ok(!trialsOf(at('river'), 6).includes('fog'), `зерно ${i}`)
+    // Двойное испытание пятой сложности: к Короткому дню добавляется Сборщик.
+    assert.deepEqual(trialsOf(at('suburb', 5), 3), ['shortDay', 'collector'])
   }
-  // Кто Туман уже видел, получает испытание по жребию.
-  const again = new Set(Array.from({ length: 30 }, (_, i) => core.newRun({ ...setup, seed: `f${i}`, known: [...known, 'fog'] }).state.nextTrials[0]))
-  assert.ok(again.size > 3, [...again].join())
+  // Дальше решает жребий.
+  const hill = new Set(Array.from({ length: 30 }, (_, i) => core.newRun({ ...setup, land: 'hill', seed: `f${i}` }).state.nextTrials[0]))
+  assert.ok(hill.size > 3, [...hill].join())
 })
 
 test('редкая комбинация приносит приз: монеты сразу, амулет на выбор', () => {
@@ -164,9 +165,9 @@ test('редкая комбинация приносит приз: монеты 
   assert.deepEqual([eight.combo, eight.paid, eight.rewards.map((r) => r.kind === 'amulet' && r.options.length)], ['eight', [8], [3]])
 })
 
-test('карты меняют за монеты со второй земли, в первом городе и в уроках этого нет', () => {
-  const asks = (land: 'suburb' | 'river') => { const { state } = core.newRun({ ...setup, land, unlocked: [] }), r = core.apply(state, { type: 'refreshOffers' }); return r.ok ? state.coins - r.state.coins : r.refusal }
-  assert.deepEqual([asks('suburb'), asks('river')], ['wrongPhase', 1])
+test('карты меняют за монеты, когда в старом городе горит Меняльный ряд, а в уроках никогда', () => {
+  const asks = (more: Partial<NewRun>) => { const { state } = core.newRun({ ...setup, unlocked: [], ...more }), r = core.apply(state, { type: 'refreshOffers' }); return r.ok ? state.coins - r.state.coins : r.refusal }
+  assert.deepEqual([asks({}), asks({ unlocked: ['changers'] }), asks({ land: 'suburb', unlocked: ['changers'] }), asks({ unlocked: ['changers'], lesson: 'cards' })], ['wrongPhase', 1, 1, 'wrongPhase'])
 })
 
 test('испытание кончается вместе с раундом: в лавке и на развилке его правил уже нет', () => {

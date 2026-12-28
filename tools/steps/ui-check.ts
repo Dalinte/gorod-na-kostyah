@@ -666,7 +666,7 @@ export default async (p: Page) => {
       // Меню над столом: закрыли клавишей, мышь лежит на раунде впереди.
       await open('?state=build'); await over('.path-node', 0); await pause(400); check('на раунд впереди наводится подсказка', (await says()).includes('Раунд')); await p.keyboard.press('Escape'); await pause(450); check('меню прячет её', !(await says())); await p.keyboard.press('Escape'); await silent('меню закрыто', 'Раунд')
       // Старый город: экран сменился, а мышь не двигалась. Потом то же после «Зажечь».
-      await open(''); await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await pause(200); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await pause(500); const spot = await at('.home[aria-label^="Ювелир"]'); await p.keyboard.press('Escape'); await pause(500)
+      await open(''); await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'changers'] }); await pause(200); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await pause(500); const spot = await at('.home[aria-label^="Ювелир"]'); await p.keyboard.press('Escape'); await pause(500)
       await p.mouse.move(spot.x, spot.y); await p.evaluate((q) => { (window as unknown as { mouseAt: object }).mouseAt = q }, spot); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await silent('открылся старый город', 'Ювелир')
     },
 
@@ -689,7 +689,14 @@ export default async (p: Page) => {
 
     /** Экраны вокруг: старый город, сборы, настройки. */
     async around() {
-      await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await open(''); await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await pause(200)
+      // Первая покупка у всех одна: ведёт рука, остальное ждёт. Вторую игрок выбирает сам.
+      await open(''); await profile({ candles: 12, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate'] }); await pause(200); await p.getByRole('button', { name: 'Старый город' }).press('Enter'); await pause(1100)
+      const first = async () => ({ wait: await many('.home.open.wait'), free: await many('.home.open:not(.wait)'), play: await p.getByRole('button', { name: 'Играть' }).isEnabled(), says: await text('.hint.on') })
+      { const was = await first(); check('старый город впервые: зажечь можно только Меняльный ряд', was.wait === 4 && was.free === 1 && !was.play && was.says === 'У тебя 12 свечей. Зажги Меняльный ряд.', was) }
+      await p.locator('.home[aria-label^="Меняльный ряд"]').click(); await pause(300); check('листок показывает смену карт и не закрыт подсказкой', (await many('.slip .swap .fig')) === 6 && !(await seen('.hint.on'))); await p.locator('.slip .plate').click(); await pause(5600)
+      { const now = await first(); check('потом выбирает сам из четырёх домов', now.wait === 0 && now.free === 4 && now.play && now.says === 'Осталось 9 свечей. Выбери ещё один дом.', now) }
+      await p.locator('.home[aria-label^="Ювелир"]').click(); await pause(300); await p.locator('.slip .plate').click(); await pause(600); check('зажёг второй дом: подсказок больше нет', !(await seen('.hint.on')))
+      await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'changers'] }); await open(''); await profile({ candles: 9, wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'changers'] }); await pause(200)
       await p.getByRole('button', { name: 'Старый город' }).click(); await pause(500)
       { const dark = await p.evaluate(() => [...document.querySelectorAll('.home.dark')].filter((e) => { const m = e.querySelector('.home-mark'); return m && getComputedStyle(m).display !== 'none' }).length), names = await many('.home-name'), lit = await many('.home:not(.dark)'); check('у тёмных домов нет ни имени, ни значка', !dark && names === lit, [dark, names, lit]) }
       const can = await many('.home.open:not(.poor)'), was = await run<number>('g.profile.lit.length'); check('свечей хватает хотя бы на один дом', can > 0)

@@ -101,10 +101,14 @@ test('переиграл раунд: звёзды на других местах
   for (const l of LESSONS) assert.equal(starsOf(core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: l.id }).state).length, 0)
 })
 
-test('в раунде, где игрок впервые видит звёзды, незнакомых карт нет', () => {
-  const s = begin('suburb', 'впервые', { known: ['bone', 'jade', 'forge', 'hammer', 'bakery', 'mill', 'garden', 'junkshop', 'gatehouse', 'mirrorshop', 'twinhouse'], unlocked: ['lampSquare'] }), second = next(s)
-  assert.ok(second.known!.includes('star') && !s.known!.includes('star'))
-  assert.ok(second.offers!.every((o) => !o.fresh), JSON.stringify(second.offers))
+test('в первом своём городе звёзды падают ходом позже Зодчего, и незнакомых карт рядом с ними нет', () => {
+  const s = begin('suburb', 'впервые', { known: ['bone', 'jade', 'forge', 'hammer', 'bakery', 'mill', 'garden', 'junkshop', 'gatehouse', 'mirrorshop', 'twinhouse'], unlocked: ['lampSquare'] }), run = (q: RunState, c: Command) => { const r = core.apply(q, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r }
+  let second = next(s)
+  assert.deepEqual([starsOf(second), second.known!.includes('star')], [[], false])
+  while (second.offers) second = run(second, { type: 'skipOffer' }).state
+  const { state, events } = run({ ...run(second, { type: 'roll' }).state, tribute: 1e9 }, { type: 'launch' })
+  assert.ok(starsOf(state).length > 0 && state.known!.includes('star') && events.some((e) => e.e === 'starsFell'))
+  assert.ok(state.offers!.every((o) => !o.fresh), JSON.stringify(state.offers))
 })
 
 test('звёзды не ломают ни одной команды: случайные игроки ходят по полю со звёздами', () => {

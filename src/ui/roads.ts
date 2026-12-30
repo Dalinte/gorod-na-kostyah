@@ -113,7 +113,9 @@ export class RewardBox {
     }
     this.homes.replaceChildren()
     const isAmulet = reward.kind === 'amulet', gains = reward.options.map((id, option) => (isAmulet ? charmGain(this.app, id, { type: 'takeReward', option }) : null)), { trayMax } = this.app.rules(), berth = berthOf(run, trayMax, true).kind
-    this.head.replaceChildren(gold, h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, this.why(run), isAmulet ? `Он останется до конца игры.${gains.some(Boolean) ? ` Зелёным написано, сколько прибавит ход ${usualWith(run)}.` : ''}` : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
+    this.head.replaceChildren(gold, h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, this.why(run), isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`,
+      // Второй строкой: одна длинная заходила бы под амулеты, что висят справа.
+      ...(gains.some(Boolean) ? [h('br'), `Зелёным написано, сколько прибавит ход ${usualWith(run)}.`] : [])))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, { run, trayMax, reward: true })
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },

@@ -61,7 +61,7 @@ export const take: Handler<'take'> = (s, c, ev) => {
       break
   }
   if (refusal) return refusal
-  nextOffers(s, ev, s.picksLeft)
+  nextOffers(s, ev, s.picksLeft, c.offer)
 }
 
 export const skipOffer: Handler<'skipOffer'> = (s, _c, ev) => {

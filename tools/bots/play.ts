@@ -65,7 +65,7 @@ export function opened(name: OpenName): readonly NodeId[] {
 }
 
 /** Всё, что встречается в уроках. */
-const TAUGHT: readonly string[] = [...new Set(['bone', ...LESSONS.flatMap((l) => [...(l.houses ?? []).map((h) => h.def), ...(l.cards ?? []).flat(), ...(l.shops ?? []).flat()])])]
+const TAUGHT: readonly string[] = [...new Set(['bone', ...LESSONS.flatMap((l) => l.rounds.flatMap((r) => [...(r.town?.houses ?? []).map((h) => h.def), ...r.turns.flatMap((t) => t.cards ?? []), ...(r.shop ?? [])]))])]
 
 export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches

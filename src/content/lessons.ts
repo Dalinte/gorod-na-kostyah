@@ -1,111 +1,167 @@
-import type { LessonDef } from '../core/types.ts'
+import type { Cell, LessonDef } from '../core/types.ts'
 
 /**
- * Уроки Предместья. В каждом одна новая вещь и задача, которую нельзя решить без неё: это проверяет `tests/lessons.test.ts`.
- * Цели, зёрна, броски и карты подбирает баланс: цель берёт каждый, кто слушает подсказки, какие бы кубики он ни оставлял (`tests/habits.test.ts`).
- * У каждой попытки своё зерно: проиграл, и «Ещё раз» бросает другие кубики. Слова подсказок не длиннее восьми слов: остальное показывает рука.
+ * Уроки Предместья. Каждый начинается с показа: одно новое, рука ведёт один раз, ошибиться трудно. Дальше задача, и в ней руки нет:
+ * неверное решение проигрывает, верное выигрывает, а почему, видно на поле. Что пробует игрок, перебирает `tests/lessons.test.ts`.
+ *
+ * Случая в уроке нет: что выпадет, записано строками `rolls`, и новая попытка даёт те же кубики. За ход не больше одного нового.
+ * Слова подсказки не длиннее восьми и говорят, что нажать, а не как выиграть.
  */
+
+/** Дорога с одним карманом: клетку (3, 2) она обходит с трёх сторон. */
+const BEND: readonly Cell[] = [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]]
+/** Три кармана подряд, от ворот к казне: (1, 2), (3, 1) и (5, 2). */
+const WAVES: readonly Cell[] = [[0, 2], [0, 1], [1, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 1], [5, 1], [6, 1], [6, 2]]
+/** Пятнадцать клеток: пустой крюк у ворот и крюк вокруг клетки (4, 1). Кубики встают на втором. */
+const LONG: readonly Cell[] = [[0, 2], [1, 2], [1, 3], [1, 4], [2, 4], [2, 3], [2, 2], [3, 2], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [6, 2]]
+
 export const LESSONS: readonly LessonDef[] = [
   {
-    // Две шестёрки на столе. Перебрось остальные, и выпадет третья: сумма удвоится на глазах.
-    id: 'throw', name: 'Бросок', seeds: ['throw-161', 'throw-38', 'throw-136'],
-    goals: [100], turns: 3, rerolls: 2, range: 13, bend: false,
-    rolls: [[6, 6, 4, 3, 1]],
-    desk: ['rounds', 'board'],
-    steps: [
-      { id: 'throw.roll', when: 'runStart', at: 'rollButton', hand: { click: 'rollButton' }, text: 'Брось кубики.', until: 'rolled' },
-      { id: 'throw.spare', when: 'rolled', at: 'spares', hand: { click: 'spare' }, text: 'Оставь шестёрки. Выбери три остальных кубика.', until: 'chosen' },
-      { id: 'throw.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, text: 'Перебрось все три сразу.', until: 'rerolled' },
-      { id: 'throw.launch', when: 'rerolled', at: 'launchButton', hand: { click: 'launchButton' }, text: 'Запусти кубики в казну.', until: 'launched' },
-      { id: 'throw.goal', when: 'scored', at: 'rounds', text: 'Дойди до цели за три хода.', until: 'closed' },
+    id: 'throw', name: 'Бросок', desk: ['rounds'],
+    rounds: [
+      {
+        goal: 50,
+        turns: [
+          { rolls: [[6, 5, 3, 2, 1]] },
+          // Две пятёрки. Перебрось остальные, и выпадет третья: сумма удвоится на глазах.
+          { rolls: [[5, 5, 3, 6, 1], [3, 1, 5, 2, 4], [4, 2, 6, 3, 1]], desk: ['board'] },
+        ],
+        steps: [
+          { id: 'throw.roll', when: 'runStart', at: 'rollButton', hand: { click: 'rollButton' }, text: 'Брось кубики.', until: 'rolled' },
+          { id: 'throw.launch', when: 'rolled', turn: 1, at: 'launchButton', hand: { click: 'launchButton' }, text: 'Запусти кубики в казну.', until: 'launched' },
+          { id: 'throw.goal', when: 'scored', at: 'rounds', text: 'Набери 50 очков за два хода.', until: 'closed' },
+          { id: 'throw.spare', when: 'spare', turn: 2, at: 'spares', hand: { click: 'spare' }, text: 'Оставь пятёрки. Выбери три остальных кубика.', until: 'chosen' },
+          { id: 'throw.reroll', when: 'chosen', turn: 2, at: 'rerollButton', hand: { click: 'rerollButton' }, text: 'Перебрось все три сразу.', until: 'rerolled' },
+        ],
+      },
+      {
+        // Мелкая пара рядом с шестёркой и пятёркой. Оставил крупные: не больше 36. Оставил двойки: приходят третья и четвёртая.
+        goal: 60, puzzle: true,
+        turns: [{ rolls: [[6, 2, 5, 2, 4], [6, 1, 2, 1, 4], [5, 1, 2, 4, 2]] }],
+        help: [
+          { id: 'throw.help.spare', when: 'spare', at: 'spares', hand: { click: 'spare' }, insists: true, text: 'Оставь двойки. Выбери три остальных кубика.', until: 'chosen' },
+          { id: 'throw.help.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, insists: true, text: 'Перебрось их.', until: 'rerolled' },
+        ],
+      },
     ],
-    retry: 'Собирай одинаковые: три дают вдвое больше.',
   },
   {
-    // Без домов сумма пяти кубиков до цели не дотянет. На саму дорогу дом пока не ставится: это следующий урок.
-    // У поворота дом касается дороги дважды: две клетки лучше остальных, и выбор места настоящий.
-    id: 'house', name: 'Здание', news: 'house', seeds: ['house-22', 'house-30', 'house-17'],
-    goals: [270], turns: 3, rerolls: 2, range: 13, bend: false,
-    street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
-    cards: [['forge'], ['bakery']],
-    desk: ['rounds', 'board', 'offers'],
-    steps: [
-      { id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Кузницу у дороги.', until: 'taken' },
-      { id: 'house.even', when: 'takenAgain', at: 'tray', text: 'Пекарня любит чётные: оставляй их.', until: 'rerolled' },
+    id: 'house', name: 'Здание', desk: ['rounds', 'board', 'offers'],
+    rounds: [
+      {
+        // Дорога прямая, и у неё все места одинаковы. Без Кузницы до цели не дойти.
+        goal: 70, news: 'house', town: {},
+        turns: [{ rolls: [[4, 4, 4, 6, 1]], cards: ['forge'] }],
+        steps: [{ id: 'house.take', when: 'offered', card: 'forge', at: 'offers', hand: { drag: 'card', to: { cell: [3, 1] } }, text: 'Поставь Кузницу у дороги.', until: 'taken' }],
+      },
+      {
+        // Та же карта, а дорога с изгибом. У прямого места касание одно, у поворота два, в кармане три.
+        goal: 130, puzzle: true, town: { street: BEND },
+        turns: [{ rolls: [[2, 2, 2, 5, 3]], cards: ['forge'], desk: ['undo'] }],
+        help: [{ id: 'house.help.take', when: 'offered', at: 'offers', hand: { drag: 'card', to: { cell: [3, 2] } }, text: 'Поставь Кузницу сюда: три касания.', until: 'taken' }],
+      },
+      {
+        // Выпал готовый Сет пятёрок, а Пекарня прибавляет чётным. Пятёрки приносят не больше 147, чётные от 207.
+        goal: 180, news: 'bakery', puzzle: true, town: { street: BEND },
+        turns: [{ rolls: [[5, 4, 5, 2, 5], [4, 1, 6, 6, 1], [2, 1, 4, 6, 4]], cards: ['bakery'], keep: [2, 4, 6] }],
+        help: [
+          { id: 'house.help.bakery', when: 'offered', at: 'offers', hand: { drag: 'card', to: { cell: [3, 2] } }, text: 'Поставь Пекарню сюда: три касания.', until: 'taken' },
+          { id: 'house.help.even', when: 'spare', at: 'spares', hand: { click: 'spare' }, insists: true, text: 'Оставь чётные. Выбери остальные кубики.', until: 'chosen' },
+          { id: 'house.help.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, insists: true, text: 'Перебрось их.', until: 'rerolled' },
+        ],
+      },
     ],
-    retry: 'Ставь здание у изгиба: дорога коснётся его дважды.',
   },
   {
-    // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три. Пекарня встаёт прямо на дорогу.
-    id: 'bend', name: 'Дорога', news: 'bend', seeds: ['bend-15', 'bend-101', 'bend-73'],
-    goals: [420], turns: 3, rerolls: 2, range: 13, bend: true,
-    houses: [{ def: 'forge', cell: [3, 1] }],
-    cards: [[], ['bakery']],
-    desk: ['rounds', 'board', 'offers', 'range', 'undo'],
-    steps: [
-      { id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Обведи дорогу вокруг Кузницы.', until: 'bent' },
-      { id: 'bend.range', when: 'bent', at: 'range', text: 'Кубик проедет максимум 13 клеток.', until: 'closed' },
-      { id: 'bend.over', when: 'offered', card: 'bakery', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь Пекарню прямо на дорогу: дорога её обогнёт.', until: 'taken' },
+    id: 'bend', name: 'Дорога', desk: ['rounds', 'board', 'offers', 'undo'],
+    rounds: [
+      {
+        // Кузница касается дороги одной клеткой. Потянул дорогу вокруг неё: касаний три.
+        goal: 140, news: 'bend', bend: true, town: { houses: [{ def: 'forge', cell: [3, 1] }] },
+        turns: [{ rolls: [[3, 3, 3, 6, 1]] }],
+        steps: [{ id: 'bend.pull', when: 'bendPays', at: 'bend', hand: { drag: 'bend', to: 'bendTo' }, text: 'Потяни дорогу вокруг Кузницы.', until: 'bent' }],
+      },
+      {
+        // Кузница уже обведена, но дорога на две клетки длиннее, чем проедет кубик. Кубики встают у самой Кузницы, и рука тянется спрямить там, а лишний здесь пустой крюк.
+        goal: 140, puzzle: true, bend: true, town: { street: LONG, houses: [{ def: 'forge', cell: [4, 1] }] },
+        turns: [{ rolls: [[4, 4, 4, 5, 2]], desk: ['range'] }],
+        steps: [{ id: 'bend.range', when: 'nextRound', at: 'range', text: 'Кубик проедет максимум 13 клеток.', until: 'closed' }],
+        help: [{ id: 'bend.help.cut', when: 'tooLong', at: { cell: [1, 4] }, hand: { drag: { cell: [1, 4] }, to: { cell: [1, 2] } }, text: 'Выпрями дорогу здесь: рядом нет зданий.', until: 'bent' }],
+      },
     ],
-    retry: 'Огибай здания дорогой: каждое касание приносит очки.',
   },
   {
-    // Обычный раунд: перед каждым ходом выбор из трёх. Незнакомое здание среди карт не больше чем одно.
-    // Кузница уже стоит у изгиба, три касания, и такая же карта лежит среди первых трёх: здесь улучшить её выгоднее, чем поставить вторую, и подсказка не спорит с числами.
-    id: 'cards', name: 'Карты', news: 'cards', seeds: ['cards-5', 'cards-68', 'cards-77'],
-    goals: [800, 2300], turns: 3, rerolls: 2, range: 13, bend: true,
-    houses: [{ def: 'forge', cell: [3, 2] }],
-    street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
-    cards: [['forge', 'bakery', 'mill'], ['bakery', 'forge', 'hammer'], ['mill', 'forge', 'junkshop'], ['hammer', 'bakery', 'garden'], ['forge', 'mill', 'junkshop'], ['bakery', 'hammer', 'forge']],
-    desk: ['rounds', 'board', 'offers', 'range', 'undo'],
-    steps: [
-      { id: 'cards.round', when: 'nextRound', at: 'rounds', text: 'Теперь цель больше.', until: 'closed' },
-      { id: 'cards.same', when: 'sameCard', at: 'sameCard', hand: { drag: 'sameCard', to: 'sameHouse' }, text: 'Перетащи карту на такое же здание: оно улучшится.', until: 'taken' },
+    id: 'order', name: 'Порядок', desk: ['rounds', 'board', 'offers', 'undo'],
+    rounds: [
+      {
+        // В первом ходу одинаковые легли рядом сами: видно, что делает здание. Во втором один кубик стоит между ними.
+        goal: 170, news: 'order', town: { street: BEND, houses: [{ def: 'twinhouse', cell: [3, 2] }] },
+        turns: [{ rolls: [[6, 6, 3, 2, 2]] }, { rolls: [[5, 5, 3, 5, 1]] }],
+        steps: [{ id: 'order.sort', when: 'orderPays', turn: 2, at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Перетащи кубик: порядок можно менять.', until: 'ordered' }],
+      },
+      {
+        goal: 290, puzzle: true, town: { street: WAVES, houses: [{ def: 'twinhouse', cell: [3, 1] }] },
+        turns: [{ rolls: [[6, 2, 6, 2, 6]] }],
+        help: [{ id: 'order.help.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом.', until: 'ordered' }],
+      },
     ],
-    retry: 'Бери здания, которым подходят твои кубики.',
   },
   {
-    // Дорога уже огибает Дом близнецов. Вразброс он молчит, рядом срабатывает почти на каждом кубике.
-    id: 'order', name: 'Порядок', news: 'order', seeds: ['order-550', 'order-315', 'order-213'],
-    goals: [530], turns: 3, rerolls: 2, range: 13, bend: false,
-    houses: [{ def: 'twinhouse', cell: [3, 2], level: 2 }],
-    street: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]],
-    rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3], [4, 1, 6, 4, 1]],
-    desk: ['rounds', 'board', 'range'],
-    steps: [
-      { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом: Дом близнецов добавит очки.', until: 'ordered' },
+    id: 'copy', name: 'Копия', desk: ['rounds', 'board', 'offers', 'undo'],
+    rounds: [
+      {
+        // Кузница стоит у казны: почти отовсюду копия успеет к ней и привезёт своё.
+        goal: 100, news: 'copy', town: { street: WAVES, houses: [{ def: 'forge', cell: [5, 2] }] },
+        turns: [{ rolls: [[6, 4, 3, 3, 1]], cards: ['mirrorshop'] }],
+      },
+      {
+        // Все грани разные, поэтому Дому близнецов нужна копия. Он прибавит ей, только если стоит дальше мастерской.
+        goal: 300, puzzle: true, town: { street: WAVES },
+        turns: [{ rolls: [[4, 6, 2, 5, 3]], cards: ['twinhouse', 'mirrorshop'], picks: 2 }],
+        help: [
+          { id: 'copy.help.first', when: 'offered', card: 'mirrorshop', at: { card: 'mirrorshop' }, hand: { drag: { card: 'mirrorshop' }, to: { cell: [1, 2] } }, insists: true, text: 'Копируй раньше: поставь мастерскую у ворот.', until: 'taken' },
+          { id: 'copy.help.then', when: 'offered', card: 'twinhouse', at: { card: 'twinhouse' }, hand: { drag: { card: 'twinhouse' }, to: { cell: [3, 1] } }, insists: true, text: 'Дом близнецов поставь дальше: он увидит копию.', until: 'taken' },
+        ],
+      },
     ],
-    retry: 'Перед запуском ставь одинаковые рядом.',
   },
   {
-    // Дом близнецов стоит у казны и платит за одинаковые грани подряд. Копия едет сразу за своим кубиком, поэтому сделанная
-    // у ворот получит всё, а сделанная в конце к нему опоздает. Без копий ему нужны одинаковые кубики рядом.
-    id: 'copy', name: 'Копия', news: 'copy', seeds: ['copy-1075', 'copy-819', 'copy-584'],
-    goals: [820], turns: 3, rerolls: 2, range: 13, bend: true,
-    houses: [{ def: 'twinhouse', cell: [4, 2], level: 3 }],
-    street: [[0, 2], [1, 2], [2, 2], [3, 2], [3, 1], [4, 1], [5, 1], [5, 2], [6, 2]],
-    cards: [['mirrorshop'], ['mirrorshop'], ['mirrorshop']],
-    desk: ['rounds', 'board', 'offers', 'range', 'undo'],
-    steps: [
-      { id: 'copy.place', when: 'offered', card: 'mirrorshop', at: 'offers', hand: { drag: 'card', to: 'warm' }, text: 'Поставь у ворот: копия соберёт очки по пути.', until: 'taken' },
+    id: 'cards', name: 'Карты', desk: ['rounds', 'board', 'offers', 'undo'],
+    rounds: [
+      {
+        // Три знакомых здания: любое поможет, но одного хода мало. Во втором те же карты, и одна из них уже стоит в городе.
+        goal: 100, news: 'cards', town: { street: BEND },
+        turns: [{ rolls: [[5, 5, 3, 2, 1]], cards: ['forge', 'bakery', 'twinhouse'] }, { rolls: [[4, 4, 4, 6, 2]], cards: ['forge', 'bakery', 'twinhouse'] }],
+        steps: [{ id: 'cards.same', when: 'sameCard', turn: 2, at: 'sameCard', hand: { drag: 'sameCard', to: 'sameHouse' }, text: 'Перетащи карту на такое же здание: оно улучшится.', until: 'taken' }],
+      },
+      {
+        // Улучшить можно оба, но у Кузницы три касания, а у Пекарни одно. Новое здание встанет только туда, где касаний два.
+        goal: 320, puzzle: true, town: { street: BEND, houses: [{ def: 'forge', cell: [3, 2] }, { def: 'bakery', cell: [3, 0] }] },
+        turns: [{ rolls: [[5, 2, 5, 3, 5]], cards: ['bakery', 'twinhouse', 'forge'] }],
+        help: [{ id: 'cards.help.raise', when: 'offered', card: 'forge', at: { card: 'forge' }, hand: { drag: { card: 'forge' }, to: { cell: [3, 2] } }, text: 'Улучши Кузницу: у неё три касания.', until: 'taken' }],
+      },
     ],
-    retry: 'Копируй в начале дороги, а не в конце.',
   },
   {
-    // Первый раунд лёгкий и приносит монеты, второй рассчитан на амулет. В нём каждый бросок начинается с двух одинаковых: на Сете оба амулета сильны.
-    id: 'shop', name: 'Лавка', news: 'coins', seeds: ['shop-536', 'shop-381', 'shop-568'],
-    goals: [1500, 5300], turns: 3, rerolls: 2, range: 13, bend: true,
-    houses: [{ def: 'forge', cell: [2, 2], level: 3 }, { def: 'bakery', cell: [4, 1], level: 2 }],
-    street: [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [6, 2]],
-    cards: [['hammer', 'mirrorshop', 'bakery'], ['forge', 'twinhouse', 'mill'], ['bakery', 'mirrorshop', 'gatehouse'], ['forge', 'hammer', 'twinhouse'], ['mirrorshop', 'mill', 'bakery'], ['hammer', 'forge', 'garden']],
-    rolls: [[], [], [], [5, 5, 4, 2, 1], [6, 3, 6, 2, 1], [4, 2, 4, 3, 1]],
-    shops: [['horseshoe', 'cherries']],
-    desk: ['rounds', 'board', 'offers', 'range', 'undo', 'coins'],
-    steps: [
-      { id: 'shop.buy', when: 'shopOpened', at: 'shop', hand: { click: 'shopItem' }, text: 'Купи амулет на монеты.', until: 'bought' },
+    id: 'shop', name: 'Лавка', desk: ['rounds', 'board', 'offers', 'undo', 'coins'],
+    rounds: [
+      {
+        // Хватает одного хода из трёх: два лишних приносят монеты.
+        goal: 100, news: 'coins', town: { street: BEND, houses: [{ def: 'twinhouse', cell: [3, 2], level: 2 }] },
+        turns: [{ rolls: [[5, 5, 5, 2, 1]] }, { rolls: [[6, 6, 6, 4, 1]] }, { rolls: [[4, 4, 4, 3, 1]] }],
+        shop: ['horseshoe', 'cherries'],
+      },
+      {
+        // Подкова помогает любому броску, но слабо. Вишни сильны на одинаковых, а их и просит Дом близнецов: город тот же, что в прошлом раунде.
+        goal: 330, puzzle: true,
+        turns: [{ rolls: [[4, 5, 4, 3, 1], [6, 1, 5, 2, 2], [1, 5, 5, 3, 4]] }],
+        help: [
+          { id: 'shop.help.buy', when: 'shopOpened', at: 'shop', hand: { click: { ware: 'cherries' } }, text: 'Купи Вишни: они прибавляют за одинаковые грани.', until: 'bought' },
+          { id: 'shop.help.spare', when: 'spare', at: 'spares', hand: { click: 'spare' }, insists: true, text: 'Оставь четвёрки. Выбери остальные кубики.', until: 'chosen' },
+          { id: 'shop.help.reroll', when: 'chosen', at: 'rerollButton', hand: { click: 'rerollButton' }, insists: true, text: 'Перебрось их.', until: 'rerolled' },
+          { id: 'shop.help.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом.', until: 'ordered' },
+        ],
+      },
     ],
-    retry: 'Купи амулет: без него цель не взять.',
-    // Проиграл второй раунд: амулет уже куплен и остаётся.
-    retryLater: 'Амулет уже помогает. Собирай Сет или Каре.',
   },
 ]

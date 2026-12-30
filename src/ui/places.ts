@@ -1,5 +1,5 @@
 import type { App, Scene } from '../app/contract.ts'
-import type { RunState, ServiceId, TutorialAnchor } from '../core/types.ts'
+import type { RunState, ServiceId, TutorialAnchor, TutorialSpot } from '../core/types.ts'
 import { bridgeSpot, idleBridge, pullOver } from '../scene/bridge.ts'
 import type { Hooks } from './hooks.ts'
 import { warmestCell } from './heatspot.ts'
@@ -25,7 +25,7 @@ const on = (query: string) => document.querySelector(query)
 export interface Things { app: App; scene: Scene; tray: Tray; offers: Offers; purse: Purse; pieces: PieceBox; path: Path; hooks: Hooks; seal: TrialSeal; tools: Tools; dock: HTMLElement; go: HTMLElement; again: HTMLElement }
 
 /** Где на экране предмет, о котором говорит подсказка. null: сейчас его не видно. */
-export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> {
+export function placesOf(o: Things): (at: TutorialSpot) => Place | null {
   const { app, scene, tray, offers } = o
   /** Подсказка о дороге встаёт с той стороны, где нет дома: он только что построен, и смотреть надо на него. */
   const street = (): Place | null => {
@@ -66,7 +66,7 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     const run = app.run, i = run?.offers?.findIndex((x) => x.kind === 'building' && run.board.buildings.some((b) => b.def === x.def && b.level < 3)) ?? -1, card = i < 0 ? undefined : run!.offers![i]
     return card?.kind === 'building' ? { i, building: run!.board.buildings.find((b) => b.def === card.def && b.level < 3)!.id } : null
   }
-  return {
+  const places: Record<TutorialAnchor, () => Place | null> = {
     tray: () => rect(tray.el), warm: () => { const cell = warmestCell(app); return cell && scene.place({ cell }) },
     queue: () => { const move = bestMove(app); return move && rect(tray.seat(move.die)) }, queueTo: () => { const move = bestMove(app); return move && tray.slot(move.to) },
     spares: () => (app.run?.phase === 'tray' ? around(...spareDice(app.run).map((die) => tray.seat(die))) : null),
@@ -86,4 +86,10 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     oldCity: () => rect(on('.home.open:not(.poor)') ?? on('.city-candles')),
     architect: () => master('architect'), engraver: () => master('engraver'), mason: () => master('mason'), joiner: () => master('joiner'), buyer: () => master('buyer'),
   }
+  /** Вещь по имени: которая она среди карт или на полке. */
+  const nth = (query: string, list: readonly object[] | null | undefined, def: string) => { const i = list?.findIndex((x) => 'def' in x && x.def === def) ?? -1; return i < 0 ? null : offers.el.ownerDocument.querySelectorAll(query)[i] }
+  return (at) => typeof at === 'string' ? places[at]()
+    : 'cell' in at ? scene.place(at)
+    : 'card' in at ? (app.hand.kind === 'empty' ? grab(nth('.cards .card', app.run?.offers, at.card)?.querySelector('.card-fig')) : null)
+    : grab(nth('.shelf .ware', app.run?.shop?.items, at.ware)?.querySelector('.ware-art'))
 }

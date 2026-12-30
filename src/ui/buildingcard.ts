@@ -50,8 +50,8 @@ export class BuildingCard {
   private find(id: number) { return this.app.run?.board.buildings.find((b) => b.id === id) ?? null }
 
   private tip(b: Building, place: Place) {
-    const { run } = this.app, closed = run?.closedBuilding === b.id
-    showTip(faceTip(houseFace(b.def, b.level, undefined, false, run), { body: () => h('div', null, this.echo(b), counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), place, this)
+    const { run } = this.app, closed = run?.closedBuilding === b.id, bare = run?.lesson ? { demo: undefined, best: undefined } : null
+    showTip({ ...faceTip(houseFace(b.def, b.level, undefined, false, run), { body: () => h('div', null, this.echo(b), counters(b), closed && h('p', null, h('b', null, 'В этом ходу здание закрыто.'))) }), ...bare }, place, this)
   }
 
   /**

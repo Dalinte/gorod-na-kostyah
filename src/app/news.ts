@@ -1,5 +1,6 @@
-import { BUILDINGS, DICE, GUILDS, LANDS, LESSONS, NEWS, OLD_CITY, PIECES, TRIALS } from '../content/index.ts'
+import { BUILDINGS, DICE, GUILDS, LANDS, NEWS, OLD_CITY, PIECES, TRIALS } from '../content/index.ts'
 import type { BuildingDef, DieKindDef, GuildDef, GuildId, LandDef, LandId, NewsDef, NewsId, NumKey, PieceDef, ProfileState, RunState, TrialId } from '../core/types.ts'
+import { lessonRound } from '../core/lesson.ts'
 import { isStar } from '../core/stars.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
@@ -110,9 +111,9 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     const run = app.run
     if (!run || run.phase === 'won' || run.phase === 'lost' || run.rewards.length) return
     if (run.lesson) {
-      // Карточка урока открывает его, а лавка представляется, когда открылась.
-      const news = run.phase === 'shop' ? 'shop' : run.stats.launches === 0 ? LESSONS.find((l) => l.id === run.lesson)?.news : undefined
-      if (news && !seen(news) && seated() && (run.phase !== 'shop' || rested())) void tell(news)
+      // Карточка урока открывает его, новое здание приходит перед своим раундом, а лавка представляется, когда открылась.
+      const news = run.phase === 'shop' ? 'shop' : run.phase === 'build' && run.launch === 1 && run.gathered < run.tribute ? lessonRound(run)?.news : undefined
+      if (news && !seen(news) && seated() && (run.stats.launches === 0 || rested())) void tell(news)
       return
     }
     const here = `${run.seed} ${run.round} ${run.stats.launches} ${run.phase === 'shop' || run.phase === 'roads' ? run.phase : ''}`

@@ -4,7 +4,7 @@ import { settings } from '../app/settings.ts'
 import { canRefreshOffers } from '../core/build.ts'
 import { RUN } from '../content/index.ts'
 import { peek } from '../scene/peek.ts'
-import { cardFig, cardKind, cardTag, cardTip, offerFace } from './card.ts'
+import { cardFig, cardKind, cardTag, cardTip, lessonTip, offerFace } from './card.ts'
 import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
@@ -108,6 +108,8 @@ export class Offers {
     this.turn = { key, cards: key === this.turn.key ? Math.max(cards, this.turn.cards) : cards }
     const many = h('b', null, `${cards} ${plural(cards, 'карту', 'карты', 'карт')}`), each = `по одной из ${OF[run.offers!.length] ?? 'них'}`
     if (run.offers!.length < 2) return ['Возьми карту']
+    // В уроке обе карты лежат сразу, и ни одна не уходит: поставить надо каждую.
+    if (run.lesson && run.picksLeft) return ['Построй ', h('b', null, 'оба здания')]
     if (cards < this.turn.cards) return ['Можно взять ', h('b', null, `ещё ${cards}`)]
     if (spared) return cards > 1 ? ['За лишние ходы можно взять ', many, ', ', h('br'), each] : ['За лишний ход можно взять ', h('b', null, 'карту')]
     return cards > 1 ? ['Можно взять ', many, `, ${each}`] : ['Выбери ', h('b', null, 'одну карту')]
@@ -206,7 +208,7 @@ export class Offers {
     // Навёл на карту кубика: в лотке светится место, куда он ляжет.
     if (offer.kind === 'die') for (const [type, on] of [['pointerenter', true], ['pointerleave', false]] as const) el.addEventListener(type, () => this.tray.expect(on))
     const best = offer.kind === 'building' ? peek(this.app, el, i, !!face.better) : undefined
-    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' || this.letGo ? null : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
+    tip(el, (): Tip | null => (this.app.hand.kind === 'offer' || this.letGo ? null : run.lesson ? lessonTip(face) : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
     return el
   }
 }

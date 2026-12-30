@@ -71,12 +71,19 @@
 
 /* Урок закончен */
 .lesson-end{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:2.6rem;background:radial-gradient(#10080566,#0a0402d9 72%);opacity:0;transition:opacity .28s}
-.lesson-end.on{opacity:1}.lesson-end:not(.won){gap:1.4rem}
+.lesson-end.on{opacity:1}
 .finish{display:flex;align-items:center;justify-content:center;gap:1.2rem}.finish .sp{width:8.4rem;margin:-1rem 0}
 .finish h1{font-size:max(44px,5.6rem);line-height:1;background:linear-gradient(#fff3cc 12%,#efc566 52%,#b57a26 88%);background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 .1rem 0 #6b4212) drop-shadow(0 .4rem .5rem #000b);padding-bottom:.1em}
-.lesson-end:not(.won) .finish h1{font-size:max(30px,3.6rem);background:none;color:#ffb9a3}
 .lesson-end.on .finish{animation:made .6s var(--spring) backwards}.lesson-end.on .news-card{animation:rise .5s .32s var(--soft) backwards}
 /* Бумажный дождь падает один раз */
 .paper-rain{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .paper-rain i{position:absolute;left:var(--x);top:-2rem;width:.8rem;height:1.2rem;background:var(--c);opacity:0;animation:rain var(--t) var(--d) cubic-bezier(.3,.1,.7,1) both}
 @keyframes rain{0%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translate(3rem,62rem) rotate(var(--r)) rotateX(var(--r))}}
+
+/* Не хватило: доска стоит на месте доски счёта, поле над ней открыто. На нём видно, кто сколько принёс */
+.lesson-end:not(.won){inset:auto;left:57.1rem;bottom:.35rem;width:28.8rem;height:16.6rem;padding:1.15rem;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:0;background:none;isolation:isolate}
+.lesson-end:not(.won)::before{content:"";position:absolute;inset:0;z-index:-1;border:1.15rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.75rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000b)}
+.lesson-end.on:not(.won){animation:miss .42s var(--soft) backwards}@keyframes miss{0%{transform:translateY(21rem)}}
+.miss-page{width:100%;display:grid;justify-items:center;gap:.25rem}.miss-page h1{font-size:max(22px,2.5rem);line-height:1.1;color:#ff9a7e;white-space:nowrap}
+.miss-bar{display:flex;align-items:center;justify-content:center;gap:.8rem;width:100%}.miss-bar .plate{min-width:14rem;min-height:4.2rem}.miss-bar .plate:only-child{min-width:18rem}
+.miss-sum{display:flex;align-items:center;justify-content:center;gap:.8rem}.miss-page{gap:.15rem}.miss-page .score-combo{height:2.1rem}

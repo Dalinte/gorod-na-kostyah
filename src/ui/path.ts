@@ -2,6 +2,7 @@ import './path.css'
 import type { App } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import { BASE_RULES, LESSONS } from '../content/index.ts'
+import { lessonOf } from '../core/lesson.ts'
 import type { LaunchEvent, RunState } from '../core/types.ts'
 import type { Account } from './account.ts'
 import { onReflow } from './count.ts'
@@ -38,7 +39,7 @@ function threat(run: RunState, soon?: number): string {
   if (soon !== undefined && soon >= left) return 'Этого броска хватит.'
   // На последнем ходу рядом стоит табличка с тем же числом.
   const todo = n > 1 ? `Собери ${run.gathered ? 'ещё ' : ''}${num(left)} за ${n} ${plural(n, 'ход', 'хода', 'ходов')}.` : soon === undefined ? `Собери ${run.gathered ? 'ещё ' : ''}${num(left)} за этот ход.` : `Этому броску не хватает ${num(left - soon)}.`
-  return `${todo}\nНе соберёшь: ${run.lesson ? 'урок начнётся сначала' : 'раунд проигран'}.`
+  return `${todo}\nНе соберёшь: ${run.lesson ? 'раунд начнётся заново' : 'раунд проигран'}.`
 }
 
 /**
@@ -105,7 +106,8 @@ export class Path {
     // Последний ход: до броска видно, сколько он должен принести, после броска сколько ещё не хватает. Кубики едут: считает казна. В тумане прогноза нет, и молчим.
     const miss = run.tribute - run.gathered - (f?.total ?? 0), open = run.phase === 'build' || (run.phase === 'tray' && (hidden || !this.app.busy)), lost = run.phase === 'lost'
     // Раунд проигран, а игрок ещё смотрит на город: без этих слов не понять, что вообще случилось.
-    this.el.classList.toggle('short', miss > 0 && (lost || (run.launchesLeft === 1 && open && !fog)))
+    // Весь раунд один ход, и ничего ещё не собрано: не хватает ровно цели, а она стоит рядом. В уроке о проигрыше говорит доска внизу.
+    this.el.classList.toggle('short', miss > 0 && (lost ? !run.lesson : run.launchesLeft === 1 && open && !fog && miss < run.tribute))
     if (miss > 0) this.short.textContent = `${lost ? 'не хватило' : 'ещё'} ${num(miss)}`
     if (!now?.classList.contains('now')) return
     now.classList.toggle('guess', !!f)
@@ -153,10 +155,10 @@ export class Path {
   private get spares() { return this.turns.filter((t) => t.classList.contains('spare')) }
 
   private play(name: 'fold' | 'feast') { this.el.classList.remove(name); void this.el.offsetWidth; this.el.classList.add(name) }
-  private rounds(run: RunState) { return LESSONS.find((l) => l.id === run.lesson)?.goals.length ?? land(run.land).tributes.length }
+  private rounds(run: RunState) { return lessonOf(run)?.rounds.length ?? land(run.land).tributes.length }
 
   private draw(run: RunState, played: readonly Account[], know: { trials: boolean; coins: boolean; between: boolean }, at: { all: number; done: number; places: number; won: boolean }) {
-    const lesson = LESSONS.findIndex((l) => l.id === run.lesson), shops = lesson < 0 || !!LESSONS[lesson]!.shops
+    const lesson = LESSONS.findIndex((l) => l.id === run.lesson), shops = lesson < 0 || LESSONS[lesson]!.rounds.some((r) => r.shop)
     // Последняя цель собрана, и забег на ней кончился: лавки и карт за лишние ходы уже не будет.
     const spares = at.places - at.done, over = run.phase === 'won'
     const spare = (i: number): Spare => ({
@@ -168,7 +170,7 @@ export class Path {
     // Праздник уже был: у нарисованных заново вещей он не должен начаться ещё раз.
     this.el.classList.remove('feast')
     // Перед следующим раундом все ходы ещё впереди. В «Коротком дне» их на один меньше.
-    this.turns = between ? Array.from({ length: (LESSONS[lesson]?.turns ?? BASE_RULES.launches) - Number(hard && run.nextTrials.includes('shortDay')) }, () => h('span', { class: 'path-turn next' }, token('die')))
+    this.turns = between ? Array.from({ length: (LESSONS[lesson]?.rounds[run.round]?.turns.length ?? BASE_RULES.launches) - Number(hard && run.nextTrials.includes('shortDay')) }, () => h('span', { class: 'path-turn next' }, token('die')))
       : Array.from({ length: at.places }, (_, i) => this.turn(run, played, i, at.done, at.won, spare(i)))
     this.goal.textContent = num(sum)
     this.goal.className = `path-sum d${digits(sum)}`

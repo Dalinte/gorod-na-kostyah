@@ -125,6 +125,8 @@ export const cardTag = (face: Face, cls = 'card-tag', ...more: (Node | string | 
 
 /** Что раскрывается рядом с картой: сценка, совет и слова из фразы. У улучшения ещё и описание: на самой карте его нет. */
 export const cardTip = (face: Face, foot?: string): Tip => ({ ...(face.better && face.about ? { lead: () => face.text() } : {}), demo: face.id, level: face.level, best: face.best, about: face.about, words: face.words, foot: foot ?? face.note })
+/** В уроке подсказка говорит, что вещь делает, а приём игрок находит сам: ни сценки, ни совета. Всё остальное уже написано на карте, и рядом с ней поясняются только слова. */
+export const lessonTip = (face: Face): Tip | null => (face.better || face.words?.length || face.about.includes('[[') ? { ...cardTip(face), demo: undefined, best: undefined, foot: undefined } : null)
 /** Подсказка там, где самой карты нет: сначала карта, потом сценка. */
 export const faceTip = (face: Face, more?: Tip): Tip => ({
   body: () => h('div', { class: 'tip-face' }, ribbons(face), markRow(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('p', { class: 'card-text' }, face.text()), more?.body?.()),

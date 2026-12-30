@@ -1,31 +1,32 @@
-// Урок это короткий забег в Предместье, где дома, дорога, карты, первые броски и полка лавки известны заранее.
-import { lessonDef } from './defs.ts'
+// Урок это короткая игра в Предместье, где всё известно заранее: город, карты, полка лавки и то, что выпадет на каждом броске.
+import { landDef, lessonDef } from './defs.ts'
 import type { Draft } from './state.ts'
-import type { Building, LessonDef, Pips, Refusal, RunState, Street } from './types.ts'
+import type { Building, LessonDef, LessonId, LessonRound, LessonTurn, Pips, Refusal, RunState } from './types.ts'
+
+/** Зерно урока несёт номер его устройства: урок, начатый до переделки, после обновления начнётся заново. */
+export const lessonSeed = (id: LessonId) => `${id}-v2`
 
 export const lessonOf = (s: Pick<RunState, 'lesson'>): LessonDef | null => (s.lesson ? lessonDef(s.lesson) : null)
-
-/** Номер хода во всём уроке, с нуля: по нему берутся карты и первый бросок. */
-export const lessonTurn = (s: Pick<RunState, 'round' | 'launch'>, l: LessonDef) => (s.round - 1) * l.turns + s.launch - 1
-
-/** Дома и дорога, с которых урок начинается. */
-export function setTable(s: Draft, l: LessonDef) {
-  const streets: readonly Street[] = l.street ? [{ id: 'main', cells: l.street }] : s.board.streets
-  const buildings = (l.houses ?? []).map(({ def, cell, level }): Building => ({ id: s.nextId++, def, cell, level: level ?? 1, counters: [] }))
-  s.board = { ...s.board, streets, buildings }
+export const lessonRound = (s: Pick<RunState, 'lesson' | 'round'>): LessonRound | null => lessonOf(s)?.rounds[s.round - 1] ?? null
+/** Нынешний ход урока. Раунд доигран: это его последний ход. */
+export function lessonTurn(s: Pick<RunState, 'lesson' | 'round' | 'launch'>): LessonTurn | null {
+  const turns = lessonRound(s)?.turns
+  return turns ? turns[Math.min(s.launch, turns.length) - 1]! : null
 }
 
-/** Первый бросок хода, если урок его задал. */
-export function lessonRoll(s: Draft): readonly Pips[] {
-  const l = lessonOf(s)
-  return l?.rolls?.[lessonTurn(s, l)] ?? []
+/** Город, с которого начинается раунд урока. */
+export function setTable(s: Draft) {
+  const town = lessonRound(s)?.town
+  if (!town) return
+  const buildings = (town.houses ?? []).map(({ def, cell, level }): Building => ({ id: s.nextId++, def, cell, level: level ?? 1, counters: [] }))
+  s.board = { streets: [{ id: 'main', cells: town.street ?? landDef(s.land).street }], buildings, pieces: [] }
 }
 
-/** Карты, которые урок кладёт перед этим ходом. */
-export function lessonCards(s: Draft): readonly string[] {
-  const l = lessonOf(s)
-  return l?.cards?.[lessonTurn(s, l)] ?? []
-}
+/**
+ * Что выпадет на кубике. `thrown`: сколько раз в этом ходу кубики уже бросали. Место кубика в строке не зависит от того,
+ * что игрок перебрасывал и как переставлял, поэтому одно и то же решение всегда даёт одно и то же.
+ */
+export const lessonPips = (s: Draft, die: number, thrown: number): Pips => lessonTurn(s)!.rolls[thrown]![s.dice.findIndex((d) => d.id === die)]!
 
-/** Дорогу в этом уроке ещё не двигают. */
-export const roadFixed = (s: RunState): Refusal | null => (lessonOf(s)?.bend === false ? 'roadFixed' : null)
+/** Дорогу в этом раунде урока не двигают. */
+export const roadFixed = (s: Pick<RunState, 'lesson' | 'round'>): Refusal | null => (s.lesson && !lessonRound(s)?.bend ? 'roadFixed' : null)

@@ -41,3 +41,5 @@
 /* Амулет висит над полем: в попытке, где он есть */
 .demo-charms{position:absolute;right:13%;top:2%;display:flex;width:12%;opacity:0;transform:translateY(-60%) rotate(18deg);transition:opacity .25s,transform .45s cubic-bezier(.3,1.5,.5,1);filter:drop-shadow(0 .2em .2em #000a)}
 .demo-charms.on{opacity:1;transform:none}
+/* Карточка урока: вещь просто работает, сравнивать нечего */
+.demo.solo{--tone:#00000000}

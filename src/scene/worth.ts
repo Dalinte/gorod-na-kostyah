@@ -1,3 +1,4 @@
+import { lessonRound } from '../core/lesson.ts'
 import type { BuildPreview, GlyphId, RunState } from '../core/types.ts'
 import { num, plural } from '../ui/dom.ts'
 
@@ -5,11 +6,10 @@ import { num, plural } from '../ui/dom.ts'
 export interface Worth { stars: number; coins: number; forever: number; touches?: number }
 export type Gift = 'stars' | 'coins' | 'forever'
 
-/**
- * Уроки «Здание» и «Дорога»: кубики ещё не брошены, и игрок не знает, что такое средний ход. О звёздах молчим, место меряем касаниями: их видно глазами.
- * Считается всё по-прежнему звёздами. Каждое касание здесь стоит одинаково, поэтому место с большим числом касаний и есть лучшее.
- */
-export const early = (run: Pick<RunState, 'lesson'> | null): boolean => run?.lesson === 'house' || run?.lesson === 'bend'
+/** Уроки: кубики ещё не брошены, и игрок не знает, что такое средний ход. О звёздах молчим, место меряем касаниями: их видно глазами. Считается всё по-прежнему звёздами. */
+export const early = (run: Pick<RunState, 'lesson'> | null): boolean => !!run?.lesson
+/** Задача урока: лучшее место игрок ищет сам. Клетки светятся ровно и без чисел, а о той, что под мышью, говорит листок. */
+export const puzzled = (run: Pick<RunState, 'lesson' | 'round'> | null): boolean => !!run && !!lessonRound(run)?.puzzle
 /** «2 касания» */
 export const touchWord = (n: number) => `${n} ${plural(n, 'касание', 'касания', 'касаний')}`
 /** Как назвать новое здание, если такое же уже стоит и карта могла бы его поднять. */

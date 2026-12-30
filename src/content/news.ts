@@ -6,15 +6,16 @@ import type { NewsDef } from '../core/types.ts'
  */
 export const NEWS: readonly NewsDef[] = [
   // ───────── Уроки ─────────
-  // Урок, где появляется здание, начинается с него самого: как зовут и что делает. Приём, ради которого оно здесь, покажет рука.
-  { id: 'house', ribbon: 'Новое здание', building: 'forge', title: 'Кузница', glyph: 'house', demo: 'house', text: 'Добавляет очки кубикам, которые едут мимо.' },
-  { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', text: 'Дорогу можно гнуть: больше касаний, больше очков.' },
+  // Карточка знакомит с вещью: как зовут и что делает. Как ею пользоваться, игрок находит сам в задаче, поэтому сравнений «плохо» и «хорошо» здесь нет.
+  { id: 'house', ribbon: 'Новое здание', building: 'forge', title: 'Кузница', glyph: 'house', demo: 'house', film: 'works', text: 'Добавляет очки кубикам, которые едут мимо.' },
+  { id: 'bakery', ribbon: 'Новое здание', building: 'bakery', title: 'Пекарня', glyph: 'house', demo: 'bakery', film: 'works', text: 'Добавляет очки чётным граням.' },
+  { id: 'bend', title: 'Дорога', glyph: 'road', demo: 'bend', film: 'turns', text: 'Теперь её можно тянуть мышью.' },
   { id: 'cards', title: 'Карты', glyph: 'fresh', text: 'Перед каждым ходом выбирай одну из трёх.' },
-  { id: 'order', ribbon: 'Новое здание', building: 'twinhouse', title: 'Дом близнецов', glyph: 'first', demo: 'twinhouse', text: 'Добавляет очки, если одинаковые кубики едут подряд.' },
+  { id: 'order', ribbon: 'Новое здание', building: 'twinhouse', title: 'Дом близнецов', glyph: 'first', demo: 'twinhouse', film: 'works', text: 'Добавляет очки, если одинаковые кубики едут подряд.' },
   { id: 'copy', ribbon: 'Новое здание', building: 'mirrorshop', title: 'Зеркальная мастерская', glyph: 'copy', text: 'Копирует первый кубик. Копия тоже приносит очки.' },
   { id: 'coins', title: 'Монеты', glyph: 'coin', text: 'Лишние ходы приносят монеты. Трать их в лавке.' },
   // Последний урок показывает лавку, когда она открылась, а не заранее.
-  { id: 'shop', title: 'Лавка', glyph: 'amulet', demo: 'horseshoe', text: 'Купи амулет. Он помогает каждый ход.' },
+  { id: 'shop', title: 'Лавка', glyph: 'amulet', text: 'Купи амулет. Он помогает каждый ход.' },
   // ───────── Первый свободный город и дальше ─────────
   // Сколько раундов до победы и что бывает, когда раунд проигран. О гильдиях здесь молчим: выбирать их ещё не из чего.
   { id: 'town', title: 'Свой город', glyph: 'goal', text: 'Пройди три раунда. Проигранный можно переиграть.' },

@@ -1,106 +1,99 @@
-// Урок глазами бота: можно ли пройти его с новой вещью, без неё и наугад.
-import { LESSONS, WEAK_COMBOS } from '../../src/content/index.ts'
+// Урок глазами счетовода. Случая в нём нет, поэтому задачу можно пройти всеми способами сразу: все места, все дороги, все перебросы, все порядки.
+import { LESSONS } from '../../src/content/index.ts'
+import { graphOf, landOf } from '../../src/core/board.ts'
 import { core } from '../../src/core/index.ts'
-import { makeRng } from '../../src/core/rng.ts'
-import type { Command, LessonId, RunState, TutorialMoment } from '../../src/core/types.ts'
-import type { App } from '../../src/app/contract.ts'
-import { moved } from '../../src/ui/drag.ts'
-import { bestMove } from '../../src/ui/order.ts'
-import { Game } from './game.ts'
-import { Novice } from './novice.ts'
-import { Random } from './random.ts'
+import { lessonRound } from '../../src/core/lesson.ts'
+import { outcome } from '../../src/core/tray.ts'
+import type { Cell, Command, LessonId, LessonRound, RunState } from '../../src/core/types.ts'
 
-/** `with`: ученик пользуется новой вещью урока. `without`: умеет всё остальное, но не её. */
-export type How = 'with' | 'without' | 'random'
-
-const begin = (lesson: LessonId, attempt: number, seed?: string): RunState => {
-  const { state } = core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson, attempt })
-  return seed ? { ...state, seed } : state
-}
-
-/** Один проход урока. `i` это другие решения того же игрока: сам урок у одной попытки всегда один и тот же. */
-export function tryLesson(lesson: LessonId, how: How, i: number, goals?: readonly number[], attempt = 0, seed?: string) {
-  Game.ban = null
-  const g = new Game(begin(lesson, attempt, seed))
-  const r = makeRng(`${lesson}-${i}`, how), bot = how === 'random' ? new Random(g, r) : new Novice(g, r, how === 'without' ? lesson : undefined)
-  const reach = () => { if (goals && !g.over && g.s.tribute !== goals[g.s.round - 1]) g.s = { ...g.s, tribute: goals[g.s.round - 1]! } }
-  /** Сколько собрано после каждого хода, по раундам. */
-  const track: number[][] = []
-  for (let k = 0; !g.over && k < 400; k++) {
-    reach()
-    const { round, stats } = g.s
-    bot.step()
-    if (g.s.stats.launches > stats.launches) (track[round - 1] ??= []).push(g.s.gathered)
+export const begin = (lesson: LessonId): RunState => core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson }).state
+export const go = (s: RunState, c: Command): RunState | null => { const r = core.apply(s, c); return r.ok ? r.state : null }
+/** Урок сразу с этого раунда: прошлые собраны как угодно, а если между ними лавка, игрок стоит в ней. */
+export function openRound(lesson: LessonId, round: number): RunState {
+  let s = begin(lesson)
+  while (s.round < round && s.phase !== 'shop') {
+    while (s.offers) s = go(s, places(s, 0)[0]!)!
+    s = go({ ...go(s, { type: 'roll' })!, tribute: 0 }, { type: 'launch' })!
+    s = go(s, { type: 'openShop' })!
   }
-  return { won: g.s.phase === 'won', turns: track.map((x) => x.length), track }
+  return s
 }
+
+export const pipsOf = (s: RunState) => s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips)
+/** Сколько клеток дороги касаются этой. */
+export const touches = (s: RunState, c: Cell) => s.board.streets[0]!.cells.filter((q) => Math.abs(q[0] - c[0]) + Math.abs(q[1] - c[1]) === 1).length
+
+/** Все места, куда ядро пустит карту. На дорогу здание встаёт двумя способами: она обойдёт его с любой стороны. */
+export function places(s: RunState, offer: number): Command[] {
+  const land = landOf(s.land), paved = graphOf(s.land, s.board).paved
+  return land.cells.flatMap((at, i) => (paved[i] ? (['left', 'right'] as const) : [undefined]).map((side): Command => ({ type: 'take', offer, at, ...(side && { side }) }))).filter((c) => go(s, c))
+}
+
+/** Все дороги от ворот до казны не длиннее стольких клеток. */
+function roads(s: RunState, max: number): Cell[][] {
+  const g = graphOf(s.land, s.board), { land } = g, line = s.board.streets[0]!.cells, first = line[0]!, last = line.at(-1)!, out: Cell[][] = [], used = new Set<number>()
+  const at = (c: Cell) => c[0] + c[1] * land.w
+  const walk = (cell: number, path: number[]) => {
+    if (cell === at(last)) { out.push(path.map((i) => land.cells[i]!)); return }
+    const [x, y] = land.cells[cell]!
+    if (path.length + Math.abs(x - last[0]) + Math.abs(y - last[1]) > max) return
+    for (const next of land.near[cell]!) if (next >= 0 && land.ground[next] === 'grass' && g.buildingAt[next]! < 0 && !used.has(next)) { used.add(next); walk(next, [...path, next]); used.delete(next) }
+  }
+  used.add(at(first)); walk(at(first), [at(first)])
+  return out
+}
+
+/** Разные порядки одних и тех же кубиков. */
+export function orders<T>(list: readonly T[], key: (x: T) => unknown): T[][] {
+  if (list.length < 2) return [[...list]]
+  const seen = new Set<unknown>()
+  return list.flatMap((x, i) => { if (seen.has(key(x))) return []; seen.add(key(x)); return orders([...list.slice(0, i), ...list.slice(i + 1)], key).map((rest) => [x, ...rest]) })
+}
+
+/** Одно решение целиком и что оно принесло. `won`: цель раунда собрана. */
+export interface Play { s: RunState; pips: readonly number[]; total: number; won: boolean; tossed: readonly (readonly number[])[]; bought?: string }
 
 /**
- * Живые привычки: какие кубики новичок оставляет. Копит самую частую грань, а из равных берёт старшую или младшую;
- * держит обе пары ради Фулл-хауса; гонится за Стритом, если до него один кубик; радуется первой же комбинации и больше не рискует.
+ * Все решения одного хода урока. `each` получает каждое.
+ * Порядок кубиков перебираем, только если город его замечает: иначе он ничего не меняет.
  */
-export const HABITS = ['high', 'low', 'pairs', 'run', 'content'] as const
-export type Habit = (typeof HABITS)[number]
-
-/** Какие места лотка он оставит. */
-function kept(habit: Habit, pips: readonly number[]): boolean[] {
-  const count = (p: number) => pips.filter((x) => x === p).length, most = Math.max(...pips.map(count))
-  if (habit === 'run') for (const from of [1, 2]) {
-    const row = pips.map((p, i) => p >= from && p < from + 5 && pips.indexOf(p) === i)
-    if (row.filter(Boolean).length > 3) return row
+export function everyPlay(from: RunState, each: (p: Play) => void) {
+  const round = lessonRound(from.phase === 'shop' ? { ...from, round: from.round + 1 } : from)!
+  /** Итог города с этими гранями в этом порядке: одни и те же кубики сходятся из разных перебросов. */
+  const totals = new Map<string, number>()
+  const count = (s: RunState, town: string) => { const key = town + pipsOf(s).join(''); let t = totals.get(key); if (t === undefined) totals.set(key, (t = outcome(s).total)); return t }
+  const finish = (s: RunState, tossed: Play['tossed'], town: string) => {
+    const minds = s.board.buildings.some((b) => b.def === 'twinhouse' || b.def === 'mirrorshop'), pips = pipsOf(s), face = new Map(s.tray.map((q, i) => [q.die, pips[i]!]))
+    for (const dice of minds ? orders(s.tray.map((q) => q.die), (d) => face.get(d)) : [s.tray.map((q) => q.die)]) {
+      const line = go(s, { type: 'order', dice })!, total = count(line, town)
+      each({ s: line, pips: pipsOf(line), total, won: s.gathered + total >= s.tribute, tossed, ...(s.amulets[0] && { bought: s.amulets[0].id }) })
+    }
   }
-  if (habit === 'pairs' && most < 4) return pips.map((p) => count(p) > 1)
-  const even = [...new Set(pips.filter((p) => count(p) === most))].sort((a, b) => a - b), face = habit === 'low' ? even[0] : even.at(-1)
-  return pips.map((p) => p === face)
+  const toss = (s: RunState, tossed: Play['tossed'], town: string) => {
+    finish(s, tossed, town)
+    if (s.rerollsLeft) for (let mask = 1; mask < 1 << s.tray.length; mask++) {
+      const picked = s.tray.filter((_, i) => mask & (1 << i)).map((q) => q.die)
+      toss(go(s, { type: 'reroll', dice: picked })!, [...tossed, picked], town)
+    }
+  }
+  const build = (s: RunState) => {
+    if (s.offers) { for (const i of s.offers.keys()) for (const c of places(s, i)) build(go(s, c)!); return }
+    const lines = round.bend ? roads(s, 15) : [null]
+    for (const cells of lines) { const paved = cells ? go(s, { type: 'pave', street: 'main', cells }) : s; if (paved) toss(go(paved, { type: 'roll' })!, [], JSON.stringify([paved.board, paved.amulets])) }
+  }
+  if (from.phase === 'shop') for (const item of from.shop!.items.keys()) build(go(go(from, { type: 'buy', item })!, { type: 'leaveShop' })!)
+  else build(from)
 }
 
-const FIELD = Array.from({ length: 35 }, (_, i) => [i % 7, Math.floor(i / 7)] as const)
-/** Лучшая стройка уже виденного города: город судят по обычному броску, поэтому от кубиков она не зависит. */
-const chosen = new Map<string, Command | null>()
+/** Задачи всех уроков: урок и номер раунда. */
+export const PUZZLES: readonly { id: LessonId; name: string; round: number; def: LessonRound }[] = LESSONS.flatMap((l) => l.rounds.flatMap((def, i) => (def.puzzle ? [{ id: l.id, name: l.name, round: i + 1, def }] : [])))
 
-/**
- * Новичок слушает руку: ставит карту на клетку с самым большим числом, тянет дорогу и сводит одинаковые, когда об этом просят.
- * Случайности в нём нет, поэтому урок обязан пройти каждый: иначе игрок сделал всё, о чём просили, и проиграл.
- */
-export function listener(lesson: LessonId, habit: Habit, attempt = 0, seed?: string, goals?: readonly number[], buy = 0) {
-  let s = begin(lesson, attempt, seed)
-  const says = (when: TutorialMoment) => LESSONS.find((l) => l.id === lesson)!.steps.some((x) => x.when === when)
-  /** Сколько собрано после каждого хода, по раундам. */
-  const track: number[][] = []
-  const go = (c: Command) => { const r = core.apply(s, c); if (r.ok) s = r.state; return r.ok }
-  const build = (what: string, list: () => Command[]) => {
-    const key = JSON.stringify([what, s.board, s.offers, s.amulets, s.round, s.launch])
-    if (!chosen.has(key)) {
-      let top: { c: Command | null; gain: number } = { c: null, gain: 0 }
-      for (const c of list()) { const p = core.previewBuild(s, c), gain = p.ok && !p.stalled ? p.after - p.before : 0; if (gain > top.gain) top = { c, gain } }
-      chosen.set(key, top.c)
-    }
-    const c = chosen.get(key); return !!c && go(c)
-  }
-  for (let k = 0; k < 300 && s.phase !== 'won' && s.phase !== 'lost'; k++) {
-    if (goals) s = { ...s, tribute: goals[s.round - 1]! }
-    if (s.phase === 'shop') { if (!s.amulets.length) go({ type: 'buy', item: buy }); go({ type: 'leaveShop' }); continue }
-    if (s.phase === 'build') {
-      if (s.gathered >= s.tribute) { go({ type: 'openShop' }); continue }
-      if (says('bendPays') && !s.offers) build('тянет', () => s.board.streets[0]!.cells.flatMap((grab) => FIELD.flatMap((to): Command[] => { const cells = core.bendStreet(s, 'main', grab, to); return cells ? [{ type: 'pave', street: 'main', cells }] : [] })))
-      if (s.offers && !build('ставит', () => s.offers!.flatMap((_, offer) => FIELD.flatMap((at) => (['left', 'right'] as const).map((side): Command => ({ type: 'take', offer, at, side })))))) break
-      go({ type: 'roll' }); continue
-    }
-    const pips = s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips), keep = kept(habit, pips), toss = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
-    if (s.rerollsLeft && toss.length && !(habit === 'content' && !WEAK_COMBOS.has(core.forecast(s).combo))) { go({ type: 'reroll', dice: toss }); continue }
-    // Рука ведёт кубик за кубиком, пока перестановка заметно поднимает ход.
-    const table = () => ({ run: s, busy: false, rules: () => core.rulesOf(s), forecast: () => core.forecast(s), tryOrder: (dice: readonly number[]) => { const r = core.apply(s, { type: 'order', dice }); return r.ok ? core.totalOf(r.state) : 0 } }) as unknown as App
-    for (let n = 0; n < 6 && says('orderPays'); n++) { const move = bestMove(table()); if (!move || !go({ type: 'order', dice: moved(s.tray.map((q) => q.die), move.from, move.to) })) break }
-    const { round, stats } = s; go({ type: 'launch' })
-    ;(track[round - 1] ??= []).push(s.phase === 'won' || s.round === round ? s.gathered : stats.totalScore)
-  }
-  return { won: s.phase === 'won', turns: track.map((x) => x.length), track }
-}
-
-/** `node tools/bots/lesson.ts`: таблица уроков для `docs/BALANCE.md`. */
+/** `node tools/bots/lesson.ts`: таблица задач для `docs/BALANCE.md`. */
 if (import.meta.main) {
-  const N = 40, tries = (l: LessonId, how: How) => Array.from({ length: N }, (_, i) => tryLesson(l, how, i)), pct = (n: number) => `${Math.round((n / N) * 100)}%`
-  const share = (l: LessonId, how: How) => pct(tries(l, how).filter((x) => x.won).length)
-  console.log('| Урок | Цель | С новой вещью | Третий ход понадобился | Без неё | Наугад |\n|---|---|---|---|---|---|')
-  for (const l of LESSONS) console.log(`| ${l.name} | ${l.goals.join(', ')} | ${share(l.id, 'with')} | ${pct(tries(l.id, 'with').filter((x) => x.turns.at(-1) === 3).length)} | ${l.id === 'cards' ? 'это «Наугад»' : share(l.id, 'without')} | ${share(l.id, 'random')} |`)
+  console.log('| Урок | Раунд | Цель | Решений | Выигрывают | Лучшее из проигравших | Худшее из выигравших |\n|---|---|---|---|---|---|---|')
+  for (const { id, name, round, def } of PUZZLES) {
+    let all = 0, won = 0, near = 0, least = Infinity
+    everyPlay(openRound(id, round), (p) => { all++; if (p.won) { won++; least = Math.min(least, p.total) } else near = Math.max(near, p.total) })
+    console.log(`| ${name} | ${round} | ${def.goal} | ${all} | ${((won / all) * 100).toFixed(1)}% | ${near} | ${least} |`)
+  }
 }

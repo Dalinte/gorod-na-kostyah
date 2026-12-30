@@ -1,78 +1,86 @@
-// Уроки: правила короткого забега, где всё известно заранее, и проверка, что урок нельзя пройти мимо его новой вещи.
+// Уроки: случая в них нет, за ход приходит одно новое, а задачу берёт только тот, кто понял, чему она учит.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core, newProfile } from '../src/core/index.ts'
-import { LESSONS } from '../src/content/index.ts'
-import { graphOf } from '../src/core/board.ts'
-import type { Cell, Command, LessonId, RunState } from '../src/core/types.ts'
-import { tryLesson, type How } from '../tools/bots/lesson.ts'
+import { BASE_RULES, LANDS, LESSONS, NEWS } from '../src/content/index.ts'
+import { lessonRound } from '../src/core/lesson.ts'
+import { bestMove, spareDice } from '../src/ui/order.ts'
+import { moved } from '../src/ui/drag.ts'
+import type { App } from '../src/app/contract.ts'
+import type { Cell, Command, LessonId, RunState, TutorialSpot } from '../src/core/types.ts'
+import { begin, everyPlay, openRound, orders, pipsOf, places, PUZZLES, touches, type Play } from '../tools/bots/lesson.ts'
 
-const begin = (lesson: LessonId) => core.newRun({ land: 'river', guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], lesson }).state
 const go = (s: RunState, c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r.state }
 const refuse = (s: RunState, c: Command, why: string) => { const r = core.apply(s, c); assert.equal(r.ok ? 'ok' : r.refusal, why, c.type) }
-const pipsOf = (s: RunState) => s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips)
-/** Взять первую карту, если она лежит, на первую клетку, которую примет ядро. */
-const settle = (s: RunState): RunState => {
-  if (!s.offers) return s
-  for (let x = 0; x < 7; x++) for (let y = 0; y < 5; y++) { const r = core.apply(s, { type: 'take', offer: 0, at: [x, y] }); if (r.ok) return r.state }
-  throw new Error('карту некуда поставить')
-}
+/** Разобрать карты как попало и бросить. */
+const rolled = (s: RunState): RunState => { while (s.offers) s = go(s, places(s, 0)[0]!); return go(s, { type: 'roll' }) }
+const lose = (s: RunState) => { while (s.phase === 'build') s = go({ ...rolled(s), tribute: 1e9 }, { type: 'launch' }); return s }
 
-test('урок берёт всё из своей записи: землю, числа, дома, дорогу, карты и первые броски', () => {
+// ───────── Устройство ─────────
+
+test('урок берёт всё из своей записи: землю, числа, город, карты и каждый бросок', () => {
   for (const l of LESSONS) {
     let s = begin(l.id)
-    const rules = core.rulesOf(s)
     assert.deepEqual([s.land, s.guilds, s.coins, s.trials, s.nextTrials, s.pieceBox], ['suburb', ['smith', 'mirror'], 0, [], [], []], l.id)
-    assert.equal(l.range, 13, 'во всех уроках и в первом своём городе кубик проедет одинаково')
-    assert.deepEqual([rules.range, rules.rerolls, rules.launches, s.tribute], [l.range, l.rerolls, l.turns, l.goals[0]])
     assert.ok(s.dice.length === 5 && s.dice.every((d) => d.kind === 'bone' && d.faces.every((f) => !f.engraved)))
-    assert.deepEqual(s.board.buildings.map((b) => [b.def, b.cell, b.level]), (l.houses ?? []).map((h) => [h.def, h.cell, h.level ?? 1]))
-    if (l.street) assert.deepEqual(s.board.streets[0]!.cells, l.street)
-    for (let turn = 0; turn < l.turns && s.phase === 'build'; turn++) {
-      assert.deepEqual(s.offers?.map((o) => o.def) ?? [], l.cards?.[turn] ?? [], `${l.id}, ход ${turn + 1}`)
-      s = go(settle(s), { type: 'roll' })
-      if (l.rolls?.[turn]?.length) assert.deepEqual(pipsOf(s), l.rolls[turn])
-      s = go({ ...s, tribute: 1e9 }, { type: 'launch' })
-    }
-    assert.equal(s.phase, 'lost')
+    l.rounds.forEach((r, i) => {
+      const board = s.board
+      if (s.phase === 'shop') s = go(go(s, { type: 'buy', item: 0 }), { type: 'leaveShop' })
+      assert.deepEqual([s.phase, s.round, s.gathered, s.tribute, core.rulesOf(s).launches, core.rulesOf(s).range], ['build', i + 1, 0, r.goal, r.turns.length, BASE_RULES.range + LANDS[0]!.range], 'клеток столько же, сколько в первом своём городе')
+      if (r.town) {
+        assert.deepEqual(s.board.buildings.map((b) => [b.def, b.cell, b.level]), (r.town.houses ?? []).map((x) => [x.def, x.cell, x.level ?? 1]))
+        assert.deepEqual(s.board.streets.map((x) => x.cells), [r.town.street ?? LANDS[0]!.street])
+      } else assert.deepEqual(s.board, board, 'город остался прежним')
+      r.turns.forEach((t, k) => {
+        assert.deepEqual([s.offers?.map((o) => o.def) ?? [], s.offers ? s.picksLeft + 1 : 0], [t.cards ?? [], t.cards ? t.picks ?? 1 : 0], `${l.id}, раунд ${i + 1}, ход ${k + 1}`)
+        assert.ok(t.rolls.every((row) => row.length === 5))
+        s = rolled(s)
+        assert.deepEqual([pipsOf(s), s.rerollsLeft], [t.rolls[0], t.rolls.length - 1])
+        s = go({ ...s, tribute: k < r.turns.length - 1 ? 1e9 : 0 }, { type: 'launch' })
+      })
+      if (i < l.rounds.length - 1) s = go(s, { type: 'openShop' })
+    })
+    assert.equal(s.phase, 'won')
   }
 })
 
-test('раунд урока кончается сразу: дальше следующий раунд, лавка с названными амулетами или победа', () => {
-  const win = (s: RunState) => go({ ...go(settle(s), { type: 'roll' }), tribute: 1 }, { type: 'launch' })
-  for (const l of LESSONS) {
-    let s = begin(l.id)
-    for (let round = 1; round < l.goals.length; round++) {
-      s = win(s)
-      assert.deepEqual([s.phase, s.offers], ['build', null], 'лишних карт нет')
-      s = go(s, { type: 'openShop' })
-      const shelf = l.shops?.[round - 1]
-      if (shelf) {
-        assert.deepEqual([s.phase, s.shop!.items.map((x) => (x.kind === 'amulet' ? x.def : x.kind)), s.rewards], ['shop', shelf, []])
-        assert.ok(s.coins >= s.shop!.items[0]!.price, 'на амулет хватает')
-        refuse(s, { type: 'refreshShop' }, 'wrongPhase')
-        refuse(s, { type: 'service', service: 'mason' }, 'wrongPhase')
-        s = go(go(s, { type: 'buy', item: 0 }), { type: 'leaveShop' })
-      } else assert.equal(s.coins, 0, 'монет до лавки нет')
-      assert.deepEqual([s.phase, s.round, s.gathered, s.tribute, core.rulesOf(s).range], ['build', round + 1, 0, l.goals[round], l.range])
-      assert.deepEqual(s.offers?.map((o) => o.def) ?? [], l.cards?.[round * l.turns] ?? [])
+test('случая в уроке нет: одни и те же решения дают одно и то же, и новая попытка тоже', () => {
+  for (const l of LESSONS) for (let round = 1; round <= l.rounds.length; round++) {
+    let s = openRound(l.id, round)
+    if (s.phase === 'shop') s = go(go(s, { type: 'buy', item: 0 }), { type: 'leaveShop' })
+    const { rolls } = lessonRound(s)!.turns[0], first = rolled(s)
+    // Что покажет кубик, не зависит ни от порядка очереди, ни от того, кого бросали вместе с ним.
+    for (const together of [[0], [1, 3], [0, 1, 2, 3, 4]]) if (rolls[1]) {
+      const back = go(first, { type: 'order', dice: first.tray.map((q) => q.die).reverse() }), ids = together.map((i) => first.tray[i]!.die), once = go(back, { type: 'reroll', dice: ids })
+      const face = (q: RunState, i: number) => pipsOf(q)[q.tray.findIndex((t) => t.die === first.tray[i]!.die)]
+      first.tray.forEach((_, i) => assert.equal(face(once, i), together.includes(i) ? rolls[1]![i] : rolls[0][i]))
+      if (rolls[2]) { const twice = go(once, { type: 'reroll', dice: ids }); for (const i of together) assert.equal(face(twice, i), rolls[2][i]) }
     }
-    assert.equal(win(s).phase, 'won')
+    // Проиграл: та же задача с тех же кубиков, сколько ни пробуй. В «Лавке» и покупка снова впереди.
+    const again = (from: RunState) => go(lose(from), { type: 'replayRound' })
+    let back = s
+    for (let i = 0; i < 3; i++) {
+      back = again(back)
+      if (openRound(l.id, round).phase === 'shop') { assert.deepEqual([back.phase, back.amulets, back.coins], ['shop', [], openRound(l.id, round).coins]); back = go(go(back, { type: 'buy', item: 0 }), { type: 'leaveShop' }) }
+      assert.deepEqual([back.round, back.gathered, back.coins, back.offers, back.board.streets, back.board.buildings.map((b) => [b.def, b.cell, b.level])], [s.round, 0, s.coins, s.offers, s.board.streets, s.board.buildings.map((b) => [b.def, b.cell, b.level])])
+      assert.deepEqual(pipsOf(rolled(back)), rolls[0])
+    }
   }
 })
 
 test('в уроке нельзя переносить, сносить и отказываться от карт, а дорога бывает закреплена', () => {
-  for (const l of LESSONS) {
-    const s = begin(l.id), house = s.board.buildings[0]
+  for (const l of LESSONS) for (let round = 1; round <= l.rounds.length; round++) {
+    const s = openRound(l.id, round), house = s.board.buildings[0]
+    if (s.phase === 'shop') { refuse(s, { type: 'refreshShop' }, 'wrongPhase'); refuse(s, { type: 'service', service: 'mason' }, 'wrongPhase'); continue }
     if (s.offers) refuse(s, { type: 'skipOffer' }, 'wrongPhase')
     if (house) {
       refuse({ ...s, coins: 9 }, { type: 'moveBuilding', building: house.id, to: [1, 4] }, 'wrongPhase')
       refuse(s, { type: 'razeBuilding', building: house.id }, 'wrongPhase')
     }
-    if (l.bend) continue
-    const cells = s.board.streets[0]!.cells
+    if (lessonRound(s)!.bend) continue
+    const { cells } = s.board.streets[0]!
     refuse(s, { type: 'pave', street: 'main', cells }, 'roadFixed')
-    if (s.offers) refuse(s, { type: 'take', offer: 0, at: cells[2] }, 'roadFixed')
+    if (s.offers) refuse(s, { type: 'take', offer: 0, at: cells[1] }, 'roadFixed')
   }
 })
 
@@ -87,83 +95,135 @@ test('профиль: победа в уроке записана один ра�
   assert.deepEqual(core.applyProfile(skipped, { type: 'lessons', set: 'reset' }).profile.lessons, [])
 })
 
-// ───────── Урок нельзя пройти мимо его новой вещи ─────────
-
-/** Доля побед: один игрок принимает сорок разных решений. */
-function share(id: LessonId, how: How) {
-  const all = Array.from({ length: 40 }, (_, i) => tryLesson(id, how, i))
-  return { won: all.filter((x) => x.won).length / all.length, third: all.filter((x) => x.turns.at(-1) === 3).length / all.length }
-}
-/** Сколько побед прощаем тому, кто новую вещь обошёл. В «Картах» новое это сам выбор, и мимо него ходит «Наугад». */
-const PASS: Record<LessonId, number | null> = { throw: 0.1, house: 0.1, bend: 0.1, cards: null, order: 0.1, copy: 0.25, shop: 0.1 }
-
-for (const l of LESSONS) test(`урок «${l.name}»: с новой вещью проходят, без неё и наугад нет`, () => {
-  const now = share(l.id, 'with'), limit = PASS[l.id]
-  assert.ok(now.won >= 0.85, `с новой вещью ${now.won}`)
-  if (limit !== null) { const { won } = share(l.id, 'without'); assert.ok(won <= limit, `без неё ${won}`) }
-  if (LESSONS.indexOf(l) >= 3) { const { won } = share(l.id, 'random'); assert.ok(won <= 0.15, `наугад ${won}`) }
-})
-
-/** Клетки, где карта прибавляет больше всего. */
-function brightest(s: RunState): Cell[] {
-  const cells = graphOf(s.land, s.board).land.cells.flatMap((at) => (['left', 'right'] as const).map((side) => ({ at, p: core.previewBuild(s, { type: 'take', offer: 0, at, side }) }))).filter((x) => x.p.ok)
-  const top = Math.max(...cells.map((x) => x.p.after))
-  return cells.filter((x) => x.p.after === top).map((x) => x.at)
-}
-
-test('«Бросок»: послушал подсказку, и выпала третья шестёрка, с любой попытки', () => {
-  for (const attempt of [0, 1, 2]) {
-    let s = go(core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: 'throw', attempt }).state, { type: 'roll' })
-    const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
-    s = go(s, { type: 'reroll', dice: spare })
-    assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
-    assert.ok(core.forecast(s).total >= was * 1.6)
+test('за ход приходит не больше одного нового: здание или предмет стола, и новое здание всегда представлено карточкой', () => {
+  const met = new Set<string>()
+  for (const l of LESSONS) {
+    let desk = l.desk.length
+    l.rounds.forEach((r, i) => r.turns.forEach((t, k) => {
+      const houses = [...new Set([...(k ? [] : (r.town?.houses ?? []).map((x) => x.def)), ...(t.cards ?? [])])].filter((id) => !met.has(id)), things = t.desk?.length ?? 0, where = `${l.name}, раунд ${i + 1}, ход ${k + 1}`
+      assert.ok(houses.length + things <= 1, `${where}: ${[...houses, ...(t.desk ?? [])].join(', ')}`)
+      for (const id of houses) { met.add(id); assert.ok(k === 0 && NEWS.some((n) => n.id === r.news && n.building === id), `${where}: ${id} без карточки`) }
+      desk += things
+    }))
+    // Задача проверяет то, что игрок уже видел: показ всегда раньше неё.
+    assert.ok(!l.rounds[0].puzzle && l.rounds.some((r) => r.puzzle), l.name)
+    assert.ok(l.rounds.every((r) => !r.puzzle || (r.help?.length && r.turns.length === 1)), 'у задачи один ход и есть подсказка')
   }
 })
 
-test('«Дорога»: изгиб окупается сразу, а второй дом лучше всего встаёт на саму дорогу', () => {
-  let s = begin('bend')
-  const cells = core.bendStreet(s, 'main', [3, 2], [2, 1]) ?? core.bendStreet(s, 'main', [2, 2], [2, 1])
-  assert.ok(cells)
-  const p = core.previewBuild(s, { type: 'pave', street: 'main', cells })
-  assert.ok(p.ok && p.after > p.before && p.stalled === 0)
-  s = go({ ...go(go(s, { type: 'pave', street: 'main', cells }), { type: 'roll' }), tribute: 1e9 }, { type: 'launch' })
-  const road = new Set(s.board.streets[0]!.cells.map(String))
-  assert.ok(brightest(s).every((c) => road.has(String(c))), brightest(s).join(' '))
+// ───────── Задачи ─────────
+
+const house = (p: Play, def: string) => p.s.board.buildings.find((b) => b.def === def)!
+/** Сколько раз подряд лежат одинаковые. */
+const pairs = (list: readonly number[]) => list.filter((x, i) => i > 0 && x === list[i - 1]).length
+const most = (list: readonly number[]) => Math.max(...list.map((x) => list.filter((y) => y === x).length))
+/** Каким по счёту камнем дороги здание встречает кубик и каким провожает. */
+const span = (p: Play, def: string) => { const near = p.s.board.streets[0]!.cells.flatMap((q, i) => (Math.abs(q[0] - house(p, def).cell[0]) + Math.abs(q[1] - house(p, def).cell[1]) === 1 ? [i] : [])); return { first: near[0] ?? 99, last: near.at(-1) ?? -1 } }
+/** Кубики, которые игрок так и не бросил заново, и что на них. */
+const kept = (p: Play) => p.s.tray.flatMap((q, i) => (p.tossed.some((t) => t.includes(q.die)) ? [] : [p.pips[i]!]))
+
+/** Игрок бережёт эти грани и ни разу их не бросил, а последним разом бросил всё остальное. Сколько кубиков он брал сначала, неважно: верная мысль обязана выигрывать любым путём. */
+const saves = (p: Play, id: LessonId, round: number, good: (x: number) => boolean) => {
+  const { rolls } = LESSONS.find((l) => l.id === id)!.rounds[round - 1]!.turns[0], dice = p.s.dice.map((d) => d.id), pips = [...rolls[0]]
+  return p.tossed.length === 2 && p.tossed.every((toss, k) => {
+    const spare = dice.filter((_, i) => !good(pips[i]!)), clean = toss.every((d) => spare.includes(d)) && (k === 0 || toss.length === spare.length)
+    for (const d of toss) pips[dice.indexOf(d)] = rolls[k + 1]![dice.indexOf(d)]!
+    return clean
+  })
+}
+
+/** `idea`: что обязан понять победитель. `right`: верное решение целиком. `trap`: соблазн, на который рассчитана задача. */
+const IDEAS: Record<string, { idea: string; holds: (p: Play) => boolean; right: (p: Play) => boolean; trap: (p: Play) => boolean }> = {
+  'throw 2': { idea: 'одинаковые важнее крупных', holds: (p) => kept(p).filter((x) => x === 2).length === 2, right: (p) => saves(p, 'throw', 2, (x) => x === 2), trap: (p) => kept(p).includes(6) && kept(p).includes(5) },
+  'house 2': { idea: 'место с тремя касаниями', holds: (p) => touches(p.s, house(p, 'forge').cell) === 3, right: (p) => touches(p.s, house(p, 'forge').cell) === 3, trap: (p) => touches(p.s, house(p, 'forge').cell) < 3 },
+  'house 3': { idea: 'грани под здание, а не готовая комбинация', holds: (p) => p.pips.filter((x) => x % 2 === 0).length > 3, right: (p) => touches(p.s, house(p, 'bakery').cell) === 3 && saves(p, 'house', 3, (x) => x % 2 === 0), trap: (p) => kept(p).filter((x) => x === 5).length > 1 },
+  'bend 2': { idea: 'короче тринадцати клеток, и три касания целы', holds: (p) => p.s.board.streets[0]!.cells.length <= 13 && touches(p.s, house(p, 'forge').cell) === 3, right: (p) => p.s.board.streets[0]!.cells.length <= 13 && touches(p.s, house(p, 'forge').cell) === 3, trap: (p) => p.s.board.streets[0]!.cells.length > 13 || touches(p.s, house(p, 'forge').cell) < 3 },
+  'order 2': { idea: 'одинаковые рядом', holds: (p) => pairs(p.pips) === 3, right: (p) => pairs(p.pips) === 3, trap: (p) => p.pips.join() === '6,2,6,2,6' },
+  'copy 2': { idea: 'сначала копия, потом здание, которое её ждёт', holds: (p) => span(p, 'mirrorshop').first <= span(p, 'twinhouse').first, right: (p) => span(p, 'mirrorshop').first < span(p, 'twinhouse').first && touches(p.s, house(p, 'twinhouse').cell) === 3, trap: (p) => span(p, 'mirrorshop').first > span(p, 'twinhouse').first },
+  'cards 2': { idea: 'улучшить здание, у которого больше касаний', holds: (p) => house(p, 'forge').level === 2, right: (p) => house(p, 'forge').level === 2, trap: (p) => house(p, 'forge').level === 1 },
+  'shop 2': { idea: 'амулет под свои кубики', holds: (p) => p.bought === 'cherries' && most(p.pips) > 2, right: (p) => p.bought === 'cherries' && saves(p, 'shop', 2, (x) => x === 4) && pairs(p.pips) === 2, trap: (p) => p.bought === 'horseshoe' },
+}
+
+for (const { id, name, round, def } of PUZZLES) test(`задача «${name}», раунд ${round}: выигрывает только тот, кто понял: ${IDEAS[`${id} ${round}`]?.idea}`, () => {
+  const { holds, right, trap } = IDEAS[`${id} ${round}`]!
+  let all = 0, won = 0, rights = 0, traps = 0, near = 0
+  everyPlay(openRound(id, round), (p) => {
+    all++
+    const told = () => `${p.s.board.buildings.map((b) => `${b.def}${b.level} ${b.cell}`).join('; ')} | ${p.pips.join(' ')} | ${p.bought ?? ''} ${p.total} из ${def.goal}`
+    if (p.won) { won++; assert.ok(holds(p), `прошёл мимо: ${told()}`) }
+    if (right(p)) { rights++; assert.ok(p.won, `понял и проиграл: ${told()}`) }
+    if (trap(p)) { traps++; near = Math.max(near, p.total); assert.ok(!p.won, `соблазн прошёл: ${told()}`) }
+  })
+  assert.ok(rights && traps, `верных ${rights}, соблазнов ${traps}`)
+  assert.ok(near <= def.goal * 0.92, `соблазн не дотянул чуть-чуть, и это обидно: ${near} из ${def.goal}`)
+  assert.ok(won / all <= 0.2, `наугад проходят ${((won / all) * 100).toFixed(1)}%`)
 })
 
-test('«Карты»: улучшить Кузницу выгоднее, чем поставить вторую или взять другую карту: подсказка не спорит с числами', () => {
-  const s = begin('cards'), forge = s.board.buildings[0]!, i = s.offers!.findIndex((o) => o.def === 'forge')
-  const gain = (offer: number, at: Cell, side?: 'left' | 'right') => { const p = core.previewBuild(s, { type: 'take', offer, at, ...(side && { side }) }); return p.ok && !p.stalled ? p.after - p.before : 0 }
-  const best = (offer: number) => Math.max(...graphOf(s.land, s.board).land.cells.filter((c) => String(c) !== String(forge.cell)).flatMap((c) => (['left', 'right'] as const).map((side) => gain(offer, c, side))))
-  assert.ok(i >= 0, 'такая же карта лежит уже на первом ходу')
-  for (const offer of s.offers!.keys()) assert.ok(gain(i, forge.cell) > best(offer) * 1.2, `${s.offers![offer]!.def}: ${best(offer)} против ${gain(i, forge.cell)}`)
-})
+// ───────── Показы и подсказка ─────────
 
-test('«Порядок»: одинаковые грани рядом поднимают прогноз хотя бы вдвое', () => {
-  const s = go(begin('order'), { type: 'roll' }), pips = pipsOf(s)
-  const sorted = [...s.tray.keys()].sort((a, b) => pips[b]! - pips[a]!).map((i) => s.tray[i]!.die)
-  assert.ok(core.totalOf(go(s, { type: 'order', dice: sorted })) >= core.totalOf(s) * 2)
-})
-
-test('«Копия»: лучшая клетка для Зеркальной мастерской ближе к воротам, чем к казне', () => {
-  const s = begin('copy'), gate = [0, 2], bank = [6, 2], far = (c: Cell, to: number[]) => Math.abs(c[0] - to[0]!) + Math.abs(c[1] - to[1]!)
-  for (const c of brightest(s)) assert.ok(far(c, gate) < far(c, bank), String(c))
-})
-
-test('игра не подыгрывает: готовая комбинация с первого броска выпадает не чаще раза за раунд', () => {
-  for (const l of LESSONS) for (let round = 1; round <= l.goals.length; round++) {
-    let ready = 0
-    for (let launch = 1; launch <= l.turns; launch++) {
-      const s = go({ ...begin(l.id), round, launch, offers: null }, { type: 'roll' }), pips = pipsOf(s)
-      const same = [1, 2, 3, 4, 5, 6].some((p) => pips.filter((x) => x === p).length > 2), run = [1, 2, 3].some((a) => [0, 1, 2, 3].every((k) => pips.some((p) => p === a + k)))
-      if (same || run) ready++
+/** Игрок делает ровно то, что показывает рука: сам он ничего не решает. */
+function follow(s: RunState, asked: boolean): RunState {
+  const app = (run: RunState) => ({ run, busy: false, rules: () => core.rulesOf(run), forecast: () => core.forecast(run), tryOrder: (dice: readonly number[]) => core.totalOf(go(run, { type: 'order', dice })) }) as unknown as App
+  const deal = (run: RunState) => (run.phase === 'shop' ? { ...run, round: run.round + 1 } : run), steps = lessonRound(deal(s))![asked ? 'help' : 'steps'] ?? [], hand = (when: string, turn = s.launch) => steps.filter((x) => x.when === when && (!x.turn || x.turn === turn))
+  const cell = (at: TutorialSpot): Cell => (typeof at === 'object' && 'cell' in at ? at.cell : assert.fail(`рука ведёт не к клетке: ${JSON.stringify(at)}`))
+  if (s.phase === 'shop') { const x = hand('shopOpened')[0]!.hand!, ware = 'click' in x && typeof x.click === 'object' && 'ware' in x.click ? x.click.ware : ''; s = go(go(s, { type: 'buy', item: s.shop!.items.findIndex((i) => 'def' in i && i.def === ware) }), { type: 'leaveShop' }) }
+  for (; s.phase === 'build' && s.gathered < s.tribute;) {
+    while (s.offers) {
+      const own = s.board.buildings.find((b) => s.offers!.some((o) => o.def === b.def)), step = hand('offered').find((x) => !x.card || s.offers!.some((o) => o.def === x.card))
+      if (step) { const h = step.hand!; assert.ok('drag' in h); s = go(s, { type: 'take', offer: step.card ? s.offers.findIndex((o) => o.def === step.card) : 0, at: cell(h.to) }) }
+      else if (own && hand('sameCard').length) s = go(s, { type: 'take', offer: s.offers.findIndex((o) => o.def === own.def), at: own.cell })
+      // Совета нет: первая карта на первое место у дороги.
+      else s = go(s, places(s, 0).find((c) => c.type === 'take' && touches(s, c.at!) > 0)!)
     }
-    assert.ok(ready <= 1, `${l.name}, раунд ${round}: ${ready}`)
+    const cut = hand('tooLong')[0]?.hand, pull = hand('bendPays').length > 0
+    if (cut && 'drag' in cut) s = go(s, { type: 'pave', street: 'main', cells: core.bendStreet(s, 'main', cell(cut.drag), cell(cut.to))! })
+    if (pull) { const at = s.board.buildings[0]!.cell; s = go(s, { type: 'pave', street: 'main', cells: core.bendStreet(s, 'main', [at[0], at[1] + 1], [at[0], at[1] - 1])! }) }
+    s = go(s, { type: 'roll' })
+    while (hand('spare').length && s.rerollsLeft && spareDice(s).length) { s = go(s, { type: 'reroll', dice: spareDice(s) }); if (!asked) break }
+    while (hand('orderPays').length) { const move = bestMove(app(s)); if (!move) break; s = go(s, { type: 'order', dice: moved(s.tray.map((q) => q.die), move.from, move.to) }) }
+    s = go(s, { type: 'launch' })
   }
+  return s
+}
+
+test('показ проходит каждый, кто делает то, что показывает рука', () => {
+  for (const l of LESSONS) { const s = follow(begin(l.id), false); assert.ok(s.gathered >= s.tribute, `${l.name}: ${s.gathered} из ${s.tribute}`) }
 })
 
-test('после уроков кубик проедет столько же и в первом своём городе', () => {
-  const s = core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'home', unlocked: [] }).state
-  assert.equal(core.rulesOf(s).range, LESSONS[0]!.range)
+test('подсказка доводит до победы в каждой задаче', () => {
+  for (const { id, name, round } of PUZZLES) { const s = follow(openRound(id, round), true); assert.ok(s.gathered >= s.tribute, `${name}, раунд ${round}: ${s.gathered} из ${s.tribute}`) }
 })
+
+test('показ не пройти мимо его новой вещи', () => {
+  /** Лучшее, что можно собрать за раунд, пропуская то, чему он учит. */
+  const best = (id: LessonId, skip: (p: Play, turn: number) => boolean) => {
+    let s = begin(id), sum = 0
+    for (let turn = 1; s.phase === 'build'; turn++) {
+      let top: Play | null = null
+      everyPlay(s, (p) => { if (!skip(p, turn) && p.total > (top?.total ?? -1)) top = p })
+      sum += top!.total
+      s = go({ ...top!.s, tribute: 1e9 }, { type: 'launch' })
+    }
+    return sum
+  }
+  const goal = (id: LessonId) => LESSONS.find((l) => l.id === id)!.rounds[0].goal
+  assert.ok(best('throw', (p) => p.tossed.length > 0) < goal('throw'), 'без переброса')
+  assert.ok(best('house', (p) => touches(p.s, house(p, 'forge').cell) > 0) < goal('house'), 'Кузница в стороне от дороги')
+  assert.ok(best('bend', (p) => p.s.board.streets[0]!.cells.length > 7) < goal('bend'), 'дорога осталась прямой')
+  assert.ok(best('order', (p, turn) => turn === 2 && p.pips.join() !== '5,5,3,5,1') < goal('order'), 'кубики остались как легли')
+  assert.ok(best('copy', (p) => touches(p.s, house(p, 'mirrorshop').cell) > 0) < goal('copy'), 'мастерская в стороне от дороги')
+})
+
+test('первый ход «Лавки» собирает цель, и два лишних приносят монеты на амулет', () => {
+  const s = go(rolled(begin('shop')), { type: 'launch' })
+  assert.ok(s.gathered >= s.tribute && s.launchesLeft === 2 && s.coins === BASE_RULES.spareCoins * 2)
+  const shop = go(s, { type: 'openShop' })
+  assert.ok(shop.shop!.items.every((x) => x.price <= shop.coins), 'хватает на любой')
+})
+
+test('в «Картах» показ всегда длится два хода: улучшить можно только то, что уже стоит', () => {
+  let top = 0; everyPlay(begin('cards'), (p) => { top = Math.max(top, p.total) })
+  assert.ok(top < LESSONS.find((l) => l.id === 'cards')!.rounds[0].goal, String(top))
+})
+
+test('порядки одних и тех же кубиков не повторяются', () => assert.equal(orders([6, 2, 6, 2, 6], (x) => x).length, 10))

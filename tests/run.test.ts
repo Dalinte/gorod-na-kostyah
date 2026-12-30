@@ -231,18 +231,6 @@ test('раунд можно начать с первого хода, не дож
   go({ type: 'replayRound' }); assert.deepEqual([s.phase, s.amulets.length, s.first], ['shop', 0, undefined])
 })
 
-test('в уроке заново начинается только проигранный раунд, купленный амулет остаётся', () => {
-  let { state: s } = core.newRun({ ...setup, lesson: 'shop' })
-  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
-  const turn = () => { while (s.offers) go({ type: 'take', offer: 0, at: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [0, 4], [1, 4]].find((at) => core.apply(s, { type: 'take', offer: 0, at: at as [number, number] }).ok) as [number, number] }); go({ type: 'roll' }); go({ type: 'reroll', dice: s.dice.map((d) => d.id) }); const tray = JSON.stringify(s.tray); go({ type: 'launch' }); return tray }
-  s = { ...s, tribute: 1 }; turn(); go({ type: 'openShop' }); go({ type: 'buy', item: 0 }); go({ type: 'leaveShop' })
-  const at = () => JSON.stringify([s.round, s.coins, s.board, s.amulets, s.gathered, s.launch]), before = at()
-  const lose = () => { const rolls: string[] = []; s = { ...s, tribute: 1e9 }; while (s.phase !== 'lost') rolls.push(turn()); return rolls.join() }
-  const once = lose()
-  go({ type: 'replayRound' }); assert.equal(at(), before); assert.equal(s.amulets.length, 1)
-  assert.notEqual(lose(), once, 'кубики другие')
-})
-
 test('сохранение, где раунд выигран по прежним правилам, получает плату за лишние ходы в лавке', () => {
   let s: RunState = { ...replay(setup, [{ type: 'skipOffer' }, { type: 'skipOffer' }, { type: 'roll' }]), tribute: 1 }
   const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }

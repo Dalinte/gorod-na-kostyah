@@ -127,7 +127,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Урок записан в профиль, и сразу начинается следующий: экранов между ними нет. */
   let hop = false
   const chain = (start: () => void) => settled(() => { hop = true; app.leaveRun(); hop = false; start() })
-  const finish = new LessonEnd(app, chain)
+  const finish = new LessonEnd(app, turns, chain)
   /** Та же земля и те же гильдии с первого раунда: прошлая игра кончается, отдаёт свечи, и сразу начинается новая. Последний ход доехал до победы: тогда показываем её. */
   const restart = () => settled(() => {
     if (!app.run || app.run.phase === 'won') return
@@ -196,7 +196,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (next !== city.el) city.leave()
     const hidden = desk.classList.contains('hide')
     if (!desk.classList.toggle('hide', !run || !!away) && hidden) reflow()
-    desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next === finish.el ? 'dim' : next ? 'full' : ''
+    desk.dataset.over = next === shop.el ? 'shop' : next === reward.el ? 'reward' : next === finish.el ? (run?.phase === 'won' ? 'dim' : '') : next ? 'full' : ''
     if (next === place) return
     hushTips(); closePop()
     const old = place
@@ -235,9 +235,10 @@ export const mountUi: MountUi = (app, root, scene) => {
     go.classList.toggle('hide', !next || !!next.wait || rolling || !!moment?.feast)
     go.classList.toggle('glow', !!next?.glow && !pick)
     if (next) { go.dataset.look = next.look ?? ''; go.replaceChildren(...(next.look ? [token('tent')] : []), next.label) }
-    score.update(run, { rolling, pale: pick })
+    score.update(run, { rolling, pale: pick, plain: !here.has('board') })
     path.guess(run, rolling)
-    again.update(run, { on: throwing, pick })
+    // В ходе урока, где перебросов нет, нет и кнопки.
+    again.update(run, { on: throwing && (!run.lesson || app.rules().rerolls > 0), pick })
   }
 
   const board = new ComboBoard('big', true)
@@ -347,8 +348,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (closePop() || ledger.close() || tray.cancel()) return
     if (away === 'setup') go2(from)
     else if (away === 'city') go2('title')
-    else if (place === finish.el) go2('title')
-    else if (!away && app.run && !isOver()) pause()
+    else if (place === finish.el && app.run?.phase === 'won') go2('title')
+    else if (!away && app.run && (!isOver() || place === finish.el)) pause()
   }
   addEventListener('contextmenu', (e) => { if (tray.el.contains(e.target as Node)) { e.preventDefault(); tray.cancel() } })
   // За столом пробел всегда главное действие, даже если фокус стоит на другой кнопке: её нажимает Enter.
@@ -377,7 +378,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   const places = placesOf({ app, scene, tray, offers, purse, pieces, path, hooks, seal, tools, dock: dock.el, go, again: again.el })
   return {
     // Пока открыта карточка поверх стола, развёрнут свиток или летят награды, подсказки ждут.
-    place: (anchor) => (screens.open || ledger.unrolled || moment || place === finish.el ? null : places[anchor]()),
+    place: (anchor) => (screens.open || ledger.unrolled || moment || place === finish.el ? null : places(anchor)),
     free: () => playing() && !moment,
     announce: (news) => announce(app, screens, news),
     follow(who) { lesson = who; return () => { if (app.run) arrange(app.run) } },

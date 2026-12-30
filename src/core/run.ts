@@ -1,8 +1,8 @@
 // Забег: начало и приём команд.
 import { LANDS, RING_SIGN, RUN } from '../content/index.ts'
 import { moveBuilding, razeBuilding, refreshOffers, skipOffer, take } from './build.ts'
-import { guildDef, landDef, lessonDef } from './defs.ts'
-import { setTable } from './lesson.ts'
+import { guildDef, landDef } from './defs.ts'
+import { lessonSeed } from './lesson.ts'
 import { meet, nextOffers } from './offers.ts'
 import { makeRng } from './rng.ts'
 import { startRewards, startRound } from './round.ts'
@@ -13,21 +13,17 @@ import { layPiece, liftPiece, pave } from './street.ts'
 import { firstSample, order, reroll, roll, runLaunch } from './tray.ts'
 import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from './types.ts'
 
-/** Урок задан целиком: земля, гильдии и зерно каждой попытки. */
-function lessonRun(setup: NewRun): NewRun {
-  if (!setup.lesson) return setup
-  const { seeds } = lessonDef(setup.lesson)
-  return { ...setup, land: 'suburb', guilds: ['smith', 'mirror'], seed: seeds[(setup.attempt ?? 0) % seeds.length]!, unlocked: [] }
-}
+/** Урок задан целиком: и земля, и гильдии. */
+const lessonRun = (setup: NewRun): NewRun => (setup.lesson ? { ...setup, land: 'suburb', guilds: ['smith', 'mirror'], seed: lessonSeed(setup.lesson), unlocked: [] } : setup)
 
 export function newRun(asked: NewRun): { state: RunState; events: readonly GameEvent[] } {
-  const setup = lessonRun(asked), lesson = setup.lesson ? lessonDef(setup.lesson) : null
+  const setup = lessonRun(asked), { lesson } = setup
   const land = landDef(setup.land), seed = setup.seed
   const s: Draft = {
     version: 2, seed,
     rng: { roll: makeRng(seed, 'roll'), offers: makeRng(seed, 'offers'), shop: makeRng(seed, 'shop'), roads: makeRng(seed, 'roads') },
     land: setup.land, guilds: setup.guilds, unlocked: setup.unlocked,
-    ...(setup.lesson ? { lesson: setup.lesson } : null), ...(setup.known ? { known: setup.known } : null),
+    ...(lesson ? { lesson } : null), ...(setup.known ? { known: setup.known } : null),
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: lesson ? 0 : RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
     board: {
@@ -59,7 +55,6 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   for (const g of gifts) range += g.range ?? 0
   if (range) s.extraRules = { range }
   s.sample = firstSample(s.dice)
-  if (lesson) setTable(s, lesson)
   meet(s, [...s.dice.map((d) => d.kind), ...s.pieceBox, ...s.board.buildings.map((b) => b.def), ...s.board.pieces.map((p) => p.def)])
 
   const events: Events = []
@@ -71,10 +66,7 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   return { state: s, events }
 }
 
-/**
- * Сюда вернёт «Переиграть раунд». Это лавка перед раундом: в ней ещё можно купить другое и выбрать другой путь. У первого раунда лавки нет, он начинается с начала.
- * В уроке вернёмся к началу самого раунда: купленное остаётся, учиться покупать второй раз незачем.
- */
+/** Сюда вернёт «Переиграть раунд». Это лавка перед раундом: в ней ещё можно купить другое и выбрать другой путь. Лавки не было, и раунд начинается с начала. */
 function keepStart(s: Draft) {
   s.start = snapshot(s)
   delete s.first
@@ -82,16 +74,14 @@ function keepStart(s: Draft) {
 }
 const snapshot = ({ start: _, first: __, again: ___, ...now }: Draft): NonNullable<RunState['start']> => now
 /**
- * Раунд заново. Город и полки прежние, а кубики и карты берутся из новых потоков: заученный бросок неинтересен.
+ * Раунд заново. Город и полки прежние, а кубики и карты берутся из новых потоков: заученный бросок неинтересен. Только в уроке всё прежнее, и кубики тоже: там решают ту же задачу.
  * `first`: игрок понял, что не соберёт, и возвращается к первому ходу. Купленное остаётся, и первые три карты те же: иначе это была бы бесплатная смена карт.
  */
 function replay(state: RunState, first: boolean): ApplyResult {
   const start = first ? state.first ?? state.start : state.start, playing = (state.phase === 'build' || state.phase === 'tray') && state.gathered < state.tribute
   if (!start || !(state.phase === 'lost' || (first && playing))) return { ok: false, refusal: 'wrongPhase' }
   const again = (state.again ?? 0) + 1, fresh = (stream: string) => makeRng(state.seed, `${stream}-${state.round}-${again}`)
-  // Ходы урока бросают из зерна попытки: берём следующее.
-  const seeds: readonly string[] = state.lesson ? lessonDef(state.lesson).seeds : [start.seed], seed = seeds[(seeds.indexOf(start.seed) + again) % seeds.length]!
-  const back: RunState = { ...start, seed, start: state.start, ...(state.first && first ? { first: state.first } : null), again, rng: { ...start.rng, roll: fresh('roll'), offers: fresh('offers') } }
+  const back: RunState = { ...start, start: state.start, ...(state.first && first ? { first: state.first } : null), again, rng: { ...start.rng, roll: fresh('roll'), offers: fresh('offers') } }
   const event: GameEvent = back.shop ? { e: 'shopOpened', shop: back.shop } : { e: 'roundStarted', round: back.round, tribute: back.tribute, trials: back.trials }
   return { ok: true, state: back, events: [event], undo: 'clear' }
 }
@@ -122,7 +112,8 @@ export function apply(state: RunState, command: Command): ApplyResult {
     const refusal = run(s, command, events)
     if (refusal) return { ok: false, refusal }
   }
-  if (s.lesson ? s.round !== state.round : command.type === 'openShop') keepStart(s)
+  // В уроке между раундами без лавки игрок не останавливается: начало раунда это он сам.
+  if (command.type === 'openShop') keepStart(s)
   else if (s.round !== state.round) s.first = snapshot(s)
   // Здание или амулет, который даёт переброс, сразу меняет остаток.
   if (command.type !== 'roll') {

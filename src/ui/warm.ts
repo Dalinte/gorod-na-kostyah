@@ -14,7 +14,7 @@ const houses = (ids: readonly BuildingId[]) => ids.map(thumbOf).filter((x) => x 
 /** Стол: с него начинается и урок, и свой город. */
 const TABLE = files('tray', 'path', 'props', 'resources', 'offerbox', 'panel-wood', 'panel-paper', 'paper', 'rack', 'ribbon')
 /** Уроки ведут в лавку, а из зданий показывают только свои. */
-const SCHOOL = [...houses(LESSONS.flatMap((l) => [...(l.cards?.flat() ?? []), ...(l.houses ?? []).map((x) => x.def)])), ...files('shop', 'amulets-1')]
+const SCHOOL = [...houses(LESSONS.flatMap((l) => l.rounds.flatMap((r) => [...r.turns.flatMap((t) => t.cards ?? []), ...(r.town?.houses ?? []).map((x) => x.def)]))), ...files('shop', 'amulets-1')]
 /** Прилавок своего города и то, что бывает в нём позже. */
 const COUNTER = files('masters', 'shop', 'amulets-1', 'amulets-2', 'amulets-3'), TOWN = files('roads', 'trials', 'trials-2', 'piecebox', 'defeat')
 /** Сборы и старый город: сюда игрок приходит после конца игры. */

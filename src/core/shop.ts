@@ -3,7 +3,7 @@ import { COMBOS, COUNTER, LANDS, PRICES, ROAD_LEVELS, ROADS, RUN, SERVICES } fro
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, amuletEffects, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
-import { lessonOf } from './lesson.ts'
+import { lessonRound } from './lesson.ts'
 import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
 import { fitOf, roomy, STRANGER } from './props.ts'
 import { chance, weighted } from './rng.ts'
@@ -49,7 +49,7 @@ function moreRule(s: Draft, ev: Events, rule: 'range' | 'trayMax', add: number) 
 export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   if (s.phase !== 'build' || !roundIsWon(s)) return 'wrongPhase'
   if (s.offers || s.rewards.length) return 'offerWaiting'
-  const lesson = lessonOf(s), shelf = lesson?.shops?.[s.round - 1]
+  const lesson = lessonRound(s), shelf = lesson?.shop
   if (lesson && !shelf) return startRound(s, ev, s.round + 1, null)
   const rules = rulesNow(s)
   s.phase = 'shop'

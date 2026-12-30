@@ -130,6 +130,8 @@ export class Signs {
     if (this.earned && (run.phase === 'tray' || this.earned.of !== markOf(run))) this.earned = null
     for (const s of this.signs.values()) this.pay(s, this.earned?.gains.get(s.id) ?? null, false)
     this.call(this.calls.ups, this.calls.may)
+    // Задача урока не решена: ноль под зданием это и есть причина, и он горит.
+    this.root.classList.toggle('missed', !!run.lesson && run.phase === 'lost')
     this.stale = true
     this.stage.invalidate()
   }

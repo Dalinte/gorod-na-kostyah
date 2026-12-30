@@ -1,7 +1,7 @@
 // Раунд: дань, испытания, развилка, конец забега.
 import { ROAD_LEVELS, RUN, TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef } from './defs.ts'
-import { lessonOf } from './lesson.ts'
+import { lessonOf, setTable } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
 import { strikes } from './props.ts'
@@ -13,7 +13,7 @@ import type { Reward, RoadId, RunState, TrialId } from './types.ts'
 export const roundsIn = (s: RunState) => goalsOf(s).length
 
 /** Цель каждого раунда без прибавок: у урока она своя. */
-const goalsOf = (s: Pick<RunState, 'land' | 'lesson'>): readonly number[] => lessonOf(s)?.goals ?? landDef(s.land).tributes
+const goalsOf = (s: Pick<RunState, 'land' | 'lesson'>): readonly number[] => lessonOf(s)?.rounds.map((r) => r.goal) ?? landDef(s.land).tributes
 
 /** Испытания раунда. Весь список известен зерну с начала забега, поэтому не повторяется. */
 export function trialsOf(s: RunState, round: number): readonly TrialId[] {
@@ -40,6 +40,8 @@ export const tributeOf = (s: RunState, round: number, road: RoadId | null): numb
 export function startRound(s: Draft, ev: Events, round: number, road: RoadId | null) {
   s.round = round
   s.road = road
+  setTable(s)
+  if (s.lesson) meet(s, s.board.buildings.map((b) => b.def))
   s.phase = 'build'
   // Испытание, о котором полоса пути уже сказала, не меняется, даже если игра обновилась посреди забега.
   s.trials = isTrialRound(round) && s.nextTrials.length ? s.nextTrials : trialsOf(s, round)

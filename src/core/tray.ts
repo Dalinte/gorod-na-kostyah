@@ -3,14 +3,14 @@ import { COMBOS, RUN } from '../content/index.ts'
 import { compiled, dieDef } from './defs.ts'
 import { ARRIVED, LEFT, paintsOf, STALLED } from './effects.ts'
 import { launch, paid, type Launched } from './launch.ts'
-import { lessonOf, lessonRoll } from './lesson.ts'
+import { lessonPips, lessonRound } from './lesson.ts'
 import { lessonOffers, nextOffers, pickAmulets } from './offers.ts'
-import { int, makeRng } from './rng.ts'
+import { int } from './rng.ts'
 import { giveReward, paySpared, roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { usual, usualRuns } from './usual.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
-import type { ComboId, Die, LaunchForecast, Pips, RunState, TrayDie } from './types.ts'
+import type { ComboId, Die, LaunchForecast, RunState, TrayDie } from './types.ts'
 
 function freeRerolls(die: Die): number {
   let n = 0
@@ -24,13 +24,8 @@ export const roll: Handler<'roll'> = (s, _c, ev) => {
   // Порядок очереди остаётся с прошлого запуска, новые кубики встают в конец.
   const known = s.sample.flatMap((q) => s.dice.filter((d) => d.id === q.die))
   const queue = [...known, ...s.dice.filter((d) => !known.includes(d))]
-  // Обучение и урок сами говорят, что выпадет: грани ложатся по очереди слева направо.
-  // У каждого хода урока свой поток: сколько бы игрок ни перебросил раньше, этот ход не изменится.
-  if (s.lesson) s.rng.roll = makeRng(s.seed, `roll-${s.round}-${s.launch}`)
-  const first: readonly Pips[] = s.lesson ? lessonRoll(s) : []
-  s.tray = queue.map((d, i): TrayDie => ({
-    ...(first[i] ? lying(d, first[i]) : { die: d.id, face: int(s.rng.roll, 0, 5) }), freeRerollsLeft: freeRerolls(d),
-  }))
+  // В уроке случая нет: грани ложатся слева направо, как записано, что бы игрок ни переставлял ходом раньше.
+  s.tray = s.lesson ? s.dice.map((d) => lying(d, lessonPips(s, d.id, 0))) : queue.map((d): TrayDie => ({ die: d.id, face: int(s.rng.roll, 0, 5), freeRerollsLeft: freeRerolls(d) }))
   s.phase = 'tray'
   s.rerollsLeft = rulesNow(s).rerolls
   s.rerollsUsed = 0
@@ -46,7 +41,8 @@ export const reroll: Handler<'reroll'> = (s, c, ev) => {
   if (!free && s.rerollsLeft <= 0) return 'noRerolls'
   if (!free) s.rerollsLeft--
   s.rerollsUsed++
-  s.tray = s.tray.map((q) => (ids.has(q.die) ? { die: q.die, face: int(s.rng.roll, 0, 5), freeRerollsLeft: q.freeRerollsLeft - (free ? 1 : 0) } : q))
+  s.tray = s.tray.map((q) => (!ids.has(q.die) ? q : s.lesson ? lying(s.dice.find((d) => d.id === q.die)!, lessonPips(s, q.die, s.rerollsUsed))
+    : { die: q.die, face: int(s.rng.roll, 0, 5), freeRerollsLeft: q.freeRerollsLeft - (free ? 1 : 0) }))
   ev.push({ e: 'rolled', dice: s.tray, rerolled: c.dice })
 }
 
@@ -139,7 +135,7 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
       return
     }
     // В уроке монеты есть, только если за раундом лавка.
-    if (!s.lesson || lessonOf(s)?.shops?.[s.round - 1]) paySpared(s, ev)
+    if (!s.lesson || lessonRound(s)?.shop) paySpared(s, ev)
   } else if (s.launchesLeft <= 0) {
     s.phase = 'lost'
     ev.push({ e: 'runLost', missing: s.tribute - s.gathered })

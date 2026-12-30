@@ -1,14 +1,17 @@
 import type { DeskItem, LessonDef, ProfileState, RunState, ServiceId } from '../core/types.ts'
 import { LESSONS } from '../content/index.ts'
+import { lessonOf } from '../core/lesson.ts'
 
 // Что стоит на столе и кто за прилавком. Считается только из забега и профиля:
 // перезагрузка посреди урока показывает ровно тот же стол.
 
 const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial', 'refuse'])
-const lessonOf = (run: RunState) => LESSONS.find((l) => l.id === run.lesson)
 
-/** Места для амулетов приезжают вместе с лавкой, где их продают: до неё пустая рейка только сбивает. */
-const whole = (l: LessonDef): readonly DeskItem[] => (l.shops ? [...l.desk, 'hooks'] : l.desk)
+/** Что привезёт урок до этого хода включительно. Места для амулетов приезжают вместе с лавкой, где их продают: до неё пустая рейка только сбивает. */
+function brought(l: LessonDef, run?: RunState): readonly DeskItem[] {
+  const here = (round: number, turn: number) => !run || round < run.round || (round === run.round && turn <= run.launch)
+  return [...l.desk, ...l.rounds.flatMap((r, i) => r.turns.flatMap((t, k) => (here(i + 1, k + 1) ? t.desk ?? [] : []))), ...(l.rounds.some((r) => r.shop) && (!run || shopSeen(run)) ? ['hooks' as const] : [])]
+}
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
 /** Первый свой город после уроков. Быстрая скорость есть сразу: показ хода уже знаком. Крючки приезжают с лавкой, «Пропустить» во втором раунде, печать вместе с испытанием. */
@@ -23,14 +26,14 @@ function firstTown(run: RunState): ReadonlySet<DeskItem> {
 /** В уроке на столе только то, что ему нужно, в первом своём городе новое приезжает по одному. Дальше всё на месте с первой минуты. */
 export function onDesk(run: RunState, profile: ProfileState): ReadonlySet<DeskItem> {
   const lesson = lessonOf(run)
-  return lesson ? new Set(shopSeen(run) ? whole(lesson) : lesson.desk) : profile.runs ? ALL : firstTown(run)
+  return lesson ? new Set(brought(lesson, run)) : profile.runs ? ALL : firstTown(run)
 }
 
 /** Что игрок уже видел на столе раньше: остальное въезжает у него на глазах. `lessons`: уроки, которые он прошёл. */
 export function familiar(run: RunState, profile: ProfileState): ReadonlySet<DeskItem> {
   const now = LESSONS.findIndex((l) => l.id === run.lesson)
   if (now < 0 && profile.runs > 0) return ALL
-  return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap(whole))
+  return new Set(LESSONS.filter((l, i) => (now < 0 || i < now) && profile.lessons.includes(l.id)).flatMap((l) => brought(l)))
 }
 
 /** Мастера, с которыми игрок знакомится по одному, в том порядке, в каком стоят за прилавком: Зодчий всегда левее Гравёра. */

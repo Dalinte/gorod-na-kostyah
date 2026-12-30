@@ -2,7 +2,7 @@ import type { App } from '../app/contract.ts'
 import { graphOf } from '../core/board.ts'
 import { behind } from '../core/state.ts'
 import type { Action, Effect, RunState } from '../core/types.ts'
-import { BASE_RULES, LESSONS, SERVICES } from '../content/index.ts'
+import { BASE_RULES, SERVICES } from '../content/index.ts'
 import { amulet, amuletArt, building, crest, figure, guild, icon, land, master, piece, seal, trial } from './look.ts'
 import { numAt } from './num.ts'
 
@@ -15,9 +15,9 @@ const adds = (def: { effects: readonly Effect[]; num?: Parameters<typeof numAt>[
 
 /** Из чего сложилось число клеток, которое проедет кубик. Сумма строк равна правилу забега. */
 export function cellsOf(app: App): CellsFrom[] {
-  const run = app.run!, rules = app.rules(), lesson = LESSONS.find((l) => l.id === run.lesson)
+  const run = app.run!, rules = app.rules()
   const boot = () => icon('boot')
-  const list: CellsFrom[] = [{ name: 'Начало', add: lesson ? lesson.range : BASE_RULES.range + land(run.land).range, art: boot }]
+  const list: CellsFrom[] = [{ name: 'Начало', add: BASE_RULES.range + land(run.land).range, art: boot }]
   const put = (name: string, add: number, art: () => HTMLElement) => { if (add) list.push({ name, add, art }) }
   // Купленное и подаренное лежит в забеге одним числом: раскладываем его обратно.
   const mason = (run.servicesDone?.mason ?? 0) * (SERVICES.mason.amount ?? 0)

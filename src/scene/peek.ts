@@ -2,7 +2,7 @@ import type { App } from '../app/contract.ts'
 import { h } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { stoneRow } from './stones.ts'
-import { another, early, giftsOf, SIGN, signed, touchWord, type Worth } from './worth.ts'
+import { another, early, giftsOf, puzzled, SIGN, signed, touchWord, type Worth } from './worth.ts'
 
 /** Где мышь была до этого события. Новая карта может лечь под неподвижную мышь: игрок её не выбирал, и город молчит, пока мышь не сдвинется. */
 const mouse = { x: NaN, y: NaN }
@@ -12,7 +12,7 @@ const still = (e: PointerEvent) => e.clientX === mouse.x && e.clientY === mouse.
 /**
  * Мышь на карте дома: город показывает её числа на клетках, а подсказка карты говорит, сколько даст лучшее место, ведь сама она закрывает часть поля.
  * `grows`: карта поднимет дом, который уже стоит. Поставить второй такой же тоже можно, поэтому подсказка называет оба числа.
- * В первых уроках вместо звёзд касания, как и на клетках.
+ * В уроке вместо звёзд касания, как и на клетках, а в задаче урока подсказка молчит: место игрок ищет сам.
  * Возвращает нижнюю строку для `cardTip`. Город ещё считает, и строка пуста, но место под неё уже занято: слова придут, а подсказка не дёрнется.
  */
 export function peek(app: App, card: HTMLElement, offer: number, grows: boolean): () => string | undefined {
@@ -38,5 +38,5 @@ export function peek(app: App, card: HTMLElement, offer: number, grows: boolean)
   card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter() })
   card.addEventListener('blur', () => { if (!card.matches(':hover')) leave() })
   // Подсказку соберут сразу после этого вопроса: если город уже досчитал, строка заполнится до первого кадра.
-  return () => { if (app.rules().hideForecast) return undefined; queueMicrotask(write); return '\u00a0' }
+  return () => { if (app.rules().hideForecast || puzzled(app.run)) return undefined; queueMicrotask(write); return '\u00a0' }
 }

@@ -7,7 +7,7 @@
  */
 import type {
   AmuletId, BuildPreview, Cell, CityEvent, ComboId, Command, GameEvent, LaunchEvent, LaunchForecast, LessonId, NewRun, NewsDef, NewsId, PieceId, ProfileCommand,
-  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialAnchor, TutorialMoment, RoadId,
+  ProfileState, Refusal, Rules, RunState, ServiceId, StreetId, TutorialMoment, TutorialSpot, RoadId,
 } from '../core/types.ts'
 import type { Worth } from '../scene/worth.ts'
 import type { Place } from '../ui/tip.ts'
@@ -47,6 +47,8 @@ export interface AppEvents {
   cue: Cue
   /** Экран просит показать карточку «Новое», если игрок её ещё не видел. */
   news: NewsId
+  /** Игрок не справился с задачей урока и попросил подсказку: в новой попытке рука поведёт к решению. */
+  help: RunState
 }
 /**
  * `slide`: предмет въехал на стол по сукну и встал, касание через 0,26 с.
@@ -79,6 +81,8 @@ export interface App {
   cue(name: Cue): void
   /** Впервые открылось что-то вне забега: старый город, выбор гильдий. Карточка появится один раз. */
   news(id: NewsId): void
+  /** Игрок попросил подсказку к задаче урока. */
+  help(): void
   /** Занять игру на время своей анимации, например броска в лотке. */
   lock(until: Promise<unknown>): void
 
@@ -149,7 +153,7 @@ export interface Lesson {
 /** Интерфейс: `src/ui/index.ts` отдаёт `mountUi: MountUi`. */
 export interface Ui {
   /** Где на экране предмет, о котором говорит обучение. */
-  place(anchor: TutorialAnchor): Place | null
+  place(anchor: TutorialSpot): Place | null
   /** Обучение подключается к столу. Возвращает просьбу перерисовать стол: сменилась подсказка, и за ней приезжает предмет. */
   follow(lesson: Lesson): () => void
   /** Игрок за столом, и стол ничем не накрыт: ни заставкой, ни меню, ни летящими наградами. */

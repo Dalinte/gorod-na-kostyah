@@ -61,3 +61,6 @@
 .house-sign[data-best] .house-up{font-size:1.65em;box-shadow:inset 0 0 0 .1em #ffd75e,inset 0 0 0 .16em #0d3a33,0 .14em .3em #000b,0 0 .9em .15em #ffb84a}
 .house-up b{display:flex;align-items:center;gap:.08em;color:#ffdf7e}
 .house-up .glyph{width:1.05em;height:1.05em;vertical-align:0}
+/* Задача урока не решена. Здание промолчало, хотя кубики ехали мимо: этот ноль игрок ищет глазами */
+.house-signs.missed .house-gain.none{padding:.02em .5em;border-radius:1em;background:#b5301f;color:#fff3da;font-size:1.35em;animation:missed 1.1s .3s ease-in-out 3}
+@keyframes missed{50%{scale:1.22}}

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import type { App, Hand } from '../app/contract.ts'
 import type { Board, Building, BuildPreview, Cell, Command, Level, Offer, PlacedPiece, RunState, StreetId } from '../core/types.ts'
-import { BUILDINGS, LESSONS, PIECES, REFUSALS, RING_SIGN, STAR } from '../content/index.ts'
+import { BUILDINGS, PIECES, REFUSALS, RING_SIGN, STAR } from '../content/index.ts'
 import { landDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
+import { roadFixed } from '../core/lesson.ts'
 import { isStar } from '../core/stars.ts'
 import { kinOf } from '../ui/account.ts'
 import { roadCells } from '../ui/cells.ts'
@@ -28,7 +29,7 @@ import { EVERYWHERE, lackOf, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
 import { stoneRow } from './stones.ts'
-import { another, bestOf, compare, early, gainOf, giftsOf, SIGN, signed, touchWord, worthOf, type Gift, type Worth } from './worth.ts'
+import { another, bestOf, compare, early, gainOf, giftsOf, puzzled, SIGN, signed, touchWord, worthOf, type Gift, type Worth } from './worth.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', STONE = '#fff0d2'
 /** Кольцо вокруг звезды, к которой зовём: теплее света клеток, на зелёном оно остаётся золотым. */
@@ -335,8 +336,8 @@ export class Build {
     if (this.app.send({ type: 'liftPiece', at: cell })) this.app.hold({ kind: 'piece', piece: piece.def })
   }
 
-  /** Урок ещё не дошёл до дороги: она лежит как есть и на мышь не отвечает. */
-  private get fixed() { return LESSONS.find((l) => l.id === this.app.run?.lesson)?.bend === false }
+  /** В этом раунде урока дорогу не двигают: она лежит как есть и на мышь не отвечает. */
+  private get fixed() { return !!this.app.run && roadFixed(this.app.run) !== null }
   private isSign = (piece: string) => !!PIECES.find((p) => p.id === piece)?.sign
   /** Здесь стоит мост игрока, а дорога через него не идёт. */
   private idles(cell: Cell) { const at = this.app.run && idleBridge(this.app.run); return !!at && same(at, cell) }
@@ -464,7 +465,7 @@ export class Build {
   private warm() {
     const { run } = this.app, hand = this.held, peeks = hand !== this.app.hand
     this.beckon()
-    const weigh = !this.fog
+    const weigh = !this.blind
     this.heat.slice = peeks ? SLICE.calm : SLICE.busy
     this.heat.stepped = early(run)
     if (!this.open || !run) { this.heat.hide(); return }
@@ -498,7 +499,7 @@ export class Build {
     if (!g) return
     for (const s of this.city.stars.all) {
       const i = n ? n.spots.findIndex((x) => same(x.cell, s.cell)) : -1, w = i < 0 ? null : n!.gains[i]!
-      const goal = !!this.bent && same(this.bent.to, s.cell), able = this.pulls && !this.streetAt(s.cell) && !(over && same(over, s.cell)) && (!n || (this.fog ? !!w : gainOf(w) > 0))
+      const goal = !!this.bent && same(this.bent.to, s.cell), able = this.pulls && !this.streetAt(s.cell) && !(over && same(over, s.cell)) && (!n || (this.blind ? !!w : gainOf(w) > 0))
       if (goal || able) this.rings.add(g.at(s.cell, 0.075), AMBER, goal ? 1.5 : 0.95)
     }
   }
@@ -517,7 +518,7 @@ export class Build {
    * В первых уроках вместо звёзд камни: сколько касаний будет у здания. Карта поднимет то, что уже стоит, и клетки молчат все: говорит само здание.
    */
   private count() {
-    const ready = this.fog ? null : this.heat.ready, some = this.fog ? null : this.heat.some, own = this.aim && !(this.app.hand.kind === 'empty' && !this.drag) ? this.aim.cell : null, bare = early(this.app.run)
+    const ready = this.blind ? null : this.heat.ready, some = this.blind ? null : this.heat.some, own = this.aim && !(this.app.hand.kind === 'empty' && !this.drag) ? this.aim.cell : null, bare = early(this.app.run)
     if (ready !== this.numbersFor || (this.some && this.some.of !== some)) {
       // Число, которое встало на клетку до конца счёта, стоит и дальше: второй раз оно не выскакивает.
       const stood = new Set(this.some && this.some.of === ready ? this.numbers.map((n) => key(n.cell)) : [])
@@ -570,7 +571,7 @@ export class Build {
     if (!this.open || !run || this.fixed || hand.kind !== 'empty' || !a || !street || (this.drag ? !same(a.cell, this.drag.grab) : this.pieceAt(a.cell))) return
     let text = this.pinned(a.cell), show = () => {}
     if (!this.isEnd(a.cell)) {
-      const ready = this.fog ? null : this.heat.ready, stuck = ready && !ready.gains.some((w) => gainOf(w) > 0) ? this.bends.stuck(street, this.free(run)) : null
+      const ready = this.blind ? null : this.heat.ready, stuck = ready && !ready.gains.some((w) => gainOf(w) > 0) ? this.bends.stuck(street, this.free(run)) : null
       if (!stuck) return
       text = STUCK[stuck.why]
       show = () => {
@@ -663,6 +664,8 @@ export class Build {
     return best?.[end] ?? null
   }
   private get fog() { return !!this.app.run && this.app.rules().hideForecast > 0 }
+  /** Прибавок на поле не показываем: их скрыл туман или это задача урока, и место игрок ищет сам. */
+  private get blind() { return this.fog || puzzled(this.app.run) }
 
   /**
    * Такое же здание уже стоит, и карта его поднимет. Карта в руке или под мышью: оно светится всё, а над ним крупно «Улучшить» и сколько это прибавит.
@@ -670,7 +673,7 @@ export class Build {
    */
   private beckon() {
     const { run } = this.app, hand = this.held, twins = this.twins(hand), add = twins.length && hand.kind === 'offer' ? (run!.offers![hand.offer] as { level: number }).level : 0
-    const worths = twins.map((b) => (this.fog ? undefined : this.heat.raise(b.cell))), top = worths.includes(undefined) ? null : bestOf(worths as (Worth | null)[])
+    const worths = twins.map((b) => (this.fog || early(run) ? undefined : this.heat.raise(b.cell))), top = worths.includes(undefined) ? null : bestOf(worths as (Worth | null)[])
     const ups = new Map(twins.map((b, i) => [b.id, { level: Math.min(3, b.level + add), worth: worths[i] ?? null, best: !top || worths[i] === top }]))
     const cards = this.open && hand.kind === 'empty' ? run!.offers ?? [] : [], may = new Set(run?.board.buildings.filter((b) => b.level < 3 && cards.some((o) => o.kind === 'building' && o.def === b.def)).map((b) => b.id))
     const mark = JSON.stringify([[...ups], [...may]])
@@ -854,7 +857,7 @@ export class Build {
     const { hand } = this.app, lines: (Node | string)[] = [], facts: Node[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
     const bare = early(run), short = now.way > now.range, lost = p.board && shifted(run, p.board, -1), touch = p.board ? this.touched(run, p.board) : null, title = this.title(run)
     if (title) lines.push(h('div', { class: 'plan-title' }, title))
-    if (bare) lines.push(...(short ? ['Кубики не доедут.'] : touch ? [h('div', { class: 'plan-touch' }, touch)] : this.idle(p.board!) ? ['Дорога сюда не доходит.'] : lost ? [] : ['Касаний не прибавится.']))
+    if (bare) lines.push(...(short ? ['Кубики не доедут.'] : was.way > was.range ? ['Кубики доедут.'] : touch ? [h('div', { class: 'plan-touch' }, touch)] : this.idle(p.board!) ? ['Дорога сюда не доходит.'] : lost ? [] : ['Касаний не прибавится.']))
     // Испытание «Туман»: прогноза нет, листок говорит только о касаниях и дороге.
     else if (!this.fog) {
       if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'в среднем', h('br'), 'за ход')); lines.push(line) }

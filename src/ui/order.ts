@@ -1,4 +1,5 @@
 import type { App } from '../app/contract.ts'
+import { lessonTurn } from '../core/lesson.ts'
 import type { RunState } from '../core/types.ts'
 import { moved } from './drag.ts'
 
@@ -32,9 +33,11 @@ export function bestMove(app: App): OrderMove | null {
   return move
 }
 
-/** Кубики, которые стоит перебросить: все, кроме самой частой грани. Из равных оставляем крупную. Одинаковых нет: советовать нечего. */
+/** Кубики, которые стоит перебросить: все, кроме самой частой грани. Из равных оставляем крупную. Одинаковых нет: советовать нечего. В уроке нужные грани бывают названы. */
 export function spareDice(run: RunState): number[] {
   const lying = run.tray.map((t) => ({ die: t.die, pips: run.dice.find((d) => d.id === t.die)!.faces[t.face]!.pips }))
+  const named = lessonTurn(run)?.keep
+  if (named) return lying.filter((x) => !named.includes(x.pips)).map((x) => x.die)
   const count = (pips: number) => lying.filter((x) => x.pips === pips).length
   const keep = lying.reduce((best, x) => (count(x.pips) > count(best) || (count(x.pips) === count(best) && x.pips > best) ? x.pips : best), 1)
   return count(keep) > 1 ? lying.filter((x) => x.pips !== keep).map((x) => x.die) : []

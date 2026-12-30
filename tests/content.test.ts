@@ -37,11 +37,13 @@ test('объём содержимого совпадает с замыслом',
   assert.equal(LANDS.length, 6)
 })
 
-/** Всё, что игра говорит новичку: шаги уроков, подсказки забега, карточки «Новое», совет после неудачи. */
-const said = [...LESSONS.flatMap((l) => [...l.steps.map((x) => x.text), l.retry]), ...HINTS.map((x) => x.text), ...NEWS.map((x) => x.text)]
+/** Шаги всех уроков: рука показа и подсказка, которую просит сам игрок. */
+const steps = LESSONS.flatMap((l) => l.rounds.flatMap((r) => [...(r.steps ?? []), ...(r.help ?? [])]))
+/** Всё, что игра говорит новичку: шаги уроков, подсказки забега, карточки «Новое». */
+const said = [...steps, ...HINTS, ...NEWS].map((x) => x.text)
 
 test('коды не повторяются', () => {
-  for (const list of [BUILDINGS, DICE, PIECES, AMULETS, COMBOS, TRIALS, LANDS, ROADS, OLD_CITY, TERMS, GUILDS, LESSONS, NEWS, [...HINTS, ...LESSONS.flatMap((l) => l.steps)]]) {
+  for (const list of [BUILDINGS, DICE, PIECES, AMULETS, COMBOS, TRIALS, LANDS, ROADS, OLD_CITY, TERMS, GUILDS, LESSONS, NEWS, [...HINTS, ...steps]]) {
     const ids = list.map((x) => x.id)
     assert.equal(new Set(ids).size, ids.length, ids.join(' '))
   }
@@ -165,9 +167,11 @@ test('карты земель собраны верно', () => {
 test('уроки ссылаются на настоящие предметы и карточки', () => {
   const ids = new Set<string>(things.map((x) => x.id)), news = new Set(NEWS.map((x) => x.id))
   for (const l of LESSONS) {
-    for (const id of [...(l.cards ?? []).flat(), ...(l.shops ?? []).flat(), ...(l.houses ?? []).map((h) => h.def)]) assert.ok(ids.has(id), `${l.name}: ${id}`)
-    assert.equal(!!l.news, l !== LESSONS[0], `${l.name}: карточка новой вещи`)
-    if (l.news) assert.ok(news.has(l.news), l.news)
+    for (const r of l.rounds) {
+      for (const id of [...r.turns.flatMap((t) => t.cards ?? []), ...(r.shop ?? []), ...(r.town?.houses ?? []).map((h) => h.def)]) assert.ok(ids.has(id), `${l.name}: ${id}`)
+      if (r.news) assert.ok(news.has(r.news), r.news)
+    }
+    assert.equal(!!l.rounds[0].news, l !== LESSONS[0], `${l.name}: карточка новой вещи`)
   }
 })
 

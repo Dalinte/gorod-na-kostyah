@@ -109,6 +109,7 @@ export class Game implements App {
 
   cue(name: Cue) { this.emit('cue', name) }
   news(id: NewsId) { this.emit('news', id) }
+  help() { if (this.run) this.emit('help', this.run) }
 
   lock(until: Promise<unknown>) {
     if (this.locks++ === 0) { this.busy = true; this.emit('busy', true) }
@@ -158,9 +159,7 @@ export class Game implements App {
     this.emit('state', { run: state, events })
   }
 
-  /** Сколько раз урок проигран: следующая попытка бросает другие кубики. */
-  private readonly tries = new Map<LessonId, number>()
-  startLesson(id: LessonId) { this.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], lesson: id, attempt: this.tries.get(id) ?? 0 }) }
+  startLesson(id: LessonId) { this.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], lesson: id }) }
   nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
   /** Забег, который бросили посередине, кончается как сданный: свечи за пройденные раунды уже заработаны. */
@@ -169,8 +168,7 @@ export class Game implements App {
 
   leaveRun() {
     if (!this.run) return
-    const { lesson, phase } = this.run, done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.ended(this.run) })
-    if (lesson && phase === 'lost') this.tries.set(lesson, (this.tries.get(lesson) ?? 0) + 1)
+    const done = this.core.applyProfile(this.profile, { type: 'finishRun', run: this.ended(this.run) })
     this.hold({ kind: 'empty' })
     this.setProfile(done.profile)
     this.run = null

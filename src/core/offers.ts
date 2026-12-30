@@ -3,7 +3,7 @@ import {
   AMULETS, BUILDINGS, DICE, FIRST_DIE, GUILDS, LANDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
-import { lessonCards } from './lesson.ts'
+import { lessonTurn } from './lesson.ts'
 import { fitOf, propped } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
@@ -178,7 +178,7 @@ export function makeOffers(s: Draft): readonly Offer[] {
 
 /** В начале забега это здания одной гильдии, дальше три разные карты. */
 function drawCards(s: Draft): readonly Offer[] {
-  if (s.lesson) return lessonCards(s).map(namedCard)
+  if (s.lesson) return lessonTurn(s)!.cards!.map(namedCard)
   // Первый особый кубик новичок встречает рано и наверняка. Место новинки в этом раунде его, поэтому остальные карты знакомые.
   const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1
   const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (s.metIn === s.round && !s.swapped)) }
@@ -197,13 +197,14 @@ function drawCards(s: Draft): readonly Offer[] {
   return cards
 }
 
-/** Карты урока перед ходом: столько, сколько он назвал, или ни одной. */
+/** Карты урока перед ходом: те, что он назвал, или ни одной. */
 export function lessonOffers(s: Draft, ev: Events) {
-  if (s.lesson) nextOffers(s, ev, lessonCards(s).length ? 1 : 0)
+  const turn = lessonTurn(s)
+  if (turn) nextOffers(s, ev, turn.cards ? turn.picks ?? 1 : 0)
 }
 
-/** Показать следующее предложение или закончить с ними. */
-export function nextOffers(s: Draft, ev: Events, more: number) {
+/** Показать следующее предложение или закончить с ними. `taken`: какую карту взяли. В уроке новых не сдают, на столе остаются прочие. */
+export function nextOffers(s: Draft, ev: Events, more: number, taken?: number) {
   delete s.swapped
   if (more <= 0) {
     s.offers = null
@@ -211,7 +212,7 @@ export function nextOffers(s: Draft, ev: Events, more: number) {
     return
   }
   s.picksLeft = more - 1
-  s.offers = makeOffers(s)
+  s.offers = s.lesson && taken !== undefined ? s.offers!.filter((_, i) => i !== taken) : makeOffers(s)
   ev.push({ e: 'offered', offers: s.offers, picksLeft: s.picksLeft })
 }
 

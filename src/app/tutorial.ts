@@ -1,5 +1,6 @@
-import { HINTS, LANDS, LESSONS, PIECES, WEAK_COMBOS } from '../content/index.ts'
-import type { RunState, TutorialAnchor, TutorialMoment, TutorialStep } from '../core/types.ts'
+import { HINTS, LANDS, PIECES, WEAK_COMBOS } from '../content/index.ts'
+import { lessonOf } from '../core/lesson.ts'
+import type { LessonRound, RunState, TutorialMoment, TutorialSpot, TutorialStep } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import { BRIDGE, bridgeSpot, idleBridge, through } from '../scene/bridge.ts'
 import { bestMove, spareDice } from '../ui/order.ts'
@@ -32,35 +33,41 @@ function swapPays(app: App, run: RunState): boolean {
 /**
  * Подсказки. Шаг стоит в очереди, пока верно его условие `when`, а условие считается из забега: поэтому шаг нельзя
  * ни пропустить из-за соседа, ни потерять при перезагрузке. На экране одна подсказка, первая по списку.
- * В уроке список свой, и каждая попытка начинает его заново. В обычном забеге подсказку видят один раз в жизни.
+ * В уроке список свой у каждого раунда. Рука показывает новое, а в задаче молчит, пока игрок сам не попросит подсказку. В обычном забеге подсказку видят один раз в жизни.
  */
 export function mountTutorial(app: App, ui: Ui): void {
   /** Что случилось в последнем ходу: из состояния этого не узнать. Живёт до следующего броска. */
   const lately = new Set<TutorialMoment>()
   /** Шаги урока, которые игрок уже сделал в этой попытке. */
-  let done = new Set<string>()
-  const lessonOf = (run: RunState | null) => LESSONS.find((l) => l.id === run?.lesson)
+  const done = new Set<string>()
+  /** Раунд урока, к которому готовится игрок: в лавке это следующий. */
+  const roundOf = (run: RunState): LessonRound | undefined => lessonOf(run)?.rounds[run.round - (run.phase === 'shop' ? 0 : 1)]
+  /** Задача, к которой игрок попросил подсказку. */
+  let asked: LessonRound | undefined
   /** Дорога урока лежит как в начале. Смотрим на город, а не на память: она не переживает перезагрузку. */
-  const untouched = (run: RunState) => JSON.stringify(run.board.streets[0]!.cells) === JSON.stringify(lessonOf(run)?.street ?? LANDS.find((l) => l.id === run.land)!.street)
-  const steps = (): readonly TutorialStep[] => (app.run ? lessonOf(app.run)?.steps ?? HINTS : [])
+  const untouched = (run: RunState) => JSON.stringify(run.board.streets[0]!.cells) === JSON.stringify(roundOf(run)?.town?.street ?? LANDS.find((l) => l.id === run.land)!.street)
+  const steps = (): readonly TutorialStep[] => {
+    const { run } = app, round = run && roundOf(run)
+    return !run ? [] : !round ? HINTS : [...(round.steps ?? []), ...(asked === round ? round.help ?? [] : [])]
+  }
   const known = (id: string) => done.has(id) || app.profile.hints.includes(id)
   const learn = (id: string) => { if (known(id)) return; if (app.run?.lesson || steps().find((s) => s.id === id)?.insists) done.add(id); else app.sendProfile({ type: 'hint', id }) }
 
   /** Верно ли условие шага прямо сейчас. */
   const holds = (s: TutorialStep, run: RunState): boolean => {
+    if (s.turn && s.turn !== run.launch) return false
     const build = run.phase === 'build', tray = run.phase === 'tray', launches = run.stats.launches
     switch (s.when) {
       case 'runStart': return build && launches === 0 && !run.offers
       case 'rolled': return tray && run.rerollsUsed === 0
       // Все лишние кубики выбраны: следующего, который стоит щёлкнуть, уже нет.
-      case 'chosen': return tray && run.rerollsLeft > 0 && spareDice(run).length > 0 && ui.place('spare') === null
+      case 'spare': case 'chosen': return tray && run.rerollsLeft > 0 && spareDice(run).length > 0 && (ui.place('spare') === null) === (s.when === 'chosen')
       case 'rerolled': return tray && run.rerollsUsed > 0
       // В уроке сначала решают, что перебросить: рука ждёт готовой комбинации или последнего переброса.
       case 'orderPays': return tray && !!bestMove(app) && (!run.lesson || !run.rerollsLeft || !WEAK_COMBOS.has(app.forecast()?.combo ?? 'scatter'))
       case 'orderDoubles': return tray && app.profile.runs < NOVICE && (bestMove(app)?.total ?? 0) >= 2 * (app.forecast()?.total ?? Infinity)
       case 'scored': return build && launches > 0
-      // Дом уже стоит: такая карта его усилит, и показывать место больше незачем.
-      case 'offered': return build && !!run.offers && (!s.card || (run.offers.some((o) => 'def' in o && o.def === s.card) && !run.board.buildings.some((b) => b.def === s.card)))
+      case 'offered': return build && !!run.offers && (!s.card || run.offers.some((o) => 'def' in o && o.def === s.card))
       // Усилил дом сам: второй раз говорить не о чем.
       case 'sameCard': return build && run.board.buildings.every((b) => b.level < 2) && !!run.offers?.some((o) => o.kind === 'building' && run.board.buildings.some((b) => b.def === o.def && b.level < 3))
       case 'taken': return build && run.board.buildings.length > 0
@@ -68,6 +75,7 @@ export function mountTutorial(app: App, ui: Ui): void {
       case 'takenAgain': return tray && run.rerollsUsed === 0 && run.board.buildings.length > 1
       // Есть ли выгодный изгиб, считает сцена. Место появится, когда она его найдёт. В уроке просим один раз: дальше дорога уже не та.
       case 'bendPays': return build && !run.offers && (!run.lesson || untouched(run))
+      case 'tooLong': return build && !run.offers && run.board.streets[0]!.cells.length > app.rules().range
       case 'nextRound': return build && run.round > 1 && run.launch === 1
       // Сначала лавку представляет карточка, она приходит через секунду. Подсказка раньше неё мелькнула бы и пропала.
       case 'shopOpened': return run.phase === 'shop' && !run.rewards.length && app.profile.hints.includes(newsMark('shop'))
@@ -83,7 +91,7 @@ export function mountTutorial(app: App, ui: Ui): void {
   /** О выборе кубиков игра событий не шлёт: кончился ли такой шаг, видно по самому столу. */
   const over = (s: TutorialStep, run: RunState) => s.until === 'chosen' && holds({ ...s, when: 'chosen' }, run)
   const stands = (s: TutorialStep) => !!app.run && !known(s.id) && holds(s, app.run) && !over(s, app.run)
-  const spot = (at: TutorialAnchor) => () => (app.busy ? null : ui.place(at))
+  const spot = (at: TutorialSpot) => () => (app.busy ? null : ui.place(at))
 
   const guide = new Guide(() => { const id = guide.now?.id; if (id) learn(id); finish() })
   const current = () => (guide.now ? steps().find((s) => s.id === guide.now!.id) : undefined)
@@ -140,8 +148,9 @@ export function mountTutorial(app: App, ui: Ui): void {
   })
   let last: RunState | null = app.run
   app.on('state', ({ run }) => {
-    // Новая попытка: урок рассказывает всё сначала.
-    if (run && (run.lesson !== last?.lesson || (run.lesson && run.stats.launches < (last?.stats.launches ?? 0)))) done = new Set()
+    // Новая попытка: показ идёт сначала. В задаче повторяется только подсказка, о которой игрок просил.
+    if (run?.lesson !== last?.lesson) { done.clear(); asked = undefined }
+    else if (run?.lesson && run.stats.launches < last!.stats.launches) for (const s of (roundOf(run)?.puzzle ? roundOf(run)?.help : roundOf(run)?.steps) ?? []) done.delete(s.id)
     // Дорога изменилась, а дома стоят где стояли: игрок потянул её сам.
     const street = (r: RunState) => JSON.stringify(r.board.streets.map((s) => s.cells)), houses = (r: RunState) => JSON.stringify(r.board.buildings.map((b) => b.cell))
     if (run && last?.phase === 'build' && run.phase === 'build' && houses(run) === houses(last) && street(run) !== street(last)) { did('bent'); lately.add('bent') }
@@ -151,5 +160,6 @@ export function mountTutorial(app: App, ui: Ui): void {
   })
   app.on('busy', (on) => { if (!on) turn() })
   app.on('hand', () => turn())
+  app.on('help', (run) => { asked = roundOf(run) })
   onSettings(() => turn())
 }

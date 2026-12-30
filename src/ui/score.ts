@@ -2,7 +2,7 @@ import './score.css'
 import type { App } from '../app/contract.ts'
 import { WEAK_COMBOS } from '../content/index.ts'
 import type { ComboDef, ComboId, LaunchForecast, RunState } from '../core/types.ts'
-import { accountOf, comboName, did, type Owner } from './account.ts'
+import { accountOf, comboName, did, type Account, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
@@ -41,12 +41,13 @@ export class Score {
     onReflow(() => this.fit())
   }
 
-  /** `rolling`: кубики ещё летят, итог открывать рано. `pale`: игрок выбирает, что перебросить. */
-  update(run: RunState, o: { rolling: boolean; pale: boolean }) {
+  /** `rolling`: кубики ещё летят, итог открывать рано. `pale`: игрок выбирает, что перебросить. `plain`: о комбинациях он ещё не знает, и на доске одни очки. */
+  update(run: RunState, o: { rolling: boolean; pale: boolean; plain: boolean }) {
     const tray = run.phase === 'tray'
     this.el.classList.toggle('in', tray)
     this.el.toggleAttribute('inert', !tray)
     this.el.classList.toggle('pale', o.pale)
+    this.el.classList.toggle('plain', o.plain)
     if (!tray) { this.shown = null; this.made = ''; return }
     const fog = this.app.rules().hideForecast > 0, guess = o.rolling || fog ? null : this.app.forecast()
     this.el.classList.toggle('blank', !guess)
@@ -78,7 +79,7 @@ export class Score {
     this.mult.textContent = amount(guess.mult)
     // Рамку мерим по конечным числам: пока они набегают, строка не дёргается.
     this.sum.textContent = num(guess.sum); this.total.textContent = num(guess.total)
-    this.help.replaceChildren(...(def.prize && !run.lesson ? [prizeOf(def)] : []), ...this.helpers(helpersOf(a)))
+    this.help.replaceChildren(...(def.prize && !run.lesson ? [prizeOf(def)] : []), ...helpers(this.app, a))
     this.fit()
     countTo(this.sum, guess.sum, 320); countTo(this.total, guess.total, 460)
     this.total.classList.toggle('enough', guess.enough)
@@ -90,26 +91,27 @@ export class Score {
   }
 
   private fit() { for (const el of [this.name, this.row]) squeeze(el, el.parentElement!.clientWidth) }
+}
 
-  private helpers(list: readonly Helper[]): HTMLElement[] {
-    const room = list.length > HELPERS ? HELPERS - 1 : HELPERS, rest = list.slice(room)
-    const chip = (x: Helper) => {
-      const el = h('span', { class: `helper ${x.what}` }, portrait(x), h('b', null, x.gain), x.what === 'points' && glyph('points'))
-      if (!meet(this.app, el, x)) tip(el, () => ({ title: x.name, text: x.text }))
-      return el
-    }
-    if (!rest.length) return list.map(chip)
-    const more = h('span', { class: 'helper more' }, h('b', null, `ещё ${rest.length}`))
-    tip(more, () => ({ title: `Ещё ${rest.length} ${plural(rest.length, 'помощник', 'помощника', 'помощников')}`, text: rest.map((x) => x.text).join('\n') }))
-    return [...list.slice(0, room).map(chip), more]
+/** Кто прибавил к ходу: по бирке на каждого. */
+export function helpers(app: App, a: Account): HTMLElement[] {
+  const list = helpersOf(a), room = list.length > HELPERS ? HELPERS - 1 : HELPERS, rest = list.slice(room)
+  const chip = (x: Helper) => {
+    const el = h('span', { class: `helper ${x.what}` }, portrait(x), h('b', null, x.gain), x.what === 'points' && glyph('points'))
+    if (!meet(app, el, x)) tip(el, () => ({ title: x.name, text: x.text }))
+    return el
   }
+  if (!rest.length) return list.map(chip)
+  const more = h('span', { class: 'helper more' }, h('b', null, `ещё ${rest.length}`))
+  tip(more, () => ({ title: `Ещё ${rest.length} ${plural(rest.length, 'помощник', 'помощника', 'помощников')}`, text: rest.map((x) => x.text).join('\n') }))
+  return [...list.slice(0, room).map(chip), more]
 }
 
 /** Приз за редкую комбинацию: виден ещё до запуска, рядом с итогом. */
 const prizeOf = ({ prize = {} }: ComboDef) => h('span', { class: 'helper prize' }, h('b', null, 'Приз'), prize.coins && [h('b', null, `+${prize.coins}`), glyph('coin')], prize.amulets && glyph('amulet'))
 
 /** Помощники в том порядке, в каком их считает казна: сначала очки, потом множитель. Копии стоят в лотке за своими кубиками, улучшение комбинации видно в таблице. */
-function helpersOf(a: NonNullable<ReturnType<typeof accountOf>>): Helper[] {
+function helpersOf(a: Account): Helper[] {
   const points = (n: number) => `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`
   return [
     ...a.gifts.map((x): Helper => ({ ...x, gain: points(x.amount), what: 'points', text: `${did(x.name, 'прибавил')} к очкам ${num(x.amount)}.` })),

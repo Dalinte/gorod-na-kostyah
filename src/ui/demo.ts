@@ -52,8 +52,13 @@ interface Part { from: number; to: number; kind: 'show' | 'roll' | 'ride' | 'res
 interface Result { sum: number; mult: number; total?: number; worth: number }
 /** Плохая попытка нужна только для сравнения, поэтому едет быстрее. */
 const HASTE = 0.72
+/**
+ * Что показать, когда сравнивать не надо. `works`: одна умелая попытка, вещь просто работает. `turns`: город меняется на глазах, и кубики едут уже по новому.
+ * В уроках сценка говорит, что вещь делает, а как ею пользоваться, игрок находит сам.
+ */
+export type DemoFilm = 'works' | 'turns'
 
-function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number } {
+function shoot(def: DemoDef, film?: DemoFilm): { tries: [Try, Try]; parts: Part[]; length: number } {
   const one = (t: DemoDef['plain']): Try => {
     const played = play(t, def.shows), { board } = played.run
     return { played, films: played.rounds.map((r) => filmOf(played, r, def.shows)), slabs: slabsOf(board), touches: board.buildings.filter((b) => b.def === def.id).flatMap((b) => touchesOf(board, b.cell)) }
@@ -62,9 +67,9 @@ function shoot(def: DemoDef): { tries: [Try, Try]; parts: Part[]; length: number
   let t = 0
   // Сначала игрок видит два числа, и только потом трогаются кубики.
   const add = (kind: Part['kind'], turn: 0 | 1, round: number, seconds: number) => { parts.push({ from: t, to: t + seconds, kind, turn, round }); t += seconds }
-  add('show', 0, 0, 1.1)
-  for (const turn of [0, 1] as const) {
-    if (turn) add('change', 1, 0, 1.25)
+  add('show', film === 'works' ? 1 : 0, 0, film === 'works' ? 0.4 : 1.1)
+  for (const turn of film ? ([1] as const) : ([0, 1] as const)) {
+    if (turn && film !== 'works') add('change', 1, 0, 1.25)
     tries[turn].films.forEach((f, round) => {
       add('roll', turn, round, round ? (turn ? 0.75 : 0.5) : 0.2)
       // Долгую поездку показываем быстрее: кольцо и так видно. Три круга Ярмарки ещё быстрее.
@@ -109,8 +114,8 @@ class Player {
   /** Чья попытка сейчас на поле. */
   private readonly onTime: (turn: 0 | 1) => void
 
-  constructor(def: DemoDef, onTime: Player['onTime']) {
-    this.reel = shoot(def)
+  constructor(def: DemoDef, onTime: Player['onTime'], film?: DemoFilm) {
+    this.reel = shoot(def, film)
     this.where = placeOf(this.reel.tries[0].played.run.land)
     this.wide = wideOf(this.where.view); this.tall = tallOf(this.where.view)
     this.canvas.style.aspectRatio = `${this.wide}/${this.tall}`
@@ -513,27 +518,29 @@ function verdict(good: boolean): HTMLElement {
 }
 
 /** Живая сценка предмета: код здания, кубика, детали, амулета или своё имя из `src/content/demos.ts`. Ширину задаёт место. */
-export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean; /** Уровень здания. */ level?: Level } = {}): HTMLElement & { freeze?: (share: number) => number } {
+export function demo(id: string, options: { /** Только поле, без полосы попыток. */ bare?: boolean; /** Уровень здания. */ level?: Level; /** Без сравнения: вещь просто работает. */ film?: DemoFilm } = {}): HTMLElement & { freeze?: (share: number) => number } {
   const def = demoOf(id, options.level)
   if (!def) return h('div', { class: 'demo' })
   const mark = def.shows === 'coins' ? 'coin' : 'points', tries = [def.plain, def.smart] as const
   const charms = h('div', { class: `demo-charms${def.plain.amulets?.length ? ' on' : ''}` }, [...new Set(tries.flatMap((t) => t.amulets ?? []))].map((a) => amuletArt(a)))
+  let el: HTMLElement
   const player = new Player(def, (turn) => {
     if (el.dataset.turn === String(turn)) return
     el.dataset.turn = String(turn)
     charms.classList.toggle('on', !!tries[turn].amulets?.length)
-  })
+  }, options.film)
+  const whole = (el: HTMLElement) => Object.assign(el, { freeze: (share: number) => player.freeze(share) })
+  if (options.film) return whole((el = h('div', { class: 'demo solo', role: 'img', 'aria-label': def.smart.say }, h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null))))
   // Оба итога и полоски под ними стоят с первого мига: что вторая попытка лучше, видно раньше, чем тронется первый кубик.
   const results = player.results, most = Math.max(1, ...results.map((r) => r.worth)), tone = (i: number) => (i ? 'good' : 'bad')
   const box = (i: 0 | 1) => {
-    const r = results[i], whole = r.total !== undefined
+    const r = results[i], formula = r.total !== undefined
     return h('div', { class: `demo-try ${tone(i)}` }, h('span', { class: 'demo-say' }, verdict(!!i), tries[i].say),
-      h('span', { class: 'demo-worth' }, whole ? [h('small', null, `${num(r.sum)} × ${amount(r.mult)} =`), num(r.total!)] : [num(r.worth), glyph(mark)]),
+      h('span', { class: 'demo-worth' }, formula ? [h('small', null, `${num(r.sum)} × ${amount(r.mult)} =`), num(r.total!)] : [num(r.worth), glyph(mark)]),
       h('i', { class: 'demo-bar', style: { '--part': (Math.max(0, r.worth) / most).toFixed(3) } }))
   }
   // Кто сейчас играет, говорят трое: рамка вокруг его половины, край поля того же цвета и подпись в углу поля.
   const now = tries.map((t, i) => h('span', { class: `demo-now ${tone(i)}`, 'aria-hidden': 'true' }, verdict(!!i), t.say))
-  const el = h('div', { class: 'demo', role: 'img', 'data-turn': 0, 'aria-label': `Хуже: ${def.plain.say.toLowerCase()}, ${num(results[0].worth)}. Лучше: ${def.smart.say.toLowerCase()}, ${num(results[1].worth)}` },
-    h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null, now), !options.bare && h('div', { class: 'demo-tries' }, box(0), box(1), h('i', { class: 'demo-frame' })))
-  return Object.assign(el, { freeze: (share: number) => player.freeze(share) })
+  return whole((el = h('div', { class: 'demo', role: 'img', 'data-turn': 0, 'aria-label': `Хуже: ${def.plain.say.toLowerCase()}, ${num(results[0].worth)}. Лучше: ${def.smart.say.toLowerCase()}, ${num(results[1].worth)}` },
+    h('div', { class: 'demo-view' }, player.canvas, charms.childElementCount ? charms : null, now), !options.bare && h('div', { class: 'demo-tries' }, box(0), box(1), h('i', { class: 'demo-frame' })))))
 }

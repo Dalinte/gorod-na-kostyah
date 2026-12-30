@@ -3,19 +3,16 @@ import type { App } from '../app/contract.ts'
 import { BASE_RULES, LANDS } from '../content/index.ts'
 import type { DieKindId, GlyphId, NewsDef } from '../core/types.ts'
 import { banners, crew, giftBanners, giftOf } from './banner.ts'
-import { demo, hasDemo } from './demo.ts'
+import { demo, hasDemo, type DemoFilm } from './demo.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { building, combo, crest, figure, guild, house, icon, pip, seal, stand, token } from './look.ts'
+import { building, crest, figure, guild, house, icon, seal, stand, token } from './look.ts'
 import type { Screens } from './screens.ts'
 import { starFigure } from './starart.ts'
 
-/** Урок «Бросок» идёт без домов, и сценки у него нет: три одинаковых кубика и во сколько раз они поднимут сумму. */
-const triple = () => h('div', { class: 'news-stage plain spared triple' }, combo('three').sample.map(() => pip(6)), h('b', null, `×${combo('three').mult}`))
-
 /** Три карты веером, рука поднимает одну. Это те самые карты, которые игрок сейчас увидит в коробке. */
-const fan = () => h('div', { class: 'news-stage plain fan' }, ['forge', 'bakery', 'mill'].map((id, i) => h('div', { class: `sheet fan-card${i === 1 ? ' up' : ''}`, style: { '--i': i - 1 } }, figure(id), h('b', null, building(id).name))), token('hand', 'fan-hand'))
+const fan = () => h('div', { class: 'news-stage plain fan' }, ['forge', 'bakery', 'twinhouse'].map((id, i) => h('div', { class: `sheet fan-card${i === 1 ? ' up' : ''}`, style: { '--i': i - 1 } }, figure(id), h('b', null, building(id).name))), token('hand', 'fan-hand'))
 
 /** Мастерская в три шага: первый кубик, само здание, тот же кубик и его голубая копия. */
 const copying = () => h('div', { class: 'news-stage plain spared copying' },
@@ -23,13 +20,12 @@ const copying = () => h('div', { class: 'news-stage plain spared copying' },
   h('span', { class: 'copying-shop' }, stand('common'), figure('mirrorshop')), h('i', { class: 'g-then' }),
   h('span', { class: 'copying-pair' }, h('span', { class: 'copying-die twin-die' }, dieFigure('bone'), h('small', null, 'копия')), h('span', { class: 'copying-die' }, dieFigure('bone'))))
 
-/** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. У уроков «Бросок», «Карты» и «Копия» картинка своя. */
-export function showpiece(id: string | undefined, sign: GlyphId): HTMLElement {
-  if (id === 'throw') return triple()
+/** Что показать вместо слов: живую сценку, а если показывать нечего, крупный значок на сукне. У уроков «Карты» и «Копия» картинка своя. */
+function showpiece(id: string | undefined, sign: GlyphId, film?: DemoFilm): HTMLElement {
   if (id === 'cards') return fan()
   if (id === 'copy') return copying()
   const live = !!id && hasDemo(id)
-  return h('div', { class: `news-stage ${live ? 'live' : 'plain'}` }, live ? demo(id) : glyph(sign))
+  return h('div', { class: `news-stage ${live ? 'live' : 'plain'}` }, live ? demo(id, film && { film }) : glyph(sign))
 }
 
 /** Цель собрана одним ходом, а два лишних под ним принесли монеты: те же места, что на полосе пути. */
@@ -53,7 +49,7 @@ export function stageOf(app: App, news: NewsDef): HTMLElement {
   if (news.id === 'coins') return spared()
   if (news.id === 'oldCity') return lights()
   const trial = news.glyph === 'trial' ? app.run?.trials[0] ?? app.run?.nextTrials[0] : undefined
-  return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo ?? news.id, news.glyph)
+  return trial ? h('div', { class: 'news-stage plain' }, seal(trial)) : showpiece(news.demo ?? news.id, news.glyph, news.film)
 }
 
 export interface CardFace {
@@ -73,7 +69,7 @@ export interface CardFace {
 }
 /** Лицо карточки «Новое»: одно и то же поверх стола и в конце урока. */
 export const faceOf = (app: App, news: NewsDef): Omit<CardFace, 'button'> => ({
-  ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, wide: news.id === 'land',
+  ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, wide: news.id === 'land' || !!news.film,
   ...(news.id === 'guild' ? { figure: crest(news.guilds![0]!), more: giftOf(guild(news.guilds![0]!)) } : news.building ? { figure: figure(news.building) } : news.id === 'star' ? { figure: starFigure() } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
 })
 /** Карточка лежит на боку: слева картинка или сценка, справа лента, рисунок или значок с именем, одна фраза и большая кнопка. У новой земли сценка сверху во всю ширину. Она не выше половины экрана. */

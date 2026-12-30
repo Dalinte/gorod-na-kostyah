@@ -361,24 +361,29 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await start('house'); await move([3, 2]); await pause(250)
     const still = await run<string>('document.querySelector("#scene").style.cursor + "|" + (scene.parts.build.heat.now?.spots.length ?? 0)')
     await page.mouse.down(); await move([3, 1]); const held = await run<boolean>('scene.parts.build.drag !== null'); await page.mouse.up(); await run('game.hold({ kind: "empty" })')
-    check('5. в уроке «Дом» дорога не отвечает на мышь', `курсор и свет «${still}», тянется ${held}`, still === '|0' && !held)
-    await away(); await hold(0)
+    check('5. в уроке «Здание» дорога не отвечает на мышь', `курсор и свет «${still}», тянется ${held}`, still === '|0' && !held)
+    // Дорога с карманом, и карта стоит у неё одно, два или три раза: столько камней и лежит на клетке.
+    await start('cards'); await away(); await hold(0)
     const able = (await gains()).filter((g) => gainOf(g) > 0).length, marked = await numbers()
-    check('1. в уроке подписаны все клетки с прибавкой', `${marked.length} из ${able}`, marked.length === able && marked.length > 6); await shot(`clear-lesson-house-${wide}`)
-    // До броска звёзд ещё нет: на клетках столько камней, сколько раз дорога коснётся здания, и где камней больше, там светлее.
+    check('1. в показе подписаны все клетки с прибавкой', `${marked.length} из ${able}`, marked.length === able && marked.length > 6); await shot(`clear-lesson-cards-${wide}`)
     const street = await run<Board>('game.run.board'), rocks = (m: Mark) => (/^(.)\1*$/u.test(m.text) && m.text !== clean(m.text) ? m.text.length : 0), true_ = (m: Mark) => touchesOf(street, m.cell.split(',').map(Number) as unknown as Cell).length
-    check('8. на клетках касания, а не звёзды', marked.map((m) => `${m.cell} ${rocks(m)}`).join(', '), marked.every((m) => rocks(m) === true_(m)) && new Set(marked.map(rocks)).size === 2)
+    check('8. на клетках касания, а не звёзды', marked.map((m) => `${m.cell} ${rocks(m)}`).join(', '), marked.every((m) => rocks(m) === true_(m)) && new Set(marked.map(rocks)).size === 3)
     const warm = await run<Record<string, number>>('(() => { const h = scene.parts.build.heat; return Object.fromEntries(h.now.spots.map((s, i) => [s.cell.join(), h.data[i * 8 + 4] * h.data[i * 8 + 6]])) })()'), glow = (n: number) => marked.filter((m) => rocks(m) === n).map((m) => warm[m.cell]!)
-    check('8. где касаний больше, там ярче', `два ${Math.min(...glow(2)).toFixed(2)}, одно ${Math.max(...glow(1)).toFixed(2)}`, Math.min(...glow(2)) > Math.max(...glow(1)) + 0.3 && marked.every((m) => m.best === (rocks(m) === 2)))
+    check('8. где касаний больше, там ярче', [3, 2, 1].map((n) => Math.min(...glow(n)).toFixed(2)).join(' > '), Math.min(...glow(3)) > Math.max(...glow(2)) + 0.2 && Math.min(...glow(2)) > Math.max(...glow(1)) + 0.1 && marked.every((m) => m.best === (rocks(m) === 3)))
     const stars = () => run<number>('document.querySelectorAll(".plan.on .g-points, .tips.on .tip-foot .g-points").length')
-    await move([2, 2]); const two = await leaf(); check('8. листок: «2 касания», звёзд нет', two, two === '2 касания' && !(await stars())); await shot(`clear-lesson-house-aim-${wide}`)
+    await move([1, 1]); const two = await leaf(); check('8. листок: «2 касания», звёзд нет', two, two === '2 касания' && !(await stars())); await shot(`clear-lesson-cards-aim-${wide}`)
     await move([3, 3]); const far = await leaf(); check('8. дорога не доходит: листок говорит словами', far, far === 'Дорога сюда не доходит.')
-    // Рука урока ведёт карту туда же, где камней больше всего.
-    const warmest = await run<Rect>('ui.place("warm")'), goal = await run<string>(`(() => { const a = scene.parts.build.at({ clientX: ${warmest.x + warmest.w * 0.52}, clientY: ${warmest.y + warmest.h * 0.55} }); return a?.cell.join() ?? "мимо" })()`); check('8. рука урока ведёт к двум касаниям', goal, rocks(marked.find((m) => m.cell === goal) ?? marked[0]!) === 2 && marked.some((m) => m.cell === goal))
-    // В уроке карта одна, и наведение на неё отвечает так же.
+    // Наведение на карту отвечает так же, а подсказка карты в уроке не показывает сценку «плохо» и «хорошо» и мест не советует.
     await run("game.hold({ kind: 'empty' })"); await pause(200); const card = (await page.locator('.card').first().boundingBox())!; await page.mouse.move(card.x + card.width / 2, card.y + card.height * 0.6, { steps: 3 }); await pause(700)
-    check('9. в уроке карта под мышью показывает камни', `${(await numbers()).length} из ${able}`, (await numbers()).length === able && (await numbers()).every((m) => rocks(m) > 0))
-    await page.waitForFunction('document.querySelector(".tips.on .peek")?.innerText', undefined, { timeout: 4000 }); const foot = await run<string>('document.querySelector(".tips.on .tip-foot").innerText.replace(/\\s+/g, " ").trim()'); check('8. подсказка карты: касания, а не звёзды', foot, foot === 'Лучшее место: 2 касания' && !(await stars())); await away(); await pause(260)
+    check('9. карта под мышью показывает камни', `${(await numbers()).length} из ${able}`, (await numbers()).length === able && (await numbers()).every((m) => rocks(m) > 0)); await pause(700)
+    check('9. подсказка карты в уроке молчит о приёме', 'сценка и совет', !(await run<boolean>('!!document.querySelector(".tips.on .tip-demo")'))); await away(); await pause(260)
+    // Задача: клетки горят ровно, чисел нет ни у карты в руке, ни под мышью. О клетке, куда целятся, листок говорит касания.
+    await run("game.send({ type: 'take', offer: 0, at: [3, 2] })"); await pause(500)
+    await run("(() => { const g = game; for (const c of [{ type: 'roll' }]) g.send(c) })()"); await page.waitForFunction('!game.busy'); await run("(() => { game.run = { ...game.run, tribute: 1 }; game.send({ type: 'launch' }) })()"); await pause(300); await run('window.scene.skip()'); await page.waitForFunction('!game.busy && game.run.round === 2 && !document.querySelector(".path.cheer")', undefined, { timeout: 12000 }); await pause(900)
+    await away(); await hold(1); await pause(500); const lit = await run<number[]>('(() => { const h = scene.parts.build.heat; return h.now.spots.map((s, i) => h.data[i * 8 + 6]).filter((x) => x > 0) })()')
+    check('9. в задаче клетки горят ровно и без чисел', `чисел ${(await numbers()).length}, клеток ${lit.length}`, !(await numbers()).length && lit.length > 12 && new Set(lit.map((x) => x.toFixed(2))).size === 1); await shot(`clear-lesson-puzzle-${wide}`)
+    await move([1, 1]); const aim = await leaf(); check('9. листок в задаче говорит касания', aim, aim === '2 касания'); await away(); await hold(2); await pause(500)
+    check('9. карта улучшения в задаче зовёт к зданию без числа', await run<string>('[...document.querySelectorAll(".house-up")].map((e) => e.innerText).join("|")'), (await run<string>('[...document.querySelectorAll(".house-up")].map((e) => e.innerText).join("|")')) === 'Улучшить'); await run("game.hold({ kind: 'empty' })")
     await start('bend')
     await run('(() => { window.asking = true; const ask = () => { window.ends = [scene.place("bend"), scene.place("bendTo")]; if (asking) requestAnimationFrame(ask) }; ask() })()')
     await page.waitForFunction('!!window.ends?.[0] && !!window.ends?.[1]', undefined, { timeout: 12000 }); await page.waitForFunction('!!scene.parts.build.bent && scene.parts.build.dashes.mesh.visible', undefined, { timeout: 9000 }); await pause(200); await shot(`clear-lesson-bend-${wide}`)

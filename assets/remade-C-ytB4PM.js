@@ -1,0 +1,1 @@
+import{So as e}from"./index-BvJw7mbV.js";var t=new Map(e.map(e=>[e.id,e.faces]));function n(e,n){let r=t.get(e.born??e.kind)?.[n]??n+1;return e.faces[n].pips===r?null:r}var r={fly:.78,next:.022,spare:.05},i=e=>r.fly+r.next*Math.max(0,e-1)+r.spare,a={hold:.17,cut:.36},o=e=>Math.min(.07,.2/Math.max(1,e));export{n as a,i,r as n,o as r,a as t};

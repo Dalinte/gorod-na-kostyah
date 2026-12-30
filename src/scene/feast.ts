@@ -73,7 +73,8 @@ export class Feast {
     for (const { view } of this.players) view.object.traverse((o) => { const map = o instanceof THREE.Mesh && (o.material as THREE.MeshStandardMaterial).map; if (map) this.stage.renderer.initTexture(map) })
   }
   private player({ kind, twin }: Actor, pips: Pips, i: number, n: number): Player {
-    const view = new DieView({ kind, faces: FACES }, twin), from = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2)
+    // Грани здесь по порядку у любого вида: `born` говорит, что подпиленному их никто не переделывал.
+    const view = new DieView({ kind, faces: FACES, born: 'bone' }, twin), from = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2)
     if (kind === 'glass' || kind === 'ice') view.object.traverse((o) => { o.receiveShadow = false })
     // Сверху общая грань. Сбоку видна соседняя, как у любого кубика.
     view.show(pips - 1, pips)

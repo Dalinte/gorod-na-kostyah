@@ -107,7 +107,7 @@ for (const [name, rows] of Object.entries(DICE_ROWS)) {
   const S = 0.3, box = { l: -S, r: S, t: S + 0.02, b: -S + 0.02 }, px = 88 / (S * 2)
   takes[name] = () => url(sheet(6, rows.length, 88, 88, (i) => {
     const row = rows[Math.floor(i / 6)]!, dye = row.startsWith('dye:') ? (row.slice(4) === 'all' ? ['red', 'blue', 'yellow'] : [row.slice(4)]) as Paint[] : null
-    const view = new DieView({ kind: (dye || row === 'copy' ? 'bone' : row) as DieKindId, faces: usual }, row === 'copy')
+    const view = new DieView({ kind: (dye || row === 'copy' ? 'bone' : row) as DieKindId, faces: usual, born: 'bone' }, row === 'copy')
     if (dye) view.paint(dye)
     // Сросшийся кубик лежит на боку: грань меняем рисунком, а не поворотом, иначе половинки встанут друг на друга.
     if (row === 'double') { view.lay(0, 0.1); view.show(0, (i % 6 + 1) as Pips) } else view.lay(i % 6, 0.1)

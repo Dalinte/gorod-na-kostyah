@@ -24,7 +24,7 @@ export function berthNote(run: RunState, trayMax: number, reward = false): strin
 
 /**
  * Лоток в миниатюре: те же кубики, что лежат у игрока, пустые места и новый кубик над тем, в которое он ляжет.
- * Лоток полон: новый стоит снаружи, а между ним и лотком стрелки обмена. `kind` не назван: к лотку прибавляют место.
+ * Рядом «+1»: новичок пять игр не брал кубик, думал, что тот заменит один из своих. Лоток полон: новый стоит снаружи, а между ним и лотком стрелки обмена. `kind` не назван: к лотку прибавляют место.
  */
 export function berths(run: RunState, trayMax: number, kind?: DieKindId, reward = false): HTMLElement {
   const go = berthOf(run, trayMax, reward), row = lying(run), free = placesIn(run, trayMax) - row.length
@@ -33,5 +33,5 @@ export function berths(run: RunState, trayMax: number, kind?: DieKindId, reward 
   if (!kind) tray.append(h('i', { class: 'berth more' }))
   else if (go.kind !== 'full') { const seat = [...own, ...empty][go.at]!; seat.classList.add('here'); seat.append(guest()) }
   const says = !kind ? 'В лотке станет на одно место больше.' : berthNote(run, trayMax, reward) ?? `Он ляжет в лоток ${NTH[row.length]}.`
-  return h('span', { class: 'berths', role: 'img', 'aria-label': says }, kind && go.kind === 'full' && [h('i', { class: 'berth-guest' }, guest()), swap()], tray)
+  return h('span', { class: 'berths', role: 'img', 'aria-label': says }, kind && go.kind === 'full' && [h('i', { class: 'berth-guest' }, guest()), swap()], tray, kind && go.kind === 'room' && h('b', { class: 'berth-plus' }, '+1'))
 }

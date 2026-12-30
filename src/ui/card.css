@@ -20,6 +20,7 @@
 .berth.here>.pip:last-child{position:absolute;left:0;top:0;transform:translateY(-58%) scale(1.26);transition:transform .22s var(--spring)}.berth.here>.pip:first-child:not(:last-child){opacity:.4}
 .card:hover .berth.here>.pip:last-child,.ware:hover .berth.here>.pip:last-child,.gift:hover .berth.here>.pip:last-child{transform:none}
 .berth-guest .pip{width:calc(var(--cell)*1.26);height:calc(var(--cell)*1.26);border-radius:calc(var(--cell)*.3);box-shadow:0 0 0 .13rem var(--good),0 0 .7rem .1rem #2fc7b3}
+.berth-plus{padding:.14em .4em .1em;border-radius:.34em;font:800 calc(var(--cell)*.98)/1 "Alegreya Sans",sans-serif;color:#f4ffe9;background:linear-gradient(#57a24f,#32702f);box-shadow:0 0 0 .08rem #1d4a1c}
 .berth-swap{display:block;width:calc(var(--cell)*1.2);height:calc(var(--cell)*1.12)}.berth-swap svg{display:block;width:100%;height:100%}
 .berth.more{background:#6a3a12;box-shadow:0 0 0 .12rem #ffd76a,0 0 .6rem .06rem #ffb84a,inset .06rem .12rem .2rem #0008}.berth.more::before,.berth.more::after{content:"";position:absolute;left:22%;top:42%;width:56%;height:16%;border-radius:.1rem;background:#ffe9a0}.berth.more::after{rotate:90deg}
 

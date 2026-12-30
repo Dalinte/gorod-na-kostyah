@@ -256,7 +256,7 @@ export class Tray {
     this.row.dataset.free = key
     for (const hole of this.holes) hole.remove()
     this.holes = Array.from({ length: free }, (_, i) => {
-      const isNew = i >= free - fresh, el = h('span', { class: `hole${isNew ? ` fresh${this.seen.opens ? ' opening' : ''}` : ''}` }, isNew && h('b', { class: 'rib fresh' }, 'Новое место'))
+      const isNew = i >= free - fresh, el = h('span', { class: `hole${isNew ? ` fresh${this.seen.opens ? ' opening' : ''}` : ''}` }, isNew && i === free - 1 && h('b', { class: 'rib fresh' }, fresh > 1 ? 'Новые места' : 'Новое место'))
       tip(el, () => (this.app.busy || this.guest ? null : { title: isNew ? 'Новое место' : 'Свободное место', text: 'Сюда ляжет ещё один кубик.' }))
       return el
     })

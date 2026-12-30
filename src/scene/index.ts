@@ -61,9 +61,11 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
   const root = document.querySelector('#ui')
   let touched = performance.now(), covered = false
+  /** Идёт праздник Джекпота: он на своём холсте, а город под ним в полутьме. Город замирает и отдаёт видеокарту. */
+  let festive = false
   city.stars.hidden = () => covered
   const pace = () => {
-    stage.speed = app.paused ? 0 : paceOf()
+    stage.speed = app.paused || festive ? 0 : paceOf()
     ride.calm = world.still = settings.calm
     const idle = performance.now() - touched
     stage.lively = !settings.calm && !covered && document.hasFocus() && idle < REST
@@ -83,9 +85,8 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     const look = () => {
       const screens = [...root.children].filter((el) => el.classList.contains('place-screen'))
       for (const el of screens) watch.observe(el, { attributes: true, attributeFilter: ['class'] })
-      // Праздник Джекпота идёт на своём холсте: пока он играет, фон города не дышит и видеокарту не занимает.
-      const now = screens.some((el) => el.classList.contains('on')) || [...root.children].some((el) => el.classList.contains('jackpot'))
-      if (now !== covered) { covered = now; pace(); mind() }
+      const feast = [...root.children].some((el) => el.classList.contains('jackpot')), now = feast || screens.some((el) => el.classList.contains('on'))
+      if (now !== covered || feast !== festive) { covered = now; festive = feast; pace(); mind() }
     }
     const watch = new MutationObserver(look)
     watch.observe(root, { childList: true })

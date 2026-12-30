@@ -362,8 +362,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const still = await run<string>('document.querySelector("#scene").style.cursor + "|" + (scene.parts.build.heat.now?.spots.length ?? 0)')
     await page.mouse.down(); await move([3, 1]); const held = await run<boolean>('scene.parts.build.drag !== null'); await page.mouse.up(); await run('game.hold({ kind: "empty" })')
     check('5. в уроке «Здание» дорога не отвечает на мышь', `курсор и свет «${still}», тянется ${held}`, still === '|0' && !held)
-    // Дорога с карманом, и карта стоит у неё одно, два или три раза: столько камней и лежит на клетке.
-    await start('cards'); await away(); await hold(0)
+    // Дорога с карманом, и карта стоит у неё одно, два или три раза: столько камней и лежит на клетке. В самом показе дорога прямая, карман прокладываем здесь.
+    await start('cards'); await run("(() => { const r = game.run; game.run = { ...r, board: { ...r.board, streets: [{ ...r.board.streets[0], cells: [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]] }] } }; scene.show(game.run); game.emit('state', { run: game.run, events: [] }) })()"); await pause(500); await away(); await hold(0)
     const able = (await gains()).filter((g) => gainOf(g) > 0).length, marked = await numbers()
     check('1. в показе подписаны все клетки с прибавкой', `${marked.length} из ${able}`, marked.length === able && marked.length > 6); await shot(`clear-lesson-cards-${wide}`)
     const street = await run<Board>('game.run.board'), rocks = (m: Mark) => (/^(.)\1*$/u.test(m.text) && m.text !== clean(m.text) ? m.text.length : 0), true_ = (m: Mark) => touchesOf(street, m.cell.split(',').map(Number) as unknown as Cell).length
@@ -391,7 +391,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await run('window.asking = false'); await page.mouse.move(...mid(from), { steps: 3 }); await counted(); await pause(150); const pulls = await numbers()
     check('8. над дорогой тоже камни', pulls.map((m) => `${m.cell} ${rocks(m)}`).join(', '), pulls.length > 4 && pulls.every((m) => rocks(m) === (m.best ? 3 : 2)))
     await page.mouse.down(); await page.mouse.move(...mid(to), { steps: 8 }); await pause(200); const drag = await leaf()
-    check('8. тянем дорогу: касания и клетки, звёзд нет', drag, drag === '3 касания 11 / 13' && !(await stars())); await shot(`clear-lesson-bend-drag-${wide}`)
+    check('8. тянем дорогу: одни касания, о длине ещё не говорили', drag, drag === '3 касания' && !(await stars())); await shot(`clear-lesson-bend-drag-${wide}`)
     await page.mouse.up(); await pause(400)
     check('5. рука урока огибает дом тремя касаниями', `горит ${(await signs())[0]!.lit}, дорога ${await run('game.run.board.streets[0].cells.length')}`, (await signs())[0]!.lit === 3)
   }

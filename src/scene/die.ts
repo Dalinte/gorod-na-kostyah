@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { DieKindId, Face, Paint, Pips } from '../core/types.ts'
+import { wasPips } from './remade.ts'
 
 /**
  * Трёхмерный кубик для лотка и для дороги. Один вызов отрисовки на кубик: все грани лежат в одной картинке,
@@ -24,6 +25,9 @@ interface Look {
   /** Светлый край прозрачного кубика: без задних граней стекло держится на нём. */
   edge?: string
 }
+
+/** Точки, вырезанные в латуни: тёмные у любого кубика. */
+const CARVED = { pip: '#3a1c04' } as Look
 
 const streaks = (color: string, count: number, width: number, bend: number) => (c: CanvasRenderingContext2D, s: number, rnd: () => number) => {
   c.strokeStyle = color
@@ -73,6 +77,8 @@ const LOOKS: Record<DieKindId, Look> = {
 }
 
 export const DIE_KINDS = Object.keys(LOOKS)
+/** Цвет кубика и его точек: ими он нарисован и на плоской миниатюре лотка. */
+export const toneOf = (kind: DieKindId) => { const { base, pip: dot } = LOOKS[kind] ?? LOOKS.bone!; return { base, dot } }
 
 /** Стороны кубика по номеру грани: куда смотрит и где у рисунка верх. Напротив 1 лежит 6, напротив 2 лежит 5. */
 const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0)
@@ -98,7 +104,40 @@ const DOTS: Record<Pips, readonly (readonly [number, number])[]> = {
   6: [[0.27, 0.23], [0.27, 0.5], [0.27, 0.77], [0.73, 0.23], [0.73, 0.5], [0.73, 0.77]],
 }
 
-function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look, face: Face, rnd: () => number) {
+/** Где на грани лежит латунная пластина переделанной грани: доли от края. */
+const PLATE = { from: 0.07, to: 0.93 } as const
+
+/** Латунная пластина на месте прежней грани: четыре винта по углам, а сверху посередине прежняя грань из самого кубика. */
+function paintPlate(c: CanvasRenderingContext2D, s: number, look: Look, was: Pips) {
+  const a = s * PLATE.from, w = s * (PLATE.to - PLATE.from), r = s * 0.1, plate = () => { c.beginPath(); c.roundRect(a, a, w, w, r) }
+  c.save()
+  c.shadowColor = 'rgba(35,16,2,.75)'; c.shadowBlur = s * 0.035; c.shadowOffsetY = s * 0.012
+  const brass = c.createLinearGradient(a, a, a + w * 0.7, a + w)
+  for (const [at, color] of [[0, '#ffe9a3'], [0.26, '#f0c456'], [0.55, '#d79c30'], [0.8, '#edc25a'], [1, '#c08422']] as const) brass.addColorStop(at, color)
+  c.fillStyle = brass; plate(); c.fill()
+  c.restore()
+  c.save(); plate(); c.clip()
+  // Следы шлифовки.
+  c.lineWidth = 1
+  for (let i = 0; i < 26; i++) { const y = a + ((i * 37) % 97) / 97 * w; c.strokeStyle = i % 2 ? 'rgba(255,246,205,.2)' : 'rgba(96,56,8,.13)'; c.beginPath(); c.moveTo(a, y); c.lineTo(a + w, y - s * 0.03); c.stroke() }
+  c.restore()
+  c.lineWidth = s * 0.016
+  const bevel = c.createLinearGradient(a, a, a + w, a + w)
+  bevel.addColorStop(0, 'rgba(255,250,220,.95)'); bevel.addColorStop(0.5, 'rgba(120,72,12,.35)'); bevel.addColorStop(1, 'rgba(84,46,4,.9)')
+  c.strokeStyle = bevel; plate(); c.stroke()
+  for (const [x, y] of [[0.125, 0.125], [0.875, 0.125], [0.125, 0.875], [0.875, 0.875]] as const) {
+    c.fillStyle = '#7d4f12'; c.beginPath(); c.arc(x * s, y * s, s * 0.026, 0, 7); c.fill()
+    c.strokeStyle = '#ffe7a4'; c.lineWidth = s * 0.008; c.beginPath(); c.moveTo((x - 0.014) * s, (y + 0.014) * s); c.lineTo((x + 0.014) * s, (y - 0.014) * s); c.stroke()
+  }
+  // Какой грань была: окошко между точками любой новой грани.
+  const side = s * 0.235, x = s / 2 - side / 2, y = s * 0.052, dot = side * (was === 1 ? 0.16 : 0.115)
+  c.fillStyle = '#4a2a08'; c.beginPath(); c.roundRect(x - s * 0.014, y - s * 0.014, side + s * 0.028, side + s * 0.028, side * 0.27); c.fill()
+  c.fillStyle = look.base; c.beginPath(); c.roundRect(x, y, side, side, side * 0.22); c.fill()
+  c.fillStyle = look.pip
+  for (const [px, py] of DOTS[was]) { c.beginPath(); c.arc(x + px * side, y + py * side, dot, 0, 7); c.fill() }
+}
+
+function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look, face: Face, rnd: () => number, was: Pips | null = null) {
   const s = CELL
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, s, s); c.clip()
   c.globalAlpha = look.alpha ?? 1; c.fillStyle = look.base; c.fillRect(0, 0, s, s); c.globalAlpha = 1
@@ -107,6 +146,7 @@ function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look
   const edge = c.createRadialGradient(s / 2, s / 2, s * 0.42, s / 2, s / 2, s * 0.74)
   edge.addColorStop(0, '#0000'); edge.addColorStop(1, 'rgba(40,20,5,.30)')
   c.fillStyle = edge; c.fillRect(0, 0, s, s)
+  if (was) { paintPlate(c, s, look, was); look = CARVED }
   if (face.gold) { c.strokeStyle = '#e0a92e'; c.lineWidth = s * 0.07; c.strokeRect(s * 0.075, s * 0.075, s * 0.85, s * 0.85) }
   const r = s * (face.pips === 1 ? 0.135 : 0.1)
   for (const [px, py] of DOTS[face.pips]) {
@@ -120,7 +160,7 @@ function paintFace(c: CanvasRenderingContext2D, x: number, y: number, look: Look
   if (face.engraved > 0) {
     const text = '+' + face.engraved, h = s * 0.165
     c.font = `800 ${h}px "Alegreya Sans", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
-    const w = c.measureText(text).width + h * 0.5, cy = s * 0.9
+    const w = c.measureText(text).width + h * 0.5, cy = s * (was ? 0.868 : 0.9)
     c.fillStyle = '#3a2208'; c.beginPath(); c.roundRect(s / 2 - w / 2, cy - h * 0.58, w, h * 1.1, h * 0.4); c.fill()
     c.fillStyle = '#ffd76a'; c.fillText(text, s / 2, cy + h * 0.02)
   }
@@ -133,8 +173,8 @@ interface Skin { key: string; users: number; sheet: Sheet; materials: THREE.Mate
 const skins = new Map<string, Skin>(), sheets = new Map<string, Sheet>()
 
 /** Картинка граней общая у кубика и его копии: рисовать её долго, а отличаются они только материалом. */
-function sheetOf(kind: DieKindId, faces: readonly Face[]): Sheet {
-  const key = `${kind}|${faces.map((f) => `${f.pips}+${f.engraved}${f.gold ? 'g' : ''}`).join()}`
+function sheetOf(kind: DieKindId, faces: readonly Face[], born: DieKindId): Sheet {
+  const old6 = faces.map((_, i) => wasPips({ kind, faces, born }, i)), key = `${kind}|${faces.map((f, i) => `${f.pips}+${f.engraved}${f.gold ? 'g' : ''}${old6[i] ? `<${old6[i]}` : ''}`).join()}`
   const old = sheets.get(key)
   if (old) { old.users++; return old }
   const look = LOOKS[kind] ?? LOOKS.bone!
@@ -143,7 +183,7 @@ function sheetOf(kind: DieKindId, faces: readonly Face[]): Sheet {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const all: Face[] = [...faces, ...([1, 2, 3, 4, 5, 6] as Pips[]).map((pips) => ({ pips, engraved: 0 }))]
-  all.forEach((f, i) => paintFace(c, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, look, f, rnd))
+  all.forEach((f, i) => paintFace(c, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, look, f, rnd, old6[i] ?? null))
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
@@ -152,8 +192,8 @@ function sheetOf(kind: DieKindId, faces: readonly Face[]): Sheet {
   return sheet
 }
 
-function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean): Skin {
-  const sheet = sheetOf(kind, faces), key = `${twin}|${sheet.key}`, old = skins.get(key)
+function skinOf(kind: DieKindId, faces: readonly Face[], twin: boolean, born: DieKindId): Skin {
+  const sheet = sheetOf(kind, faces, born), key = `${twin}|${sheet.key}`, old = skins.get(key)
   if (old) { old.users++; sheet.users--; return old }
   const look = LOOKS[kind] ?? LOOKS.bone!, { map } = sheet
   const make = (side: THREE.Side) => {
@@ -237,11 +277,15 @@ export class DieView {
   /** Свои материалы кубика: появляются, когда он горит, гаснет или покрашен. */
   private own: { list: THREE.MeshStandardMaterial[]; rim: Rim } | null = null
 
-  constructor(die: { kind: DieKindId; faces: readonly Face[] }, twin = false) {
+  /** Новая грань, которая проступает из-под резца: по полоске на каждую половинку кубика. */
+  private strips: { mesh: THREE.Mesh; at: THREE.BufferAttribute; uv: THREE.BufferAttribute }[] = []
+
+  /** `born`: вид, с которым кубик родился: по нему видно, какие грани переделаны. */
+  constructor(die: { kind: DieKindId; faces: readonly Face[]; born?: DieKindId }, twin = false) {
     this.twin = twin
     this.kind = die.kind
     this.faces = die.faces
-    this.skin = skinOf(die.kind, die.faces, twin)
+    this.skin = skinOf(die.kind, die.faces, twin, die.born ?? die.kind)
     this.shape = shapeOf(die.kind)
     this.uv = new THREE.BufferAttribute(new Float32Array(this.shape.attributes.position!.count * 2), 2)
     this.geometry.setAttribute('position', this.shape.attributes.position!)
@@ -315,7 +359,45 @@ export class DieView {
     this.cell(side, face !== undefined && this.faces[face]!.pips === pips ? face : 5 + pips)
   }
 
+  /**
+   * Резец идёт по стороне `side` слева направо, и за ним проступает грань `face` самого кубика. `k` от нуля до единицы: докуда он дошёл.
+   * У сросшегося кубика половинки две, и резец проходит их одну за другой. Единица: дело сделано, сторона целиком новая.
+   */
+  carve(side: number, face: number, k: number) {
+    if (k >= 1) { this.smooth(); this.cell(side, face); return }
+    const s = SIDES[side]!, n = this.meshes.length, v = new THREE.Vector3(), { from, to } = PLATE
+    if (!this.strips.length) for (const of of this.meshes) {
+      const g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(12), 3), uv = new THREE.BufferAttribute(new Float32Array(8), 2), normal = new Float32Array(12)
+      for (let i = 0; i < 4; i++) s.n.toArray(normal, i * 3)
+      g.setAttribute('position', at); g.setAttribute('uv', uv); g.setAttribute('normal', new THREE.BufferAttribute(normal, 3)); g.setIndex([0, 1, 2, 0, 2, 3])
+      const mesh = new THREE.Mesh(g, of.material)
+      mesh.frustumCulled = false; mesh.receiveShadow = of.receiveShadow; mesh.renderOrder = of.renderOrder
+      of.add(mesh)
+      this.strips.push({ mesh, at, uv })
+    }
+    this.strips.forEach(({ at, uv, mesh }, i) => {
+      const own = Math.min(1, Math.max(0, k * n - i)), right = from + (to - from) * own, x = face % COLS, y = Math.floor(face / COLS), fit = (a: number) => PAD + a * (1 - 2 * PAD)
+      mesh.visible = own > 0
+      for (const [j, [a, b]] of ([[from, from], [right, from], [right, to], [from, to]] as const).entries()) {
+        v.copy(s.n).multiplyScalar(DIE / 2 + 0.0016).addScaledVector(s.r, (a - 0.5) * DIE).addScaledVector(s.t, (b - 0.5) * DIE)
+        at.setXYZ(j, v.x, v.y, v.z); uv.setXY(j, (x + fit(a)) / COLS, 1 - (y + 1 - fit(b)) / ROWS)
+      }
+      at.needsUpdate = uv.needsUpdate = true
+    })
+  }
+  private smooth() { for (const { mesh } of this.strips) { mesh.removeFromParent(); mesh.geometry.dispose() } this.strips = [] }
+
+  /** Точка на стороне `side`, где сейчас стоит резец. `k`: докуда он дошёл, `v`: ближе к низу грани или к её верху. */
+  edge(side: number, k: number, v: number, out: THREE.Vector3): THREE.Vector3 {
+    const s = SIDES[side]!, n = this.meshes.length, i = Math.min(n - 1, Math.floor(k * n)), own = Math.min(1, k * n - i)
+    out.copy(s.n).multiplyScalar(DIE / 2).addScaledVector(s.r, (PLATE.from + (PLATE.to - PLATE.from) * own - 0.5) * DIE).addScaledVector(s.t, (v - 0.5) * DIE)
+    this.object.updateWorldMatrix(true, false)
+    this.meshes[i]!.updateWorldMatrix(false, false)
+    return this.meshes[i]!.localToWorld(out)
+  }
+
   dispose() {
+    this.smooth()
     // Точки и нормали общие у всех кубиков одной формы: Three.js стёр бы их вместе с этой геометрией.
     this.geometry.deleteAttribute('position')
     this.geometry.deleteAttribute('normal')

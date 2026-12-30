@@ -1,18 +1,24 @@
 import * as THREE from 'three'
 import type { App } from '../app/contract.ts'
-import type { Die, GameEvent, LaunchForecast, Pips, RunState, TrayDie } from '../core/types.ts'
+import type { Die, GameEvent, LaunchForecast, Pips, RunState } from '../core/types.ts'
 import { settings } from '../app/settings.ts'
 import { REFUSALS, WEAK_COMBOS } from '../content/index.ts'
+import { burin, carve } from '../scene/burin.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
-import { ease, tween } from '../scene/motion.ts'
+import { Fx } from '../scene/fx.ts'
+import { ease, tween, wait } from '../scene/motion.ts'
+import { HOLE, Nest } from '../scene/nest.ts'
+import { CUT, TOSS, cutStep, tossTime, wasPips } from '../scene/remade.ts'
 import { Stage } from '../scene/stage.ts'
 import './tray.css'
 import { h, num, plural } from './dom.ts'
 import { dragRow, moved } from './drag.ts'
 import { kinOf } from './account.ts'
 import { copiesOf, type Copies } from './copies.ts'
+import { faceOf } from './dieart.ts'
 import { glyph } from './glyph.ts'
 import { PAINTS, combo, crest, dieKind, icon, master, paintDot, pip } from './look.ts'
+import { lying, placesIn } from './lying.ts'
 import { markChips, orderMarks, type OrderMark } from './marks.ts'
 import type { OrderMove } from './order.ts'
 import type { Origins } from './origins.ts'
@@ -36,6 +42,9 @@ interface Seat {
   tag: HTMLElement
   /** Полоска под кубиком: постоянная прибавка грани и помощники первого и последнего. */
   foot: HTMLElement
+  /** Бирка на передней стенке: какой грань была и какой стала. `uncut`: кубик ещё показывает прежнюю, резец до него не дошёл. */
+  recut: HTMLElement
+  uncut: boolean
   /** Где предмет сейчас и куда едет: x и z по дну, y вверх, s размер. */
   at: { x: number; y: number; z: number; s: number }
   yaw: number
@@ -84,8 +93,10 @@ interface Shade {
   note: string
   worth: number
 }
-/** Раскладка ряда в пикселях: место кубика, полоска для копии справа от него и середины мест от середины ряда. */
-interface Plan { step: number; annex: number; low: boolean; at: readonly number[] }
+/** Раскладка ряда в пикселях: место кубика, полоска для копии справа от него и середины мест от середины ряда. Следом стоят пустые места: их ширина и середины. */
+interface Plan { step: number; annex: number; low: boolean; at: readonly number[]; nest: number; free: readonly number[] }
+/** Насколько пустое место уже занятого. Чем их больше, тем они теснее: важнее всего грани кубиков, которые уже лежат. */
+const SPARE = [0, 0.82, 0.72, 0.62] as const
 const NONE: ReadonlyMap<number, Copies> = new Map()
 
 /** Мягкое золотое пятно по форме кубика: одна картинка на всех. К краю оно гаснет раньше, чем начинается сосед, и у каждого кубика свет свой. */
@@ -136,15 +147,6 @@ const SWAP = 'Лоток полон. Какой кубик заменить?'
 /** Куда попал новый кубик, если отпустить его здесь: мимо лотка, на свободное место, на кубик с этим номером или между кубиками полного лотка. */
 export type Berth = 'away' | 'room' | 'beside' | number
 
-/** Что лежит в лотке. До броска он пуст в правилах, но кубики игрока никуда не делись: они лежат так, как легли в прошлый раз. */
-export function lying(run: RunState): readonly TrayDie[] {
-  if (run.tray.length) return run.tray
-  // Первый бросок урока задан, и образец лежит теми же гранями. Кладём другие, чтобы бросок было видно.
-  if (run.lesson && !run.stats.launches) return run.dice.map((d, i) => ({ die: d.id, face: i % 6, freeRerollsLeft: 0 }))
-  const known = run.sample.filter((t) => run.dice.some((d) => d.id === t.die))
-  return [...known, ...run.dice.filter((d) => !known.some((t) => t.die === d.id)).map((d) => ({ die: d.id, face: 5, freeRerollsLeft: 0 }))]
-}
-
 export class Tray {
   readonly el: HTMLElement
   /** Сюда кладут кнопки переброса и главного действия. */
@@ -155,6 +157,8 @@ export class Tray {
 
   private readonly app: App
   private readonly stage: Stage
+  /** Искры резца и праздник редкой комбинации. */
+  private readonly fx: Fx
   private readonly canvas = h('canvas', { class: 'tray-dice', 'aria-hidden': 'true' })
   private readonly row = h('div', { class: 'seats' })
   /** Просьба над лотком: выбрать кубик, который уступит место новому. */
@@ -172,6 +176,14 @@ export class Tray {
   private rem = 16
   private width = 0
   private size = 1
+  /** Сколько мест в лотке, их углубления в сукне и подписи пустых. */
+  private places = 0
+  private readonly nests: Nest[] = []
+  private holes: HTMLElement[] = []
+  /** Какие места игрок уже видел. `fresh`: сколько последних купил только что, `opens`: они ещё не раскрылись. */
+  private seen = { seed: '', places: 0, fresh: 0, opens: false }
+  /** Мышь стоит на карте кубика: светится место, куда он ляжет. */
+  private awaited = false
   /** Чьи копии обещает прогноз. Пока кубики летят или едут, помним прошлые: ряд не дёргается. */
   private copies = NONE
   private readonly shades = new Map<number, Shade>()
@@ -195,9 +207,11 @@ export class Tray {
     this.row.append(this.goalMark)
     tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик едет первым. Перетащи их, чтобы поменять местами.' }))
     this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
+    this.fx = new Fx(this.stage)
     // Дно не спорит с рамкой: нижний край каймы уходит под него и всё равно виден.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, color: '#120305', depthWrite: false }))
     floor.receiveShadow = true
+    floor.renderOrder = -2
     // Дно чуть ниже кубиков: сквозь стеклянный кубик видно его нижнюю грань, на одной высоте они спорили бы.
     floor.position.y = -0.012
     this.stage.scene.add(floor)
@@ -205,8 +219,9 @@ export class Tray {
     // Материалы копии, рамки и кубика в тени собираем заранее: иначе первая комбинация остановила бы кадр.
     window.setTimeout(() => {
       const faces = ([1, 2, 3, 4, 5, 6] as Pips[]).map((pips) => ({ pips, engraved: 0 })), [copy, dark] = [new DieView({ kind: 'bone', faces }, true), new DieView({ kind: 'bone', faces })], samples = new THREE.Group()
-      dark.tint('#ffffff'); rimOf(dark); samples.add(copy.object, dark.object)
+      dark.tint('#ffffff'); rimOf(dark); samples.add(copy.object, dark.object, burin())
       void this.stage.renderer.compileAsync(samples, this.stage.camera, this.stage.scene)
+      this.fx.warm()
     }, 1500)
     // Постоянная прибавка пишется на грани шрифтом игры: когда он загрузится, рисуем такие кубики заново.
     void document.fonts.load('800 36px "Alegreya Sans"', '+0123456789').then(() => { for (const s of this.seats.values()) if (s.die.faces.some((f) => f.engraved)) this.remake(s) })
@@ -220,6 +235,8 @@ export class Tray {
     const back = [...this.seats.values()].some((s) => s.away)
     const dice = lying(run)
     this.order = dice.map((t) => t.die)
+    // Карта, на которой стояла мышь, могла уйти вместе с прошлым состоянием.
+    this.awaited = false
     for (const [id, seat] of this.seats) if (!this.order.includes(id)) this.remove(seat)
     for (const t of dice) {
       const die = run.dice.find((d) => d.id === t.die)
@@ -231,6 +248,7 @@ export class Tray {
       if (seat.face !== t.face && !thrown.has(t.die)) { seat.face = t.face; seat.view.lay(t.face, seat.yaw) }
     }
     this.el.dataset.phase = run.phase
+    this.furnish(run, events)
     this.letGo()
     if (rolled) this.chosen.clear()
     for (const id of this.chosen) if (!this.order.includes(id)) this.chosen.delete(id)
@@ -240,6 +258,37 @@ export class Tray {
     else if (back) for (const seat of this.seats.values()) seat.at.s = 0.02
     this.paint()
   }
+
+  /** Мест в лотке столько, сколько он держит. Купленное в лавке раскрывается, когда лоток снова на глазах, и подписано, пока не кончится ход. */
+  private furnish(run: RunState, events: readonly GameEvent[]) {
+    const places = placesIn(run, this.app.rules().trayMax), seen = this.seen, open = run.phase === 'build' || run.phase === 'tray'
+    // Страницу открыли посреди лавки: место в ней уже куплено, а на лоток игрок ещё не смотрел.
+    if (seen.seed !== run.seed) this.seen = { seed: run.seed, places: places - Number(!!run.shop?.servicesUsed.includes('joiner')), fresh: 0, opens: false }
+    if (events.some((e) => e.e === 'total')) this.seen.fresh = 0
+    if (open && places !== this.seen.places) {
+      const more = places - this.seen.places
+      this.seen = { ...this.seen, places, fresh: Math.max(0, more), opens: more > 0 && !settings.calm }
+      // Экран лавки ещё гаснет: место раскрывается, когда лоток уже видно.
+      if (this.seen.opens) void wait(this.stage, 0.5).then(() => { this.seen.opens = false; this.app.cue('slide'); this.wake() })
+    }
+    if (places !== this.places) { this.places = places; this.plans = new WeakMap() }
+    while (this.nests.length > places) this.nests.pop()!.dispose()
+    while (this.nests.length < places) { const nest = new Nest(); this.nests.push(nest); this.stage.scene.add(nest.mesh) }
+    const free = Math.max(0, places - this.order.length), fresh = Math.min(free, this.seen.fresh), key = `${free} ${fresh}`
+    if (this.row.dataset.free === key) return
+    this.row.dataset.free = key
+    for (const hole of this.holes) hole.remove()
+    this.holes = Array.from({ length: free }, (_, i) => {
+      const isNew = i >= free - fresh, el = h('span', { class: `hole${isNew ? ` fresh${this.seen.opens ? ' opening' : ''}` : ''}` }, isNew && h('b', { class: 'rib fresh' }, 'Новое место'))
+      tip(el, () => (this.app.busy || this.guest ? null : { title: isNew ? 'Новое место' : 'Свободное место', text: 'Сюда ляжет ещё один кубик.' }))
+      return el
+    })
+    this.row.prepend(...this.holes)
+    this.row.setAttribute('aria-label', `Мест ${places}, свободно ${free}`)
+  }
+
+  /** Мышь на карте кубика: светится место, куда он ляжет. Лоток полон: показывать нечего. */
+  expect(on: boolean) { if (on === this.awaited) return; this.awaited = on; this.placeButtons() }
 
   /** Кубик выехал в город: в лотке его больше нет до конца хода. */
   depart(die: number) {
@@ -340,10 +389,10 @@ export class Tray {
   }
 
   private make(die: Die, face: number): Seat {
-    const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' })
-    const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), foot, h('span', { class: 'free' }))
+    const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' }), recut = h('span', { class: 'recut' })
+    const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), recut, foot, h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false })), view = this.cast(die)
-    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, note: '', under: '', worth: 0 }
+    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, recut, uncut: false, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     if (this.dropped) { const c = this.canvas.getBoundingClientRect(); Object.assign(seat.at, { x: (this.dropped.x - c.left - c.width / 2) / this.perUnit, y: 0.55, s: this.size * 1.08 }) }
     this.seats.set(die.id, seat)
@@ -376,6 +425,7 @@ export class Tray {
     tip(tag, () => this.tagTip(seat), 220)
     tag.addEventListener('pointerenter', () => { const house = this.turns(seat.id).findLast((x) => x.building !== null)?.building; if (house !== undefined && house !== null) this.app.hover({ building: house }) })
     tag.addEventListener('pointerleave', () => this.app.hover(null))
+    tip(recut, () => { const was = wasPips(seat.die, seat.face); return was && { title: 'Переделанная грань', text: `Выпала ${FACES[was]}, а кубик показывает ${FACES_WHOM[seat.die.faces[seat.face]!.pips]}. Так будет до конца игры.` } }, 120)
     return seat
   }
 
@@ -426,23 +476,30 @@ export class Tray {
   }
 
   /**
-   * Раскладка ряда. Справа от кубика с копией есть полоска: там видна сама копия и стоит её бирка.
-   * Если бирка из-за этого слишком теснит кубики, она уходит строкой ниже, а копия ужимается раньше, чем они.
+   * Раскладка ряда. Справа от кубика с копией есть полоска: там видна сама копия и стоит её бирка. В конце ряда пустые места.
+   * Если бирка из-за этого слишком теснит кубики, она уходит строкой ниже, а копия и пустые места ужимаются раньше, чем они.
    */
   private plan(list: readonly number[]): Plan {
     const old = this.plans.get(list)
     if (old) return old
-    const n = Math.max(1, list.length), owners = list.filter((id) => this.copies.has(id)), c = owners.length, full = DIE * 1.3 * this.perUnit, bare = Math.min(this.width / n, full)
-    let step = bare, annex = 0, low = false
+    const n = Math.max(1, list.length), spare = Math.max(0, this.places - n), k = SPARE[Math.min(spare, 3)]!
+    const owners = list.filter((id) => this.copies.has(id)), c = owners.length, full = DIE * 1.3 * this.perUnit, bare = Math.min(this.width / (n + k * spare), full)
+    let step = bare, annex = 0, low = false, nest = bare * k
     if (c) {
-      const signs = Math.max(...owners.map((id) => String(this.copies.get(id)!.pays).length)), room = (annex: number) => Math.min((this.width - annex * c) / n, full)
+      const signs = Math.max(...owners.map((id) => String(this.copies.get(id)!.pays).length))
       annex = Math.max(3.4, signs * (signs > 3 ? 0.84 : 0.92) + 1) * this.rem
-      low = room(annex) < bare * 0.82
-      if (low) annex = Math.min(3.4 * this.rem, Math.max(1.2 * this.rem, (this.width - bare * 0.86 * n) / c))
-      step = room(annex)
+      step = Math.min((this.width - annex * c) / (n + k * spare), full)
+      nest = step * k
+      low = step < bare * 0.82
+      if (low) {
+        nest = Math.min(bare * k, 3.4 * this.rem)
+        annex = Math.min(3.4 * this.rem, Math.max(1.2 * this.rem, (this.width - bare * 0.86 * n - nest * spare) / c))
+        step = Math.min((this.width - annex * c - nest * spare) / n, full)
+      }
     }
-    let x = -(step * n + annex * c) / 2
-    const plan: Plan = { step, annex, low, at: list.map((id) => { const mid = x + step / 2; x += step + (this.copies.has(id) ? annex : 0); return mid }) }
+    let x = -(step * n + annex * c + nest * spare) / 2
+    const at = list.map((id) => { const mid = x + step / 2; x += step + (this.copies.has(id) ? annex : 0); return mid })
+    const plan: Plan = { step, annex, low, at, nest, free: Array.from({ length: spare }, (_, i) => x + nest * (i + 0.5)) }
     this.plans.set(list, plan)
     return plan
   }
@@ -453,6 +510,14 @@ export class Tray {
     const plan = this.plan(list)
     this.size = Math.min(1, plan.step / (DIE * 1.2 * this.perUnit))
     return (this.shift + plan.at[i]!) / this.perUnit
+  }
+
+  /** Где углубление этого места и какого оно размера. Под кубиком оно по кубику, пустое по своей ширине, а новое сначала закрыто. */
+  private hollow(i: number): { x: number; s: number } {
+    const list = this.preview ?? this.order
+    if (i < list.length) return { x: this.slotX(list, i), s: this.size }
+    const plan = this.plan(list), x = (this.shift + plan.free[i - list.length]!) / this.perUnit
+    return { x, s: this.seen.opens && i >= this.places - this.seen.fresh ? 0 : Math.min(this.size, (plan.nest - 0.55 * this.rem) / (HOLE * this.perUnit)) }
   }
 
   private goal(seat: Seat) {
@@ -487,6 +552,14 @@ export class Tray {
       if (instant) { const g = this.goal(seat); Object.assign(seat.at, g); this.put(seat) }
     })
     if (instant) for (const [id, shade] of this.shades) { Object.assign(shade.at, this.aside(id, shade)); this.putShade(shade) }
+    this.nests.forEach((nest, i) => {
+      nest.show(i < list.length ? 'under' : i >= this.places - this.seen.fresh ? 'fresh' : 'free')
+      const g = this.hollow(i)
+      // Место, которого только что не было, вырастает там, где встанет.
+      if (instant || !nest.size) nest.x = g.x
+      if (instant) nest.size = g.s
+      nest.put()
+    })
     this.placeButtons()
     this.wake()
   }
@@ -536,6 +609,7 @@ export class Tray {
         seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + (g.x - a.x) * -0.5)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.min(0.24, a.y * 0.75)))
         this.put(seat)
       }
+      this.nests.forEach((nest, i) => { const g = this.hollow(i); far = Math.max(far, Math.abs(g.x - nest.x), Math.abs(g.s - nest.size)); nest.x += (g.x - nest.x) * k; nest.size += (g.s - nest.size) * k; nest.put() })
       // Копия идёт за своим кубиком чуть медленнее его самого: видно, что она при нём.
       const lag = settings.calm ? 1 : 1 - Math.exp(-dt * 12)
       for (const [id, shade] of this.shades) {
@@ -562,10 +636,11 @@ export class Tray {
       this.seats.get(id)?.el.style.setProperty('--x', `${Math.round(x)}px`)
       shade?.setProperty('--x', `${Math.round(x + (plan.step + plan.annex) / 2)}px`); shade?.setProperty('--annex', `${Math.round(plan.annex)}px`)
     })
+    this.holes.forEach((hole, i) => { const x = plan.free[i]; hole.classList.toggle('hide', x === undefined); if (x !== undefined) { hole.style.setProperty('--x', `${Math.round(x)}px`); hole.style.setProperty('--nest', `${Math.round(plan.nest)}px`) } })
     // Рамка стоит вокруг самого места: где она, туда кубик и ляжет.
-    const to = list.includes(GUEST) ? list.length - 1 : this.leading?.to
-    this.goalMark.classList.toggle('on', to !== undefined && !this.app.busy)
-    if (to !== undefined) { this.goalMark.style.setProperty('--x', `${Math.round(plan.at[to]!)}px`); this.goalMark.style.width = `${Math.round(plan.step * 0.98)}px` }
+    const to = list.includes(GUEST) ? list.length - 1 : this.leading?.to, empty = to === undefined && this.awaited ? plan.free[0] : undefined, mid = to === undefined ? empty : plan.at[to]
+    this.goalMark.classList.toggle('on', mid !== undefined && !this.app.busy)
+    if (mid !== undefined) { this.goalMark.style.setProperty('--x', `${Math.round(mid)}px`); this.goalMark.style.width = `${Math.round((empty === undefined ? plan.step : plan.nest) * 0.98)}px` }
   }
 
   /**
@@ -574,6 +649,9 @@ export class Tray {
    * Брошен каждый, даже если грань выпала та же: иначе кажется, что переброс пропал.
    */
   private async toss(rolled: readonly { id: number; face: number }[]) {
+    const pace = Math.max(1, settings.speed * 0.75), cuts = rolled.flatMap(({ id, face }) => { const seat = this.seats.get(id), was = seat && wasPips(seat.die, face); return was ? [{ seat, face, was }] : [] })
+    // Выпала переделанная грань: кубик падает прежней, потом по ней проходит резец.
+    for (const { seat, face, was } of cuts) { seat.uncut = true; seat.view.show(face, was) }
     const LAND = 0.44, drift = -(0.4 + Math.random() * 0.14), object = (seat: Seat) => seat.view.object
     const flights = rolled.map(({ id, face }, i) => {
       const seat = this.seats.get(id)
@@ -595,9 +673,9 @@ export class Tray {
       // В воздухе кубик крутится как попало, на дне катится вправо: ось лежит поперёк пути.
       const wild = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.7, Math.random() - 0.5).normalize(), air = Math.PI * (2.2 + Math.random() * 1.2)
       const across = new THREE.Vector3(0, 0, 1), roll = Math.PI, a = new THREE.Quaternion(), b = new THREE.Quaternion(), m = new THREE.Matrix4()
-      const time = 0.78 + i * 0.022 + Math.random() * 0.05
+      const time = TOSS.fly + i * TOSS.next + Math.random() * TOSS.spare
       let hit = false
-      return tween(this.stage, time / Math.max(1, settings.speed * 0.75), (k) => {
+      return tween(this.stage, time / pace, (k) => {
         const up = Math.min(1, k / LAND), down = Math.max(0, (k - LAND) / (1 - LAND)), slide = 1 - (1 - down) ** 1.8
         if (k >= LAND && !hit) { hit = true; if (i === 0) this.thud() }
         // Высокая дуга, два подскока, дальше только перекат.
@@ -613,8 +691,28 @@ export class Tray {
       }, ease.linear).then(() => { seat.flying = false; Object.assign(seat.at, g, { y: 0, z: 0, s: this.size }); object(seat).quaternion.copy(end); this.put(seat) })
     })
     this.wake()
-    await Promise.all(flights)
+    await Promise.all([...flights, ...cuts.map(async ({ seat, face }, i) => {
+      if (settings.calm) await flights[0]
+      else {
+        await wait(this.stage, (tossTime(rolled.length) + CUT.hold + i * cutStep(cuts.length)) / pace)
+        const { view } = seat
+        await carve(this.stage, this.fx, view, face, face, CUT.cut / pace, this.size, () => seat.view !== view)
+      }
+      seat.view.show(face, seat.die.faces[face]!.pips, face)
+      seat.uncut = false
+      this.tell(seat)
+      this.stage.invalidate()
+    })])
     this.wake()
+  }
+
+  /** Бирка на кубике с переделанной гранью: какой она была и какой стала. Стоит до самого запуска. */
+  private tell(seat: Seat) {
+    const was = this.app.run?.phase === 'tray' ? wasPips(seat.die, seat.face) : null, key = was ? `${was} ${seat.die.faces[seat.face]!.pips}` : ''
+    if (was && seat.recut.dataset.key !== key) seat.recut.replaceChildren(pip(was), h('i', { class: 'turn' }), faceOf(seat.die, seat.face, true))
+    seat.recut.dataset.key = key
+    // Кубики едут: стол пуст, и бирке держаться не на чем.
+    seat.recut.classList.toggle('on', !!was && !seat.uncut && !seat.away && (!this.app.busy || this.rolling))
   }
 
   /** Комбинация сложилась: слева направо каждый её кубик подпрыгивает, и вокруг него вспыхивает рамка. */
@@ -741,7 +839,7 @@ export class Tray {
     this.order.forEach((id, i) => {
       const seat = this.seats.get(id)
       if (!seat) return
-      const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, t = run.tray.find((x) => x.die === id), fate = guess?.runners.find((r) => r.die === id), home = fate?.fate === 'arrived'
+      const chosen = this.chosen.has(id), face = seat.die.faces[seat.face]!, born = wasPips(seat.die, seat.face), t = run.tray.find((x) => x.die === id), fate = guess?.runners.find((r) => r.die === id), home = fate?.fate === 'arrived'
       const free = t && t.freeRerollsLeft > 0 && tray, plus = home && adds
       adds ||= home
       seat.lit = lit.has(id)
@@ -757,6 +855,7 @@ export class Tray {
       seat.tag.className = `tag${seat.tag.childNodes.length ? '' : ' none'}${fate && !home ? ' lost' : ''}${home && fate.pips !== face.pips ? ' turned' : ''}${home && fate.points > 0 && fate.pays === 0 ? ' void' : ''}`
       const own = marks.filter((m) => (m.order === 'first' ? i === 0 : i === this.order.length - 1))
       this.under(seat, own, run)
+      this.tell(seat)
       // Копия едет сразу за своим кубиком, и в сумме её бирка стоит следом за его биркой.
       const twins = this.copies.get(id), shade = this.shades.get(id)
       if (twins && shade) {
@@ -768,7 +867,7 @@ export class Tray {
         adds ||= counts
       }
       seat.el.setAttribute('aria-pressed', String(chosen))
-      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
+      seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${born ? `${FACES[born]}, переделана в ${FACES_WHOM[face.pips]}` : FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
     if (news) this.cheer()
     const full = !!this.asking || !!this.guest?.full
@@ -827,12 +926,13 @@ function rowOfParts(parts: readonly Part[]): HTMLElement {
 
 /** Подсказка кубика: вид, что он умеет, и все шесть граней с постоянными прибавками. Слова из фразы раскрыты рядом: у деревянного видно, какие здания его подожгут. */
 export function dieTip(die: Die, face?: number) {
-  const def = dieKind(die.kind)
+  const def = dieKind(die.kind), remade = die.faces.flatMap((_, i) => (wasPips(die, i) ? [i] : []))
   return {
     title: def.name, about: def.text,
     body: () => h('div', null,
       h('p', null, describe(def)),
-      h('div', { class: 'faces' }, die.faces.map((f, i) => h('span', { class: i === face ? 'now' : '' }, pip(f.pips, f.gold ? 'gold' : ''), f.engraved ? `+${f.engraved}` : '\u00a0'))),
+      h('div', { class: 'faces' }, die.faces.map((f, i) => h('span', { class: i === face ? 'now' : '' }, faceOf(die, i), f.engraved ? `+${f.engraved}` : '\u00a0'))),
+      remade.length ? h('p', { class: 'faces-cut' }, 'Переделано навсегда:', remade.map((i) => h('span', null, pip(wasPips(die, i)!), h('i', { class: 'turn' }), faceOf(die, i, true)))) : null,
       die.kept ? h('p', null, `Везёт с прошлого хода: ${num(die.kept)}.`) : null),
   }
 }

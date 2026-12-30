@@ -1,19 +1,21 @@
 import './card.css'
 import type { AmuletId, BuildingId, ComboId, DieKindId, Level, Offer, PieceId, Rarity, RunState } from '../core/types.ts'
-import { dieFigure } from './dieart.ts'
+import { berthNote, berths } from './berths.ts'
 import { betterOf } from './better.ts'
 import { marksOf } from './cares.ts'
+import { dieFigure } from './dieart.ts'
 import { h } from './dom.ts'
 import { comboFormula, formula, glyph } from './glyph.ts'
 import type { MarkId } from './glyphart.ts'
 import { amulet, amuletArt, building, combo, dieKind, figure, piece, prop, stand } from './look.ts'
+import { berthOf } from './lying.ts'
 import { describe } from './text.ts'
 import type { Tip } from './tip.ts'
 
 // Одно лицо у каждого предмета: рисунок, имя, строка значков, короткая фраза. Так он выглядит в коробке с картами,
 // на полке лавки, в награде, в подсказке города и в справочнике. По наведению рядом играет сценка с советом.
 
-export type RibbonTone = 'fresh' | 'level' | 'jump' | 'unique' | 'more' | 'quiet'
+export type RibbonTone = 'fresh' | 'level' | 'jump' | 'unique' | 'quiet'
 export interface Face {
   id: string
   /** Уровень дома: его числа показывает сценка. */
@@ -39,7 +41,12 @@ export interface Face {
   words?: readonly string[]
   /** Метка дома, на которую смотрит что-то из вещей игрока: огонь или торговля. */
   marks?: readonly MarkId[]
+  /** Лоток в миниатюре: куда ляжет этот кубик. И слова подсказки, если он займёт чужое место. */
+  berths?: () => HTMLElement
+  note?: string
 }
+/** Лоток, в который ляжет кубик. `reward`: это награда, а награда в самом начале игры ложится вместо костяного. */
+export interface Room { run: RunState; trayMax: number; reward?: boolean }
 
 const FRESH = ['Новое', 'fresh'] as const, UNIQUE = ['Уникальный', 'unique'] as const, BETTER = ['Улучшение', 'level'] as const
 const lineOf = (text: string | readonly string[], level: Level) => (typeof text === 'string' ? text : text[level - 1]!)
@@ -54,11 +61,15 @@ export function houseFace(id: BuildingId, level: Level = 1, was?: Level, fresh =
     ribbons: [...(fresh ? [FRESH] : []), ...(was ? [BETTER, ...(level - was > 1 ? [[`+${level - was} уровня`, 'jump'] as const] : [])] : level > 1 ? [[`Уровень ${level}`, 'level'] as const] : unique ? [UNIQUE] : [])], ...(unique ? { words: ['unique'] } : {}),
   }
 }
-/** `full`: лоток полон, новый кубик ляжет вместо одного из твоих. false: место есть, кубиков станет больше. В справочнике о лотке молчим. */
-export function dieFace(id: DieKindId, fresh = false, full?: boolean): Face {
-  const def = dieKind(id), room = full === undefined ? [] : [full ? (['Замена', 'quiet'] as const) : (['+1 кубик', 'more'] as const)]
-  // Больше двух лент карта не вмещает: у нового уникального о редкости расскажет подсказка.
-  return { id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, fresh, ribbons: [...(fresh ? [FRESH] : []), ...room, ...(def.unique && !full && !(fresh && room.length) ? [UNIQUE] : [])], ...(def.unique ? { words: ['uniqueDie'] } : {}) }
+/** `room`: на карте нарисован лоток игрока и место, куда ляжет кубик. В справочнике о лотке молчим. */
+export function dieFace(id: DieKindId, fresh = false, room?: Room): Face {
+  const def = dieKind(id)
+  return {
+    id, name: def.name, rarity: def.rarity, figure: () => dieFigure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, fresh, ...(def.unique ? { words: ['uniqueDie'] } : {}),
+    // Рядом с лотком помещается одна лента: у нового уникального о редкости расскажет подсказка. Полный лоток важнее её.
+    ribbons: fresh ? [FRESH] : def.unique && !(room && berthOf(room.run, room.trayMax, room.reward).kind === 'full') ? [UNIQUE] : [],
+    ...(room ? { berths: () => berths(room.run, room.trayMax, id, room.reward), note: berthNote(room.run, room.trayMax, room.reward) } : {}),
+  }
 }
 export function pieceFace(id: PieceId, fresh = false): Face {
   const def = piece(id)
@@ -87,12 +98,12 @@ export function offerFace(offer: Offer, run: RunState | null, trayMax: number): 
       if (grow) return building(offer.def).rarity === 'common' ? { ...face, best: GROW } : face
       return !run?.board.buildings.some((b) => b.def === offer.def) ? face : { ...face, ribbons: [['Ещё одно', 'quiet'], ...face.ribbons], words: ['another', ...(face.words ?? [])] }
     }
-    case 'die': return dieFace(offer.def, !!offer.fresh, !!run && run.dice.length >= trayMax)
+    case 'die': return dieFace(offer.def, !!offer.fresh, run ? { run, trayMax } : undefined)
     case 'piece': return pieceFace(offer.def, !!offer.fresh)
   }
 }
 
-export const ribbons = (face: Face): HTMLElement | null => (face.ribbons.length ? h('span', { class: 'ribs' }, face.ribbons.map(([text, tone]) => h('b', { class: `rib ${tone}` }, tone === 'level' && glyph('level'), text))) : null)
+export const ribbons = (face: Face): HTMLElement | null => (face.ribbons.length || face.berths ? h('span', { class: 'ribs' }, face.ribbons.map(([text, tone]) => h('b', { class: `rib ${tone}` }, tone === 'level' && glyph('level'), text)), face.berths?.()) : null)
 const markRow = (face: Face) => (face.marks?.length ? h('span', { class: 'card-marks' }, face.marks.map((m) => glyph(m))) : null)
 /** Широкие стрелки вверх за домом, на месте подставки: улучшение его поднимает. Сколько стрелок, на столько уровней. */
 export const lift = (by = 1) => {
@@ -109,7 +120,7 @@ export const cardTag = (face: Face, cls = 'card-tag', ...more: (Node | string | 
   h('span', { class: `sheet ${cls}${face.better ? ' grow' : ''}` }, ribbons(face), markRow(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('span', { class: 'card-text' }, face.better ?? face.text()), more)
 
 /** Что раскрывается рядом с картой: сценка, совет и слова из фразы. У улучшения ещё и описание: на самой карте его нет. */
-export const cardTip = (face: Face, foot?: string): Tip => ({ ...(face.better && face.about ? { lead: () => face.text() } : {}), demo: face.id, level: face.level, best: face.best, about: face.about, words: face.words, foot })
+export const cardTip = (face: Face, foot?: string): Tip => ({ ...(face.better && face.about ? { lead: () => face.text() } : {}), demo: face.id, level: face.level, best: face.best, about: face.about, words: face.words, foot: foot ?? face.note })
 /** Подсказка там, где самой карты нет: сначала карта, потом сценка. */
 export const faceTip = (face: Face, more?: Tip): Tip => ({
   body: () => h('div', { class: 'tip-face' }, ribbons(face), markRow(face), h('span', { class: 'card-name' }, face.name), h('span', { class: 'card-row' }, face.row()), h('p', { class: 'card-text' }, face.text()), more?.body?.()),

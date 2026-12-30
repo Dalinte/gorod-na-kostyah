@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { glyphSvg, type MarkId } from '../ui/glyphart.ts'
+import type { Pips } from '../core/types.ts'
+import { faceSvg, glyphSvg, type MarkId } from '../ui/glyphart.ts'
 import { ease } from './motion.ts'
 import type { Box } from './spread.ts'
 import type { Stage } from './stage.ts'
@@ -40,7 +41,9 @@ const CHARS = '0123456789+−-×.,→ млнрдт', FONT = 92, CELL_W = 112, CE
 const PICS = [
   ['points'], ['mult'], ['coin'], ['cells'], ['cells', true], ['copy'], ['forever'], ['wild'], ['glass'], ['wood'], ['grave'], ['die'], ['level'], ['flip'], ['faceUp'], ['faceDown'], ['repeat'], ['house'],
   ['stone'],
-] as const satisfies readonly (readonly [MarkId | 'stone', true?])[]
+  // Грани с точками: костяная и вырезанная в латуни.
+  ['f1'], ['f2'], ['f3'], ['f4'], ['f5'], ['f6'], ['cut1'], ['cut2'], ['cut3'], ['cut4'], ['cut5'], ['cut6'],
+] as const satisfies readonly (readonly [MarkId | 'stone' | `${'f' | 'cut'}${Pips}`, true?])[]
 type PicId = (typeof PICS)[number][0]
 /** Значок одним знаком: `'+4 ' + pic('points')`. Камень мостовой это одно касание, два подряд встают вплотную, как под табличкой здания: `pic('stone').repeat(2)`. */
 export const pic = (id: PicId, off = false): string => String.fromCharCode(0xe000 + PICS.findIndex(([x, o]) => x === id && !!o === off))
@@ -281,7 +284,9 @@ export class Labels {
     // Тёмная кайма отделяет значок от пёстрого города, под прозрачной половиной копии её нет.
     const rim = '<filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="fat"/><feFlood flood-color="#21130a"/><feComposite in2="fat" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
     const slab = '<linearGradient id="slab" x1="0" y1="0" x2=".26" y2="1"><stop stop-color="#f7e8ca"/><stop offset=".55" stop-color="#dcc7a0"/><stop offset="1" stop-color="#c2aa82"/></linearGradient>'
-    const put = (id: MarkId, x: number, y: number, side: number) => glyphSvg(id).replace('<svg ', `<svg x="${x}" y="${y}" width="${side}" height="${side}" `)
+    const facePips = (id: string) => Number(/^(?:f|cut)([1-6])$/.exec(id)?.[1] ?? 0) as Pips | 0
+    const drawn = (id: PicId) => { const pips = facePips(id); return pips ? faceSvg(pips).replace('#fbf1dc', id.startsWith('cut') ? '#f2c14e' : '#fbf1dc') : glyphSvg(id as MarkId) }
+    const put = (id: PicId, x: number, y: number, side: number) => drawn(id).replace('<svg ', `<svg x="${x}" y="${y}" width="${side}" height="${side}" `)
     const art = PICS.map(([id, off], i) => {
       const p = spot(CHARS.length + i), x = p.x + (CELL_W - PIC) / 2, y = p.y + PIC_TOP
       // Тот же камень, что в signs.css: светлая плитка в общем тёмном шве.

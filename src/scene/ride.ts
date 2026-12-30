@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { LANDS } from '../content/index.ts'
 import { isStar } from '../core/stars.ts'
-import type { Cell, Die, Face, GameEvent, LaunchEvent, RunState, Source } from '../core/types.ts'
+import type { Cell, Die, Face, GameEvent, LaunchEvent, Pips, RunState, Source } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import { turnSpot } from '../ui/path.ts'
+import { carve } from './burin.ts'
 import type { City } from './city.ts'
 import { DIE, DieView } from './die.ts'
 import { CHIPS, COINS, DUST, EMBERS, FIRE, FLASH, FLASHES, GLASS, GLINT, MOTES, PAINTS as PAINT_DROPS, PEBBLES, SHARDS, SMOKE, SPARKS, STARS, WAVE, WISPS } from './faces.ts'
@@ -14,6 +15,7 @@ import { ghostPaint } from './models.ts'
 import { ease, tween } from './motion.ts'
 import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Ground } from './path.ts'
 import { archesOf } from './paving.ts'
+import { CUT } from './remade.ts'
 import { Rider } from './rider.ts'
 import { isCount, score, TRIFLE, type Cue } from './score.ts'
 import type { Signs } from './signs.ts'
@@ -224,7 +226,7 @@ export class Ride {
     this.fx.burst({ ...FLASH, colors: ['#ffb45a'], size: 1, life: 0.3 }, 1, gate); this.fx.burst(MOTES, 4, gate, RIGHT); this.fx.burst(DUST, 2, gate.setY(gate.y - 0.24), RIGHT)
   }
 
-  private make(id: number, view: DieView, die: { kind: string; faces: readonly Face[] }, twin: boolean, pips: Rider['pips'], points: number, face: number, cell: Cell): Rider {
+  private make(id: number, view: DieView, die: { kind: string; faces: readonly Face[]; born?: string }, twin: boolean, pips: Rider['pips'], points: number, face: number, cell: Cell): Rider {
     const r = new Rider(id, view, die, twin, pips, points, face, cell)
     r.lag = ((id * 0.618) % 1) * 0.16
     r.tag = this.labels.hang(1.5, twin ? '#d9f2ff' : '#fffaf0')
@@ -482,8 +484,11 @@ export class Ride {
       }
       case 'face': {
         if (!r) break
+        const cut = r.cutAt === e.t && r.pips === e.to
         r.pips = e.to; r.points = e.points
         this.retag(r)
+        // Эту грань только что вырезал резец: кувыркаться кубику незачем.
+        if (cut) break
         if (skipped) { r.repaint(e.to); break }
         r.turnOver()
         fx.burst(GLINT, 2, r.centre); fx.burst(FLASHES, 6, r.centre)
@@ -526,14 +531,16 @@ export class Ride {
       }
       case 'engrave': {
         if (!r) break
-        const add = e.engraved - (r.faces[e.face]?.engraved ?? 0), faces = r.faces.map((f, i) => (i === e.face ? { ...f, pips: e.pips, engraved: e.engraved } : f)), changed = e.pips !== r.pips
+        const add = e.engraved - (r.faces[e.face]?.engraved ?? 0), faces = r.faces.map((f, i) => (i === e.face ? { ...f, pips: e.pips, engraved: e.engraved } : f)), was = r.pips, changed = e.pips !== r.faces[e.face]?.pips
         r.pips = e.pips
-        r.reskin(new DieView({ kind: r.kind, faces }, r.twin), { kind: r.kind, faces })
+        if (changed) r.cutAt = e.t
+        r.reskin(new DieView({ kind: r.kind, faces, born: r.born }, r.twin), { kind: r.kind, faces })
         if (quiet) break
-        // Резец высекает искры прямо из верхней грани.
         const top = v1.copy(r.centre).setY(r.centre.y + 0.24)
-        fx.burst(SPARKS, 16, top); fx.burst({ ...GLINT, colors: ['#ffe48a'] }, 3, top); if (changed) r.turnOver(); else r.kick(0.5)
-        this.word(add > 0 ? `+${num(add)} ${pic('forever')}` : pic('forever'), v2.copy(top).setY(top.y + 0.2), 'engrave' + r.id, '#ffd98a')
+        // Другая грань: тот же резец, что в лотке. Та же с прибавкой: он высекает искры прямо из неё.
+        if (changed) this.recut(r, was, e.t)
+        else { fx.burst(SPARKS, 16, top); fx.burst({ ...GLINT, colors: ['#ffe48a'] }, 3, top); r.kick(0.5) }
+        this.word(`${changed ? `${pic(`f${was}`)}→${pic(`cut${e.pips}`)} ` : ''}${add > 0 ? `+${num(add)} ` : ''}${pic('forever')}`, v2.copy(top).setY(top.y + 0.2), 'engrave' + r.id, '#ffd98a')
         break
       }
       case 'burn': {
@@ -618,7 +625,7 @@ export class Ride {
       }
       case 'kind': {
         if (!r) break
-        r.reskin(new DieView({ kind: e.to, faces: r.faces }, r.twin), { kind: e.to, faces: r.faces })
+        r.reskin(new DieView({ kind: e.to, faces: r.faces, born: r.born }, r.twin), { kind: e.to, faces: r.faces })
         if (quiet) break
         fx.burst(e.to === 'wood' ? CHIPS : GLASS, 8, r.centre, undefined, r.pos.y + 0.03); fx.burst(GLINT, 4, r.centre); fx.burst(FLASH, 1, r.centre); r.kick(0.8)
         this.word(pic(e.to === 'wood' ? 'wood' : 'glass'), v1.copy(r.centre).setY(r.centre.y + 0.6), 'kind' + r.id)
@@ -642,6 +649,13 @@ export class Ride {
     }
   }
 
+  /** Здание вырезало кубику другую грань. Резец успевает, пока кубик стоит у здания, а если ход сжат, спешит вместе с ним. */
+  private recut(r: Rider, was: Pips, t: number) {
+    const { view } = r, side = view.top, time = Math.max(0.14, Math.min(CUT.cut, (this.leaves[t] ?? 0) - this.now))
+    view.show(side, was)
+    void carve(this.stage, this.fx, view, side, r.face, time, r.size, () => r.view !== view || r.gone || view.top !== side)
+  }
+
   /** Цель собрана: залп над казной. На последней цели города он вдвое богаче, и во всех зданиях разгораются окна. */
   private salute() {
     if (!this.goal || this.goal.done) return
@@ -659,9 +673,9 @@ export class Ride {
     const parent = this.riders.get(e.of)
     if (!parent) return
     const faces = parent.kind === e.kind ? parent.faces : this.run.dice.find((d: Die) => d.kind === e.kind)?.faces ?? parent.faces
-    const view = new DieView({ kind: e.kind, faces }, true)
+    const born = parent.kind === e.kind ? parent.born : e.kind, view = new DieView({ kind: e.kind, faces, born }, true)
     view.object.quaternion.copy(parent.object.quaternion); view.object.position.copy(parent.object.position)
-    const t = this.make(e.runner, view, { kind: e.kind, faces }, true, e.pips, e.points, parent.face, e.cell)
+    const t = this.make(e.runner, view, { kind: e.kind, faces, born }, true, e.pips, e.points, parent.face, e.cell)
     t.follow(parent)
     t.hidden = parent.hidden
     view.object.visible = !t.hidden

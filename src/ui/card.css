@@ -5,10 +5,23 @@
 .card-row{display:flex;justify-content:center;align-items:center;min-height:2.3rem}
 .card-row .formula,.formula.fit{font-size:min(var(--row,1.62rem),calc(var(--wide,15.6rem)/var(--w,1)))}
 
-/* Ленты: «Новое», «Уровень 2», «+2 уровня», «+1 кубик», «Уникальный» */
-.ribs{position:absolute;left:-.35rem;top:-.95rem;z-index:3;display:flex;gap:.35rem;pointer-events:none;filter:drop-shadow(0 .14rem .16rem #0009)}
+/* Ленты: «Новое», «Уровень 2», «+2 уровня», «Уникальный» */
+.ribs{position:absolute;left:-.35rem;top:-.95rem;z-index:3;display:flex;align-items:center;gap:.35rem;pointer-events:none;filter:drop-shadow(0 .14rem .16rem #0009)}
 .rib{padding:.2rem 1.05rem .16rem .6rem;font:800 max(13px,1.05rem)/1.12 "Alegreya",serif;color:#fff3da;white-space:nowrap;background:linear-gradient(#d2452f,#a82c1e);clip-path:polygon(0 0,100% 0,calc(100% - .42rem) 50%,100% 100%,0 100%)}
-.rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.jump{color:#2a1a10;background:linear-gradient(#ffdc6c,#dd9d2a)}.rib.more{background:linear-gradient(#57a24f,#32702f)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
+.rib.level{background:linear-gradient(#2f9c8c,#1d6f66)}.rib.jump{color:#2a1a10;background:linear-gradient(#ffdc6c,#dd9d2a)}.rib.unique{background:linear-gradient(#8a5cc0,#5f3a92)}.rib.quiet{color:#2a1a10;background:linear-gradient(#e4c68c,#c29a57)}
+/* Лоток в миниатюре на карте кубика: чьи места заняты, какие пусты и куда ляжет новый. Навёл на карту, и он падает на своё место.
+   Лента стоит рядом с лотком, а если вдвоём им тесно, уходит строкой выше */
+.sheet>.ribs:has(.berths){top:auto;bottom:calc(100% - .72rem);right:-.35rem;flex-wrap:wrap}
+.berths{--cell:1.32rem;display:flex;align-items:center;gap:calc(var(--cell)*.24)}.ware-tag .berths,.gift .berths,.smith-tag .berths{--cell:1.7rem}
+.berth-tray{display:flex;gap:calc(var(--cell)*.15);padding:calc(var(--cell)*.21) calc(var(--cell)*.32);border-radius:calc(var(--cell)*.38);background:linear-gradient(#8a2034,#5a0f1e);box-shadow:inset 0 0 0 .1rem #d8ad58,inset 0 .1rem .4rem #0009}
+.berth{position:relative;display:block;width:var(--cell);height:var(--cell);border-radius:calc(var(--cell)*.23);background:#22030a;box-shadow:inset .06rem .12rem .2rem #000,0 .05rem 0 #c9606e88}
+.berths .pip{display:block;width:var(--cell);height:var(--cell);vertical-align:0}.berths .pip rect{fill:var(--tone);stroke:#2a1a10;stroke-width:1.4}.berths .pip circle{fill:var(--dot)}
+.berth.here{box-shadow:0 0 0 .13rem var(--good),0 0 .7rem .1rem #2fc7b3,inset .06rem .12rem .2rem #000}
+.berth.here>.pip:last-child{position:absolute;left:0;top:0;transform:translateY(-58%) scale(1.26);transition:transform .22s var(--spring)}.berth.here>.pip:first-child:not(:last-child){opacity:.4}
+.card:hover .berth.here>.pip:last-child,.ware:hover .berth.here>.pip:last-child,.gift:hover .berth.here>.pip:last-child{transform:none}
+.berth-guest .pip{width:calc(var(--cell)*1.26);height:calc(var(--cell)*1.26);border-radius:calc(var(--cell)*.3);box-shadow:0 0 0 .13rem var(--good),0 0 .7rem .1rem #2fc7b3}
+.berth-swap{display:block;width:calc(var(--cell)*1.2);height:calc(var(--cell)*1.12)}.berth-swap svg{display:block;width:100%;height:100%}
+.berth.more{background:#6a3a12;box-shadow:0 0 0 .12rem #ffd76a,0 0 .6rem .06rem #ffb84a,inset .06rem .12rem .2rem #0008}.berth.more::before,.berth.more::after{content:"";position:absolute;left:22%;top:42%;width:56%;height:16%;border-radius:.1rem;background:#ffe9a0}.berth.more::after{rotate:90deg}
 
 .card-marks{position:absolute;right:.35rem;top:.3rem;display:flex;gap:.2rem}.card-marks .glyph{width:1.7rem;height:1.7rem;vertical-align:0}
 

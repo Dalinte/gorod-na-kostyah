@@ -56,6 +56,8 @@ export class LaunchSound {
   private steps = 0
   private width = 9
   private running = false
+  /** Кому и в каком такте здание вырезало другую грань: эту перемену уже озвучил резец. */
+  private cut = ''
 
   constructor(app: App, sound: Sound) { this.app = app; this.s = sound; this.reset() }
 
@@ -151,7 +153,7 @@ export class LaunchSound {
         s.hit('clack', { gain: 0.17, at: 0.05, pan: -0.55, rate: HEFT[e.kind] ?? 1 })
         break
       case 'sign': if (e.turned && taps.small.open(now)) s.hit('wood', { gain: 0.07, rate: 1.5, pan: this.pan(e.cell) }); break
-      case 'face': if (taps.big.open(now)) { s.hit('click', { gain: 0.17, pan: this.placeOf(e.source) }); s.hit('clack', { gain: 0.24, at: 0.1, pan: this.placeOf(e.source) }) } break
+      case 'face': if (this.cut !== `${e.runner} ${e.t}` && taps.big.open(now)) { s.hit('click', { gain: 0.17, pan: this.placeOf(e.source) }); s.hit('clack', { gain: 0.24, at: 0.1, pan: this.placeOf(e.source) }) } break
       case 'range':
         if (e.to > e.from && taps.small.open(now)) { const pan = this.placeOf(e.source); s.note('town', penta(2), { gain: 0.1, pan }); s.note('town', penta(4), { gain: 0.12, at: 0.06, pan }) }
         break
@@ -164,7 +166,7 @@ export class LaunchSound {
       }
       case 'jump': if (taps.big.open(now)) { s.hit('whoosh', { gain: 0.12, pan: this.pan(e.from) }); s.hit('clack', { gain: 0.3, at: 0.24 / paceOf(), pan: this.pan(e.to), rate: 0.9 }) } break
       case 'wild': if (taps.big.open(now)) for (let i = 0; i < 4; i++) s.note('mirror', penta(4 + i), { gain: 0.07, at: i * 0.05, pan: this.placeOf(e.source) }); break
-      case 'engrave': if (taps.big.open(now)) s.hit('chisel', { gain: 0.2, pan: this.placeOf(e.source) }); break
+      case 'engrave': this.cut = `${e.runner} ${e.t}`; if (taps.big.open(now)) s.hit('chisel', { gain: 0.2, pan: this.placeOf(e.source) }); break
       case 'coins': if (e.add > 0 && taps.coin.open(now)) { s.hit('coin', { gain: 0.13, pan: this.placeOf(e.source) }); if (e.add > 1) s.hit('coin', { gain: 0.1, at: 0.08, pan: this.placeOf(e.source) }) } break
       case 'burn': if (taps.big.open(now)) s.hit('flame', { gain: 0.24, pan: this.placeOf(e.source) }); break
       case 'break': {

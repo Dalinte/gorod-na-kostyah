@@ -3,6 +3,7 @@ import type { App } from '../app/contract.ts'
 import { ROAD_LEVELS } from '../content/index.ts'
 import { roadPct } from '../core/index.ts'
 import type { Reward, RunState } from '../core/types.ts'
+import { NTH } from './berths.ts'
 import { amuletFace, cardTag, cardTip, dieFace } from './card.ts'
 import { houseList } from './choose.ts'
 import { h, num, plural } from './dom.ts'
@@ -10,6 +11,7 @@ import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
 import { planner, usualWith, WITH, type Need } from './ladder.ts'
 import { combo, land, road, roadSign, stand, token } from './look.ts'
+import { berthOf } from './lying.ts'
 import { tip } from './tip.ts'
 
 /**
@@ -26,9 +28,6 @@ function needed({ turns, all, combo }: Need, usual: string): HTMLElement {
 
 /** На сколько цель ниже или выше обычной. Большую прибавку проще понять разами. */
 const higher = (pct: number) => (pct === 100 ? 'Цель вдвое выше' : pct > 100 ? `Цель выше в ${String(1 + pct / 100).replace('.', ',')} раза` : `Цель ${pct < 0 ? 'ниже' : 'выше'} на ${Math.abs(pct)}%`)
-
-/** Каким по счёту ляжет новый кубик, если в лотке уже столько: новичок думал, что он заменит один из пяти. */
-const NTH = ['первым', 'вторым', 'третьим', 'четвёртым', 'пятым', 'шестым', 'седьмым', 'восьмым']
 
 /** Развилка: три цели висят на балке, лёгкая, средняя и сложная. Под каждой бирка: сама цель, на сколько она выше, сколько ходов уйдёт и награда словами. */
 export class Roads {
@@ -92,10 +91,10 @@ export class RewardBox {
       return
     }
     this.homes.replaceChildren()
-    const isAmulet = reward.kind === 'amulet', full = run.dice.length >= this.app.rules().trayMax
-    this.head.replaceChildren(h('h1', null, reward.kind === 'amulet' && reward.combo ? `${combo(reward.combo).name}! Выбери амулет` : isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : full ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет в лоток ${NTH[run.dice.length]} и останется до конца игры.`))
+    const isAmulet = reward.kind === 'amulet', { trayMax } = this.app.rules(), berth = berthOf(run, trayMax, true).kind
+    this.head.replaceChildren(h('h1', null, reward.kind === 'amulet' && reward.combo ? `${combo(reward.combo).name}! Выбери амулет` : isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
-      const face = isAmulet ? amuletFace(id) : dieFace(id, false, full)
+      const face = isAmulet ? amuletFace(id) : dieFace(id, false, { run, trayMax, reward: true })
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },
         h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face))
       tip(el, () => cardTip(face), 300)

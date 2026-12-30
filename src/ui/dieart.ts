@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { DieKindDef, DieKindId, Pips } from '../core/types.ts'
+import { wasPips, type Cut } from '../scene/remade.ts'
 import { DICE } from '../content/index.ts'
 import { DIE, DieView } from '../scene/die.ts'
 import { h } from './dom.ts'
+import { pip } from './look.ts'
 import { dieGhost } from './sheets.ts'
 
 // Портреты кубиков для карт, лавки и справочника. Снимаются один раз с тех же трёхмерных кубиков, что лежат в лотке.
@@ -89,4 +91,10 @@ export function dieFigure(kind: DieKindId, cls = ''): HTMLElement {
   const shot = shots.get(kind)
   if (shot) dieGhost(img, shot.src.then((src) => { img.src = src }))
   return img
+}
+
+/** Грань кубика рисунком. Переделанная латунная, и сверху на ней видно, какой она была, как и на самом кубике. `alone`: прежняя уже стоит рядом. */
+export function faceOf(die: Cut, i: number, alone = false): HTMLElement {
+  const f = die.faces[i]!, was = wasPips(die, i), now = pip(f.pips, `${f.gold ? 'gold' : ''}${was ? ' cut' : ''}`)
+  return was && !alone ? h('span', { class: 'face-cut' }, now, pip(was, 'was')) : now
 }

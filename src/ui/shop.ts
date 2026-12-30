@@ -3,6 +3,7 @@ import { mustBuy } from './action.ts'
 import type { App } from '../app/contract.ts'
 import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
+import { berths } from './berths.ts'
 import { amuletFace, cardTag, cardTip, comboFace, dieFace, type Face } from './card.ts'
 import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
 import { multAt } from './combos.ts'
@@ -73,7 +74,7 @@ export class Shop {
 
   private face(item: ShopItem, run: RunState): Face {
     if (item.kind === 'amulet') return amuletFace(item.def, !!item.fresh)
-    if (item.kind === 'die') return dieFace(item.def, !!item.fresh, !item.sold && run.dice.length >= this.app.rules().trayMax)
+    if (item.kind === 'die') return dieFace(item.def, !!item.fresh, item.sold ? undefined : { run, trayMax: this.app.rules().trayMax })
     // Проданный свиток показывает то, что купили, а не следующее улучшение.
     const level = (run.comboLevels[item.combo] ?? 0) - Number(item.sold)
     return comboFace(item.combo, multAt(run, item.combo, level), multAt(run, item.combo, level + 1))
@@ -95,7 +96,7 @@ export class Shop {
     const off = used || none || full
     const note = used ? 'Готово' : none ? 'Здания уже выросли' : full ? 'Лоток уже полон мест' : null
     return h('button', { class: `smith${off ? ' off' : ''}${poor ? ' dear' : ''}${turn >= 0 ? ' comes' : ''}`, type: 'button', 'data-id': id, style: { '--turn': Math.max(0, turn) }, disabled: off, onclick: () => void this.order(id, cost, poor) },
-      master(id), h('span', { class: 'sheet smith-tag' }, fresh && h('span', { class: 'ribs' }, h('b', { class: 'rib fresh' }, 'Новое')), h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
+      master(id), h('span', { class: 'sheet smith-tag' }, (fresh || (id === 'joiner' && !off)) && h('span', { class: 'ribs' }, fresh && h('b', { class: 'rib fresh' }, 'Новое'), id === 'joiner' && !off && berths(run, this.app.rules().trayMax)), h('span', { class: 'card-name' }, def.name), h('span', { class: 'card-row' }, serviceFormula(id, def.amount)), h('span', { class: 'card-text' }, def.text),
         note ? h('b', { class: 'over' }, note) : id === 'buyer' ? null : price(cost, run.coins, new Set(costs).size > 1)))
   }
 

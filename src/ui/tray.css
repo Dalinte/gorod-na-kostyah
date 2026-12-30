@@ -2,9 +2,12 @@
 .tray{left:1rem;bottom:.35rem;width:56.5rem;height:17rem}
 .tray-body{position:absolute;inset:0;border:solid transparent;border-width:0 5.8rem;border-image:url("/ui/tray.webp") 0 209 fill / 0 5.8rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000c)}
 .tray-dice{position:absolute;left:-4rem;top:-6.35rem;width:calc(100% + 8rem);height:30rem;pointer-events:none}
-.tray-gate{position:absolute;left:3.1rem;top:7rem;width:3.4rem;opacity:.95;filter:drop-shadow(0 .2rem .25rem #000a)}
-.tray-gate::after{content:"";position:absolute;left:100%;top:50%;width:.9rem;height:.9rem;margin:-.45rem 0 0 .1rem;border:solid #e9c777;border-width:0 0 .22rem .22rem;rotate:45deg}
-.seats{position:absolute;left:8rem;right:4.6rem;top:1.15rem;height:12.4rem}
+.tray-gate{position:absolute;left:2.7rem;top:7.1rem;width:3rem;opacity:.95;filter:drop-shadow(0 .2rem .25rem #000a)}
+.tray-gate::after{content:"";position:absolute;left:100%;top:50%;width:.75rem;height:.75rem;margin:-.4rem 0 0 .1rem;border:solid #e9c777;border-width:0 0 .2rem .2rem;rotate:45deg}
+.seats{position:absolute;left:6.9rem;right:3rem;top:1.15rem;height:12.4rem}
+/* Пустое место: само углубление рисует холст, здесь его ловит мышь. Над новым висит лента, как на карте */
+.hole{position:absolute;left:50%;top:3.2rem;width:var(--nest);height:7.4rem;margin-left:calc(var(--nest)/-2);transform:translateX(var(--x));cursor:default}
+.hole>.rib{position:absolute;left:50%;top:-1.9rem;padding:.2rem .9rem .16rem;transform:translateX(-50%);clip-path:polygon(0 0,100% 0,calc(100% - .4rem) 50%,100% 100%,0 100%,.4rem 50%);filter:drop-shadow(0 .14rem .16rem #0009)}.hole.opening>.rib{animation:rise .4s .95s var(--soft) both}.tray[data-phase=tray] .hole>.rib{display:none}/* Там стоят бирки кубиков, а новое место игрок уже увидел */
 /* Подсказка о порядке: светится кубик и край места, куда его нести. Цвет тот же, каким игра отмечает «сюда»: золотом обведена комбинация */
 .tray-goal{position:absolute;left:50%;top:2.9rem;height:7.9rem;transform:translateX(calc(var(--x) - 50%));border:.26rem dashed var(--good);border-radius:1.1rem;box-shadow:0 0 1.1rem .1rem #2fc7b388,inset 0 0 1rem #2fc7b366;opacity:0;pointer-events:none;z-index:3}
 .tray-goal::before{content:"";position:absolute;left:50%;top:-1.5rem;margin-left:-1rem;border:solid transparent;border-width:1.25rem 1rem 0;border-top-color:var(--good);filter:drop-shadow(0 0 .3rem #2fc7b3)}
@@ -23,7 +26,6 @@
 .tag .pip.new rect{fill:#ffe1a0;stroke:#b4482f;stroke-width:2.2}
 /* Грань изменится по дороге: «было, стало». Бирка сама говорит, кто это сделает */
 .tag.turned{left:.42rem;right:.42rem;pointer-events:auto;gap:.18rem;box-shadow:0 .2rem .4rem #0009,0 0 0 .14rem #b4482f}.tag.turned .pip{width:1.4rem;height:1.4rem}.tag.turned b{margin-left:.15rem;font-size:max(16px,1.5rem)}
-.tag .turn{width:.45rem;height:.7rem;background:#b4482f;clip-path:polygon(0 0,100% 50%,0 100%)}
 .tag.void b{color:#a3341a}.tag s{font-size:max(13px,1.05rem);color:var(--ink-2);text-decoration-thickness:.12em;text-decoration-color:#a3341a}
 .tag.lost{background:#4a2019;box-shadow:0 .2rem .4rem #0009,inset 0 0 0 .1rem #a4513f}.tag.lost .sp{width:2.1rem;filter:grayscale(.4)}.tag.lost .glyph{width:1.8rem;height:1.8rem}
 .tag-foot{position:absolute;left:50%;top:calc(100% - .25rem);transform:translateX(-50%);display:flex;align-items:center;gap:.18rem;padding:.12rem .45rem;border-radius:0 0 .5rem .5rem;background:#e2c48d;box-shadow:0 .15rem .25rem #0008}.tag-foot .glyph{width:1.2rem;height:1.2rem}
@@ -69,6 +71,15 @@
 .forever-chip{box-shadow:0 0 0 .1rem #d86a3c,0 .2rem .4rem #000b}.forever-chip.off{opacity:.55}.forever-chip.off b{text-decoration:line-through}
 .order-mark{padding-left:.1rem}.order-mark .fig{width:2.1rem;height:2.1rem;object-fit:contain}.order-mark .fig+.fig{margin-left:-.5rem}.order-mark:hover{background:#4a2d17}
 .many .forever-chip b,.many .order-mark b{font-size:max(13px,1.05rem)}.many .forever-chip,.many .order-mark{height:1.9rem;padding-right:.3rem}.many .order-mark .fig{width:1.8rem;height:1.8rem}.many .forever-chip .glyph,.many .order-mark .glyph{width:1.2rem;height:1.2rem}
+/* Переделанная грань. Латунная пластина та же, что на самом кубике, и в её верхнем окошке прежняя грань */
+.pip.cut{clip-path:inset(4.2% round 21%);background:linear-gradient(140deg,#ffe9a3,#f0c456 28%,#d79c30 58%,#edc25a 82%,#c08422)}.pip.cut rect{fill:none;stroke:#7d4f12;stroke-width:2.2}.pip.cut circle{fill:#3a1c04}
+.face-cut{position:relative;display:inline-block;line-height:0}.face-cut>.was{position:absolute;left:33%;top:-9%;width:34%!important;height:34%!important;filter:drop-shadow(0 0 .05rem #4a2a08)}.face-cut>.was rect{stroke:#4a2a08;stroke-width:3}
+/* Бирка привинчена к передней стенке кубика: прежняя грань, стрелка, новая */
+.recut{position:absolute;left:50%;top:8.88rem;height:1.5rem;padding:0 .42rem;display:flex;align-items:center;gap:.2rem;border-radius:.4rem;background:linear-gradient(#5b3413,#33190a);box-shadow:0 0 0 .1rem #e0b24a,0 .16rem .3rem #000b;z-index:2;opacity:0;transform:translate(-50%,-.3rem) scale(.7);transition:opacity .12s,transform .24s var(--spring);pointer-events:none}
+.recut.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.seat.chosen .recut,.seat.held .recut{opacity:0;pointer-events:none}
+.recut.on+.seat-foot{top:10.35rem}.recut .pip{width:1.18rem;height:1.18rem;vertical-align:0}.recut>.pip:first-child{opacity:.78}
+.turn{display:inline-block;width:.45rem;height:.7rem;background:#b4482f;clip-path:polygon(0 0,100% 50%,0 100%)}.recut .turn{height:.64rem;background:#ffd76a}
+.tip .faces-cut{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .7rem;margin-top:.1rem}.faces-cut>span{display:inline-flex;align-items:center;gap:.25rem}.faces-cut .pip{width:1.55rem;height:1.55rem;vertical-align:0}
 /* Бесплатные перебросы вёрткого кубика */
 .free{position:absolute;right:.1rem;top:7.7rem;display:flex;align-items:center;gap:.05rem;padding:0 .5rem 0 .1rem;border-radius:1rem;background:#1a0f08f0;color:#ffe2a0;box-shadow:0 0 0 .1rem var(--brass);font-size:max(13px,1.05rem);font-weight:800;line-height:1.5;opacity:0;transform:scale(.6);transition:opacity .15s,transform .2s var(--spring);pointer-events:none}.free .sp{width:1.45rem}.free.on{opacity:1;transform:none}.tray.busy .free{opacity:0}
 

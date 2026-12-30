@@ -85,6 +85,9 @@ export class Fx {
     stage.scene.add(this.mesh)
   }
 
+  /** Собрать программу видеокарты заранее: иначе первая искра остановила бы кадр. */
+  warm() { void this.stage.renderer.compileAsync(this.mesh, this.stage.camera, this.stage.scene) }
+
   /** Горсть частиц из точки. `dir` задаёт сторону полёта, `floor` высоту земли, от которой они отскочат. */
   burst(kind: Burst, count: number, at: THREE.Vector3, dir: THREE.Vector3 = UP, floor = -99, power = 1, delay = 0) {
     const n = count <= 1 ? count : Math.max(1, Math.round(count * this.amount))

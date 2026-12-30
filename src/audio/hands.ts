@@ -3,6 +3,7 @@ import { settings } from '../app/settings.ts'
 import { BUILDINGS } from '../content/index.ts'
 import type { Cell, CityEvent, RunState } from '../core/types.ts'
 import type { Play, Sound } from './engine.ts'
+import { CUT, TOSS, cutStep, tossTime, wasPips } from '../scene/remade.ts'
 import { penta } from './scale.ts'
 import type { Voice } from './waves.ts'
 
@@ -56,7 +57,7 @@ export class HandSound {
   city(e: CityEvent) {
     const s = this.s
     switch (e.e) {
-      case 'rolled': this.toss(e.rerolled.length || e.dice.length); break
+      case 'rolled': this.toss(e.rerolled.length || e.dice.length); this.recut(e.dice.filter((t) => !e.rerolled.length || e.rerolled.includes(t.die))); break
       // Дом падает на землю через треть секунды, перенос идёт чуть дольше.
       case 'built': this.land(e.building.cell, 0.3, GUILD.get(e.building.def)); break
       case 'moved': s.hit('wood', { gain: 0.1, rate: 0.9, pan: this.pan(e.from) }); this.land(e.to, 0.42); break
@@ -105,11 +106,18 @@ export class HandSound {
     for (let i = 0; i < Math.min(4, n + 1); i++) s.hit('click', { gain: 0.05 + i * 0.012, at: i * 0.055 * pace, pan: -0.25 + i * 0.05 })
     const shown = Math.min(7, n), loud = shown > 3 ? 0.8 : 1
     for (let i = 0; i < shown; i++) {
-      const time = (0.78 + i * 0.022 + Math.random() * 0.05) * pace, pan = shown === 1 ? 0 : (i / (shown - 1) - 0.5) * 0.8, o = (gain: number, k: number, rate = 1): Play => ({ gain: gain * loud * (0.85 + Math.random() * 0.3), at: time * k + Math.random() * 0.02, pan, rate })
+      const time = (TOSS.fly + i * TOSS.next + Math.random() * TOSS.spare) * pace, pan = shown === 1 ? 0 : (i / (shown - 1) - 0.5) * 0.8, o = (gain: number, k: number, rate = 1): Play => ({ gain: gain * loud * (0.85 + Math.random() * 0.3), at: time * k + Math.random() * 0.02, pan, rate })
       s.hit('felt', o(0.36, 0.44)); s.hit('clack', o(0.075, 0.44))
       s.hit('felt', o(0.19, 0.68, 1.1)); s.hit('felt', o(0.1, 0.82, 1.2))
       if (i) s.hit('click', o(0.1, 0.5 + Math.random() * 0.35))
     }
+  }
+
+  /** Выпали переделанные грани: резец скребёт по каждой, коротко и вполголоса. Больше трёх разом уже шум. */
+  private recut(thrown: readonly { die: number; face: number }[]) {
+    if (settings.calm) return
+    const cuts = thrown.filter((t) => { const die = this.app.run?.dice.find((d) => d.id === t.die); return die && wasPips(die, t.face) }).length, pace = Math.max(1, settings.speed * 0.75)
+    for (let i = 0; i < Math.min(3, cuts); i++) this.s.hit('chisel', { gain: 0.085 * (i ? 0.7 : 1), at: (tossTime(thrown.length) + CUT.hold + i * cutStep(cuts)) / pace, pan: -0.15 + i * 0.15, rate: 1.05 + i * 0.05 })
   }
 
   /** Состояние сменилось без событий: кубик переставили, амулет перевесили, шаг отменили. */

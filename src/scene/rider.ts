@@ -22,6 +22,10 @@ export class Rider {
   kind: DieKindId
   view: DieView
   faces: readonly Face[]
+  /** Вид, с которым кубик родился: по дороге он мог стать стеклянным. По нему видно, какие грани переделаны. */
+  readonly born: DieKindId
+  /** В каком такте здание вырезало ему другую грань. */
+  cutAt = -1
   pips: Pips
   points: number
   /** Номер выпавшей грани у кубика из запаса. */
@@ -59,8 +63,8 @@ export class Rider {
   private sit = 0
   private pop = 1
 
-  constructor(id: number, view: DieView, die: { kind: DieKindId; faces: readonly Face[] }, twin: boolean, pips: Pips, points: number, face: number, cell: Cell) {
-    this.id = id; this.view = view; this.kind = die.kind; this.faces = die.faces; this.twin = twin
+  constructor(id: number, view: DieView, die: { kind: DieKindId; faces: readonly Face[]; born?: DieKindId }, twin: boolean, pips: Pips, points: number, face: number, cell: Cell) {
+    this.id = id; this.view = view; this.kind = die.kind; this.faces = die.faces; this.born = die.born ?? die.kind; this.twin = twin
     this.pips = pips; this.points = points; this.face = face; this.cell = cell
     this.base.copy(view.object.quaternion)
   }

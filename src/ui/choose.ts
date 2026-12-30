@@ -2,16 +2,18 @@ import './choose.css'
 import type { App } from '../app/contract.ts'
 import type { Building, BuildPreview, Command, Die, EngraveChoice, GlyphId, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
+import { wasPips } from '../scene/remade.ts'
 import { cardTag, cardTip, houseFace, lift } from './card.ts'
-import { dieFigure } from './dieart.ts'
+import { dieFigure, faceOf } from './dieart.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { usualWith } from './ladder.ts'
 import { building, dieKind, hasFeature, pip, stand } from './look.ts'
+import { lying } from './lying.ts'
 import type { Screens } from './screens.ts'
 import { amount, points } from './text.ts'
 import { tip } from './tip.ts'
-import { dieTip, lying } from './tray.ts'
+import { dieTip } from './tray.ts'
 
 // Выбор предмета поверх экрана: дом для Зодчего, кубик для Скупщика и для замены, грань для Гравёра.
 
@@ -74,7 +76,7 @@ export const chooseBuilding = (app: App, screens: Screens, o: Raise & { title: s
   ask<number>(screens, { title: o.title, wide: true, build: (done) => { const { lead, list } = houseList(app, o, done); return h('div', { class: 'pick-all' }, lead && h('p', { class: 'lead' }, lead), list) } })
 
 const dieButton = (die: Die, click: () => void, face?: number) => {
-  const el = h('button', { class: 'pick-die', type: 'button', onclick: click }, dieFigure(die.kind), h('span', null, dieKind(die.kind).name.replace(' кубик', '')), h('span', { class: 'mini' }, die.faces.map((f) => pip(f.pips, f.gold ? 'gold' : ''))))
+  const el = h('button', { class: 'pick-die', type: 'button', onclick: click }, dieFigure(die.kind), h('span', null, dieKind(die.kind).name.replace(' кубик', '')), h('span', { class: 'mini' }, die.faces.map((_, i) => faceOf(die, i, true))))
   tip(el, () => dieTip(die, face))
   return el
 }
@@ -96,18 +98,20 @@ export function chooseEngraving(app: App, screens: Screens, price: number): Prom
       const go = h('button', { class: 'plate', type: 'button', onclick: () => done({ die: die.id, face, engrave: work }) }, 'Изменить', h('span', { class: 'pays' }, `−${price}`, glyph('coin')))
       const paint = () => {
         dice.replaceChildren(...lying(run).map((t) => { const d = run.dice.find((x) => x.id === t.die)!, el = dieButton(d, () => { die = d; paint() }, t.face); el.classList.toggle('on', d === die); return el }))
-        faces.replaceChildren(...die.faces.map((f, i) => h('button', { class: `pick-face${i === face ? ' on' : ''}`, type: 'button', 'aria-pressed': i === face, onclick: () => { face = i; paint() } }, pip(f.pips, f.gold ? 'gold' : ''), h('span', null, f.engraved ? `+${f.engraved}` : '\u00a0'))))
-        const now = die.faces[face]!
+        faces.replaceChildren(...die.faces.map((f, i) => h('button', { class: `pick-face${i === face ? ' on' : ''}`, type: 'button', 'aria-pressed': i === face, onclick: () => { face = i; paint() } }, faceOf(die, i), h('span', null, f.engraved ? `+${f.engraved}` : '\u00a0'))))
+        // Выпадает всегда прежняя грань: та, с которой кубик родился.
+        const now = die.faces[face]!, was = wasPips(die, face) ?? now.pips, own = () => faceOf(die, face)
         const option = (value: EngraveChoice, kid: Node | string, label: string, off = false) => h('button', { class: `pick-work${same(value, work) ? ' on' : ''}`, type: 'button', disabled: off, 'aria-pressed': same(value, work), 'aria-label': label, onclick: () => { work = value; paint() } }, kid)
         if ('pips' in work && work.pips === now.pips) work = { points: true }
         if ('gold' in work && now.gold) work = { points: true }
         // Вместо грани встаёт другая или она же с прибавкой: поэтому прибавка нарисована рядом с самой гранью.
-        const kept = (more: string, sign: GlyphId) => h('span', { class: 'pays' }, pip(now.pips, now.gold ? 'gold' : ''), more, glyph(sign))
-        works.replaceChildren(...([1, 2, 3, 4, 5, 6] as Pips[]).filter((p) => p !== now.pips).map((p) => option({ pips: p }, pip(p), `Грань ${p}`)),
+        const kept = (more: string, sign: GlyphId) => h('span', { class: 'pays' }, own(), more, glyph(sign))
+        works.replaceChildren(...([1, 2, 3, 4, 5, 6] as Pips[]).filter((p) => p !== now.pips).map((p) => option({ pips: p }, pip(p, p === was ? '' : 'cut'), `Грань ${p}`)),
           option({ points: true }, kept(`+${amount}`, 'points'), `Та же грань и ${amount} очков`),
           ...(hasFeature(run, 'engraveGold') ? [option({ gold: true }, kept('+1', 'coin'), 'Та же грань и монета', !!now.gold)] : []))
-        const falls = ['Выпадет ', pip(now.pips, now.gold ? 'gold' : '')], gain = now.engraved + amount
-        sum.replaceChildren(...falls, ...('points' in work ? [`: +${points(gain)}.`] : 'gold' in work ? [': +1 монета.'] : [', а кубик покажет ', pip(work.pips, now.gold ? 'gold' : ''), '.']), ' ', glyph('forever'), 'Навсегда.')
+        const gain = now.engraved + amount, gold = now.gold ? 'gold' : ''
+        sum.replaceChildren(...('points' in work ? ['Выпадет ', own(), `: +${points(gain)}.`] : 'gold' in work ? ['Выпадет ', own(), ': +1 монета.']
+          : work.pips === was ? ['Грань снова станет ', pip(was, gold), '.'] : ['Выпадет ', pip(was, gold), ', а кубик покажет ', pip(work.pips, `cut ${gold}`), '.']), ' ', glyph('forever'), 'Навсегда.')
       }
       paint()
       const step = (n: number, question: string, kid: Node) => [h('h3', null, h('i', null, String(n)), question), kid]

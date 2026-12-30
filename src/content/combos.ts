@@ -20,7 +20,7 @@ export const COMBOS: readonly ComboDef[] = [
   { id: 'longRun', name: 'Большой стрит', needs: '5 подряд', sample: [1, 2, 3, 4, 5], mult: 8, up: 3, shape: { run: 5 } },
   { id: 'rainbow', name: 'Радуга', needs: '6 разных видов', sample: [1, 2, 3, 4, 5, 6], mult: 8, up: 3, shape: { kinds: 6 }, hidden: true },
   { id: 'five', name: 'Покер', needs: '5 одинаковых', sample: [6, 6, 6, 6, 6], mult: 12, up: 4, shape: { same: 5 } },
-  { id: 'snakes', name: 'Все единицы', needs: 'Не меньше 4', sample: [1, 1, 1, 1], mult: 14, up: 4, shape: { all: 1, min: 4 }, hidden: true },
+  { id: 'snakes', name: 'Все единицы', needs: 'Не меньше 4', sample: [1, 1, 1, 1], mult: 14, up: 4, shape: { all: 1, min: 4 }, hidden: true, leans: 'cheat' },
   { id: 'stairs', name: 'Королевский стрит', needs: '6 подряд', sample: [1, 2, 3, 4, 5, 6], mult: 16, up: 4, shape: { run: 6 }, hidden: true },
   { id: 'six', name: 'Большой покер', needs: '6 одинаковых', sample: [5, 5, 5, 5, 5, 5], mult: 20, up: 5, shape: { same: 6 } },
   // Две редкие комбинации открыты всем: игрок собрал восемь одинаковых и увидел, что игра их не знает. На них нужны семь и восемь кубиков, поэтому новичок их не видит.

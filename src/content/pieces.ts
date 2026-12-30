@@ -10,13 +10,13 @@ export const PIECES: readonly PieceDef[] = [
     tip: 'Клади в начало длинной дороги.',
   },
   {
-    id: 'bump', name: 'Ухаб', rarity: 'common', num: { a: 6 },
+    id: 'bump', name: 'Ухаб', rarity: 'common', num: { a: 6 }, leans: 'road',
     effects: [{ on: 'pass', do: [{ op: 'range', add: -1 }, { op: 'points', add: 'a' }] }],
     text: 'Отнимает клетку, но добавляет очки.',
     tip: 'Клади, если клеток хватает.',
   },
   {
-    id: 'signLoop', name: 'Указатель «По кругу»', rarity: 'rare', num: {},
+    id: 'signLoop', name: 'Указатель «По кругу»', rarity: 'rare', num: {}, leans: 'road',
     // Две клетки за каждый проезд: большое кольцо выгоднее двух клеток, между которыми кубик мечется туда и обратно.
     effects: [{ on: 'pass', do: { op: 'range', add: -2 } }],
     sign: { loop: true },
@@ -24,25 +24,25 @@ export const PIECES: readonly PieceDef[] = [
     tip: 'Веди вторую дорогу назад, мимо лучших зданий.',
   },
   {
-    id: 'signEven', name: 'Указатель «Чётные»', rarity: 'common', num: {}, effects: [],
+    id: 'signEven', name: 'Указатель «Чётные»', rarity: 'common', num: {}, leans: 'road', effects: [],
     sign: { pips: [2, 4, 6] },
     text: 'Чётные грани сворачивают на вторую дорогу.',
     tip: 'Поставь Пекарню у второй дороги.',
   },
   {
-    id: 'signSmall', name: 'Указатель «Мелочь»', rarity: 'common', num: {}, effects: [],
+    id: 'signSmall', name: 'Указатель «Мелочь»', rarity: 'common', num: {}, leans: 'road', effects: [],
     sign: { pips: [1, 2, 3] },
     text: 'Мелкие грани сворачивают на вторую дорогу.',
     tip: 'Поставь Лавку старьёвщика у второй дороги.',
   },
   {
-    id: 'signTurns', name: 'Указатель «По очереди»', rarity: 'common', num: {}, effects: [],
+    id: 'signTurns', name: 'Указатель «По очереди»', rarity: 'common', num: {}, leans: 'road', effects: [],
     sign: { every: 2 },
     text: 'Каждый второй кубик сворачивает на вторую дорогу.',
     tip: 'Порядком в лотке решай, кто куда поедет.',
   },
   {
-    id: 'bridge', name: 'Мост', rarity: 'common', num: {}, effects: [], bridge: true,
+    id: 'bridge', name: 'Мост', rarity: 'common', num: {}, effects: [], bridge: true, leans: 'road',
     text: 'Ведёт дорогу над водой или другой дорогой.',
     tip: 'Обведи здание с четырёх сторон.',
   },

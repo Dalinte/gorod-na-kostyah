@@ -129,7 +129,7 @@ export const AMULETS: readonly AmuletDef[] = [
     text: 'Увеличивает множитель за разные кубики. Начинает с третьего.',
   },
   {
-    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 },
+    id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 }, leans: 'fire',
     effects: [
       { on: 'depart', if: { order: 'first' }, do: [{ op: 'kind', to: 'wood' }, { op: 'range', add: 'a' }] },
       // Бережёт только первый. Пока она возвращала всех, горели сразу три кубика, каждый ход и даром.

@@ -5,8 +5,8 @@ import { sizeOf } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
-import { chance, pick, weighted } from './rng.ts'
-import { roomy } from './props.ts'
+import { fitOf, roomy, STRANGER } from './props.ts'
+import { chance, weighted } from './rng.ts'
 import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -76,6 +76,9 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   ev.push({ e: 'shopOpened', shop: s.shop })
 }
 
+/** Прибавка клеток нужна Дорожникам: остальным Каменотёс и награда «2 клетки» приходят реже. */
+const longRoad = (s: RunState) => (s.guilds.includes('road') ? 1 : STRANGER)
+
 /** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. */
 function mastersFor(s: Draft): ServiceId[] {
   if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, s.round)
@@ -84,7 +87,7 @@ function mastersFor(s: Draft): ServiceId[] {
   while (out.length < COUNTER.seats) {
     const left = (Object.keys(COUNTER.weight) as ServiceId[]).filter((id) => !idle[id] && !out.includes(id))
     if (!left.length) break
-    out.push(weighted(s.rng.shop, left, (id) => COUNTER.weight[id] ?? 0))
+    out.push(weighted(s.rng.shop, left, (id) => (COUNTER.weight[id] ?? 0) * (id === 'mason' ? longRoad(s) : 1)))
   }
   return out
 }
@@ -114,7 +117,8 @@ function makeShelves(s: Draft, gone?: Swapped): ShopItem[] {
   if (kinds.length) return items
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
-  items.push({ kind: 'decree', combo: pick(r, others(gone, [within])).id, price: PRICES.decree + up, sold: false })
+  const fit = fitOf(s)
+  items.push({ kind: 'decree', combo: weighted(r, others(gone, [within]), (c) => fit(c.id)).id, price: PRICES.decree + up, sold: false })
   return items
 }
 
@@ -230,7 +234,7 @@ export const leaveShop: Handler<'leaveShop'> = (s, _c, ev) => {
   if (s.land === LANDS[0]!.id || isTrialRound(next) || next > roundsIn(s)) return startRound(s, ev, next, null)
   // Улучшать почти нечего или клеток и так с лихвой: такую награду не предлагаем.
   const grown = s.board.buildings.filter((b) => b.level < 3).length < 3, far = roomy(s)
-  const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade) && !(far && x.reward.range)), (x) => x.weight).id)
+  const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade) && !(far && x.reward.range)), (x) => x.weight * (x.reward.range ? longRoad(s) : 1)).id)
   s.phase = 'roads'
   s.roads = roads
   ev.push({ e: 'roadsShown', roads })

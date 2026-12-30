@@ -84,8 +84,9 @@ export const OFFER_LEVEL_WEIGHTS: readonly [PerLevel, PerLevel, PerLevel] = [
 /**
  * Как собираются три карты:
  * 1) дом одной из двух гильдий; 2) любой открытый дом; 3) жребий по этим весам.
+ * Деталь дороги нужна Дорожникам, у них её вес вдесятеро больше (`pieceWeight`). Остальные брали каждую седьмую, поэтому к ним она приходит вчетверо реже прежнего.
  */
-export const THIRD_CARD_WEIGHTS = { die: 45, piece: 30, building: 25 } as const
+export const THIRD_CARD_WEIGHTS = { die: 45, piece: 6, building: 25 } as const
 /** Дом, который уже стоит в городе, выпадает чаще, пока не дошёл до третьего уровня. */
 export const OWNED_WEIGHT = 2
 

@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START, PIECES } from '../src/content/index.ts'
+import { openOf } from '../src/core/defs.ts'
 import { core, diceFor } from '../src/core/index.ts'
-import { needsOf, onlyReach, propped, roomy } from '../src/core/props.ts'
+import { fitOf, needsOf, onlyReach, propped, roomy, STRANGER } from '../src/core/props.ts'
 import { ALL_NODES, anyRun } from './play.ts'
-import type { Action, Effect, NewRun, RunState } from '../src/core/types.ts'
+import type { Action, Effect, GuildId, NewRun, RunState } from '../src/core/types.ts'
 
 // Без подарков старого города: первым идёт предложение.
 const PLAIN = ALL_NODES.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
@@ -65,6 +66,8 @@ test('вещь, которой в этом городе не на что опе�
   assert.deepEqual(['forge', 'gallery', 'gravedigger', 'annealer', 'signpainter', 'mirrorshop', 'mirrorKey', 'ashes', 'glass', 'wood'].flatMap(needsOf), [])
   // Печати нужен торговый дом, Угольку огонь.
   assert.deepEqual(['merchantSeal', 'ember'].flatMap(needsOf), ['trade', 'fire'])
+  // Правила тоже ждут опоры: Лента удваивает краску, Корона пускает копии в комбинацию.
+  assert.deepEqual(['ribbon', 'crookedCrown'].flatMap(needsOf), ['paint', 'twin'])
   let cards = 0, wares = 0, leaning = 0
   for (let i = 0; i < 120; i++) anyRun(`props-${i}`, (before, command, after) => {
     const useful = propped(after)
@@ -87,6 +90,46 @@ test('клеток с лихвой, а Дорожников нет: Перо, П
   // Та же короткая дорога у Дорожников: им длина приносит очки сама.
   const { state } = core.newRun({ ...setup, land: 'river', guilds: ['smith', 'road'], unlocked: [] }), rich = { ...state, extraRules: { range: 9 } }
   assert.deepEqual([roomy(rich), roomy({ ...rich, guilds: ['smith', 'mirror'] }), roomy({ ...state, guilds: ['smith', 'mirror'], extraRules: { range: -1 } })], [false, true, false])
+})
+
+test('вещь, от которой без своей гильдии мало толку, приходит реже, а с опорой в городе как обычно', () => {
+  const at = (guilds: readonly [GuildId, GuildId], more: { buildings?: string[]; dice?: string[]; amulets?: string[]; range?: number } = {}) => {
+    const { state } = core.newRun({ ...setup, land: 'river', guilds, unlocked: [] })
+    return fitOf({
+      ...state, extraRules: { range: more.range ?? -1 }, dice: state.dice.map((d, i) => ({ ...d, kind: more.dice?.[i] ?? 'bone' })), amulets: (more.amulets ?? []).map((id) => ({ id, charge: 0 })),
+      board: { ...state.board, buildings: (more.buildings ?? []).map((def, i) => ({ id: i + 1, def, level: 1 as const, cell: [i, 5] as const, counters: [] })) },
+    })
+  }
+  const none = ['smith', 'cheat'] as const, other = ['cheat', 'monk'] as const
+  // Лента: без краски не приходит, с одним крашеным кубиком редко, с двумя или у красильщиков как обычно.
+  assert.deepEqual([at(none)('ribbon'), at(none, { dice: ['painted'] })('ribbon'), at(none, { dice: ['painted', 'painted'] })('ribbon'), at(['smith', 'painter'], { dice: ['painted'] })('ribbon')], [0, STRANGER, 1, 1])
+  // Кривой короне хватает Зеркального ключа и без зеркальщиков.
+  assert.deepEqual([at(none)('crookedCrown'), at(none, { amulets: ['mirrorKey'] })('crookedCrown')], [0, 1])
+  // Ладанке и деревянному кубику нужен огонь: свои кузнецы или чья-нибудь Пекарня.
+  assert.deepEqual([other, none].flatMap((g) => ['ashes', 'wood'].map(at(g))), [STRANGER, STRANGER, 1, 1])
+  assert.deepEqual(['ashes', 'wood'].map(at(other, { buildings: ['bakery'] })), [1, 1])
+  // Деревянный кубик копает могилы, только если есть кому его поджечь.
+  assert.deepEqual([at(other, { dice: ['wood', 'wood'] })('skull'), at(other, { dice: ['wood'], buildings: ['bakery'] })('skull'), at(other, { dice: ['wood', 'wood'], buildings: ['bakery'] })('skull')], [0, STRANGER, 1])
+  // Длина дороги и детали нужны Дорожникам, Площадь всем. Когда клеток с лихвой, помощь доехать не приходит совсем.
+  assert.deepEqual(['feather', 'ramp', 'bump', 'bridge', 'square'].map(at(none)), [STRANGER, STRANGER, STRANGER, STRANGER, 1])
+  assert.deepEqual(['feather', 'ramp', 'bump', 'bridge', 'square'].map(at(['smith', 'road'])), [1, 1, 1, 1, 1])
+  assert.deepEqual(['feather', 'ramp', 'bump', 'square'].map(at(none, { range: 9 })), [0, 0, STRANGER, 1])
+  // Улучшать «Все единицы» есть смысл шулерам.
+  assert.deepEqual([at(none)('snakes'), at(['smith', 'monk'])('snakes'), at(none)('four')], [1, STRANGER, 1])
+})
+
+test('без Дорожников детали дороги, Каменотёс и награда с клетками приходят в несколько раз реже', () => {
+  const count = (guilds: readonly [GuildId, GuildId]) => {
+    let pieces = 0, cards = 0, masons = 0, shops = 0, quarries = 0, roads = 0
+    for (let i = 0; i < 30; i++) anyRun(`home-${i}`, (before, command, after) => {
+      if (after.offers && after.offers !== before.offers && after.stats.launches) { cards++; pieces += after.offers.filter((o) => o.kind === 'piece' && o.def !== 'square').length }
+      if (command.type === 'openShop' && after.shop && after.land !== 'suburb') { shops++; masons += Number(after.shop.services!.includes('mason')) }
+      if (after.roads && !before.roads) { roads++; quarries += Number(after.roads.includes('quarry')) }
+    }, 1, { guilds, land: 'river', unlocked: ALL_NODES })
+    return [pieces / cards, masons / shops, quarries / roads]
+  }
+  const far = count(['smith', 'mirror']), home = count(['smith', 'road'])
+  far.forEach((x, i) => assert.ok(x < home[i]! * 0.6, `${i}: ${far} против ${home}`))
 })
 
 test('зеркальный и сросшийся кубики уникальные: второй такой не приходит ниоткуда', () => {
@@ -161,6 +204,9 @@ test('и в лавке за монету приходят другие вещи:
   let checked = 0
   for (let i = 0; i < 60; i++) anyRun(`полка-${i}`, (before, _command, after) => {
     if (after.phase !== 'shop' || !after.shop || after.rewards.length || before?.shop) return
+    // В начале открыто одиннадцать амулетов. Когда пять из них уже висят, на две разные полки подряд может не хватить.
+    const fit = fitOf(after), open = openOf(after.unlocked).amulets
+    if (AMULETS.filter((a) => open.has(a.id) && fit(a.id) > 0 && !after.amulets.some((x) => x.id === a.id)).length < 4) return
     const next = (s: RunState) => { const r = core.apply({ ...s, coins: 99 }, { type: 'refreshShop' }); assert.ok(r.ok); return r.state }
     const a = next(after), b = next(a), [first, second, third] = [goods(after), goods(a), goods(b)]
     assert.deepEqual(second.filter((x) => first.includes(x)), [], `${first} → ${second}`)

@@ -112,8 +112,9 @@ export function audit(s: RunState): string | null {
 }
 
 /** Случайный забег до конца. Возвращает команды, которые ядро приняло. */
-export function anyRun(seed: string, watch?: (before: RunState, command: Command, after: RunState) => void, cheat = 0) {
-  const r = makeRng(seed, 'player'), setup = anySetup(r, seed)
+/** `fixed`: что в сборах задано, остальное случайное. */
+export function anyRun(seed: string, watch?: (before: RunState, command: Command, after: RunState) => void, cheat = 0, fixed: Partial<NewRun> = {}) {
+  const r = makeRng(seed, 'player'), setup = { ...anySetup(r, seed), ...fixed }
   let { state } = core.newRun(setup)
   if (cheat) state = { ...state, coins: 60, extraRules: { range: cheat }, tribute: 1 }
   const taken: Command[] = []

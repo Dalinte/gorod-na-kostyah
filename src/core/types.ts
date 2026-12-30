@@ -32,6 +32,8 @@ export type Paint = 'red' | 'blue' | 'yellow'
 
 /** Метка здания, на которую смотрят чужие эффекты. */
 export type BuildingTag = 'fire' | 'trade'
+/** Опора, без которой от вещи мало толку, хотя сама она что-то делает: огонь, стекло и краска в городе или своя гильдия. */
+export type Lean = 'fire' | 'glass' | 'paint' | 'road' | 'cheat'
 
 export type Terrain = 'grass' | 'water' | 'grove' | 'rock'
 
@@ -323,6 +325,7 @@ export interface DieKindDef {
   faces?: readonly [Pips, Pips, Pips, Pips, Pips, Pips]
   num: NumTable
   effects: readonly Effect[]
+  leans?: Lean
   text: string
   tip: string
 }
@@ -344,6 +347,7 @@ export interface PieceDef {
   bridge?: true
   num: NumTable
   effects: readonly Effect[]
+  leans?: Lean
   text: string
   tip: string
 }
@@ -357,6 +361,7 @@ export interface AmuletDef {
   text: string
   /** Земли, где условие амулета невыполнимо: там его не предлагают. */
   useless?: readonly LandId[]
+  leans?: Lean
 }
 
 export interface ComboDef {
@@ -379,6 +384,7 @@ export interface ComboDef {
     | { any: true }
   /** Открывается домом на карте старого города. */
   hidden?: true
+  leans?: Lean
   /** Приз за редкую комбинацию: монеты сразу, амулет на выбор из стольких. */
   prize?: { coins?: number; amulets?: number }
 }

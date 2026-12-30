@@ -8,7 +8,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Лучший кубик, чтобы усиливать грани.',
   },
   {
-    id: 'wood', name: 'Деревянный кубик', rarity: 'common', num: { a: 6, b: 3 },
+    id: 'wood', name: 'Деревянный кубик', rarity: 'common', num: { a: 6, b: 3 }, leans: 'fire',
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } },
       // Сгореть дважды нельзя даже с Отмычкой: вдвоём с ней огонь умножал очки на девять, и один ход собирал три цели раунда.
@@ -65,7 +65,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Веди по короткой дороге мимо сильных зданий.',
   },
   {
-    id: 'glass', name: 'Стеклянный кубик', rarity: 'uncommon', num: { a: 3, b: 7 },
+    id: 'glass', name: 'Стеклянный кубик', rarity: 'uncommon', num: { a: 3, b: 7 }, leans: 'glass',
     effects: [
       { on: 'act', if: { minActs: 'b' }, do: { op: 'break' } },
       { on: 'arrive', do: { op: 'points', mul: 'a' } },
@@ -110,7 +110,7 @@ export const DICE: readonly DieKindDef[] = [
     tip: 'Ставь его первым.',
   },
   {
-    id: 'painted', name: 'Крашеный кубик', rarity: 'uncommon', num: {},
+    id: 'painted', name: 'Крашеный кубик', rarity: 'uncommon', num: {}, leans: 'paint',
     effects: [{ on: 'depart', do: { op: 'paint', color: 'all' } }],
     text: 'Выезжает сразу в трёх [[paint|красках]].',
     tip: 'Подходит к кубикам любой краски.',

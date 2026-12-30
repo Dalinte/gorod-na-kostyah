@@ -4,7 +4,7 @@ import {
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonCards } from './lesson.ts'
-import { onlyReach, propped, roomy } from './props.ts'
+import { fitOf, propped } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import { actOf, type Draft, type Events } from './state.ts'
@@ -12,11 +12,11 @@ import type { AmuletId, BuildingDef, DieKindDef, DieKindId, GuildId, Level, Offe
 
 const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare']
 
-/** Сначала редкость по весам круга, потом предмет этой редкости. Пустые редкости не выпадают. */
+/** Сначала редкость по весам круга, потом предмет этой редкости. Пустые редкости не выпадают, а та, где лежат одни чужие вещи, выпадает реже. */
 export function pickByRarity<T extends { rarity: Rarity }>(r: RngState, list: readonly T[], act: 1 | 2 | 3, weight: (x: T) => number = () => 1): T | null {
-  const full = RARITIES.filter((k) => list.some((x) => x.rarity === k && weight(x) > 0))
+  const best = (k: Rarity) => Math.min(1, Math.max(0, ...list.filter((x) => x.rarity === k).map(weight))), full = RARITIES.filter((k) => best(k) > 0)
   if (!full.length) return null
-  const rarity = weighted(r, full, (k) => RARITY_WEIGHTS[k][act - 1]!)
+  const rarity = weighted(r, full, (k) => RARITY_WEIGHTS[k][act - 1]! * best(k))
   return weighted(r, list.filter((x) => x.rarity === rarity), weight)
 }
 
@@ -104,9 +104,9 @@ function openDice(s: Draft) {
 }
 
 function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readonly DieKindDef[] = openDice(s)): DieKindId[] {
-  const out: DieKindId[] = []
+  const out: DieKindId[] = [], fit = fitOf(s)
   while (out.length < n) {
-    const die = pickByRarity(r, greet.only(list.filter((d) => !out.includes(d.id))), actOf(s.round))
+    const die = pickByRarity(r, greet.only(list.filter((d) => !out.includes(d.id))), actOf(s.round), (d) => fit(d.id))
     if (!die) break
     greet.show(die.id)
     out.push(die.id)
@@ -115,10 +115,10 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readon
 }
 /** Амулеты, которых ещё нет на крючках и которым в этом городе есть за что платить. */
 function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped): AmuletId[] {
-  const open = openOf(s.unlocked).amulets, useful = propped(s), far = roomy(s), out: AmuletId[] = []
+  const open = openOf(s.unlocked).amulets, fit = fitOf(s), out: AmuletId[] = []
   while (out.length < n) {
-    const list = AMULETS.filter((a) => open.has(a.id) && useful(a.id) && !(far && onlyReach(a.id)) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
-    const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round))
+    const list = AMULETS.filter((a) => open.has(a.id) && fit(a.id) > 0 && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round), (a) => fit(a.id))
     if (!amulet) break
     greet.show(amulet.id)
     out.push(amulet.id)
@@ -155,7 +155,7 @@ function lotCard(s: Draft, cards: Cards): Offer {
     if (def) return { kind: 'die', def }
   }
   if (lot === 'piece') {
-    const far = roomy(s), list = PIECES.filter((p) => open.pieces.has(p.id) && left(p) && !(far && onlyReach(p.id))), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
+    const fit = fitOf(s), list = PIECES.filter((p) => open.pieces.has(p.id) && left(p) && fit(p.id) > 0), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round), (p) => fit(p.id)) : null
     if (def) return { kind: 'piece', def: def.id }
   }
   return buildingCard(s, [null, ...s.guilds], cards) ?? { kind: 'die', def: 'bone' }

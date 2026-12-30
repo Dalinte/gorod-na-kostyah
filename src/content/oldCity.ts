@@ -39,9 +39,9 @@ export const OLD_CITY: readonly NodeDef[] = [
   { id: 'chaser', name: 'Чеканщик', text: 'Гравёр научится золотить грани.', cost: 5, needs: ['bigShop', 'snakePit'], at: [370, 580], opens: { feature: 'engraveGold' } },
 
   // ───────── Дорога и город ─────────
-  { id: 'signWorkshop', name: 'Мастерская дорог', text: 'Добавляет Горку и Мост.', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['ramp', 'bridge'] } },
-  { id: 'roundabout', name: 'Дом на кольце', text: 'Добавляет Ухаб и указатель «По очереди».', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['bump', 'signTurns'] } },
-  { id: 'marketplace', name: 'Дом у площади', text: 'Добавляет Площадь и три указателя.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['signEven', 'signSmall', 'signLoop', 'square'] } },
+  { id: 'signWorkshop', name: 'Мастерская дорог', text: 'Добавляет Горку и Мост. Дорожникам они выпадают чаще.', cost: 3, needs: ['lampSquare'], afterWin: 'suburb', at: [570, 430], opens: { pieces: ['ramp', 'bridge'] } },
+  { id: 'roundabout', name: 'Дом на кольце', text: 'Добавляет Ухаб и указатель «По очереди». Дорожникам они выпадают чаще.', cost: 4, needs: ['signWorkshop'], at: [660, 500], opens: { pieces: ['bump', 'signTurns'] } },
+  { id: 'marketplace', name: 'Дом у площади', text: 'Добавляет Площадь и три указателя. Дорожникам указатели выпадают чаще.', cost: 6, needs: ['roundabout'], at: [760, 540], opens: { pieces: ['signEven', 'signSmall', 'signLoop', 'square'] } },
   { id: 'archive', name: 'Городской архив', text: 'Добавляет в город три здания.', cost: 4, needs: ['signWorkshop', 'treasurer'], at: [560, 520], opens: { buildings: ['school', 'sevens', 'theatre'] } },
   { id: 'oldBelfry', name: 'Старая звонница', text: 'Добавляет в город три здания.', cost: 5, needs: ['archive'], at: [600, 585], opens: { buildings: ['belfry', 'barn', 'weighhouse'] } },
   { id: 'shopRow', name: 'Лавочный ряд', text: 'Первое обновление лавки бесплатное.', cost: 4, needs: ['roundabout', 'marketplace'], at: [850, 480], opens: { rules: { freeRefreshes: 1 } } },

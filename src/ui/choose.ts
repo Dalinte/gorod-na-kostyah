@@ -87,15 +87,15 @@ const waitsLast = (id: AmuletId) => amulet(id).effects.some((e) => e.if?.lastLau
 const lastTurn = (run: RunState) => core.totalOf({ ...run, phase: 'build', gathered: 0, tribute: 1e9, trials: [], closedBuilding: null, usedCombos: [], launchesLeft: 1 })
 
 /**
- * Сколько очков прибавит новый амулет: столько же, сколько стоит у зданий на клетках. Без числа три амулета не с чем сравнить.
+ * Что прибавит новый амулет: очки, а нет их, монеты или прибавку навсегда, как у зданий на клетках. Без числа три амулета не с чем сравнить.
  * Огарок ждёт третьего хода, поэтому и меряем его третьим. Мест нет: это покажет окно обмена. В уроках сравнивать ещё не с чем. null: ход этого не видит.
  */
 export function charmGain(app: App, id: AmuletId, command: Command, price = 0): Node[] | null {
   const run = app.run!, rich = { ...run, coins: run.coins + price }, last = waitsLast(id)
   if (run.lesson || hooksFull(run) || app.rules().hideForecast) return null
-  const next = last ? core.apply(rich, command) : null, p = last ? null : app.preview(command, rich)
-  const stars = next?.ok ? lastTurn(next.state) - lastTurn(rich) : p?.ok ? p.after - p.before : 0
-  return stars > 0 ? [h('b', { class: 'pick-gain' }, `+${amount(stars)}`, glyph('points')), ...(last ? [h('small', null, 'в третьем ходу')] : [])] : null
+  if (!last) { const gain = gainOf(app.preview(command, rich)); return gain && [gain] }
+  const next = core.apply(rich, command), stars = next.ok ? lastTurn(next.state) - lastTurn(rich) : 0
+  return stars > 0 ? [h('b', { class: 'pick-gain' }, `+${amount(stars)}`, glyph('points')), h('small', null, 'в третьем ходу')] : null
 }
 
 /**

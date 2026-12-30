@@ -332,6 +332,7 @@ export type SignRule =
   | { pips: readonly Pips[] }
   | { every: number }      // каждый n-й кубик, счёт с начала запуска
   | { loop: true }        // если хватит хода проехать боковую улицу и потом доехать до казны
+  | { laps: true }        // столько кругов, сколько положено на этой земле
 
 export interface PieceDef {
   id: PieceId
@@ -432,6 +433,19 @@ export interface LandDef {
   street: readonly Cell[]
   /** Земля с двумя воротами: улица от вторых ворот до клетки, где она вливается в главную. */
   second?: { cells: readonly Cell[]; into: Cell }
+  /**
+   * Земля с кольцом: главная улица идёт от `into` вокруг карусели до соседней клетки `from`. Там кубик снова сворачивает на `into`,
+   * пока не проедет `laps` кругов. Клетки он тратит только на первом. Обе клетки улица не покидает, карусель всегда внутри кольца.
+   */
+  ring?: { from: Cell; into: Cell; around: Cell; laps: number }
+  /**
+   * Земля с двумя казнами: малая стоит на поле, и кубик, который проехал мимо, показал ей грань. Она считает одинаковые, большая в конце дороги считает стрит,
+   * множители перемножаются. Именно в таком порядке: иначе грани, поднятые после малой казны, делали бы из одного и того же броска и стрит, и восемь шестёрок.
+   */
+  small?: Cell
+  /** Сколько кубиков в начале и сколько лишних мест в лотке. Нет поля: как везде. */
+  dice?: number
+  tray?: number
   bridges?: readonly Cell[]
   /** Прибавка к базовому числу клеток, которые проедет кубик. */
   range: number
@@ -904,6 +918,8 @@ export type ProfileCommand =
   | { type: 'seen'; ids: readonly string[] }
   /** Пропустить все уроки или пройти их заново. */
   | { type: 'lessons'; set: 'skip' | 'reset' }
+  /** Зажечь ворота, которые игрок уже заслужил: новая земля пришла с обновлением позже его победы. */
+  | { type: 'gates' }
 
 export interface NewRun {
   land: LandId
@@ -980,11 +996,14 @@ export type LaunchEvent = { t: number } & (
   | { e: 'leave'; runner: number; cell: Cell; given: number; source: Source }
   /** `pays` это сколько из очков казна зачтёт: испытание может обесценить грань или двойников. Здание может доплатить и после приезда. */
   | { e: 'arrive'; runner: number; pips: Pips; points: number; pays: number }
+  /** Кубик проехал мимо малой казны и показал ей грань. */
+  | { e: 'shown'; runner: number; pips: Pips; cell: Cell }
   /** Казна во время запуска: копятся очки и множитель. */
   | { e: 'treasury'; sum: number; mult: number; source: Source }
   | { e: 'coins'; add: number; to: number; source: Source }
   // подсчёт
-  | { e: 'combo'; combo: ComboId; runners: readonly number[]; sum: number; mult: number }
+  /** `small`: что собрала малая казна, её множитель и множитель большой (`other`). Сам `mult` тогда уже произведение. */
+  | { e: 'combo'; combo: ComboId; runners: readonly number[]; sum: number; mult: number; small?: { combo: ComboId; runners: readonly number[]; mult: number; other: number } }
   | { e: 'scoreStep'; source: Source; sum: number; mult: number }
   /** Набор одной краски среди доехавших: идёт после комбинации, до амулетов. */
   | { e: 'paintSet'; color: Paint; runners: readonly number[]; add: number; mult: number }
@@ -1047,6 +1066,8 @@ export interface LaunchForecast {
     acts: number
   }[]
   combo: ComboId
+  /** Комбинация малой казны, если на этой земле она есть и что-то собрала. */
+  small?: ComboId
   sum: number
   mult: number
   total: number

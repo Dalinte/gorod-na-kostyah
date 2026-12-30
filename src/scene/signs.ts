@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { graphOf } from '../core/board.ts'
 import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { marksOf } from '../ui/cares.ts'
@@ -56,6 +57,8 @@ interface Sign extends Tag {
   dots: HTMLElement
   /** Искра над камнем того касания, на котором дом сработал. */
   spark: HTMLElement
+  /** Здание у кольца Ярмарки: сколько кругов мимо него проедет каждый кубик. */
+  laps: HTMLElement
   gain: HTMLElement
   paid: string
   lights: string
@@ -90,6 +93,8 @@ export class Signs {
   posed: <T>(count: () => T) => T = (count) => count()
   /** Над этой точкой стоит табличка казны. */
   scales: THREE.Vector3 | null = null
+  /** Таблички самой земли: карусель и обе казны. Они стоят на месте, остальные их обходят. */
+  others: () => readonly Box[] = () => []
   /** Сколько принёс каждый дом в последнем ходу. Живёт до следующего броска. */
   private earned: { of: string; gains: Map<number, number> } | null = null
 
@@ -107,7 +112,7 @@ export class Signs {
   sync(run: RunState | null, ground: Ground | null) {
     this.run = run; this.ground = ground
     if (!run || !ground) { this.clear(); return }
-    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run), echo = echoOf(run, run.board)
+    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run), echo = echoOf(run, run.board), ring = ringOf(run), laps = String(ground.land.ring?.laps ?? '')
     for (const [id, s] of this.signs) if (alive.get(id)?.def !== s.def) { s.el.remove(); this.signs.delete(id) }
     for (const b of run.board.buildings) {
       const s = this.signs.get(b.id) ?? this.make(b)
@@ -117,6 +122,9 @@ export class Signs {
       s.el.style.zIndex = String(b.cell[1] + 1)
       s.el.classList.toggle('shut', run.closedBuilding === b.id)
       this.light(s, touching(run, run.board, b).length)
+      // Здание у кольца Ярмарки работает на каждом круге: рядом с камнями касаний стоит «↻ 3».
+      s.el.classList.toggle('ringed', !!ring && touchesOf(run.board, b.cell).some((c) => ring.has(key(c))))
+      if (s.laps.textContent !== laps) s.laps.textContent = laps
     }
     if (this.earned && (run.phase === 'tray' || this.earned.of !== markOf(run))) this.earned = null
     for (const s of this.signs.values()) this.pay(s, this.earned?.gains.get(s.id) ?? null, false)
@@ -285,9 +293,9 @@ export class Signs {
   // ───────── Одна табличка ─────────
 
   private make(b: Pick<Building, 'id' | 'def' | 'level' | 'cell'>): Sign {
-    const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), gain = h('b', { class: 'house-gain' }), spark = h('i', { class: 'house-spark' })
-    const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, gain, spark)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
-    const s: Sign = { id: b.id, def: b.def, level: b.level, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, says: '', dots, spark, gain, paid: '', size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
+    const plate = h('div', { class: 'house-plate' }), dots = h('span', { class: 'house-dots' }), laps = h('b'), gain = h('b', { class: 'house-gain' }), spark = h('i', { class: 'house-spark' })
+    const body = h('div', { class: 'house-body' }, plate, h('div', { class: 'house-row' }, dots, h('span', { class: 'house-laps' }, glyph('repeat'), laps), gain, spark)), seat = h('div', { class: 'house-seat' }, body), el = h('div', { class: 'house-sign' }, seat)
+    const s: Sign = { id: b.id, def: b.def, level: b.level, cell: b.cell, at: new THREE.Vector3(), el, seat, body, plate, says: '', dots, spark, laps, gain, paid: '', size: { w: 0, h: 0 }, shift: { x: 0, y: 0 }, lights: '', moved: '', placed: false, hit: 0, jump: null }
     if (!needsRoad(b.def)) { dots.remove(); spark.remove() }
     this.root.append(el)
     return s
@@ -430,6 +438,7 @@ export class Signs {
     // Надпись ещё выезжает сверху, поэтому берём место, где она остановится: по ширине она стоит серединой на своей точке.
     const call = document.querySelector<HTMLElement>('.aim-note.on')
     if (call?.offsetWidth) out.push({ x: call.offsetLeft, y: call.offsetTop + call.offsetHeight / 2, w: call.offsetWidth, h: call.offsetHeight })
+    out.push(...this.others())
     const board = this.busy ? document.querySelector<HTMLElement>('.scales-board') : null
     if (board?.offsetWidth && this.scales) { const p = this.stage.project(this.scales), w = board.offsetWidth, tall = board.offsetHeight; out.push({ x: p.x, y: p.y - tall / 2, w, h: tall }) }
     return out
@@ -459,3 +468,11 @@ function echoOf(run: RunState, board: Board): (b: Pick<Building, 'id' | 'def'>) 
 }
 /** Ход, которому принадлежат числа: другой забег или следующий ход, и числа уже не о нём. */
 const markOf = (run: RunState) => `${run.seed} ${run.lesson ?? ''} ${run.stats.launches}`
+
+/** Клетки кольца на Ярмарке. На других землях null. */
+function ringOf(run: RunState): Set<string> | null {
+  const g = graphOf(run.land, run.board)
+  if (!g.ring) return null
+  const out = new Set<string>()
+  for (let node = g.ring.into; ; node = g.next[node]!) { out.add(key(g.land.cells[g.cell[node]!]!)); if (node === g.ring.node) return out }
+}

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BUILDINGS } from '../content/index.ts'
+import { RING } from '../core/board.ts'
 import { isStar } from '../core/stars.ts'
 import type { Building, Cell, GameEvent, PlacedPiece, RunState } from '../core/types.ts'
 import { CHIMNEYS, DUST, FLASH, HEARTS, MOTES, PEBBLES, SMOKE, STEAM, WAVE, faceOf, type Face } from './faces.ts'
@@ -472,11 +473,12 @@ export class City {
   }
 
   private piece(p: PlacedPiece, run: RunState) {
-    const o = this.models.make(p.def)
+    // Поворот кольца отмечен тем же столбом со стрелкой по кругу, что и указатель игрока.
+    const o = this.models.make(p.def === RING ? 'signLoop' : p.def)
     const line = run.board.streets.map(lineOf).find((l) => l.some((c) => same(c, p.cell)))!, i = line.findIndex((c) => same(c, p.cell))
     o.position.copy(this.ground.at(p.cell))
     // Указатель стоит в углу клетки лицом к игроку, остальное лежит вдоль дороги.
-    if (!p.def.startsWith('sign')) o.rotation.y = yawTo(line[i + 1] ? between(p.cell, line[i + 1]!) : SOUTH)
+    if (!p.def.startsWith('sign') && p.def !== RING) o.rotation.y = yawTo(line[i + 1] ? between(p.cell, line[i + 1]!) : SOUTH)
     return o
   }
 

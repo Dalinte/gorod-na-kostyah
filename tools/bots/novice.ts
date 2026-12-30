@@ -4,7 +4,7 @@ import { LESSONS } from '../../src/content/index.ts'
 import { combosOf } from '../../src/core/combos.ts'
 import { chance, int, pick, shuffle, type RngState } from '../../src/core/rng.ts'
 import { graphOf } from '../../src/core/board.ts'
-import { buildingDef, compiled, openOf } from '../../src/core/defs.ts'
+import { buildingDef, compiled, landDef, openOf } from '../../src/core/defs.ts'
 import { pavedAt } from '../../src/core/street.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
 import { launch } from '../../src/core/launch.ts'
@@ -178,11 +178,14 @@ export class Novice implements Bot {
     const most = Math.max(...pips.map((p) => pips.filter((x) => x === p).length)), even = [...new Set(pips.filter((p) => pips.filter((x) => x === p).length === most))]
     if (even.length > 1 && chance(this.r, 0.4)) { const face = pick(this.r, even); keep = pips.map((p) => p === face) }
     if (Novice.love && s.board.buildings.some((b) => b.def === Novice.love)) keep = this.landed(s)
+    // В Столице карточка земли показала две казны: чаще всего ученик собирает и ряд, и группу.
+    const both = !!landDef(s.land).small && !Novice.love && chance(this.r, WISE)
+    if (both) keep = stay(GOALS.mix, dice, s.tray.map((q) => q.face))
     const again = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
     // Готовые стрит и фулл-хаус не ломает: имя комбинации и множитель стоят перед глазами.
     const ready = combosOf(s.tray.map((q, i) => ({ id: q.die, pips: dice[i]!.faces[q.face]!.pips, kind: dice[i]!.kind, wild: false, weight: 1 })), openOf(s.unlocked).combos, false)
     // Собранным Сетом иногда доволен и не рискует.
-    const holds = !Novice.love && (ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2))
+    const holds = !Novice.love && !both && (ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2))
     if (this.can('throw') && !holds && s.rerollsLeft > 0 && again.length && this.g.do({ type: 'reroll', dice: again })) return
     if (Novice.love) {
       const orders = ORDERS.map((o) => line(dice, s.tray.map((q) => q.face), o).map((q) => q.die)).map((order) => { const next = Game.try(s, { type: 'order', dice: order }); return { order, total: typeof next === 'string' ? -1 : outcome(next).total } })

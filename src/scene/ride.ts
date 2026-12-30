@@ -14,6 +14,7 @@ import { pic, type Label, type Labels } from './labels.ts'
 import { ghostPaint } from './models.ts'
 import { ease, tween } from './motion.ts'
 import { between, EAST, edge, flip, key, standing, step, WEST, type Dir, type Ground } from './path.ts'
+import type { Own } from './own.ts'
 import { archesOf } from './paving.ts'
 import { CUT } from './remade.ts'
 import { Rider } from './rider.ts'
@@ -76,6 +77,7 @@ export class Ride {
   private readonly scales: Scales
   private readonly world: World
   private readonly grade: Grade
+  private readonly own: Own
   private finish: (() => void) | null = null
 
   // Всё, что живёт один ход.
@@ -106,8 +108,8 @@ export class Ride {
   /** Что казна уже получила от города по дороге. */
   private bank = { sum: 0, mult: 0 }
 
-  constructor(stage: Stage, city: City, signs: Signs, labels: Labels, fx: Fx, scales: Scales, world: World, grade: Grade) {
-    this.stage = stage; this.city = city; this.signs = signs; this.labels = labels; this.fx = fx; this.scales = scales; this.world = world; this.grade = grade
+  constructor(stage: Stage, city: City, signs: Signs, labels: Labels, fx: Fx, scales: Scales, world: World, grade: Grade, own: Own) {
+    this.own = own; this.stage = stage; this.city = city; this.signs = signs; this.labels = labels; this.fx = fx; this.scales = scales; this.world = world; this.grade = grade
   }
 
   skip() { this.finish?.() }
@@ -145,7 +147,7 @@ export class Ride {
     this.plates = new Set(stars.map(key))
     this.goal = winner === null ? null : { runner: winner, big: !before.lesson && before.round === LANDS.find((l) => l.id === before.land)!.tributes.length, done: false }
     this.stage.scene.add(this.group)
-    this.scales.start()
+    this.scales.start(); this.own.start()
     this.bank = { sum: 0, mult: 0 }
     this.fx.amount = this.calm ? 0.4 : 1
     for (const e of events) if (e.e === 'move') { this.moves.set(e.runner + '|' + e.t, e); if (!e.from) this.gates.set(e.runner, e.to) }
@@ -206,7 +208,7 @@ export class Ride {
     this.group.removeFromParent()
     this.world.leanIn(null)
     this.grade.focus(0)
-    this.scales.leave()
+    this.scales.leave(); this.own.stop()
     this.stage.invalidate()
   }
 
@@ -454,8 +456,9 @@ export class Ride {
   }
 
   private show(e: LaunchEvent, skipped: boolean) {
-    if (isCount(e)) { this.reckon(e, skipped); return }
     const r = 'runner' in e ? this.riders.get(e.runner) : undefined, fx = this.fx, quiet = skipped || !!r?.hidden
+    if (this.own.show(e, r, skipped, this.scales.sign)) { if (e.e === 'sign' && !skipped) this.city.nudge(e.cell, e.turned ? 1 : 0.5); return }
+    if (isCount(e)) { this.reckon(e, skipped); return }
     switch (e.e) {
       case 'depart': if (!r) this.spawn(e, this.now, this.now + 0.1); break
       case 'act': {

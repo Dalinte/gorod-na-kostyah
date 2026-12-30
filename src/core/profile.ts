@@ -75,6 +75,8 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
       const seen = [...new Set([...profile.seen, ...command.ids])]
       return { profile: seen.length === profile.seen.length ? profile : { ...profile, seen }, candles: 0 }
     }
+    // Ворота новой земли появились с обновлением, а победу ради них игрок одержал раньше.
+    case 'gates': return { profile: lightFree(profile), candles: 0 }
     case 'hint': return { profile: profile.hints.includes(command.id) ? profile : { ...profile, hints: [...profile.hints, command.id] }, candles: 0 }
     case 'lessons': return { profile: { ...profile, lessons: command.set === 'skip' ? LESSONS.map((l) => l.id) : [] }, candles: 0 }
   }

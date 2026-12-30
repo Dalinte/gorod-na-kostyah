@@ -32,8 +32,8 @@ export function insideOf(def: ComboDef): readonly ComboId[] {
   return list
 }
 
-/** Все собранные комбинации от слабой к сильной. «Нет комбинации» есть всегда. */
-export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean, rowGap = false): Made[] {
+/** Все собранные комбинации от слабой к сильной. «Нет комбинации» есть всегда. `rowWilds`: сколько граней стрита могут заменить джокеры. */
+export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneIsSix: boolean, rowGap = false, rowWilds = Infinity): Made[] {
   const out: Made[] = []
   const wilds = hand.filter((h) => h.wild)
   const W = wilds.reduce((s, h) => s + h.weight, 0)
@@ -42,10 +42,10 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
   const count = [0, 0, 0, 0, 0, 0, 0]
   for (const h of hand) if (!h.wild) count[face(h.pips)]! += h.weight
 
-  const fits = (need: Need) => {
+  const fits = (need: Need, most: number) => {
     let miss = 0
     for (const [f, n] of need) miss += Math.max(0, n - count[f]!)
-    return miss <= W
+    return miss <= most
   }
   const take = (need: Need) => {
     const ids: number[] = []
@@ -58,9 +58,9 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
     for (const h of wilds) if (miss > 0) { ids.push(h.id); miss -= h.weight }
     return ids
   }
-  const best = (needs: Need[]): Need | null => {
+  const best = (needs: Need[], most = W): Need | null => {
     let found: Need | null = null, missing = Infinity
-    for (const need of needs) if (fits(need)) {
+    for (const need of needs) if (fits(need, most)) {
       const miss = need.reduce((s, [f, n]) => s + Math.max(0, n - count[f]!), 0)
       if (miss < missing) { found = need; missing = miss }
     }
@@ -99,7 +99,7 @@ export function combosOf(hand: readonly Hand[], open: ReadonlySet<ComboId>, oneI
         }
       } else if ('pairs' in s) needs = faces.flatMap((a, i) => faces.slice(i + 1).map((b): Need => [[a, 2], [b, 2]]))
       else needs = faces.flatMap((a) => faces.filter((b) => b !== a).map((b): Need => [[a, 3], [b, 2]]))
-      const need = best(needs)
+      const need = best(needs, 'run' in s ? Math.min(W, rowWilds) : W)
       if (need) out.push({ def, runners: take(need) })
     }
   }

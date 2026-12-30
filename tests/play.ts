@@ -128,7 +128,7 @@ export function anyRun(seed: string, watch?: (before: RunState, command: Command
 }
 
 export interface Town {
-  land?: 'suburb' | 'river' | 'hill' | 'harbor'
+  land?: 'suburb' | 'river' | 'hill' | 'harbor' | 'fair' | 'capital'
   street?: readonly Cell[]
   sides?: readonly Street[]
   pieces?: readonly PlacedPiece[]

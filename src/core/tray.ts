@@ -96,7 +96,7 @@ export function forecast(state: RunState): LaunchForecast {
       runner: r.id, die: r.die?.id ?? null, fate: r.state === ARRIVED ? 'arrived' : r.state === STALLED ? 'stalled' : r.state === LEFT ? 'left' : 'broken',
       burns: r.burns, paints: paintsOf(r.paints), pips: r.pips, points: r.points, pays: r.state === ARRIVED && paid(rules, r) ? r.points : 0, acts: r.acts,
     })),
-    combo: l.combo, sum: l.sum, mult: l.mult, total: l.total, enough: state.gathered + l.total >= state.tribute,
+    combo: l.combo, ...(l.small ? { small: l.small } : null), sum: l.sum, mult: l.mult, total: l.total, enough: state.gathered + l.total >= state.tribute,
     coins: l.coins - state.coins, events: l.events,
   }
 }
@@ -118,7 +118,7 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
     byBuilding[b.id] = { acts: (was?.acts ?? 0) + l.acts[i]!, points: (was?.points ?? 0) + l.points[i]! }
   })
   s.lastActs = lastActs
-  s.usedCombos = s.usedCombos.includes(l.combo as ComboId) ? s.usedCombos : [...s.usedCombos, l.combo]
+  s.usedCombos = [...new Set([...s.usedCombos, l.combo, ...(l.small ? [l.small] : [])])]
   s.gathered += l.total
   s.launchesLeft--
   s.sample = s.tray.filter((q) => l.dice.some((d) => d.id === q.die))
@@ -148,6 +148,8 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   s.phase = 'build'
   s.offerRefreshes = 0
   payPrize(s, ev, l.combo)
+  // Редкую комбинацию могла собрать и малая казна.
+  if (l.small) payPrize(s, ev, l.small)
   if (s.lesson) {
     // Раунд собран: лишних карт не будет, дальше лавка или следующий раунд.
     if (won) return

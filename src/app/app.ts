@@ -32,7 +32,8 @@ export class Game implements App {
   constructor(core: CoreApi, keep = true) {
     this.core = core
     this.keep = keep
-    this.profile = (keep && profileSlot.load()) || newProfile()
+    const saved = keep ? profileSlot.load() : null
+    this.profile = saved ? core.applyProfile(saved, { type: 'gates' }).profile : newProfile()
   }
 
   /** Подключить сцену и показать сохранённый забег, если он есть. */

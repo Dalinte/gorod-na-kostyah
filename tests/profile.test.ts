@@ -25,6 +25,15 @@ test('свечи: раунды, испытания, победа и первая
   assert.equal(finish(won.profile, end('suburb', 'won', 3, 1)).profile.wins.suburb, 1)
 })
 
+test('новые ворота зажигаются у того, кто победил ещё до обновления', () => {
+  const p: ProfileState = { ...newProfile(), lit: ['lampSquare', 'riverGate', 'hillGate', 'harborGate'], wins: { suburb: 0, river: 0, hill: 0, harbor: 2 } }
+  const next = core.applyProfile(p, { type: 'gates' })
+  assert.deepEqual([next.candles, next.profile.lit.slice(4)], [0, ['fairGate']])
+  assert.equal(core.applyProfile(next.profile, { type: 'gates' }).profile, next.profile, 'второй раз менять нечего')
+  const young: ProfileState = { ...newProfile(), lit: ['lampSquare', 'riverGate'], wins: { suburb: 0 } }
+  assert.equal(core.applyProfile(young, { type: 'gates' }).profile, young, 'Гавань ещё впереди')
+})
+
 test('дом зажигается за свечи рядом с горящим', () => {
   const p = { ...newProfile(), candles: 7 }
   assert.equal(core.applyProfile(p, { type: 'lightNode', node: 'roadHouse' }).profile, p)

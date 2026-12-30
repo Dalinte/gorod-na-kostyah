@@ -4,6 +4,7 @@ import { launch, type Launched } from '../../src/core/launch.ts'
 import { rulesOf } from '../../src/core/rules.ts'
 import type { Die, RunState } from '../../src/core/types.ts'
 import { line, probe, type Goal, type Order, type Throws } from './dice.ts'
+import { Rule } from './sense.ts'
 
 /** Как играть бросок: чего добиваться и как выпускать. */
 export interface Plan { goal: Goal; order: Order }
@@ -24,7 +25,7 @@ export interface Look {
 export const work = { launches: 0 }
 export function run(s: RunState, tray: Parameters<typeof launch>[1]): Launched {
   work.launches++
-  return launch(s, tray, { quiet: true })
+  return launch(s, tray, { quiet: true, plain: Rule.old })
 }
 
 /**
@@ -69,11 +70,24 @@ export function look(s: RunState, plan: Plan, th: Throws, n: number, grow = 0): 
   return { mean: sum / n, coins: coins / n, stalled: stalled / n, lost: lost / n, graves: graves / n }
 }
 
-/** Сколько раз улица касается каждого здания. */
-export function touches(s: RunState): number[] {
-  const g = graphOf(s.land, s.board), out = s.board.buildings.map(() => 0)
-  for (const at of g.cell) for (const c of g.land.near[at]!) if (c >= 0 && g.buildingAt[c]! >= 0) out[g.buildingAt[c]!]!++
+/** Сколько раз за ход кубик проезжает каждый узел улиц: клетки кольца столько, сколько кругов. */
+export function timesOf(s: RunState): number[] {
+  const g = graphOf(s.land, s.board), out = g.cell.map(() => 1)
+  if (g.ring && !Rule.old) for (let node = g.ring.into; ; node = g.next[node]!) { out[node] = g.ring.laps; if (node === g.ring.node) break }
   return out
+}
+/** Сколько раз за ход каждое здание видит кубик. */
+export function touches(s: RunState): number[] {
+  const g = graphOf(s.land, s.board), out = s.board.buildings.map(() => 0), times = timesOf(s)
+  g.cell.forEach((at, node) => { for (const c of g.land.near[at]!) if (c >= 0 && g.buildingAt[c]! >= 0) out[g.buildingAt[c]!]! += times[node]! })
+  return out
+}
+/** Где на улице кольцо: номера клеток въезда и поворота в этой линии. null: кольца нет. */
+export function ringIn(s: RunState, line: readonly number[]): readonly [number, number] | null {
+  const g = graphOf(s.land, s.board)
+  if (!g.ring) return null
+  const a = line.indexOf(g.cell[g.ring.into]!), b = line.indexOf(g.cell[g.ring.node]!)
+  return a >= 0 && b > a ? [a, b] : null
 }
 
 /** Сколько очков здание даёт за одно касание улицы: по нему прикидываем изгибы, не запуская кубики. */

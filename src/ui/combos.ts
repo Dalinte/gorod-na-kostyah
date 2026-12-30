@@ -99,14 +99,15 @@ export class ComboBoard {
     return row
   }
 
-  light(id: ComboId | null) { for (const [key, row] of this.rows) row.classList.toggle('now', key === id) }
+  /** `small`: комбинация малой казны, в Столице горят обе строки. */
+  light(id: ComboId | null, small?: ComboId) { for (const [key, row] of this.rows) row.classList.toggle('now', key === id || key === small) }
 
   /** Комбинация прогноза, если её можно показывать. */
   follow(app: App) {
     const guess = app.run?.phase === 'tray' && !app.busy && !app.rules().hideForecast ? app.forecast() : null
     // Кубики сложились в запрещённую комбинацию: обводим её, а горит та, которую казна посчитает вместо неё. Считать нечего: не горит никто.
     const run = app.run, made = guess ? combo(guess.combo).id : null, gone = !made || !app.rules().comboOnce ? null : run!.usedCombos.includes(made) ? made : lostNow(run!, made)
-    this.light(made === gone ? null : made)
+    this.light(made === gone ? null : made, guess?.small)
     for (const [key, row] of this.rows) row.classList.toggle('lost', key === gone)
   }
 }

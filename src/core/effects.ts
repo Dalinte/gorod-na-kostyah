@@ -62,6 +62,13 @@ export interface Runner {
   firm: boolean
   gain: number
   weight: number
+  /** Грань, которую кубик показал малой казне, и был ли он тогда джокером. 0: мимо неё он не проезжал. */
+  shown: number
+  shownWild: boolean
+  /** Который круг по кольцу, с нуля. */
+  lap: number
+  /** Лишний круг: клетки не тратятся. Свернул по указателю игрока, значит, дальше едет как обычно. */
+  free: boolean
 }
 
 /** Чей это эффект. У каждого свои счётчики и заряд. */
@@ -117,6 +124,8 @@ export interface Ctx {
   lost: number
   tags: readonly BuildingTag[] | null
   combo: ComboId | null
+  /** Комбинация малой казны: амулеты слышат обе. */
+  small: ComboId | null
   /** Какие эффекты с «каждым n-м» сработали в этом проезде: их повторит повтор. */
   fired: number
   again: boolean
@@ -128,6 +137,8 @@ export interface World {
   t: number
   rules: Rules
   graph: Graph
+  /** Не считать правило земли: так бот играет по старой привычке. */
+  plain: boolean
   board: Board
   events: GameEvent[] | null
   runners: Runner[]
@@ -167,7 +178,7 @@ export function context(r: Runner | null, more?: Partial<Ctx>): Ctx {
   // Поля перечислены, а не развёрнуты: это самое частое место запуска, и так оно втрое быстрее.
   return {
     r, cell: r && r.node >= 0 ? r.node : -1, visit: more?.visit ?? 0, seen: more?.seen ?? 0, turning: more?.turning ?? false, first: more?.first ?? false,
-    prev: more?.prev ?? 0, prevPaints: more?.prevPaints ?? 0, lost: more?.lost ?? -1, tags: more?.tags ?? null, combo: more?.combo ?? null,
+    prev: more?.prev ?? 0, prevPaints: more?.prevPaints ?? 0, lost: more?.lost ?? -1, tags: more?.tags ?? null, combo: more?.combo ?? null, small: more?.small ?? null,
     fired: 0, again: false, act: null,
   }
 }
@@ -235,7 +246,7 @@ function test(w: World, o: Owner, c: CCondition | null, ctx: Ctx): boolean {
   if (c.unburnt && r?.burns) return false
   if (c.minActs && !(r && r.acts >= c.minActs)) return false
   if (c.maxActs < Infinity && !(r && r.acts <= c.maxActs)) return false
-  if (c.combo && !(ctx.combo && c.combo.includes(ctx.combo))) return false
+  if (c.combo && !(ctx.combo && c.combo.includes(ctx.combo)) && !(ctx.small && c.combo.includes(ctx.small))) return false
   if (c.maxArrived < Infinity && arrived(w) > c.maxArrived) return false
   if (w.graph.size > c.maxStreet) return false
   if (c.noReroll && w.rerollsUsed > 0) return false

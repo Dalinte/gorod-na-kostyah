@@ -1,14 +1,14 @@
 // Запуск: кубики едут по улице такт за тактом, казна считает итог. Случайности внутри нет.
 import { COMBOS, PAINT_SETS, RUN } from '../content/index.ts'
 import { climb, graphOf } from './board.ts'
-import { combosOf, insideOf, sizeOf } from './combos.ts'
+import { combosOf, insideOf, sizeOf, type Made } from './combos.ts'
 import { amuletDef, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
 import {
   ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
   type BuildingOwner, type Owner, type Runner, type World, tenths } from './effects.ts'
 import { rulesOf } from './rules.ts'
 import { starRule } from './stars.ts'
-import type { Amulet, ComboDef, ComboId, Die, LaunchEvent, NumKey, Rules, RunState, Source, TrayDie, Trigger } from './types.ts'
+import type { Amulet, ComboDef, ComboId, Die, LaunchEvent, NumKey, Pips, Rules, RunState, Source, TrayDie, Trigger } from './types.ts'
 
 /** Итог хода без дробей. У 1,2 нет точной записи в двоичных числах, и без поправки 95 × 1,2 вышло бы 113, а не 114. */
 const worth = (sum: number, mult: number) => Math.floor(sum * mult + 1e-6)
@@ -21,6 +21,8 @@ export interface Launched {
   events: LaunchEvent[]
   runners: readonly Runner[]
   combo: ComboId
+  /** Комбинация малой казны. */
+  small?: ComboId
   sum: number
   mult: number
   total: number
@@ -46,10 +48,12 @@ export interface LaunchOptions {
   mults?: boolean
   /** Сколько перебросов осталось и потрачено, если не столько, сколько в состоянии. */
   rerolls?: { left: number; used: number }
+  /** Будто у земли нет своего правила: ни кругов, ни малой казны. Нужно ботам, чтобы сравнить привычки. */
+  plain?: boolean
 }
 
 export function launch(state: RunState, queue: readonly TrayDie[], opt: LaunchOptions = {}): Launched {
-  const w = world(state, queue, !opt.quiet)
+  const w = world(state, queue, !opt.quiet, !!opt.plain)
   if (opt.rerolls) { w.rerollsLeft = opt.rerolls.left; w.rerollsUsed = opt.rerolls.used }
   ride(w)
   return finish(w, state, !!opt.mults)
@@ -57,7 +61,7 @@ export function launch(state: RunState, queue: readonly TrayDie[], opt: LaunchOp
 
 // ───────── Подготовка ─────────
 
-function world(state: RunState, queue: readonly TrayDie[], log: boolean): World {
+function world(state: RunState, queue: readonly TrayDie[], log: boolean, plain: boolean): World {
   const rules = rulesOf(state), board = state.board, graph = graphOf(state.land, board), land = graph.land
   let slots = 0
   const own = (type: Owner['type'], b: number, source: Source, effects: Compiled, charge = 0, counters: readonly number[] = []): Owner => {
@@ -141,13 +145,13 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean): World 
       node: -1, next: 0, freeAt: id * RUN.departGap, born: -1, dx: 1, dy: 0, steps: 0, trail: [],
       once: new Uint8Array(0), visits: new Uint16Array(buildings.length), acts: 0, last: null, wild: false, burns: false,
       hadKept: die.kept > 0, kept: null, departPips: null, jumped: false, twinsNow: 0, twinsAt: -1,
-      paints: 0, borrowed: false, buried: !!die.buried, immune: kind.immune, firm: kind.firm, gain: kind.gain, weight: kind.weight,
+      paints: 0, borrowed: false, buried: !!die.buried, immune: kind.immune, firm: kind.firm, gain: kind.gain, weight: kind.weight, shown: 0, shownWild: false, lap: 0, free: false,
     })
   }
   for (const r of runners) r.once = new Uint8Array(slots)
 
   return {
-    t: 0, rules, graph, board, events: log ? [] : null, runners, order: runners.slice(), originals: runners.slice(), buildings, pieces, pieceHelp,
+    t: 0, rules, graph, plain, board, events: log ? [] : null, runners, order: runners.slice(), originals: runners.slice(), buildings, pieces, pieceHelp,
     globals, ears, perLaunch: new Uint16Array(slots), twins: 0, broken: 0, graves: state.graves ?? 0, kinds, total: runners.length, coins: state.coins, sum: 0, mult: 0,
     scoring: false, dice, lost: [], rerollsLeft: state.rerollsLeft, rerollsUsed: state.rerollsUsed,
     lastLaunch: state.launchesLeft <= 1, maxRunners: RUN.maxRunners,
@@ -189,7 +193,7 @@ function depart(w: World, r: Runner) {
 }
 
 function move(w: World, r: Runner) {
-  const g = w.graph, cost = climb(g.land, g.cell[r.node]!, g.cell[r.next]!)
+  const g = w.graph, cost = r.free ? 0 : climb(g.land, g.cell[r.node]!, g.cell[r.next]!)
   if (r.range < cost || r.steps >= MAX_STEPS) return stall(w, r, r.node)
   enter(w, r, r.next, cost)
 }
@@ -212,7 +216,7 @@ function enter(w: World, r: Runner, node: number, cost: number) {
   if (w.events) {
     emit(w, {
       t: w.t, e: 'move', runner: r.id, from: from >= 0 ? cellAt(w, g.cell[from]!) : null, to: cell, street: w.board.streets[g.street[node]!]!.id,
-      range: r.range, turning, slope: cost === 2 ? 1 : cost === 0 ? -1 : 0,
+      range: r.range, turning, slope: r.free ? 0 : cost === 2 ? 1 : cost === 0 ? -1 : 0,
     })
   }
 
@@ -234,7 +238,15 @@ function enter(w: World, r: Runner, node: number, cost: number) {
     const b = g.buildingAt[x + y * land.w]!
     if (b >= 0) pass(w, b, r, turning)
   }
-  if (r.state === MOVING) settle(w, r)
+  if (r.state !== MOVING) return
+  // Малая казна смотрит на грань, с которой кубик уезжает от неё: здания этой клетки уже подействовали. Копий она не считает даже с Кривой короной:
+  // иначе копии одной грани давали бы в ней восемь одинаковых, а сами кубики в большой ещё и стрит.
+  if (land.small >= 0 && !w.plain && !r.jumped && r.of === null && land.near[at]!.includes(land.small)) {
+    r.shown = r.pips
+    r.shownWild = r.wild
+    if (w.events) emit(w, { t: w.t, e: 'shown', runner: r.id, pips: r.pips, cell })
+  }
+  settle(w, r)
 }
 
 /** Въезд на клетку и поворот слышат вид кубика, амулеты и испытания. */
@@ -254,12 +266,19 @@ function settle(w: World, r: Runner) {
   let turned: boolean
   if ('pips' in sign) turned = sign.pips.includes(r.pips)
   else if ('loop' in sign) turned = r.range >= g.sideCost[r.node]!
+  else if ('laps' in sign) {
+    turned = !w.plain && r.lap + 1 < g.ring!.laps
+    r.lap = turned ? r.lap + 1 : 0
+    r.free = turned
+  }
   else {
     const o = w.pieces[piece]!
     o.charge++
     turned = o.charge % sign.every === 0
   }
   if (turned) r.next = side
+  // Указатель игрока на кольце завёл бы кубик в бесконечный даровой круг: с этого поворота клетки снова считаются.
+  if (turned && !('laps' in sign)) r.free = false
   if (w.events) emit(w, { t: w.t, e: 'sign', runner: r.id, cell: cellAt(w, at), turned })
 }
 
@@ -297,29 +316,39 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   }
   const hand = home.filter((r) => r.of === null || w.rules.twinsInCombo > 0)
     .map((r) => ({ id: r.id, pips: r.pips, kind: r.kind, wild: r.wild, weight: r.weight }))
-  const made = combosOf(hand, openOf(state.unlocked).combos, w.rules.oneIsSix > 0, w.rules.rowGap > 0)
+  const open = openOf(state.unlocked).combos, two = w.graph.land.small >= 0 && !w.plain, isRun = (def: ComboDef) => 'run' in def.shape
+  const made = combosOf(hand, open, w.rules.oneIsSix > 0, w.rules.rowGap > 0)
+  // Малая казна помнит грани всех, кто проехал мимо неё, даже если до большой они не добрались. Считает она одинаковые: ни стрит, ни Радуга ей не нужны.
+  const shown = w.runners.filter((r) => r.shown && r.of === null).map((r) => ({ id: r.id, pips: r.shown as Pips, kind: r.kind, wild: r.shownWild, weight: r.weight }))
+  // Стрит при малой казне большая собирает из настоящих граней, джокер заменит в нём одну. Иначе семь единиц у малой казны превращались бы потом в любой ряд.
+  const rows = two && hand.filter((h) => h.wild).length > 0 ? combosOf(hand, open, w.rules.oneIsSix > 0, w.rules.rowGap > 0, 1) : made
+  const smalls = two ? combosOf(shown, open, w.rules.oneIsSix > 0).filter((m) => !isRun(m.def) && !('kinds' in m.def.shape) && m.def.id !== 'scatter') : []
   const paint = paintSet(w, home)
   const start = { sum: w.sum + points, mult: w.mult + (paint?.add ?? 0) }
-  const multOf = ({ def }: { def: ComboDef }) =>
-    tenths(start.mult + (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0)))
+  const worthOf = (def: ComboDef) => (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0))
+  const multOf = ({ def }: { def: ComboDef }, small: { def: ComboDef } | null = null) => tenths(start.mult + worthOf(def) * (small ? worthOf(small.def) : 1))
 
   // Казна пробует каждую комбинацию вместе с амулетами и берёт лучшую, при равенстве старшую.
+  // В Столице одинаковые из малой казны умножаются на стрит большой. Хуже, чем на других землях, не бывает: одну обычную комбинацию большая казна тоже примет.
   w.scoring = true
-  let best = made[0]!, bestTotal = -Infinity
-  for (const m of made) {
+  let best = made[0]!, bestSmall: Made | null = null, bestTotal = -Infinity
+  for (const small of [null, ...smalls]) for (const m of small ? rows : made) {
+    if (small && !isRun(m.def) && m.def.id !== 'scatter') continue
     w.sum = start.sum
-    w.mult = multOf(m)
-    score(w, m.def.id, false)
+    w.mult = multOf(m, small)
+    score(w, m.def.id, false, small?.def.id)
     const total = worth(w.sum, w.mult)
-    if (total >= bestTotal) { best = m; bestTotal = total }
+    if (total >= bestTotal) { best = m; bestSmall = small; bestTotal = total }
   }
   const mults: Partial<Record<ComboId, number>> = {}
   if (wantMults) {
-    const dice = state.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), open = openOf(state.unlocked).combos
+    const dice = state.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0)
     for (const def of COMBOS) if (open.has(def.id) && sizeOf(def) <= dice) {
+      // В Столице вторая половина множителя та, что собрана сейчас: Каре вместе с нынешним стритом, стрит вместе с нынешним Каре.
+      const row = isRun(def) || def.id === 'scatter', big = !two || row ? def : isRun(best.def) ? best.def : null, side = !two ? null : row ? bestSmall?.def ?? null : def
       w.sum = start.sum
-      w.mult = multOf({ def })
-      score(w, def.id, false)
+      w.mult = big ? multOf({ def: big }, side && { def: side }) : multOf({ def })
+      score(w, big?.id ?? def.id, false, big ? side?.id : null)
       mults[def.id] = Math.max(1, w.mult)
     }
     // В Каре есть и Сет. Если Сет с Вишнями дороже, казна возьмёт его: игрок, собравший Каре, ничего не теряет.
@@ -327,10 +356,13 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
     for (const def of COMBOS) if (own[def.id]) mults[def.id] = Math.max(own[def.id]!, ...insideOf(def).map((id) => own[id] ?? 0))
   }
   w.sum = start.sum
-  w.mult = multOf(best)
-  emit(w, { t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: tenths(w.mult - (paint?.add ?? 0)) })
+  w.mult = multOf(best, bestSmall)
+  emit(w, {
+    t: w.t, e: 'combo', combo: best.def.id, runners: best.runners, sum: w.sum, mult: tenths(w.mult - (paint?.add ?? 0)),
+    ...(bestSmall ? { small: { combo: bestSmall.def.id, runners: bestSmall.runners, mult: worthOf(bestSmall.def), other: worthOf(best.def) } } : null),
+  })
   if (paint) emit(w, { t: w.t, e: 'paintSet', ...paint, mult: w.mult })
-  score(w, best.def.id, true)
+  score(w, best.def.id, true, bestSmall?.def.id)
   w.mult = Math.max(1, w.mult)
   const total = Math.max(0, worth(w.sum, w.mult)), { sum, mult } = w
   emit(w, { t: w.t, e: 'total', sum, mult, total, gathered: state.gathered + total, tribute: state.tribute })
@@ -347,7 +379,7 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
     return k === undefined || k === now.kept ? now : { ...now, kept: k }
   })
   return {
-    events: (w.events ?? []) as LaunchEvent[], runners: w.runners, combo: best.def.id, sum, mult, total, coins: w.coins, dice,
+    events: (w.events ?? []) as LaunchEvent[], runners: w.runners, combo: best.def.id, ...(bestSmall ? { small: bestSmall.def.id } : null), sum, mult, total, coins: w.coins, dice,
     amulets: state.amulets.map((a, i) => {
       const o = w.globals[i]!
       if (o.charge === a.charge && !o.effects.all.some((e) => e.nth)) return a
@@ -372,7 +404,7 @@ function paintSet(w: World, home: readonly Runner[]) {
 }
 
 /** Амулеты считают слева направо. Примерка (`commit` false) ничего не тратит и не пишет в журнал. */
-function score(w: World, combo: ComboId, commit: boolean) {
+function score(w: World, combo: ComboId, commit: boolean, small: ComboId | null = null) {
   const owners: Owner[] = w.globals
   const events = w.events
   if (!commit) w.events = null
@@ -382,7 +414,7 @@ function score(w: World, combo: ComboId, commit: boolean) {
     const { sum, mult } = w
     for (const e of o.effects.on.score) {
       const spent = w.perLaunch[o.slot + e.i]!
-      fire(w, o, e, context(null, { combo }))
+      fire(w, o, e, context(null, { combo, small }))
       if (!commit) w.perLaunch[o.slot + e.i] = spent
     }
     if (was) { o.charge = was.charge; o.counters = was.counters; w.coins = was.coins }

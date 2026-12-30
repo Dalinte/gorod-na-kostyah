@@ -11,7 +11,7 @@ import type { Launched } from '../../src/core/launch.ts'
 import type { RngState } from '../../src/core/rng.ts'
 import type { Building, Cell, Command, Pips, RunState, TrayDie } from '../../src/core/types.ts'
 import { GOALS, line, ORDERS, probe, stay, Throws, type Goal } from './dice.ts'
-import { look, run, type Look, type Plan } from './eye.ts'
+import { look, run, touches as look1, type Look, type Plan } from './eye.ts'
 import { finishRound, Game, roundsOf, type Bot } from './game.ts'
 import { goalsFor, goalsOf, needOf } from './sense.ts'
 import { bends, branches, cellValues, shorter, snakes, spots } from './street.ts'
@@ -307,7 +307,7 @@ export class Brain implements Bot {
     }
     return best
   }
-  private at(s: RunState, c: Cell) { return c[0] + c[1] * WIDTH[s.land]! }
+  private at(s: RunState, c: Cell) { return c[0] + c[1] * graphOf(s.land, s.board).land.w }
 
   private build() {
     this.fresh()
@@ -645,17 +645,7 @@ function wayOf(s: RunState): number {
 }
 
 const GIFTS: Record<string, number> = { fair: 0.08, quarry: 0.06, carvers: 0.07, bigFair: 0.2, builders: 0.2, jewellers: 0.24 }
-const WIDTH: Record<string, number> = { suburb: 7, river: 8, hill: 9, harbor: 9 }
 const raisable = (s: RunState): Building[] => s.board.buildings.filter((b) => b.level < 3)
-/** Касания улицы каждым зданием. */
-function look1(s: RunState): number[] {
-  const at = new Map(s.board.buildings.map((b, i) => [String(b.cell), i])), out = s.board.buildings.map(() => 0)
-  for (const x of s.board.streets) for (const c of x.cells) for (const d of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
-    const i = at.get(`${c[0] + d[0]},${c[1] + d[1]}`)
-    if (i !== undefined) out[i]!++
-  }
-  return out
-}
 /** К чему тянет амулет, которого раньше не было. */
 const fresh = (s: RunState, next: RunState): Goal[] => next.amulets.filter((a) => !s.amulets.some((x) => x.id === a.id)).flatMap((a) => goalsOf(a.id, true))
 function follow(s: RunState, list: readonly Command[]): RunState | null {

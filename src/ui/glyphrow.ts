@@ -259,6 +259,7 @@ export const MOST = 5
 /** Предметы, которые словами эффектов не описать: указатели, мост, кубик без правил. */
 function special(def: Rowed): Clause[] | null {
   if ('sign' in def && def.sign) {
+    if ('laps' in def.sign) return [{ when: [mark('die')], does: [mark('repeat')] }]
     if ('loop' in def.sign) return [{ when: [mark('die')], does: [mark('repeat'), ...rowsOf(def, 1).flatMap((c) => c.does)] }]
     if ('every' in def.sign) return [{ when: [n(String(def.sign.every)), mark('die')], does: [mark('corner')] }]
     return [{ when: def.sign.pips.map(face), does: [mark('corner')] }]

@@ -4,9 +4,10 @@ import type { Board, Cell, LandId, Terrain } from './types.ts'
 
 /** Слева, справа, сверху, снизу не важно: порядок соседей везде один. */
 export const SIDES: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]]
-const GROUND: Record<string, Terrain> = { '.': 'grass', '~': 'water', t: 'grove', '^': 'rock' }
+const GROUND: Record<string, Terrain> = { '.': 'grass', '~': 'water', t: 'grove', '^': 'rock', o: 'rock', s: 'rock' }
 
 export interface Land {
+  id: LandId
   w: number
   h: number
   ground: readonly Terrain[]
@@ -14,6 +15,8 @@ export interface Land {
   /** Соседние клетки каждой клетки, -1 за краем поля. */
   near: readonly (readonly number[])[]
   cells: readonly Cell[]
+  /** Клетка малой казны или -1. */
+  small: number
 }
 const lands = new Map<LandId, Land>()
 export function landOf(id: LandId): Land {
@@ -25,10 +28,11 @@ export function landOf(id: LandId): Land {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push([x, y])
     const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : x + y * w)
     land = {
-      w, h, cells,
+      id, w, h, cells,
       ground: cells.map(([x, y]) => GROUND[def.map[y]![x]!]!),
       height: cells.map(([x, y]) => (def.heights ? Number(def.heights[y]![x]) : 0)),
       near: cells.map(([x, y]) => SIDES.map(([dx, dy]) => at(x + dx, y + dy))),
+      small: def.small ? at(...def.small) : -1,
     }
     lands.set(id, land)
   }
@@ -66,6 +70,8 @@ export interface Graph {
   pieceAt: Int16Array
   /** Номер здания на клетке, -1 нет. */
   buildingAt: Int16Array
+  /** Кольцо земли: узел, с которого кубик уходит на новый круг, узел въезда, сколько в кольце клеток и сколько кругов. null: кольца нет. */
+  ring: { node: number; into: number; lap: number; laps: number } | null
   /** Клетка занята улицей. */
   paved: Uint8Array
   /** Сколько разных клеток занято улицами. */
@@ -146,5 +152,23 @@ function build(land: Land, board: Board): Graph {
     return cost + dist[node]!
   })
   const gates = board.streets.flatMap((s, si) => (s.from ? [] : [start[si]!]))
-  return { land, cell, street, next, side, gates, end, dist, sideCost, pieceAt, buildingAt, paved, size }
+  const turn = board.pieces.find((p) => p.def === RING), node = turn ? first[idx(land, turn.cell)]! : -1
+  const ring = node >= 0 && side[node]! >= 0 ? { node, into: side[node]!, lap: sideCost[node]! - dist[node]!, laps: landDef(land.id).ring!.laps } : null
+  return { land, cell, street, next, side, gates, end, dist, sideCost, pieceAt, buildingAt, ring, paved, size }
+}
+
+/** Код детали, которая сворачивает кубики на новый круг. */
+export const RING = 'ring'
+/** Карусель внутри кольца: луч от неё вверх пересекает кольцо нечётное число раз. */
+export function encircles(line: readonly Cell[], from: Cell, into: Cell, around: Cell): boolean {
+  const a = line.findIndex((c) => same(c, into)), b = line.findIndex((c) => same(c, from))
+  if (a < 0 || b < a) return false
+  const loop = line.slice(a, b + 1), [x, y] = around
+  let inside = false
+  loop.forEach((p, i) => {
+    const q = loop[(i + 1) % loop.length]!
+    // Сторона кольца лежит между столбцами x и x+1 и выше карусели.
+    if (p[1] === q[1] && p[1] < y && Math.min(p[0], q[0]) === x) inside = !inside
+  })
+  return inside
 }

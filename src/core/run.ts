@@ -1,5 +1,5 @@
 // Забег: начало и приём команд.
-import { LANDS, RUN } from '../content/index.ts'
+import { LANDS, RING_SIGN, RUN } from '../content/index.ts'
 import { moveBuilding, razeBuilding, refreshOffers, skipOffer, take } from './build.ts'
 import { guildDef, landDef, lessonDef, stepsUpTo } from './defs.ts'
 import { setTable } from './lesson.ts'
@@ -31,16 +31,25 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: lesson ? 0 : RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
     board: {
-      streets: [{ id: 'main', cells: land.street }, ...(land.second ? [{ id: 'second', cells: land.second.cells, into: land.second.into }] : [])], buildings: [],
-      pieces: (land.bridges ?? []).map((cell) => ({ def: 'bridge', cell, fixed: true as const })),
+      streets: [
+        { id: 'main', cells: land.street }, ...(land.second ? [{ id: 'second', cells: land.second.cells, into: land.second.into }] : []),
+        // Кольцо замыкает короткая перемычка: своих клеток у неё нет, она ведёт с поворота прямо на въезд.
+        ...(land.ring ? [{ id: RING_SIGN.id, cells: [], from: land.ring.from, into: land.ring.into }] : []),
+      ],
+      buildings: [],
+      pieces: [
+        ...(land.bridges ?? []).map((cell) => ({ def: 'bridge', cell, fixed: true as const })),
+        ...(land.ring ? [{ def: RING_SIGN.id, cell: land.ring.from, street: RING_SIGN.id, fixed: true as const }] : []),
+      ],
     },
     pieceBox: [], amulets: [], comboLevels: {}, offers: null, picksLeft: 0, offerRefreshes: 0, shop: null, roads: null, rewards: [],
     usedCombos: [], lastActs: {}, closedBuilding: null, sample: [], nextId: 1,
     stats: { bestLaunch: 0, totalScore: 0, launches: 0, arrived: 0, bestDie: 0, mostArrived: 0, roundsWon: 0, byBuilding: {} },
   }
   const steps = stepsUpTo(setup.step)
-  let count: number = RUN.startDice, range = 0
-  for (const x of steps) { count = x.start?.dice ?? count; range += x.start?.range ?? 0 }
+  let count: number = land.dice ?? RUN.startDice, range = 0
+  // Сложность отнимает один кубик у любой земли, а не ставит всем четыре.
+  for (const x of steps) { count -= RUN.startDice - (x.start?.dice ?? RUN.startDice); range += x.start?.range ?? 0 }
   // В уроках и в Предместье подарков нет: новичок сначала узнаёт сами гильдии.
   const gifts = setup.land === LANDS[0]!.id ? [] : setup.guilds.map((id) => guildDef(id).gift)
   const special = gifts.flatMap((g) => g.dice ?? [])

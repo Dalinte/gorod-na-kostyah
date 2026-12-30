@@ -24,7 +24,7 @@ type State = 'lit' | 'open' | 'dark'
 const HOUSES: Record<NodeId, number> = {
   lampSquare: 0, cheatHouse: 1, cheatLoft: 1, roadHouse: 2, roadLoft: 2, smithLoft: 3, mirrorLoft: 4,
   boneCarver: 5, iceHouse: 5, foundry: 3, cradle: 5, diceChest: 8, jeweller: 6, antiquary: 6, hermit: 4, jewelBox: 6, cellar: 9, forgedRack: 3,
-  shopRow: 8, treasurer: 7, snakePit: 1, bigShop: 8, chaser: 7, signWorkshop: 10, roundabout: 2, marketplace: 8, archive: 9, oldBelfry: 9, changers: 8, threeRoads: 10, riverGate: 11, hillGate: 11, harborGate: 11,
+  shopRow: 8, treasurer: 7, snakePit: 1, bigShop: 8, chaser: 7, signWorkshop: 10, roundabout: 2, marketplace: 8, archive: 9, oldBelfry: 9, changers: 8, threeRoads: 10, riverGate: 11, hillGate: 11, harborGate: 11, fairGate: 11, capitalGate: 11,
   painterHouse: 8, painterLoft: 4, monkHouse: 9, monkLoft: 9, glassHouse: 6, glassLoft: 4, graveHouse: 1, graveLoft: 7, snowYard: 5, dyedChest: 5, curio: 6, deepCellar: 9,
 }
 

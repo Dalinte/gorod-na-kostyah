@@ -1,8 +1,11 @@
 // Чутьё: чего хочет предмет. Всё выводится из его эффектов, поэтому новый предмет бот поймёт сам.
-import { amuletDef, buildingDef, compiled, type Compiled } from '../../src/core/defs.ts'
+import { amuletDef, buildingDef, compiled, landDef, type Compiled } from '../../src/core/defs.ts'
 import type { RunState } from '../../src/core/types.ts'
 import { GOALS, maskOf, type Goal } from './dice.ts'
 import type { Need } from './street.ts'
+
+/** `old`: бот играет на новой земле по старой привычке и о её правиле не знает. Один на весь поток, его ставит `play`. */
+export const Rule = { old: false }
 
 const needs = new Map<string, Need>()
 /** Что нужно зданию на поле. */
@@ -75,5 +78,6 @@ export function goalsFor(s: RunState): Goal[] {
   if (s.dice.some((d) => d.kind === 'loaded')) { out.add(GOALS.ones); out.add(GOALS.sixes) }
   if (s.dice.some((d) => d.faces.some((f) => f.engraved >= 5))) out.add(GOALS.rich)
   if (s.trials.includes('collector')) out.add(GOALS.low)
+  if (landDef(s.land).small && !Rule.old) out.add(GOALS.mix)
   return [...out]
 }

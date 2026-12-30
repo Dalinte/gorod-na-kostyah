@@ -14,7 +14,7 @@ export function rulesNow(state: RunState): Rules {
   const rules = { ...BASE_RULES }
   const lesson = lessonOf(state)
   if (lesson) Object.assign(rules, { range: lesson.range, rerolls: lesson.rerolls, launches: lesson.turns, roundRange: 0 })
-  else rules.range += landDef(state.land).range
+  else { const land = landDef(state.land); rules.range += land.range; rules.trayMax += land.tray ?? 0 }
   const more = (list: Partial<Rules> | undefined) => {
     if (list) for (const k of Object.keys(list) as RuleId[]) rules[k] += list[k] ?? 0
   }

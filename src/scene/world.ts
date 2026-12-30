@@ -4,6 +4,7 @@ import { byCandles, Candle, CandlePools, Dust, waterPaint } from './ambient.ts'
 import { Ground, STEP } from './path.ts'
 import type { Halos } from './halo.ts'
 import type { Models } from './models.ts'
+import { propsOf, SHIFT } from './own.ts'
 import { Soil, SUN } from './soil.ts'
 import type { Stage } from './stage.ts'
 import { Table } from './table.ts'
@@ -35,6 +36,11 @@ export class World {
   /** Земли в пути и на месте: одну и ту же не везём дважды. */
   private readonly coming = new Map<string, Promise<void>>()
   private readonly stands: { name: string; at: THREE.Vector3 }[] = []
+  /** Предметы самой земли: карусель и малая казна. */
+  readonly props = new Map<string, THREE.Object3D>()
+  /** Как быстро крутится карусель сверх обычного: её подгоняет каждый кубик, который пошёл на новый круг. */
+  private rush = 0
+  whirl() { this.rush = Math.min(3.4, this.rush + 0.7) }
 
   // Камера: где стоит, куда клонится, как дрожит.
   private readonly home = { at: new THREE.Vector3(), look: new THREE.Vector3(), far: 14 }
@@ -67,6 +73,8 @@ export class World {
     this.dust = new Dust(stage)
     stage.scene.add(this.dust.points)
     stage.breathe((dt) => { for (const c of this.candles) c.candle.flicker(dt); this.glow() })
+    // Карусель вертится в ту же сторону, куда едут кубики. В покое еле-еле, вместе с дымом и водой.
+    stage.breathe((dt) => { const top = this.props.get('ride_top'); if (!top) return; top.rotation.y -= (0.16 + this.rush) * dt; this.rush *= Math.exp(-dt * 0.9) })
   }
 
   /** Модели приехали: на стол встают свечи. */
@@ -102,6 +110,7 @@ export class World {
     if (this.ground?.land.id === land?.id) return
     this.group.clear()
     this.stands.length = 0
+    this.props.clear()
     this.ground = land && new Ground(land)
     if (!land) { this.stage.invalidate(); return }
     await this.bring(land)
@@ -125,6 +134,14 @@ export class World {
       this.table.position.y = new THREE.Box3().setFromObject(base).min.y
       this.stands.push({ name: `${land.id}:land`, at: new THREE.Vector3() })
     } else this.group.add(plain(this.ground!))
+    for (const [name, cell] of propsOf(land)) if (this.models.has(`${land.id}:${name}`)) {
+      const o = this.models.make(`${land.id}:${name}`)
+      const [dx, dz] = SHIFT[name] ?? [0, 0]
+      o.position.copy(this.ground!.at(cell)).add(new THREE.Vector3(dx, 0, dz))
+      this.group.add(o)
+      this.props.set(name, o)
+      this.stands.push({ name: `${land.id}:${name}`, at: o.position })
+    }
     for (const [x, y] of land.gates) this.stand('gate', [x - 1, y])
     for (const [x, y] of land.treasuries) this.stand('treasury', [x + 1, y])
     this.dust.spread(...land.size)
@@ -299,7 +316,7 @@ function wood(): THREE.Texture {
 /** Простая земля на время, пока модели нет. */
 function plain(ground: Ground): THREE.Object3D {
   const group = new THREE.Group(), [w, h] = ground.land.size
-  const colors: Record<string, string> = { '.': '#7b9a4a', '~': '#4e8fa8', t: '#3f6b3a', '^': '#8a8378' }
+  const colors: Record<string, string> = { '.': '#7b9a4a', '~': '#4e8fa8', t: '#3f6b3a', '^': '#8a8378', o: '#8a8378', s: '#8a8378' }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const kind = ground.land.map[y]![x]!, top = ground.level([x, y]) * STEP - (kind === '~' ? 0.06 : 0)
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.98, top + 0.4, 0.98), new THREE.MeshStandardMaterial({ color: colors[kind], roughness: 0.95 }))

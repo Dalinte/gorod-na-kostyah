@@ -32,14 +32,14 @@ const banName = (ban: Outcome['order']['ban']) => (ban === 'road' ? ', без д
 /** Победы по землям, ботам и ступеням. */
 export function wins(all: readonly Outcome[]) {
   const rows: (string | number)[][] = []
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.open, x.order.ban ?? '', x.order.fresh ? 'f' : '', x.order.again ?? 0, x.order.love ?? '', x.order.gift ?? ''].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.open, x.order.ban ?? '', x.order.fresh ? 'f' : '', x.order.again ?? 0, x.order.love ?? '', x.order.gift ?? '', x.order.old ? 'o' : ''].join())) {
     const { order } = list[0]!, lost = groups(list.filter((x) => x.failed !== null), (x) => String(x.failed)), last = list.flatMap((x) => (x.win ? [x.notes.at(-1)!] : []))
     const rounds = LANDS.find((l) => l.id === order.land)!.tributes.length
     const shops = list.flatMap((x) => x.notes.slice(1, -1).map((n) => n.coins))
     const won = list.flatMap((x) => x.notes.filter((n) => x.failed === null || n.round < x.failed))
     const end = (f: (n: RoundNote) => number, show = num) => (last.length ? show(mean(last.map(f))) : '')
     rows.push([
-      landName(order.land) + banName(order.ban) + (order.fresh ? ', первый забег' : '') + (order.again ? `, переигрывает ${order.again}` : '') + (order.love ? `, любит ${NAMES.get(`b:${order.love}`)}` : '') + (order.gift ? `, с первого хода ${order.gift.map((id) => NAMES.get(`a:${id}`)).join(' и ')}` : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
+      landName(order.land) + (order.old ? ', по-старому' : '') + banName(order.ban) + (order.fresh ? ', первый забег' : '') + (order.again ? `, переигрывает ${order.again}` : '') + (order.love ? `, любит ${NAMES.get(`b:${order.love}`)}` : '') + (order.gift ? `, с первого хода ${order.gift.map((id) => NAMES.get(`a:${id}`)).join(' и ')}` : ''), BOT[order.bot], order.step, order.open, list.length, pct(list.filter((x) => x.win).length / list.length),
       Array.from({ length: rounds }, (_, i) => pct((lost.get(String(i + 1))?.length ?? 0) / list.length).replace('%', '')).join(' '),
       num(mean(won.map((n) => n.launches))), num(mean(list.map((x) => x.replays ?? 0))), end((n) => n.amulets), num(mean(shops)), end((n) => n.cells), end((n) => n.free, pct), end((n) => n.buildings), end((n) => n.dice),
       num(mean(list.map((x) => x.ms)) / 1000),
@@ -50,9 +50,9 @@ export function wins(all: readonly Outcome[]) {
 
 /** Сила города против дани. Полная картина бывает только в замере. */
 export function rounds(all: readonly Outcome[]) {
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.ban ?? ''].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step, x.order.ban ?? '', x.order.old ? 'o' : ''].join())) {
     const { order } = list[0]!, byRound = groups(list.flatMap((x) => x.notes), (n: RoundNote) => String(n.round))
-    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}${banName(order.ban)}`)
+    console.log(`${landName(order.land)}, ${BOT[order.bot]}, ступень ${order.step}${banName(order.ban)}${order.old ? ', по-старому' : ''}`)
     table(['Раунд', 'Дань', 'Не собрал', 'Сила: 10%', '25%', '50%', '75%', '90%', 'Запусков', 'Застряло', 'Клеток', 'Пусто', 'Зданий', 'Амулетов', 'Кубиков', 'Ход', 'Монет'], [...byRound].map(([r, n]) => {
       const p = n.map((x) => x.power), avg = (f: (x: RoundNote) => number) => num(mean(n.map(f)))
       return [
@@ -61,6 +61,9 @@ export function rounds(all: readonly Outcome[]) {
         avg((x) => x.coins),
       ]
     }))
+    const own = [...byRound].map(([, n]) => n)
+    if (own[0]?.[0]?.lap) console.log(`Кольцо по раундам, клеток: ${own.map((n) => num(mean(n.map((x) => x.lap!)))).join(' ')}. Кругов: ${own.map((n) => num(mean(n.map((x) => x.laps!)))).join(' ')}\n`)
+    if (own[0]?.[0]?.runs) console.log(`Обе казны сразу, доля ходов по раундам: ${own.map((n) => pct(mean(n.flatMap((x) => x.runs!.map((r) => (r ? 1 : 0)))))).join(' ')}. Множитель лучшего хода: ${own.map((n) => num(at(n.map((x) => x.mult), 0.5))).join(' ')}\n`)
     const combos = groups(list.flatMap((x) => x.notes.flatMap((n) => n.combos.map((c) => ({ c, third: Math.ceil((n.round * 3) / x.notes.length) })))), (x) => x.c), total = [1, 2, 3].map((t) => [...combos.values()].flat().filter((x) => x.third === t).length)
     console.log('Комбинации в начале, середине и конце забега:', [...combos].sort((a, b) => b[1].length - a[1].length).map(([c, l]) => `${COMBOS.find((x) => x.id === c)!.name} ${[1, 2, 3].map((t) => pct(l.filter((x) => x.third === t).length / Math.max(1, total[t - 1]!)).replace('%', '')).join('/')}`).join(', ') + '\n')
   }

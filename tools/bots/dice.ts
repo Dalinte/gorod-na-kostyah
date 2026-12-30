@@ -3,7 +3,7 @@ import { int, type RngState } from '../../src/core/rng.ts'
 import type { Die, TrayDie } from '../../src/core/types.ts'
 
 /** Чего бот добивается перебросами: `same` одинаковых граней, `all` любых из маски, `run` ряда, `rich` граней с гравировкой, `none` ничего. */
-export interface Goal { id: string; mode: 'none' | 'same' | 'all' | 'run' | 'rich'; mask: number }
+export interface Goal { id: string; mode: 'none' | 'same' | 'all' | 'run' | 'rich' | 'mix'; mask: number }
 export const maskOf = (pips: readonly number[]) => pips.reduce((m, p) => m | (1 << p), 0)
 const goal = (id: string, mode: Goal['mode'], ...pips: number[]): Goal => ({ id, mode, mask: maskOf(pips) })
 
@@ -23,6 +23,8 @@ export const GOALS = {
   /** С Шутовским колпаком единица и шестёрка это одна грань. */
   ends: goal('ends', 'all', 1, 6),
   rich: goal('rich', 'rich', 1, 2, 3, 4, 5, 6),
+  /** Столица: самая большая группа для малой казны и ряд для большой. Кубик из группы годится и в ряд. */
+  mix: goal('mix', 'mix', 1, 2, 3, 4, 5, 6),
   /** Для зданий, которые поднимают или стачивают грань: важно, чтобы она была не меньше или не больше нужной. */
   from2: goal('from2', 'all', 2, 3, 4, 5, 6), from3: goal('from3', 'all', 3, 4, 5, 6), from5: goal('from5', 'all', 5, 6),
   to2: goal('to2', 'all', 1, 2), to4: goal('to4', 'all', 1, 2, 3, 4), to5: goal('to5', 'all', 1, 2, 3, 4, 5),
@@ -49,6 +51,25 @@ export function stay(g: Goal, dice: readonly Die[], face: readonly number[]): bo
     return dice.map((d, i) => {
       const top = Math.max(...d.faces.map((f) => f.engraved))
       return pips[i] === 0 || (top >= 5 ? d.faces[face[i]!]!.engraved * 2 >= top : pips[i] === best)
+    })
+  }
+  if (g.mode === 'mix') {
+    // Ряд из пяти там, где уже больше всего граней. Шестая грань дороже, но манит, только если до неё рукой подать.
+    let from = 1, to = 5, most = -1
+    for (const [a, b] of [[2, 6], [1, 5], [1, 6]] as const) {
+      let n = b - a === 5 ? -0.6 : 0
+      for (let p = a; p <= b; p++) if (count[p]) n++
+      if (n > most) { most = n; from = a; to = b }
+    }
+    // Группа: самая большая, из равных та, что уже стоит в ряду.
+    let top = 6
+    for (let p = 6; p > 0; p--) if (count[p]! + (p >= from && p <= to ? 0.5 : 0) > count[top]! + (top >= from && top <= to ? 0.5 : 0)) top = p
+    let got = 0
+    return pips.map((p) => {
+      if (p === 0 || p === top) return true
+      if (p < from || p > to || got >> p & 1) return false
+      got |= 1 << p
+      return true
     })
   }
   // Ряд: окно, в котором уже больше всего разных граней; по одному кубику на грань.

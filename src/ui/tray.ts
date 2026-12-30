@@ -824,8 +824,8 @@ export class Tray {
     const guess = tray && !this.app.busy && !foggy ? this.app.forecast() : null
     // Запустил: копия стоит, пока не уедет её кубик. Перебросил: прячется, пока не станет ясно, чья она теперь.
     this.stand(idle ? NONE : guess ? copiesOf(guess) : this.copies, !idle && !this.rolling)
-    const made = guess && combo(guess.combo).id !== 'scatter' ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? made.runners : [])
-    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo), frame = weak ? 'pale' : 'gold'
+    const made = guess && (guess.small || combo(guess.combo).id !== 'scatter') ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? [...made.runners, ...(made.small?.runners ?? [])] : [])
+    const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo) && !(guess.small && !WEAK_COMBOS.has(guess.small)), frame = weak ? 'pale' : 'gold'
     // Пару собирает почти любой бросок, поэтому её только обводим, без золота и праздника.
     const party = weak || !lit.size ? '' : `${guess!.combo} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
     this.made = party

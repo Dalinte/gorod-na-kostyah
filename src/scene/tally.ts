@@ -3,6 +3,7 @@ import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
 import type { ComboId, LaunchEvent } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
+import { comboName } from '../ui/look.ts'
 import { COINS, CONFETTI, FLASH, GLINT, MOTES, SPARKS, STARS, WAVE } from './faces.ts'
 import { rnd, type Fx } from './fx.ts'
 import type { Labels } from './labels.ts'
@@ -173,8 +174,10 @@ export class Scales {
     if (e.e === 'combo') {
       this.sum = this.shown = e.sum
       this.left.textContent = num(e.sum); this.multiply(e.mult)
-      const joy = joyOf(e.combo)
-      this.combo.textContent = nameOf(e.combo)
+      const joy = Math.max(joyOf(e.combo), e.small ? joyOf(e.small.combo) : 0) as 0 | 1 | 2
+      this.combo.textContent = comboName(e.combo, e.small?.combo)
+      // Две казны: оба множителя видны порознь, и только потом они сходятся в одно число.
+      if (e.small && e.small.other > 1) this.right.textContent = `${short(e.small.mult)} × ${short(e.small.other)}`
       this.el.dataset.joy = String(joy)
       this.weigh(1 + joy, skipped)
       if (skipped) return
@@ -347,5 +350,4 @@ const VOLLEY = { ...SPARKS, colors: ['#ffd76a', '#fff3c4', '#ffb52e'], size: 0.1
 const VOLLEY_STARS = { ...STARS, colors: ['#ffd84a', '#ffe98f', '#ffb93a'], light: 0.75, size: 0.34, grow: 0.6, life: 0.75, speed: 4.2, spread: 1, gravity: 3.6, drag: 1.7 }
 const mouth = new THREE.Vector3(), UPWARD = new THREE.Vector3(-0.35, 1.5, 0.3)
 const SALUTE = [['#ffd76a', '#fff3c4'], ['#ff7a5a', '#ffc0a0'], ['#8fe0ff', '#e0f8ff'], ['#c79bff', '#f0dcff'], ['#8ff0b8', '#e0ffe8']]
-const nameOf = (id: string) => COMBOS.find((c) => c.id === id)?.name ?? ''
 const short = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })

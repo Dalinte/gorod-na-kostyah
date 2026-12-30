@@ -21,6 +21,7 @@ def smooth(a, b, x): t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 
 class Land:
     def __init__(self, d):
         self.d, (self.w, self.h) = d, d['size']; self.river = d['id'] == 'river'; self.sea = d['id'] == 'harbor'
+        self.fair, self.capital = d['id'] == 'fair', d['id'] == 'capital'
         self.gates = [(x - 1, y) for x, y in d['gates']]; self.treasuries = [(x + 1, y) for x, y in d['treasuries']]
         self.cx, self.cy = (self.w - 1) / 2, -(self.h - 1) / 2; a, b = self.w / 2 + 1, self.h / 2
         self.Ry = b + 2.1; self.Rx = a / math.sqrt(.93 - (b / self.Ry) ** 2); self.spots = []
@@ -182,9 +183,16 @@ class Land:
             busy.append((x, y, r)); fn(x, y, z); return True
         # Домики: сзади рядом, по бокам по одному-два.
         spots = [(self.cx + (i - 2.5) * self.Rx * .29, Y1 + (1.45 if 0 < i < 5 else 1.0) + (.12 if i % 2 else -.12)) for i in range(6)] + [(X0 - 1.25, Y0 + .55), (X1 + 1.3, Y1 - .7), (X0 - 1.2, Y1 - .6), (X1 + 1.25, Y0 + .6)]
-        for i, (x, y) in enumerate(spots): put(x, y, .36, lambda x, y, z: cottage(m, (x, y, z), random.uniform(-14, 14), ROOFS[i % len(ROOFS)], random.uniform(.82, 1), i))
-        for _ in range(750 if self.d['id'] == 'hill' else 1100):   # у холма много треугольников уходит на обрывы
+        if self.capital: spots = [(self.cx + (i - 4.5) * self.Rx * .185, Y1 + (1.5 if 1 < i < 8 else 1.12) + (.1 if i % 2 else -.1)) for i in range(10)] + [(self.cx + (i - 3) * self.Rx * .2, Y1 + .78) for i in range(7)] + [(X0 - 1.25, Y0 + .55), (X0 - 1.2, Y0 + 1.6), (X0 - 1.2, Y1 - .6), (X1 + 1.3, Y1 - .5), (X1 + 1.3, Y1 - 1.5), (X1 + 1.2, Y0 - .3)]
+        if self.fair: spots += [(X0 - 1.0, Y0 + 2.95), (X0 - 1.85, Y0 + 3.55), (X0 - 1.0, Y0 + 4.2), (X1 + 1.0, Y0 + 3.0), (X1 + 1.85, Y0 + 3.6), (X1 + 1.0, Y0 + 4.3), (X0 - .95, Y0 - .55), (X1 + 1.0, Y0 - .55), (X1 + 1.95, Y0 + .35)]
+        for i, (x, y) in enumerate(spots):
+            if self.fair and (i > 5 or i % 2): put(x, y, .38, lambda x, y, z: tent(m, (x, y, z), random.uniform(0, 45), ('red', 'mirror', 'road', 'dye', 'green')[i % 5], random.uniform(.85, 1.12), i))
+            elif self.capital: put(x, y, .3, lambda x, y, z: townhouse(m, (x, y, z), random.uniform(-7, 7), ('trick', 'slate', 'mirror', 'trick', 'red')[i % 5], random.uniform(.86, 1.06), i))
+            else: put(x, y, .36, lambda x, y, z: cottage(m, (x, y, z), random.uniform(-14, 14), ROOFS[i % len(ROOFS)], random.uniform(.82, 1), i))
+        if self.fair: garlands(m, self, ground)
+        for _ in range(420 if self.capital else 750 if self.d['id'] == 'hill' else 1100):   # у холма много треугольников уходит на обрывы
             a = random.uniform(0, 2 * math.pi); k = random.uniform(.55, .97) if random.random() < .75 else random.uniform(.4, 1); x, y = self.cx + math.cos(a) * self.Rx * k, self.cy + math.sin(a) * self.Ry * k; front = Y0 - y; c = random.random()
+            if self.capital and front <= 0 and c < .5: put(x, y, .13, lambda x, y, z: m.tree((x, y, z), .15, random.uniform(.5, .72), random.choice(('pine', 'pine2')), 'wood', 'cypress')); continue
             if front > 0:   # спереди только низкое
                 if c < .4: put(x, y, .13, lambda x, y, z: m.bush((x, y, z), random.uniform(.07, .1), random.choice(('leaf', 'grass2')), random.choice(('blossom', None, 'cream')), 4))
                 elif c < .5: put(x, y, .15, lambda x, y, z: W.boulder(m, (x, y, z), random.uniform(.07, .13)))
@@ -202,6 +210,7 @@ class Land:
                     with m.move((x, -y, z), scale=.95):
                         if k == '^': W.rock(m)
                         else: (W.grove_a if (x + y) % 2 else W.grove_b)(m)
+                elif k in 'os': m.extrude('cobble', T.circle(.49, 20), .02, at=(x, -y, z), flat=True, bevel=.006)
                 elif k == '.' and random.random() < .4: a, b = random.choice((-1, 1)) * .4, random.choice((-1, 1)) * .4; m.box('grass2', (.03, .03, .035), at=(x + a, -y + b, z), bevel=0, rot=30, taper=.3)
                 elif k == '~' and random.random() < .5:
                     with m.move((x + random.choice((-.3, .3)), -y + .28, z + BED), scale=.55): W.reeds(m)
@@ -262,6 +271,115 @@ def harbor(m, water, L):
         w = random.uniform(.12, .3); water.sheet('glass:foam', [(x - w, y, s + .005), (x, y - .035, s + .005), (x + w, y, s + .005), (x, y - .008, s + .005)], [(0, 1, 2, 3)])
 
 
+def leaf(m, ink, verts, faces, **k):
+    """Тонкий лист виден с обеих сторон: у земли односторонняя краска."""
+    m.sheet(ink, verts, faces, **k); m.sheet(ink, verts, [f[::-1] for f in faces], **k)
+
+
+def tent(m, at, rot, c, s, i):
+    """Полосатый ярмарочный шатёр: стенка, крыша клиньями и флажок."""
+    N = 12
+    with m.move(at, rot, scale=s):
+        P = lambda r, z, k: (r * math.cos(2 * math.pi * k / N), r * math.sin(2 * math.pi * k / N), z)
+        for k in range(N):
+            a, b = k, k + 1; ink = c if k % 2 else 'cream'
+            m.sheet(ink, [P(.3, -.1, a), P(.3, -.1, b), P(.3, .26, b), P(.3, .26, a)], [(0, 1, 2, 3)], jitter=.04)
+            m.sheet(ink, [P(.36, .24, a), P(.36, .24, b), P(.14, .42, b), P(.14, .42, a), (0, 0, .66)], [(0, 1, 2, 3), (3, 2, 4)], jitter=.04)
+            leaf(m, 'cream' if k % 2 else c, [P(.36, .24, a), P(.36, .24, b), P(.355, .17, k + .5)], [(1, 0, 2)], jitter=.04)
+        m.box('wood', (.02, .02, .16), at=(0, 0, .62), bevel=0); m.extrude('red' if c != 'red' else 'road', [(0, .7), (.13, .735), (0, .77)], .008)
+        with m.move(rot=-rot): m.sheet('glow:glow', [(-.055, -.303, 0), (.055, -.303, 0), (.04, -.303, .18), (-.04, -.303, .18)], [(0, 1, 2, 3)])
+
+
+def garlands(m, L, ground):
+    """Гирлянды с флажками между столбами за полем."""
+    y = .5 + .62; xs = [L.cx + (i - 3) * 1.75 for i in range(7)]; T_ = []
+    for x in xs:
+        z = ground(x, y)
+        if z is None: continue
+        m.box('wood', (.035, .035, .62), at=(x, y, z), bevel=0); m.ball('metal:gold', .03, at=(x, y, z + .63), sides=6, rows=3); T_.append((x, y, z + .6))
+    for a, b in zip(T_, T_[1:]):
+        P = [Vector(a).lerp(Vector(b), i / 8) - Vector((0, 0, .16 * math.sin(math.pi * i / 8))) for i in range(9)]; m.tube('sack', P, .008, 3)
+        for i in range(8):
+            p, q = P[i].lerp(P[i + 1], .15), P[i].lerp(P[i + 1], .85); c = (p + q) / 2 - Vector((0, 0, .11)); ink = ('red', 'cream', 'mirror', 'road', 'green')[i % 5]; leaf(m, ink, [tuple(p), tuple(q), tuple(c)], [(0, 2, 1)], jitter=.04)
+
+
+def carousel():
+    """Карусель: помост стоит, всё остальное крутит сцена."""
+    m = T.Town('ride_base')
+    m.lathe('wood', [(.44, .0), (.44, .05), (.4, .055)], 20, jitter=.08); m.lathe('metal:brass', [(.445, .04), (.45, .055), (.43, .066)], 20)
+    for i, _ in m.ring(8, .37, 22): m.box('stone', (.12, .06, .035), bevel=0, jitter=.1)
+    m.finish(ground=False)
+    m = T.Town('ride_top'); N = 12
+    P = lambda r, z, k: (r * math.cos(2 * math.pi * k / N), r * math.sin(2 * math.pi * k / N), z)
+    m.lathe('wood2', [(.39, .058), (.39, .075), (0, .078)], 20, jitter=.1)
+    m.lathe('cream', [(.085, .07), (.07, .3), (.09, .52)], 10, jitter=.04); m.lathe('metal:gold', [(.095, .28), (.1, .3), (.095, .32)], 10)
+    for i, _ in m.ring(6, .29):
+        c = ('red', 'cream', 'mirror', 'road', 'dye', 'cream')[i]; lift = .05 if i % 2 else 0
+        m.box('metal:gold', (.016, .016, .46), at=(0, 0, .07), bevel=0)
+        with m.move((0, 0, .15 + lift), rot=0):   # лошадка: круп, шея, голова, ноги, седло
+            m.box(c, (.15, .06, .07), at=(0, 0, .03), bevel=.012, jitter=.03); m.box(c, (.045, .045, .09), at=(.07, 0, .07), rot=0, bevel=0); m.box(c, (.085, .042, .042), at=(.1, 0, .135), bevel=.006)
+            m.box('metal:gold', (.06, .066, .018), at=(-.01, 0, .098), bevel=0)
+            for x in (-.055, .055): m.box(c, (.018, .05, .06), at=(x, 0, -.03), bevel=0)
+            m.box('dark', (.02, .02, .06), at=(-.085, 0, .035), bevel=0)
+    for k in range(N):   # полосатый купол с фестонами
+        ink = 'red' if k % 2 else 'cream'
+        m.sheet(ink, [P(.45, .53, k), P(.45, .53, k + 1), P(.2, .7, k + 1), P(.2, .7, k), (0, 0, .92)], [(0, 1, 2, 3), (3, 2, 4)], jitter=.03)
+        leaf(m, 'cream' if k % 2 else 'red', [P(.452, .53, k), P(.452, .53, k + 1), P(.45, .47, k + .5)], [(1, 0, 2)], jitter=.03)
+        m.sheet('dark', [P(.45, .528, k), P(.45, .528, k + 1), (0, 0, .56)], [(1, 0, 2)])
+        x, y, z = P(.455, .545, k); m.ball('glow:hot', .018, at=(x, y, z), sides=5, rows=3)
+    m.ball('metal:gold', .045, at=(0, 0, .94), sides=8, rows=5); m.box('wood', (.016, .016, .14), at=(0, 0, .95), bevel=0); m.extrude('road', [(0, 1.02), (.12, 1.05), (0, 1.08)], .008)
+    m.finish(ao=True, ground=False)
+
+
+def bone(m, at, s, n, rot=0):
+    """Костяной кубик с точками сверху и спереди."""
+    dots = {1: [(0, 0)], 2: [(-1, -1), (1, 1)], 3: [(-1, -1), (0, 0), (1, 1)], 4: [(-1, -1), (1, 1), (-1, 1), (1, -1)], 5: [(-1, -1), (1, 1), (-1, 1), (1, -1), (0, 0)], 6: [(-1, -1), (1, 1), (-1, 1), (1, -1), (-1, 0), (1, 0)]}[n]
+    with m.move(at, rot):
+        m.box('bone', (s, s, s), bevel=s * .14, jitter=.02); d = s * .25; r = s * .085
+        for x, y in dots:
+            m.box('black', (2 * r, 2 * r, .004), at=(x * d, y * d, s), rot=45, bevel=0); m.box('black', (2 * r, .004, 2 * r), at=(x * d, -s / 2, s / 2 + y * d - r), bevel=0)
+
+
+def small_treasury():
+    """Малая казна: круглая палата под лиловым куполом, перед ней четыре одинаковых кубика. По ним видно, что она считает."""
+    m = T.Town('small')
+    m.lathe('stone2', [(.46, 0), (.46, .05), (.42, .055), (.42, .1), (.38, .105)], 16, jitter=.08)
+    with m.move((.03, .13, .1)):
+        m.lathe('wall', [(.23, 0), (.23, .34)], 12, jitter=.03)
+        for i, a in m.ring(8, .245, 22): m.box('stone', (.05, .05, .36), bevel=0, jitter=.1)
+        m.lathe('stone', [(.29, .34), (.3, .4), (.27, .42)], 12, jitter=.06); m.coneroof('trick', .28, .36, at=(0, 0, .42), sides=12, rows=4, tip='metal:gold')
+        for i, a in m.ring(6, .285, 0): m.ball('metal:gold', .022, at=(0, 0, .41), sides=5, rows=3)
+        for a in (-38, 0, 38):
+            with m.move(rot=a): m.win((0, -.232, .1), (.08, .16), arch=True)
+    m.box('stone', (.8, .2, .06), at=(0, -.29, .05), bevel=.008, jitter=.08); m.box('metal:brass', (.8, .012, .014), at=(0, -.394, .096), bevel=0)
+    for i in range(4): bone(m, (-.3 + i * .2, -.29, .11), .15, 5, random.uniform(-7, 7))
+    m.finish(ground=False)
+    # Лестница большой казны поднимается слева направо: грань на каждой ступени на одну больше прошлой.
+    m = T.Town('stairs')
+    for i in range(5):
+        x = -.36 + i * .18; h = .05 + i * .05; m.box('stone', (.17, .18, h), at=(x, 0, 0), bevel=.008, jitter=.08); m.box('metal:brass', (.17, .012, .012), at=(x, -.092, h - .012), bevel=0); bone(m, (x, 0, h), .125, i + 1, random.uniform(-7, 7))
+    m.finish(ground=False)
+
+
+def townhouse(m, at, rot, roof, s, i):
+    """Узкий городской дом в два этажа."""
+    with m.move(at, rot, scale=s):
+        m.box('stone2', (.5, .46, .3), at=(0, 0, -.18), bevel=0); w, d = .42, .4; h = (.52, .68, .6)[i % 3]
+        m.timber((w, d, h), at=(0, 0, .12), brace=i % 2 == 0, wall=('wall', 'wall2', 'white')[i % 3]); turn = 0 if i % 3 == 1 else 90; m.roof(roof, (w + .12, d + .12, .3) if not turn else (d + .12, w + .12, .34), at=(0, 0, .12 + h), rot=turn, rows=4, cols=5)
+        for z in (.2, .42) + ((.58,) if h > .6 else ()):
+            for x in (-.1, .1): m.win((x, -d / 2, z + .04), (.075, .1))
+        m.flue((.1, .1, .2 + h), .28, w=.08)
+        if turn: m.win((0, -d / 2, .15 + h), (.07, .09))
+
+
+# Краски земли, если она не зелёная.
+EARTH = {
+    # Столица мощёная: двор из лиловатого камня, под стать крыше казны.
+    'capital': dict(grass='#8d8391', meadow='#766c7a', grass2='#6a606e', border='#6d6372'),
+    'fair': dict(grass='#83994a', meadow='#718a44'),
+}
+
+
 def cottage(m, at, rot, roof, s, i):
     """Простой домик окраины."""
     with m.move(at, rot, scale=s):
@@ -277,10 +395,12 @@ if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for d in data:
         if args and d['id'] not in args: continue
-        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', deep='#2f6a86', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c'), metal=(.55, .36)); K.AO_CELL = .42
+        K.start(palette=dict(T.PALETTE, mortar='#57504a', bed='#3f5f5c', bank='#80745f', deep='#2f6a86', foam='#a9d6dd', grass='#728a48', meadow='#637b40', grass2='#566f38', border='#5f783c') | EARTH.get(d['id'], {}), metal=(.55, .36)); K.AO_CELL = .42
         random.seed(d['id'] + '1'); land = Land(d); m, water = T.Town('land'), T.Town('water')
         land.field(m, water); land.around(m, water); land.stand(m); m.bm.normal_update(); water.bm.normal_update(); 
         if land.sea: harbor(m, water, land)
         land.plant(m, BVHTree.FromBMesh(m.bm), BVHTree.FromBMesh(water.bm) if water.bm.faces else None); m.finish(ground=False); water.finish(ao=False)
         if not len(K.MODELS[-1].data.polygons): K.MODELS.pop()   # на холме воды нет
+        if land.fair: carousel()
+        if land.capital: small_treasury()
         K.export(f"public/models/land_{d['id']}.glb"); print(f"  подставка: центр ({land.cx}, {land.cy}), полуоси {land.Rx + .44:.2f} × {land.Ry + .44:.2f}, стол на высоте {TABLE}")

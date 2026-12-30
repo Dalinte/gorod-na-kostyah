@@ -11,6 +11,7 @@ import { Grade } from './grade.ts'
 import { Halos } from './halo.ts'
 import { Labels } from './labels.ts'
 import { Models, twice } from './models.ts'
+import { Own } from './own.ts'
 import { EVERYWHERE, reachOf } from './reach.ts'
 import { Ride } from './ride.ts'
 import { Signs } from './signs.ts'
@@ -48,7 +49,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   const stage = new Stage(canvas, { background: '#1e1410', room: candleRoom(), ambient: 0.62, exposure: 1.12, sun: { color: '#ffd8a8', intensity: 3.5, area: 8.5 }, fov: 30, adaptive: true })
   const models = new Models()
   const halos = new Halos(stage), world = new World(stage, models, halos), grade = new Grade(stage), weather = new Weather(stage, grade), fx = new Fx(stage), labels = new Labels(stage, overlay)
-  const city = new City(stage, models, fx, halos), signs = new Signs(stage, city, overlay), scales = new Scales(stage, models, fx, labels), ride = new Ride(stage, city, signs, labels, fx, scales, world, grade)
+  const city = new City(stage, models, fx, halos), signs = new Signs(stage, city, overlay), scales = new Scales(stage, models, fx, labels), own = new Own(stage, labels, fx, world), ride = new Ride(stage, city, signs, labels, fx, scales, world, grade, own)
   stage.scene.add(city.group)
   city.lamps = () => world.lamps()
   city.onThud = (power) => world.shake(power)
@@ -56,6 +57,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   labels.avoid = () => signs.boxes()
   signs.posed = (count) => world.posed(count)
   signs.scales = scales.sign
+  signs.others = () => own.boxes()
   const build = new Build(app, stage, models, city, signs, fx, labels, overlay), wait = new Wait(stage, fx, labels)
 
   // Фон живёт, пока окно активно, картинка видна и игрок недавно что-то делал: в покое мини-ПК не греется.
@@ -119,6 +121,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     known = run?.seed ?? ''
     city.sync(run ?? DISPLAY, ground, animate, events, fresh)
     city.paving.shade((run ? reachOf(run) : EVERYWHERE).beyond)
+    own.sync(run, ground)
     signs.sync(run, ground)
     signs.star(run ? city.stars.all : [])
     weather.show(run, ground.land.size)
@@ -126,7 +129,7 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
   /** Пустой тёмный стол: город ещё в пути или меняется земля. Табличка казны прячется вместе с казной. */
   const curtain = () => {
     weather.show(null, [7, 5])
-    city.clear(); signs.clear(); scales.stand(null); scales.hide(); build.enter(null)
+    city.clear(); signs.clear(); own.sync(null, null); scales.stand(null); scales.hide(); build.enter(null)
     world.group.visible = false
     halos.power.value = 0
     grade.dim(1, true)
@@ -148,13 +151,14 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     if (app.run?.phase === 'tray') warm = window.setTimeout(() => { if (app.run?.phase === 'tray' && !app.busy) ride.prepare(app.run) }, 800)
     // Прогноз живёт на доске у лотка: табличка казны говорит только во время хода.
     scales.hide()
+    if (!app.busy) own.guess(app.run)
     stage.invalidate()
   }
   app.on('state', guess)
 
   const scene: CityScene & { stage: Stage; parts: object } = {
     /** Для снимков и замеров: ручной ход кадров, число вызовов отрисовки, внутренности. */
-    stage, parts: { city, signs, world, fx, labels, scales, ride, grade, halos, build, weather },
+    stage, parts: { city, signs, world, fx, labels, scales, ride, grade, halos, build, weather, own },
     async load() {
       begin()
       for (;;) {

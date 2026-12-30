@@ -89,7 +89,7 @@ export const AMULETS: readonly AmuletDef[] = [
   },
   {
     // Начальную дорогу Реки и Холма он награждал даром, поэтому прибавка небольшая, а один изгиб разрешён. В Гавани две дороги вместе не короче 18 клеток.
-    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 1.5 }, useless: ['harbor'],
+    id: 'shortBoot', name: 'Стоптанный сапог', rarity: 'uncommon', num: { a: 1.5 }, useless: ['harbor', 'fair'],
     effects: [{ on: 'score', if: { maxStreet: 14 }, do: { op: 'mult', mul: 'a' } }],
     text: 'Увеличивает множитель на короткой дороге.',
   },

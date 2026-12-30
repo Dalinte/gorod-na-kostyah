@@ -22,8 +22,8 @@ const PACE = {
   stagger: 0.1,
   /** Доля переезда, на которую заходит последний ответ: число ещё садится, а кубик уже трогается. Чем теснее ответы, тем она больше. */
   overlap: 0.5, overlapMax: 0.92,
-  /** Сильнее этого переезд не сжимается. */
-  rollLeast: 0.68,
+  /** Сильнее этого переезд не сжимается. На трёх кругах Ярмарки тактов вдвое больше обычного: после `longRide` кубики разгоняются, чтобы ход не тянулся. */
+  rollLeast: 0.68, longRide: 42,
   /** То, что случилось без дома: амулет, деталь, сам кубик. */
   aside: 0.12,
   arrive: 0.16, stall: 0.3,
@@ -141,8 +141,9 @@ export function score(events: readonly LaunchEvent[], stars: readonly Cell[] = [
   })
   /** Раньше этого кубики не трогаются: копия выходит из кубика, а прыжок начинается, пока он стоит. */
   const holds = ticks.map(({ beats }) => Math.max(0, ...beats.filter((b) => !b.plain && b.parts.some((p) => p.rest.some((e) => SPECIAL[e.e]))).map((b) => b.from + b.reach)))
+  let least = PACE.rollLeast * Math.min(1, PACE.longRide / last)
   const lay = (k: number) => {
-    const roll = PACE.roll * Math.max(PACE.rollLeast, k ** 0.3), over = roll * (PACE.overlapMax + (PACE.overlap - PACE.overlapMax) * k), starts = [PACE.lead], leaves: number[] = []
+    const roll = PACE.roll * Math.max(least, k ** 0.3), over = roll * (PACE.overlapMax + (PACE.overlap - PACE.overlapMax) * k), starts = [PACE.lead], leaves: number[] = []
     wants.forEach((want, t) => {
       // После последнего такта ехать уже некуда: ответы доигрывают целиком.
       leaves.push(starts[t]! + Math.max(0, holds[t]! * k, want * k - (t < last ? over : 0)))
@@ -151,9 +152,11 @@ export function score(events: readonly LaunchEvent[], stars: readonly Cell[] = [
     return { starts, leaves }
   }
   const whole = lay(1).starts.at(-1)! + counting, room = whole <= CALM ? CALM : CALM + (LIMIT - CALM) * (1 - Math.exp((CALM - whole) / (LIMIT - CALM)))
+  // Клеток столько, что и самый быстрый переезд не укладывается: тогда кубики едут ещё быстрее. Пять сотых запаса уходят на ответы.
+  least = Math.min(least, (0.95 * (room - counting - PACE.lead)) / (last * PACE.roll))
   const fits = (k: number) => lay(k).starts.at(-1)! + counting <= room
   let k = 1
-  if (!fits(1)) { let low = 0.02; for (let i = 0; i < 18; i++) { const mid = (low + k) / 2; if (fits(mid)) low = mid; else k = mid } k = low }
+  if (!fits(1)) { let low = 0.005; for (let i = 0; i < 18; i++) { const mid = (low + k) / 2; if (fits(mid)) low = mid; else k = mid } k = low }
   const { starts, leaves } = lay(k)
 
   const cues: Cue[] = [], landed = new Map<number, number>()

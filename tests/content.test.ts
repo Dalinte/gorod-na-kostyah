@@ -34,7 +34,7 @@ test('объём содержимого совпадает с замыслом',
   assert.equal(DICE.length, 16)
   assert.equal(AMULETS.length, 43)
   assert.equal(TRIALS.length, 12)
-  assert.equal(LANDS.length, 4)
+  assert.equal(LANDS.length, 6)
   assert.equal(STEPS.length, 10)
 })
 

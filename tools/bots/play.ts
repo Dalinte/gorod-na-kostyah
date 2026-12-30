@@ -7,6 +7,7 @@ import { work } from './eye.ts'
 import { Game, type Bot, type RoundNote, type Tally } from './game.ts'
 import { Novice } from './novice.ts'
 import { Random } from './random.ts'
+import { Rule } from './sense.ts'
 
 /** `random` ставит наугад, `novice` это ученик: делает то, чему научили уроки. */
 export type BotName = 'random' | 'novice' | 'clever' | 'master'
@@ -31,6 +32,8 @@ export interface Order {
   fresh?: boolean
   /** Сколько раз игрок согласен переиграть один и тот же раунд. */
   again?: number
+  /** Играет по старой привычке: все решения принимает так, будто у земли нет своего правила. */
+  old?: boolean
 }
 export interface Outcome {
   order: Order
@@ -69,6 +72,7 @@ export function play(o: Order): Outcome {
   const t = performance.now(), before = work.launches
   Game.ban = o.ban ?? null
   Novice.love = o.love ?? null
+  Rule.old = !!o.old
   const g = new Game({
     land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)

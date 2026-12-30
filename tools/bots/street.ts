@@ -1,9 +1,12 @@
 // Улицы глазами бота: все простые изгибы и кольца, прикинутые по касаниям зданий. Законность проверяет ядро.
-import { climb, graphOf } from '../../src/core/board.ts'
+import { climb, encircles, graphOf } from '../../src/core/board.ts'
+import { landDef } from '../../src/core/defs.ts'
 import { core } from '../../src/core/index.ts'
 import { detour } from '../../src/core/street.ts'
 import { int, type RngState } from '../../src/core/rng.ts'
 import type { Cell, Command, PieceId, RunState } from '../../src/core/types.ts'
+import { ringIn, timesOf } from './eye.ts'
+import { Rule } from './sense.ts'
 
 export interface Bend { command: Command; gain: number; more: number }
 
@@ -34,7 +37,8 @@ export function bends(s: RunState, value: readonly number[], lengthPrice: number
   const free = (i: number) => land.ground[i] === 'grass' && !g.paved[i] && g.buildingAt[i]! < 0
   for (const street of s.board.streets) {
     const cells = street.cells.map(at), head = street.from ? [at(street.from)] : [], tail = street.into ? [at(street.into)] : []
-    const L = [...head, ...cells, ...tail], n = L.length
+    const L = [...head, ...cells, ...tail], n = L.length, ring = ringIn(s, L), laps = ring ? Math.max(...timesOf(s)) : 1
+    const times = (k: number) => (ring && k >= ring[0] && k <= ring[1] ? laps : 1)
     for (let i = 0; i < n - 1; i++) {
       const step = L[i + 1]! - L[i]!
       for (let j = i + 1; j < n && L[j]! - L[j - 1]! === step; j++) for (const d of Math.abs(step) === 1 ? [w, -w] : [1, -1]) {
@@ -45,14 +49,15 @@ export function bends(s: RunState, value: readonly number[], lengthPrice: number
         let ok = true, gain = 0
         for (let k = from; k <= to && ok; k++) {
           const c = L[k]! + d
-          if (free(c)) gain += value[c]!
+          if (free(c)) gain += value[c]! * times(k)
           else ok = false
         }
         if (!ok) continue
         // Клетки, с которых улица ушла: середина отрезка и концы, которые срезаны.
-        for (let k = dropLeft ? i : i + 1; k <= (dropRight ? j : j - 1); k++) gain -= value[L[k]!]!
+        for (let k = dropLeft ? i : i + 1; k <= (dropRight ? j : j - 1); k++) gain -= value[L[k]!]! * times(k)
         const line = [...L.slice(0, dropLeft ? i : i + 1), ...L.slice(from, to + 1).map((c) => c + d), ...L.slice(dropRight ? j + 1 : j)]
         const more = line.length - n
+        if (ring && !rings(s, line)) continue
         out.push({
           command: { type: 'pave', street: street.id, cells: line.slice(head.length, line.length - tail.length).map((c) => land.cells[c]!) },
           gain: gain - more * lengthPrice, more,
@@ -61,6 +66,12 @@ export function bends(s: RunState, value: readonly number[], lengthPrice: number
     }
   }
   return out.sort((a, b) => b.gain - a.gain)
+}
+
+/** Кольцо на месте: карусель внутри, въезд и поворот не тронуты. */
+function rings(s: RunState, line: readonly number[]): boolean {
+  const { ring } = landDef(s.land), { cells } = graphOf(s.land, s.board).land
+  return !ring || encircles(line.map((c) => cells[c]!), ring.from, ring.into, ring.around)
 }
 
 /** Потянуть улицу мышью так, чтобы она стала короче: простые сдвиги не снимают её с дальней стороны здания. */
@@ -100,11 +111,13 @@ export function snakes(s: RunState, streetId: string, worth: Worth, slack: numbe
   const base = s.board.buildings.map(() => 0)
   for (const x of s.board.streets) if (x !== street) for (const c of x.cells) for (const b of near[at(c)]!) base[b]!++
   const climbs = (path: readonly number[]) => { let n = 0; for (let i = 1; i < path.length; i++) n += climb(land, path[i - 1]!, path[i]!); return n }
-  const count = new Int16Array(base.length), stars = starsOf(s)
+  const count = new Int16Array(base.length), stars = starsOf(s), ring = ringIn(s, start), laps = g.ring && !Rule.old ? g.ring.laps : 1
   const value = (path: readonly number[]) => {
     count.fill(0)
     let v = 0
-    for (const c of path) { v += stars[c]!; for (const b of near[c]!) count[b]!++ }
+    // На Ярмарке клетка кольца стоит столько, сколько кругов.
+    const loop = laps > 1 ? ringIn(s, path) : null
+    path.forEach((c, i) => { const n = loop && i >= loop[0] && i <= loop[1] ? laps : 1; v += stars[c]! * n; for (const b of near[c]!) count[b]! += n })
     for (let b = 0; b < base.length; b++) if (count[b]) v += (base[b] ? count[b]! : count[b]! - 1) * worth.next[b]! + (base[b] ? 0 : worth.first[b]!)
     return v
   }
@@ -154,7 +167,7 @@ export function snakes(s: RunState, streetId: string, worth: Worth, slack: numbe
     const two = route(goal, path[b]!, 9)
     if (!two) continue
     const line = [...path.slice(0, a + 1), ...one, ...two, ...path.slice(b + 1)]
-    if (climbs(line) > maxCost) continue
+    if (climbs(line) > maxCost || (ring && !rings(s, line))) continue
     const v = value(line) - price * line.length
     if (v > best + 1e-6) {
       best = v
@@ -219,14 +232,14 @@ function detours(s: RunState) {
 /** Куда поставить здание. `need` говорит, что ему нужно: улица, соседи, вода, одиночество. */
 export function spots(s: RunState, value: readonly number[], w: readonly number[], need: Need, max: number): Spot[] {
   const g = graphOf(s.land, s.board), { land } = g, onStreet: Spot[] = [], beside: Spot[] = [], round = detours(s)
-  const order = new Map<number, number>()
+  const order = new Map<number, number>(), times = timesOf(s)
   g.cell.forEach((c, i) => { if (!order.has(c)) order.set(c, i) })
   land.cells.forEach((cell, c) => {
     if (land.ground[c] !== 'grass' || g.buildingAt[c]! >= 0) return
     let roads = 0, near = 0, help = 0, empty = 0, water = false, place = 0
     for (const n of land.near[c]!) if (n >= 0) {
       if (land.ground[n] === 'water') water = true
-      if (g.paved[n]) { roads++; place += order.get(n)! / g.cell.length }
+      if (g.paved[n]) { roads += times[order.get(n)!]!; place += times[order.get(n)!]! * order.get(n)! / g.cell.length }
       const b = g.buildingAt[n]!
       if (b >= 0) { near++; help += w[b]! } else if (!g.paved[n] && land.ground[n] === 'grass') empty++
     }

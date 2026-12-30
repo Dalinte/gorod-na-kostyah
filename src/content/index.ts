@@ -8,7 +8,7 @@ export { LANDS } from './lands.ts'
 export { LESSONS } from './lessons.ts'
 export { NEWS } from './news.ts'
 export { OLD_CITY, OPEN_FROM_START } from './oldCity.ts'
-export { PIECES, STAR } from './pieces.ts'
+export { PIECES, RING_SIGN, STAR } from './pieces.ts'
 export { REFUSALS } from './refusals.ts'
 export { ROAD_LEVELS, ROADS } from './roads.ts'
 export {

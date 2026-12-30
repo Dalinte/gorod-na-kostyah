@@ -325,7 +325,7 @@ export const mountUi: MountUi = (app, root, scene) => {
   app.on('beat', ({ event, skipped }) => {
     path.beat(event); hooks.beat(event, skipped); purse.beat(event)
     if (event.e === 'depart') tray.depart(event.die)
-    if (event.e === 'combo') dock.light(event.combo)
+    if (event.e === 'combo') dock.light(event.combo, event.small?.combo)
   })
   app.on('refused', async ({ refusal, command }) => {
     // Лоток полон: спрашиваем, какой кубик заменить, и повторяем ту же команду.

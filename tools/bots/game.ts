@@ -34,6 +34,10 @@ export interface RoundNote {
   /** Сумма очков и множитель в лучшем ходе раунда: по ним видно, чем силён город. */
   sum: number
   mult: number
+  /** Ярмарка: клеток в кольце и кругов за ход. Столица: в каких ходах сработали обе казны сразу. */
+  lap?: number
+  laps?: number
+  runs?: string[]
 }
 export interface Life { twins: number; painted: number; glass: number; ones: number; laps: number; left: number; graves: number }
 
@@ -119,12 +123,14 @@ export class Game {
   private best = -1
   private parts = { sum: 0, mult: 1 }
   private combos: string[] = []
+  private runs: string[] = []
 
   private afterLaunch(was: RunState) {
     const { s } = this, g = graphOf(s.land, s.board)
     const l = launch(was, was.tray, { quiet: true })
     this.stalled += l.stalled
     this.combos.push(l.combo)
+    this.runs.push(l.small && l.combo !== 'scatter' ? 'x' : '')
     if (l.total > this.best) {
       this.best = l.total
       this.life = lifeOf(l)
@@ -140,11 +146,13 @@ export class Game {
       power: s.gathered + (this.measure && left > 0 && this.extra ? this.extra(was, left) : 0),
       coins: s.coins, cells: g.size, free: (grass - g.size - s.board.buildings.length) / grass, buildings: s.board.buildings.length,
       amulets: s.amulets.length, dice: s.dice.length, range: rules.range, stalled: this.stalled / was.launch, combos: this.combos, trials: [...was.trials], road: was.road, life: this.life, ...this.parts,
+      ...(g.ring ? { lap: g.ring.lap, laps: g.ring.laps } : null), ...(g.land.small >= 0 ? { runs: this.runs } : null),
     })
     this.short = null
     this.best = -1
     this.stalled = 0
     this.combos = []
+    this.runs = []
   }
 
   /** Записать новые карты, полки и награды. */

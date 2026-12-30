@@ -64,6 +64,8 @@ export const OLD_CITY: readonly NodeDef[] = [
   // ───────── Ворота в другие земли: зажигаются сами после победы ─────────
   { id: 'riverGate', name: 'Речные ворота', text: 'Открывает Речной город и развилки.', cost: 0, needs: [], afterWin: 'suburb', at: [180, 480], opens: { land: 'river' } },
   { id: 'harborGate', name: 'Ворота в гавань', text: 'Открывает Гавань.', cost: 0, needs: [], afterWin: 'hill', at: [70, 540], opens: { land: 'harbor' } },
+  { id: 'fairGate', name: 'Ярмарочные ворота', text: 'Открывает Ярмарку.', cost: 0, needs: [], afterWin: 'harbor', at: [60, 470], opens: { land: 'fair' } },
+  { id: 'capitalGate', name: 'Столичные ворота', text: 'Открывает Столицу.', cost: 0, needs: [], afterWin: 'fair', at: [930, 540], opens: { land: 'capital' } },
   { id: 'hillGate', name: 'Ворота на холм', text: 'Открывает Холм.', cost: 0, needs: [], afterWin: 'river', at: [150, 150], opens: { land: 'hill' } },
 ]
 

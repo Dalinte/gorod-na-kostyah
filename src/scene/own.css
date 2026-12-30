@@ -1,0 +1,20 @@
+/* Своё правило земли: карусель и две казны говорят о себе той же табличкой, что здания и звёзды */
+.own{width:0;height:0;z-index:1}
+.own-body{position:absolute;left:0;bottom:0;transform:translateX(-50%);transform-origin:50% 100%}
+.own .house-badge{display:inline-flex;align-items:center;gap:.16em;font-size:1.5rem;font-weight:800;line-height:1.1;background:#24160cf0;color:#ffe9b0;box-shadow:0 0 0 .08em #c9a24b,0 .14em .3em #0009}
+.own .glyph{width:1.05em;height:1.05em;vertical-align:0}
+/* Две казны. Малая складывает одинаковые грани в ряд, у большой шесть мест под стрит: доехал кубик, и его грань загорелась */
+.small-board{display:flex;align-items:center;gap:.34rem;padding:.3rem .45rem;border-radius:.6rem;background:#24160cf2;box-shadow:0 0 0 .12rem #c9a24b,0 .25rem .6rem #000a}
+.small-faces{display:flex;gap:.18rem}
+.small-faces .pip{display:block;width:1.75rem;height:1.75rem;opacity:.24;filter:saturate(.2) brightness(.7);transition:opacity .12s,filter .12s}
+.small-faces .pip svg{display:block;width:100%;height:100%}
+.small-faces .pip.on{opacity:1;filter:none}
+.small-faces .pip.on.dim{opacity:.38;filter:saturate(.3)}
+.small-faces .pip.row{filter:drop-shadow(0 0 .3rem #ffd15c)}
+.small-faces .pip.none{opacity:1;filter:none;border-radius:.36rem;box-shadow:inset 0 0 0 .1rem #6d5b46}
+.small-mult{min-width:2.2rem;font:800 1.9rem/1 "Alegreya Sans",sans-serif;color:#8a7455;text-align:center}
+.small-mult.on{color:#ff8a6b;text-shadow:0 .1rem .15rem #000b}
+/* Здание у кольца: сколько раз за ход мимо него проедет каждый кубик */
+.house-laps{display:none;align-items:center;gap:.1em;padding:.08em .32em .08em .22em;border-radius:.3em;background:#23160d;color:#a9dcff;font:800 1em/1 "Alegreya Sans",sans-serif}
+.house-laps .glyph{width:1em;height:1em;vertical-align:0}
+.house-sign.ringed .house-laps{display:inline-flex}

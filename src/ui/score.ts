@@ -6,7 +6,7 @@ import { accountOf, did, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { combo, pip, seal } from './look.ts'
+import { combo, comboName, pip, seal } from './look.ts'
 import { meet, portrait } from './portrait.ts'
 import { amount } from './text.ts'
 import { tip } from './tip.ts'
@@ -64,10 +64,11 @@ export class Score {
   }
 
   private show(run: RunState, guess: LaunchForecast) {
-    const first = !this.shown, a = accountOf(run, guess.events)!, def = combo(guess.combo), plain = WEAK_COMBOS.has(def.id)
+    const first = !this.shown, a = accountOf(run, guess.events)!, def = combo(guess.combo), plain = WEAK_COMBOS.has(def.id) && !(guess.small && !WEAK_COMBOS.has(guess.small))
     this.shown = guess
     const faces = guess.events.find((e) => e.e === 'combo'), pips = faces?.e === 'combo' ? faces.runners.map((id) => guess.runners.find((r) => r.runner === id)!.pips).sort((x, y) => y - x) : []
-    this.name.replaceChildren(h('span', null, def.name), h('span', { class: 'score-faces' }, pips.slice(0, 8).map((p) => pip(p))))
+    // В Столице комбинаций две: одинаковые из малой казны и стрит из большой.
+    this.name.replaceChildren(h('span', null, comboName(guess.combo, guess.small)), ...(guess.small ? [] : [h('span', { class: 'score-faces' }, pips.slice(0, 8).map((p) => pip(p)))]))
     this.name.classList.toggle('plain', plain)
     // Новая комбинация выскакивает, прежняя просто стоит.
     if (guess.combo !== this.made) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.toggle('made', !plain) }

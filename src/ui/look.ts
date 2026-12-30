@@ -18,6 +18,8 @@ export const dieKind = by(DICE)
 export const piece = by(PIECES)
 export const amulet = by(AMULETS)
 export const combo = by(COMBOS)
+/** «Каре и Большой стрит»: в Столице казны называют обе комбинации, в том порядке, в каком их проезжают кубики. */
+export const comboName = (id: ComboId, small?: ComboId): string => (!small ? combo(id).name : id === 'scatter' ? combo(small).name : `${combo(small).name} и ${combo(id).name}`)
 export const guild = by(GUILDS)
 export const land = by(LANDS)
 export const road = by(ROADS)

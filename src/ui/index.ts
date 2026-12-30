@@ -20,6 +20,10 @@ import { Hooks } from './hooks.ts'
 import { Ledger } from './ledger.ts'
 import { jackpot } from './jackpot.ts'
 import { LessonEnd } from './lesson.ts'
+import { newsMark } from '../app/news.ts'
+import { lessonRound } from '../core/lesson.ts'
+import { isStar } from '../core/stars.ts'
+import { isTrialRound } from '../core/state.ts'
 import { token } from './look.ts'
 import { confirm, openPause, openSettings, reaps, skipLessons } from './menus.ts'
 import { announce } from './news.ts'
@@ -235,7 +239,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     go.classList.toggle('hide', !next || !!next.wait || rolling || !!moment?.feast)
     go.classList.toggle('glow', !!next?.glow && !pick)
     if (next) { go.dataset.look = next.look ?? ''; go.replaceChildren(...(next.look ? [token('tent')] : []), next.label) }
-    score.update(run, { rolling, pale: pick, plain: !here.has('board') })
+    score.update(run, { rolling, pale: pick, plain: !here.has('combos') })
     path.guess(run, rolling)
     // В ходе урока, где перебросов нет, нет и кнопки.
     again.update(run, { on: throwing && (!run.lesson || app.rules().rerolls > 0), pick })
@@ -258,16 +262,29 @@ export const mountUi: MountUi = (app, root, scene) => {
     if (!run) return
     desk.dataset.phase = run.phase
     desk.classList.toggle('busy', app.busy)
-    seal.update(run); hooks.update(run); purse.update(run, events.length > 0); pieces.update(run, app.hand); tools.update()
+    seal.update(run); hooks.update(run, slept(run)); purse.update(run, events.length > 0); pieces.update(run, app.hand); tools.update()
     arrange(run)
+  }
+  /** «Новые звёзды»: ждёт, пока стол освободится от карточек, и молчит, если кубики уже брошены. */
+  const starry = (round: number) => {
+    const { run } = app
+    if (run?.phase !== 'build' || run.round !== round || run.launch > 1 || away) return
+    if (screens.open || app.busy) window.setTimeout(() => starry(round), 300)
+    else path.say('Новые звёзды')
+  }
+  /** Амулеты, которые промолчали в проигранном ходу урока. */
+  function slept(run: RunState): ReadonlySet<string> {
+    const last = run.lesson && run.phase === 'lost' ? turns.list.at(-1) : undefined, worked = new Set([...(last?.steps ?? []), ...(last?.shares ?? [])].flatMap((x) => (x.by === 'amulet' ? [x.id] : [])))
+    return new Set(last ? run.amulets.map((a) => a.id).filter((id) => !worked.has(id)) : [])
   }
   /** То, что зависит и от нынешней подсказки: она может просить показать, куда переставить кубик. */
   function arrange(run: RunState) {
     lay(run)
-    path.update(run, turns.list, { trials: here.has('trial'), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })
+    path.update(run, turns.list, { trials: here.has('trial') || (run.phase !== 'lost' && !run.lesson && isTrialRound(run.round + 1) && (run.phase === 'shop' || run.phase === 'roads')), coins: here.has('coins'), between: (run.phase === 'shop' || run.phase === 'roads') && !moment })
     offers.update(run, !here.has('offers') || !!moment, here.has('refuse') && !run.lesson)
     tray.lead(lesson?.about() === 'orderPays' ? bestMove(app) : null)
     posts.update(run)
+    tray.el.classList.toggle('aimless', !here.has('gate'))
     // Множители зависят от выпавших кубиков, и вне лотка таблицу не видно.
     if (run.phase === 'tray') dock.update(app)
     dock.el.classList.toggle('in', here.has('board') && run.phase === 'tray')
@@ -281,7 +298,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     closePop(); hushTips(); ledger.close()
     if (events.length) arrivals.moved()
     const launched = events.some((e) => e.e === 'total'), won = launched && !!run && run.gathered >= run.tribute, over = run?.phase === 'won' || run?.phase === 'lost'
-    const back = !!run && replayed(shown, run)
+    const back = !!run && replayed(shown, run), moves = !!run?.lesson && run.round > 1 && !!shown && shown.lesson === run.lesson && shown.round < run.round && !!lessonRound(run)?.town
     shown = run
     turns.follow(run, events); origins.follow(run, events)
     rolling = events.some((e) => e.e === 'rolled')
@@ -319,6 +336,10 @@ export const mountUi: MountUi = (app, root, scene) => {
     // Переигранный раунд возвращает прежние монеты: они не прилетают, а просто снова здесь.
     paint(back ? [] : events)
     if (!joy) ribbon()
+    // В уроке город между раундами бывает другой. Без слов кажется, что здание у игрока забрали.
+    if (moves) path.say('Новый город')
+    // Звёзды каждый раунд ложатся заново, и дорога, проложенная к прошлым, огибает пустое место. В первых играх об этом говорит лента, когда карточки уже закрыты.
+    if (run && !run.lesson && !back && app.profile.runs < 3 && run.round > 1 && events.some((e) => e.e === 'roundStarted') && run.board.pieces.some(isStar) && app.profile.hints.includes(newsMark('star'))) window.setTimeout(() => starry(run.round), 1600)
   })
   app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })
   app.on('busy', (on) => { if (hop) return; hushTips(); if (!on) rolling = false; tray.busy(on); paint() })

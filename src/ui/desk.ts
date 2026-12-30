@@ -5,13 +5,15 @@ import { lessonOf } from '../core/lesson.ts'
 // Что стоит на столе и кто за прилавком. Считается только из забега и профиля:
 // перезагрузка посреди урока показывает ровно тот же стол.
 
-const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial', 'refuse'])
+const ALL: ReadonlySet<DeskItem> = new Set(['board', 'rounds', 'offers', 'undo', 'pace', 'range', 'coins', 'hooks', 'trial', 'refuse', 'combos', 'gate'])
 
 /** Что привезёт урок до этого хода включительно. Места для амулетов приезжают вместе с лавкой, где их продают: до неё пустая рейка только сбивает. */
 function brought(l: LessonDef, run?: RunState): readonly DeskItem[] {
   const here = (round: number, turn: number) => !run || round < run.round || (round === run.round && turn <= run.launch)
   return [...l.desk, ...l.rounds.flatMap((r, i) => r.turns.flatMap((t, k) => (here(i + 1, k + 1) ? t.desk ?? [] : []))), ...(l.rounds.some((r) => r.shop) && (!run || shopSeen(run)) ? ['hooks' as const] : [])]
 }
+/** О комбинациях игрок ещё не знает: казна складывает очки и ничего не умножает. */
+export const sumsOnly = (run: RunState): boolean => { const lesson = lessonOf(run); return !!lesson && !brought(lesson, run).includes('combos') }
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
 /** Первый свой город после уроков. Крючки приезжают с лавкой, печать вместе с испытанием, а «Пропустить» ждёт второй игры: нового и без неё хватает. */

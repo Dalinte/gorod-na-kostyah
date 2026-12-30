@@ -1,3 +1,4 @@
+import { DICE } from '../content/index.ts'
 import type { RunState, TrayDie } from '../core/types.ts'
 
 /** Что лежит в лотке. До броска он пуст в правилах, но кубики игрока никуда не делись: они лежат так, как легли в прошлый раз. */
@@ -9,8 +10,10 @@ export function lying(run: RunState): readonly TrayDie[] {
   return [...known, ...run.dice.filter((d) => !known.some((t) => t.die === d.id)).map((d) => ({ die: d.id, face: 5, freeRerollsLeft: 0 }))]
 }
 
-/** Сколько мест видно в лотке. В уроке кубиков не прибавляется, и пустое место только задало бы новичку вопрос. */
-export const placesIn = (run: RunState, trayMax: number): number => (run.lesson ? run.dice.length : Math.max(trayMax, run.dice.length))
+/** Игрок ещё не встречал ни одного нового кубика: зачем в лотке пустое место, ему неоткуда знать. Место появится вместе с первой такой картой. */
+const awaitsNone = (run: RunState) => !!run.lesson || (!!run.known && !DICE.some((d) => d.id !== 'bone' && run.known!.includes(d.id)))
+/** Сколько мест видно в лотке. */
+export const placesIn = (run: RunState, trayMax: number): number => (awaitsNone(run) ? run.dice.length : Math.max(trayMax, run.dice.length))
 
 /** Куда ляжет новый кубик. `at`: каким по счёту местом. `swap`: место занято, и прежний кубик уйдёт. */
 export type Berths =

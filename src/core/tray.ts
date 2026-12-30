@@ -8,6 +8,7 @@ import { lessonOffers, nextOffers, pickAmulets } from './offers.ts'
 import { int } from './rng.ts'
 import { giveReward, paySpared, roundsIn, strike } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
+import { lateStars } from './stars.ts'
 import { usual, usualRuns } from './usual.ts'
 import { lying, refillDice, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
 import type { ComboId, Die, LaunchForecast, RunState, TrayDie } from './types.ts'
@@ -160,6 +161,7 @@ export function runLaunch(state: RunState, s: Draft, ev: Events) {
   } else {
     s.launch++
     strike(s, ev)
+    lateStars(s, ev)
     nextOffers(s, ev, 1)
   }
 }

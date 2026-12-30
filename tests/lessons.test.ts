@@ -64,8 +64,23 @@ test('случая в уроке нет: одни и те же решения д
       if (openRound(l.id, round).phase === 'shop') { assert.deepEqual([back.phase, back.amulets, back.coins], ['shop', [], openRound(l.id, round).coins]); back = go(go(back, { type: 'buy', item: 0 }), { type: 'leaveShop' }) }
       assert.deepEqual([back.round, back.gathered, back.coins, back.offers, back.board.streets, back.board.buildings.map((b) => [b.def, b.cell, b.level])], [s.round, 0, s.coins, s.offers, s.board.streets, s.board.buildings.map((b) => [b.def, b.cell, b.level])])
       assert.deepEqual(pipsOf(rolled(back)), rolls[0])
+      // Понял посреди хода, что не выйдет: «Начать с первого хода» возвращает к той же задаче, купленный амулет остаётся.
+      const anew = go(rolled(back), { type: 'replayRound', from: 'first' })
+      assert.deepEqual([anew.phase, anew.offers, anew.amulets, anew.board.buildings.length], ['build', back.offers, back.amulets, back.board.buildings.length])
     }
   }
+})
+
+test('броски не подыгрывают и не дразнят: готовый Сет только там, где он нужен уроку, а переброшенный кубик не показывает ту же грань', () => {
+  /** Грани, которые в этой задаче берегут: выпасть второй раз им можно. */
+  const kept: Record<string, (x: number) => boolean> = { 'throw 2': (x) => x === 2, 'house 3': (x) => x % 2 === 0, 'shop 2': (x) => x === 4 }
+  const ready: string[] = []
+  for (const l of LESSONS) l.rounds.forEach((r, i) => r.turns.forEach((t, k) => {
+    const where = `${l.id} ${i + 1}.${k + 1}`
+    if (most(t.rolls[0]) > 2) ready.push(where)
+    t.rolls.slice(1).forEach((row, n) => row.forEach((x, d) => assert.ok(x !== t.rolls[n]![d] || kept[`${l.id} ${i + 1}`]?.(x), `${where}: кубик ${d + 1} после переброса снова ${x}`)))
+  }))
+  assert.deepEqual(ready, ['throw 1.2', 'house 3.1', 'order 1.2', 'order 2.1', 'cards 2.1'])
 })
 
 test('в уроке нельзя переносить, сносить и отказываться от карт, а дорога бывает закреплена', () => {
@@ -95,16 +110,15 @@ test('профиль: победа в уроке записана один ра�
   assert.deepEqual(core.applyProfile(skipped, { type: 'lessons', set: 'reset' }).profile.lessons, [])
 })
 
-test('за ход приходит не больше одного нового: здание или предмет стола', () => {
+test('за ход приходит не больше одного нового: здание, предмет стола или переброс', () => {
   const met = new Set<string>()
   for (const l of LESSONS) {
-    let desk = l.desk.length
     l.rounds.forEach((r, i) => r.turns.forEach((t, k) => {
-      const houses = [...new Set([...(k ? [] : (r.town?.houses ?? []).map((x) => x.def)), ...(t.cards ?? [])])].filter((id) => !met.has(id)), things = t.desk?.length ?? 0, where = `${l.name}, раунд ${i + 1}, ход ${k + 1}`
-      assert.ok(houses.length + things <= 1, `${where}: ${[...houses, ...(t.desk ?? [])].join(', ')}`)
+      const houses = [...new Set([...(k ? [] : (r.town?.houses ?? []).map((x) => x.def)), ...(t.cards ?? [])])].filter((id) => !met.has(id)), throws = t.rolls.length > 1 && !met.has('переброс'), things = (t.desk?.length ?? 0) + Number(throws), where = `${l.name}, раунд ${i + 1}, ход ${k + 1}`
+      assert.ok(houses.length + things <= 1, `${where}: ${[...houses, ...(t.desk ?? []), throws && 'переброс'].filter(Boolean).join(', ')}`)
+      if (throws) met.add('переброс')
       // Новое здание представляет карточка. Среди трёх карт хватает ленты «Новое»: взять его никто не просит.
       for (const id of houses) { met.add(id); assert.ok((k === 0 && NEWS.some((n) => n.id === r.news && n.building === id)) || t.cards?.length === 3, `${where}: ${id} без карточки`) }
-      desk += things
     }))
     // Задача проверяет то, что игрок уже видел: показ всегда раньше неё.
     assert.ok(!l.rounds[0].puzzle && l.rounds.some((r) => r.puzzle), l.name)

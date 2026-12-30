@@ -31,6 +31,8 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
 export const roadPct = (road: RoadId, round: number): number => ROAD_LEVELS[roadDef(road).level].tributePct[actOf(round) - 1]!
 const tributeFor = (s: Pick<RunState, 'land' | 'lesson'>, round: number, road: RoadId | null, pct: number) => {
   const base = goalsOf(s)[round - 1]!
+  // Цель урока стоит между верным решением и неверным: её берём как есть, без округления до десятков.
+  if (s.lesson) return base
   return Math.round((base * (100 + pct + (road ? roadPct(road, round) : 0))) / 1000) * 10
 }
 /** Дань будущего раунда. Испытание прошлого раунда на неё уже не действует. */

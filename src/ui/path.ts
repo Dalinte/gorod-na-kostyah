@@ -66,6 +66,8 @@ export class Path {
   private trim = () => {}
   /** Казна уже посчитала ход, а состояние придёт, когда доиграет сцена. */
   private landed = false
+  /** Когда уйдёт лента `say`. */
+  private said = 0
 
   constructor(app: App, ledger: Ledger) {
     this.app = app
@@ -136,6 +138,8 @@ export class Path {
 
   /** Цель собрана: флаг взлетает и становится золотым, под полосой разворачивается лента. `big`: построен весь город. */
   feast(words?: string, big = false) {
+    clearTimeout(this.said)
+    this.el.classList.remove('say')
     if (words) {
       this.ribbon.replaceChildren(h('b', null, words), ...(settings.calm ? [] : sparks(big ? 22 : 12)))
       this.ribbon.classList.toggle('big', big)
@@ -147,7 +151,15 @@ export class Path {
     this.play('feast')
   }
   /** Праздник кончился: лента уходит под полосу, монеты уже в запасе. */
-  rest() { this.el.classList.remove('cheer'); for (const t of this.spares) t.classList.add('paid') }
+  rest() { clearTimeout(this.said); this.el.classList.remove('cheer', 'say'); for (const t of this.spares) t.classList.add('paid') }
+  /** Лента без праздника: называет, что сменилось на поле, и сама уходит. Игру не держит. */
+  say(words: string) {
+    clearTimeout(this.said)
+    this.ribbon.replaceChildren(h('b', null, words))
+    this.ribbon.classList.remove('big')
+    this.el.classList.add('cheer', 'say')
+    this.said = window.setTimeout(() => this.rest(), 2200)
+  }
 
   /** Откуда вылетают награды раунда: флаг и место лишнего хода. */
   readonly prize = (): Element => this.flag
@@ -189,7 +201,8 @@ export class Path {
       ...(round > 1 ? [this.past(round - 1), h('i', { class: 'path-link' })] : []), ...(between && shops ? [this.shop(true), h('i', { class: 'path-link' })] : []), now,
       ...list.flatMap((n, i) => (n ? [...(list[i - 1] === 0 ? [] : links(i < tents)), this.node(run, n, at.all, know.trials && lesson < 0)] : [h('i', { class: 'path-gap' })])))
     // Полоса не достаёт до амулетов: лишнее уходит по одному, первыми дальние палатки, потом второй раунд впереди.
-    const list = ahead(round, at.all)
+    // Самый первый раунд игры: и цель, и ходы здесь новые, поэтому раунд впереди пока молчит.
+    const list = lesson === 0 && round === 1 ? [] : ahead(round, at.all)
     this.trim = () => {
       // До 700 пикселей при 1920. На маленьком экране буквы крупнее своего места, поэтому полосе можно чуть больше, но не до первого амулета.
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), rail = document.querySelector('.hooks:not(.gone)')?.getBoundingClientRect(), free = rail?.width ? (rail.left + rem * 1.4 - innerWidth / 2) * 2 : Infinity
@@ -234,9 +247,9 @@ export class Path {
     return el
   }
 
-  /** Раунд впереди: флаг с целью, печать испытания, корона последнего. У дальнего ни числа, ни печати: пугать «88 000» в первом раунде рано, спросит сам. */
+  /** Раунд впереди: флаг с целью, печать испытания, корона последнего. У дальнего ни числа, ни печати: пугать «88 000» в первом раунде рано, спросит сам. В самом первом городе дальние все: после уроков, где целью было 90, и «6000» выглядит невозможным. */
   private node(run: RunState, n: number, all: number, trials: boolean) {
-    const far = n > run.round + 2, hard = trials && n % 3 === 0, last = n === all, sum = this.app.tribute(n)
+    const far = n > run.round + 2 || (!run.lesson && !this.app.profile.runs), hard = trials && n % 3 === 0, last = n === all, sum = this.app.tribute(n)
     const el = h('span', { class: `path-node${hard && !far ? ' hard' : ''}${last ? ' last' : ''}` }, h('span', { class: 'path-pic' }, token(hard && !far ? 'skull' : 'flag'), last && !run.lesson && token('crown', 'path-crown')), far ? h('b', null, '\u00a0') : h('b', { class: `d${digits(sum)}` }, num(sum)))
     tip(el, () => ({ title: `Раунд ${n}`, body: () => this.about(run, n, hard) }))
     return el

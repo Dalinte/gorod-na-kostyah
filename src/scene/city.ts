@@ -126,7 +126,7 @@ export class City {
     for (const [id, h] of this.houses) if (alive.get(id) !== h.def) { this.houses.delete(id); this.leave(h, animate) }
     const paved = animate && events.some((e) => e.e === 'paved' || e.e === 'streetGone')
     this.pave(run, animate)
-    this.stars.sync(run, ground, animate, fresh || events.some((e) => e.e === 'roundStarted'))
+    this.stars.sync(run, ground, animate, fresh || events.some((e) => e.e === 'roundStarted' || e.e === 'starsFell'))
     for (const b of run.board.buildings) this.place(b, animate, paved ? 0.12 : 0)
     for (const h of this.houses.values()) { h.closed = run.closedBuilding === h.id; h.coat.dim.value = h.closed ? 0.85 : 0; h.heat = 0 }
     if (run.phase !== 'won') this.dusk()

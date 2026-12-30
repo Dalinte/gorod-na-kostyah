@@ -22,7 +22,7 @@ const PLANS: Record<string, { right: Plan; wrong: Plan }> = {
   'bend 2': { right: { pull: [[[1, 4], [1, 2]]] }, wrong: { pull: [[[4, 0], [4, 2]]] } },
   'order 2': { right: { group: true }, wrong: {} },
   'copy 2': { right: { put: [['mirrorshop', 1, 2], ['twinhouse', 3, 1]] }, wrong: { put: [['twinhouse', 1, 2], ['mirrorshop', 3, 1]] } },
-  'cards 2': { right: { put: [['forge', 3, 2]] }, wrong: { put: [['mill', 1, 1]] } },
+  'cards 2': { right: { put: [['forge', 3, 2]] }, wrong: { put: [['twinhouse', 1, 1]] } },
   'shop 2': { right: { buy: 'cherries', keep: [4], group: true }, wrong: { buy: 'horseshoe', keep: [4], group: true } },
 }
 

@@ -13,6 +13,9 @@ export function* movesOf(dice: readonly number[]): Generator<{ from: number; to:
 
 let seen: { of: unknown; move: OrderMove | null } | null = null
 
+/** Во сколько раз перенос должен поднять ход, чтобы о нём говорить. В уроке порядок и есть тема, поэтому хватает прибавки поменьше. */
+const WORTH = 1.25, TAUGHT = 1.2
+
 /**
  * Самый выгодный перенос, если он поднимает ход хотя бы на четверть. Пробуем каждый кубик на каждое место:
  * восемь кубиков это 49 очередей по 0,3 мс. Ответ помним, пока забег не изменился.
@@ -28,7 +31,7 @@ export function bestMove(app: App): OrderMove | null {
     const total = app.tryOrder(order)
     if (!best || total > best.total) best = { die: dice[from]!, from, to, total }
   }
-  const move = best && best.total > now && best.total >= now * 1.25 ? best : null
+  const move = best && best.total > now && best.total >= now * (run.lesson ? TAUGHT : WORTH) ? best : null
   seen = { of: run, move }
   return move
 }

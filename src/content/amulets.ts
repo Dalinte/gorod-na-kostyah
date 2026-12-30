@@ -39,7 +39,7 @@ export const AMULETS: readonly AmuletDef[] = [
     id: 'cherries', name: 'Вишни', rarity: 'common', num: { a: up(3, 6) },
     // И Фулл-хаус, и Каре: пока вишни усиливали один Сет, четыре одинаковых оказывались хуже трёх.
     effects: [{ on: 'score', if: { combo: ['three', 'house', 'four', 'five', 'six', 'seven', 'eight', 'snakes'] }, do: { op: 'mult', add: 'a' } }],
-    text: 'Увеличивает множитель за одинаковые грани.',
+    text: 'Увеличивает множитель, если одинаковых три или больше.',
   },
   {
     id: 'ropeLadder', name: 'Верёвочная лестница', rarity: 'common', num: { a: up(3, 7) },

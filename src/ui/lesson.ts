@@ -2,7 +2,7 @@ import type { App } from '../app/contract.ts'
 import { newsMark } from '../app/news.ts'
 import { settings } from '../app/settings.ts'
 import { LESSONS, NEWS } from '../content/index.ts'
-import { lessonRound } from '../core/lesson.ts'
+import { lessonOf, lessonRound } from '../core/lesson.ts'
 import type { NewsDef, RunState } from '../core/types.ts'
 import { comboName } from './account.ts'
 import { h, num } from './dom.ts'
@@ -57,9 +57,12 @@ export class LessonEnd {
     return go
   }
 
-  /** Доска на месте доски счёта: чем кончился ход, сколько не хватило и большая кнопка там же, где была «Запустить». */
+  /**
+   * Доска на месте доски счёта: чем кончился ход, сколько не хватило и большая кнопка там же, где была «Запустить». Что привёз каждый кубик, стоит над ним в лотке.
+   * Перед раундом была лавка: «Ещё раз» оставляет купленное и начинает с броска, а сменить покупку предлагает своя кнопка. Иначе возврат в лавку читался бы как «ты купил не то».
+   */
   private miss(run: RunState, awake: (act: () => void) => () => void): () => void {
-    const last = this.turns.list.at(-1), again = awake(() => void this.app.send({ type: 'replayRound' })), help = awake(() => { this.app.help(); this.app.send({ type: 'replayRound' }) })
+    const last = this.turns.list.at(-1), bought = !!lessonOf(run)?.rounds[run.round - 2]?.shop, again = awake(() => void this.app.send({ type: 'replayRound', ...(bought && { from: 'first' }) })), other = awake(() => void this.app.send({ type: 'replayRound' })), help = awake(() => { this.app.help(); this.app.send({ type: 'replayRound' }) })
     this.el.replaceChildren(
       h('div', { class: 'miss-page' },
         last && h('div', { class: 'score-combo plain' }, comboName(last.combo.id)),
@@ -67,7 +70,9 @@ export class LessonEnd {
         h('h1', null, `Не хватило ${num(run.tribute - run.gathered)}`)),
       h('div', { class: 'miss-bar' },
         h('button', { class: 'plate', type: 'button', autofocus: true, onclick: again }, 'Ещё раз'),
-        !!run.again && !!lessonRound(run)?.help && h('button', { class: 'patch', type: 'button', onclick: help }, 'Подсказка') || ''))
+        h('div', { class: 'miss-more' },
+          bought && h('button', { class: 'patch', type: 'button', onclick: other }, 'Сменить амулет'),
+          !!run.again && !!lessonRound(run)?.help && h('button', { class: 'patch', type: 'button', onclick: help }, 'Подсказка'))))
     return again
   }
 

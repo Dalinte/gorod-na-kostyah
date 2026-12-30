@@ -32,4 +32,4 @@
 .score.pale .score-page{opacity:.38;filter:saturate(.4)}.score.pale .go{opacity:.55;filter:saturate(.4) brightness(.8)}.score.pale .go:hover{opacity:1}
 .score.blank .score-row{opacity:.3}.score.blank .score-combo{color:#b9a67c;font-size:max(17px,1.6rem)}
 /* Самый первый ход: только очки, без комбинации и множителя */
-.score.plain :is(.score-combo,.score-row>i,.score-mult,.score-sum){display:none}.score.plain .score-fit.high{height:6.4rem}.score.plain .score-total{font-size:2em}.score.plain .score-row>.glyph{order:1;margin:0;font-size:1.5em}
+.score.plain :is(.score-combo,.score-row>i:not(.glyph),.score-mult,.score-sum){display:none}.score.plain .score-fit.high{height:6.4rem}.score.plain .score-total{font-size:2em}.score.plain .score-row>.glyph{order:1;margin:0;font-size:1.5em}

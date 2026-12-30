@@ -108,8 +108,10 @@ export class Scales {
 
   hide() { this.el.dataset.mode = 'off' }
 
-  start() {
+  /** `plain`: о комбинациях игрок ещё не знает, и на табличке одни очки. */
+  start(plain = false) {
     clearTimeout(this.leaving)
+    this.el.classList.toggle('plain', plain)
     this.arrive?.()
     this.empty()
     this.sum = this.shown = this.mult = this.landed = this.bonus = 0

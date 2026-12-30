@@ -2,7 +2,9 @@
 .tray{left:1rem;bottom:.35rem;width:56.5rem;height:17rem}
 .tray-body{position:absolute;inset:0;border:solid transparent;border-width:0 5.8rem;border-image:url("/ui/tray.webp") 0 209 fill / 0 5.8rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000c)}
 .tray-dice{position:absolute;left:-4rem;top:-6.35rem;width:calc(100% + 8rem);height:30rem;pointer-events:none}
-.tray-gate{position:absolute;left:2.7rem;top:7.1rem;width:3rem;opacity:.95;filter:drop-shadow(0 .2rem .25rem #000a)}
+.tray-gate{position:absolute;left:2.7rem;top:7.1rem;width:3rem;opacity:.95;transition:opacity .4s;filter:drop-shadow(0 .2rem .25rem #000a)}
+/* Порядок кубиков в первых уроках ещё ничего не решает */
+.tray.aimless .tray-gate{opacity:0;visibility:hidden}
 .tray-gate::after{content:"";position:absolute;left:100%;top:50%;width:.75rem;height:.75rem;margin:-.4rem 0 0 .1rem;border:solid #e9c777;border-width:0 0 .2rem .2rem;rotate:45deg}
 .seats{position:absolute;left:6.9rem;right:3rem;top:1.15rem;height:12.4rem}
 /* Пустое место: само углубление рисует холст, здесь его ловит мышь. Над новым висит лента, как на карте */
@@ -40,6 +42,7 @@
 /* Наведение на бирку раскладывает её число на прибавки */
 .tray.live .seat>.tag{pointer-events:auto}.tray .seat>.tag.none,.tray.busy .seat>.tag,.tray .seat.chosen>.tag,.tray .seat.held>.tag{pointer-events:none}
 .tag.none,.tray.busy .tag{opacity:0;transform:translateY(.4rem)}
+.seat.rich .tag{background:linear-gradient(#fff0b4,#ffc24a);box-shadow:0 0 .8rem #ffb84a80,0 .2rem .4rem #0009,inset 0 0 0 .1rem #b87318}
 .seat.gold .tag{box-shadow:0 0 0 .14rem #ffc766,0 0 1rem #ffb84a99,0 .2rem .4rem #0009}
 .tag .bump{animation:bump .34s var(--spring)}
 @keyframes bump{40%{transform:scale(1.32)}}

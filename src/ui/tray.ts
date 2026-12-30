@@ -58,6 +58,8 @@ interface Seat {
   away: boolean
   /** Входит в комбинацию прогноза. */
   lit: boolean
+  /** В комбинацию не вошёл, а привезёт больше, чем кубик из неё: его кормит город. Такой не гаснет, и бирка у него золотая. */
+  rich: boolean
   /** Чем обведён: настоящая комбинация золотом, Пара и Две пары тонко и бледно. Гаснет рамка тем же цветом, каким горела. */
   look: 'gold' | 'pale'
   /** Комбинация только что собралась, и очередь этого кубика вспыхнуть ещё не дошла. */
@@ -153,7 +155,7 @@ export class Tray {
   private places = 0
   private readonly nests: Nest[] = []
   private holes: HTMLElement[] = []
-  /** Какие места игрок уже видел. `fresh`: сколько последних купил только что, `opens`: они ещё не раскрылись. */
+  /** Сколько мест игрок уже знает. `fresh`: сколько последних купил только что, `opens`: они ещё не раскрылись. */
   private seen = { seed: '', places: 0, fresh: 0, opens: false }
   /** Мышь стоит на карте кубика: светится место, куда он ляжет. */
   private awaited = false
@@ -165,6 +167,8 @@ export class Tray {
   private plans = new WeakMap<readonly number[], Plan>()
   /** Кубики в воздухе: чья теперь копия, ещё не известно. */
   private rolling = false
+  /** Прогноз последнего броска: после проигранного хода урока лоток показывает его снова. */
+  private past: LaunchForecast | null = null
   /** Какая комбинация и на каких кубиках уже отпразднована. */
   private made = ''
   private readonly origins: Origins
@@ -236,13 +240,13 @@ export class Tray {
 
   /** Мест в лотке столько, сколько он держит. Купленное в лавке раскрывается, когда лоток снова на глазах, и подписано, пока не кончится ход. */
   private furnish(run: RunState, events: readonly GameEvent[]) {
-    const places = placesIn(run, this.app.rules().trayMax), seen = this.seen, open = run.phase === 'build' || run.phase === 'tray'
+    const { trayMax } = this.app.rules(), places = placesIn(run, trayMax), whole = Math.max(trayMax, run.dice.length), seen = this.seen, open = run.phase === 'build' || run.phase === 'tray'
     // Страницу открыли посреди лавки: место в ней уже куплено, а на лоток игрок ещё не смотрел.
-    if (seen.seed !== run.seed) this.seen = { seed: run.seed, places: places - Number(!!run.shop?.servicesUsed.includes('joiner')), fresh: 0, opens: false }
+    if (seen.seed !== run.seed) this.seen = { seed: run.seed, places: whole - Number(!!run.shop?.servicesUsed.includes('joiner')), fresh: 0, opens: false }
     if (events.some((e) => e.e === 'total')) this.seen.fresh = 0
-    if (open && places !== this.seen.places) {
-      const more = places - this.seen.places
-      this.seen = { ...this.seen, places, fresh: Math.max(0, more), opens: more > 0 && !settings.calm }
+    if (open && whole !== this.seen.places) {
+      const more = whole - this.seen.places
+      this.seen = { ...this.seen, places: whole, fresh: Math.max(0, more), opens: more > 0 && !settings.calm }
       // Экран лавки ещё гаснет: место раскрывается, когда лоток уже видно.
       if (this.seen.opens) void wait(this.stage, 0.5).then(() => { this.seen.opens = false; this.app.cue('slide'); this.wake() })
     }
@@ -369,7 +373,7 @@ export class Tray {
     const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' }), recut = h('span', { class: 'recut' })
     const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), recut, foot, h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false })), view = this.cast(die)
-    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, recut, uncut: false, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, spin: 0, note: '', under: '', worth: 0 }
+    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, recut, uncut: false, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, rich: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, spin: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     if (this.dropped) { const c = this.canvas.getBoundingClientRect(); Object.assign(seat.at, { x: (this.dropped.x - c.left - c.width / 2) / this.perUnit, y: 0.55, s: this.size * 1.08 }) }
     this.seats.set(die.id, seat)
@@ -574,7 +578,7 @@ export class Tray {
       let far = 0
       const gold = !this.app.busy && [...this.seats.values()].some((s) => s.lit && s.look === 'gold'), leaving = this.leaving
       for (const seat of this.seats.values()) {
-        const glow = Number(seat.lit && !seat.waits && !this.app.busy), dim = Number(gold && !seat.lit), doom = Number(seat.id === leaving)
+        const glow = Number(seat.lit && !seat.waits && !this.app.busy), dim = Number(gold && !seat.lit && !seat.rich), doom = Number(seat.id === leaving)
         if (seat.glow !== glow || seat.dim !== dim || seat.doom !== doom) {
           seat.glow = near(seat.glow, glow, k); seat.dim = near(seat.dim, dim, k * 0.6); seat.doom = near(seat.doom, doom, k); far = 1
           this.shine(seat)
@@ -820,12 +824,17 @@ export class Tray {
   private paint() {
     const run = this.app.run
     if (!run) return
-    const rules = this.app.rules(), foggy = rules.hideForecast > 0, tray = run.phase === 'tray', idle = !tray || foggy
-    const guess = tray && !this.app.busy && !foggy ? this.app.forecast() : null
+    const rules = this.app.rules(), foggy = rules.hideForecast > 0, tray = run.phase === 'tray'
+    // Урок проигран: лоток стоит таким, каким игрок его запустил. Кого он берёг зря, видно по биркам.
+    const past = run.lesson && run.phase === 'lost' && !this.app.busy ? this.past : null, idle = (!tray && !past) || foggy
+    const guess = tray && !this.app.busy && !foggy ? this.app.forecast() : past
+    if (tray && guess) this.past = guess
     // Запустил: копия стоит, пока не уедет её кубик. Перебросил: прячется, пока не станет ясно, чья она теперь.
     this.stand(idle ? NONE : guess ? copiesOf(guess) : this.copies, !idle && !this.rolling)
     const made = guess && (guess.small || combo(guess.combo).id !== 'scatter') ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? [...made.runners, ...(made.small?.runners ?? [])] : [])
     const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo) && !(guess.small && !WEAK_COMBOS.has(guess.small)), frame = weak ? 'pale' : 'gold'
+    // Чем город кормит кубик сверх его точек. Кому из комбинации досталось меньше всех, с тем и сравниваем остальных.
+    const fed = (r: LaunchForecast['runners'][number]) => (r.fate === 'arrived' ? r.pays - r.pips : 0), core = guess?.runners.filter((r) => r.die !== null && lit.has(r.die)) ?? [], least = Math.min(...core.map(fed)), cheap = Math.min(...core.map((r) => r.pays))
     // Пару собирает почти любой бросок, поэтому её только обводим, без золота и праздника.
     const party = weak || !lit.size ? '' : `${guess!.combo} ${guess!.small ?? ''} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
     this.made = party
@@ -844,9 +853,10 @@ export class Tray {
       const free = t && t.freeRerollsLeft > 0 && tray, plus = home && adds
       adds ||= home
       seat.lit = lit.has(id)
+      seat.rich = !!fate && core.length > 0 && !seat.lit && fed(fate) > least && fate.pays > cheap
       // Сет стал Парой: рамка уже горит, и сменить надо только её цвет.
       if (seat.lit && seat.look !== frame) { seat.look = frame; this.shine(seat) }
-      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ` combo ${seat.look}` : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
+      seat.el.className = `seat${this.leading?.die === id ? ' lead' : ''}${chosen ? ' chosen' : ''}${seat.lit ? ` combo ${seat.look}` : ''}${seat.rich ? ' rich' : ''}${plus ? ' plus' : ''}${seat.away ? ' away' : ''}${this.held?.id === id ? ' held' : ''}`
       const gift = seat.el.querySelector<HTMLElement>('.free')!
       gift.replaceChildren(...(free ? [icon('reroll'), String(t.freeRerollsLeft)] : []))
       gift.classList.toggle('on', !!free)

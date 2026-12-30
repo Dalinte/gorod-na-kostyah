@@ -33,9 +33,9 @@ const spared = () => h('div', { class: 'news-stage plain spared' },
   h('span', { class: 'spared-row' }, h('span', { class: 'spared-turn done' }, token('die')), h('i', { class: 'g-then' }), token('flagWon')),
   h('span', { class: 'spared-row' }, [0, 1].map((i) => h('span', { class: 'spared-turn', style: { '--i': i } }, h('b', null, `+${BASE_RULES.spareCoins}`), glyph('coin')))))
 
-/** Первый город целиком: цель каждого раунда, у последнего корона. */
+/** Первый город целиком: сколько в нём раундов, у последнего корона. Число стоит только у первой цели: до остальных город ещё дорастёт. */
 const journey = (goals: readonly number[]) => h('div', { class: 'news-stage plain spared journey' }, goals.flatMap((goal, i) => [
-  ...(i ? [h('i', { class: 'g-then' })] : []), h('span', { class: 'journey-goal', style: { '--i': i } }, token(i < goals.length - 1 ? 'flag' : 'crown'), h('b', null, num(goal)))]))
+  ...(i ? [h('i', { class: 'g-then' })] : []), h('span', { class: 'journey-goal', style: { '--i': i } }, token(i < goals.length - 1 ? 'flag' : 'crown'), h('b', null, i ? '\u00a0' : num(goal)))]))
 
 /** Свеча зажигает дом, и он что-то открывает. */
 const lights = () => h('div', { class: 'news-stage plain spared lights' }, icon('candle'), h('i', { class: 'g-then' }), house(1), h('i', { class: 'g-then' }), glyph('fresh'))

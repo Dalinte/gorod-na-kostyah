@@ -14,6 +14,9 @@
 /* Новая земля: сценка во всю ширину, под ней имя, фраза и кнопка в одну строку. Лента висит на верхнем крае карточки */
 .news-card.wide{grid-template-columns:minmax(0,1fr);gap:.4rem;padding:1.2rem .5rem .5rem}
 .wide>.news-side{position:static;align-self:auto;min-height:0;padding:0 .9rem;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1.4rem}
+/* Новое здание: рисунок слева, рядом имя, под именем фраза. В одну строку с длинным именем фраза сжималась бы в узкий столбик */
+.wide>.news-side:has(>h2.pictured){grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"fig name go" "fig text go";gap:.1rem 1.1rem;padding-left:.4rem}
+.wide h2.pictured{display:contents}.wide h2.pictured>.fig{grid-area:fig;width:7.6rem;height:7.6rem;margin:-.7rem 0 -.5rem}.wide h2.pictured>span{grid-area:name;justify-self:start;align-self:end;font:800 max(24px,2.6rem)/1 "Alegreya",serif}.wide .news-side:has(>h2.pictured)>p{grid-area:text;align-self:start}.wide .news-side:has(>h2.pictured)>.plate{grid-area:go}
 .wide .news-ribbon{top:-2rem}.wide .news-side>p{text-align:left;font-size:max(17px,1.75rem);line-height:1.12}.wide .news-side .plate{min-width:11.6rem;min-height:3.6rem;margin:0}
 .wide .demo{gap:.35em}.wide .demo-tries{grid-template-columns:1fr 1fr;grid-auto-rows:auto;gap:.6em}.wide .demo-try{padding:.12em .65em .8em .5em}.wide .demo-frame{right:auto;bottom:0;width:calc(50% - .3em);height:auto}.news-card.wide .demo[data-turn="1"] .demo-frame{transform:translateX(calc(100% + .6em))}
 /* Сукно под сценкой или крупным значком */
@@ -70,7 +73,7 @@
 .news-card h2>.sp{width:7.4rem;margin:-.6rem 0 -.2rem;filter:drop-shadow(0 .45rem .4rem #0007);animation:made .5s .24s var(--spring) backwards}
 
 /* Урок закончен */
-.lesson-end{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:2.6rem;background:radial-gradient(#10080566,#0a0402d9 72%);opacity:0;transition:opacity .28s}
+.lesson-end{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:2.6rem;background:radial-gradient(#100805b3,#0a0402e0 72%);opacity:0;transition:opacity .28s}
 .lesson-end.on{opacity:1}
 .finish{display:flex;align-items:center;justify-content:center;gap:1.2rem}.finish .sp{width:8.4rem;margin:-1rem 0}
 .finish h1{font-size:max(44px,5.6rem);line-height:1;background:linear-gradient(#fff3cc 12%,#efc566 52%,#b57a26 88%);background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 .1rem 0 #6b4212) drop-shadow(0 .4rem .5rem #000b);padding-bottom:.1em}
@@ -85,5 +88,7 @@
 .lesson-end:not(.won)::before{content:"";position:absolute;inset:0;z-index:-1;border:1.15rem solid transparent;border-image:url("/ui/panel-wood.webp") 64 fill / 1.75rem / 0 stretch;filter:drop-shadow(0 .5rem .8rem #000b)}
 .lesson-end.on:not(.won){animation:miss .42s var(--soft) backwards}@keyframes miss{0%{transform:translateY(21rem)}}
 .miss-page{width:100%;display:grid;justify-items:center;gap:.25rem}.miss-page h1{font-size:max(22px,2.5rem);line-height:1.1;color:#ff9a7e;white-space:nowrap}
-.miss-bar{display:flex;align-items:center;justify-content:center;gap:.8rem;width:100%}.miss-bar .plate{min-width:14rem;min-height:4.2rem}.miss-bar .plate:only-child{min-width:18rem}
+.miss-bar{display:flex;align-items:center;justify-content:center;gap:.8rem;width:100%}.miss-bar .plate{min-width:13rem;min-height:4.2rem}.miss-more:empty{display:none}.miss-bar .plate:has(+.miss-more:empty){min-width:18rem}
+.miss-more{display:grid;gap:.3rem}.miss-more .patch:not(:only-child){min-height:0;height:2.35rem;padding-block:0;font-size:max(13px,1.3rem)}
+
 .miss-sum{display:flex;align-items:center;justify-content:center;gap:.8rem}.miss-page{gap:.15rem}.miss-page .score-combo{height:2.1rem}

@@ -8,6 +8,7 @@ import { roadFixed } from '../core/lesson.ts'
 import { isStar } from '../core/stars.ts'
 import { kinOf } from '../ui/account.ts'
 import { roadCells } from '../ui/cells.ts'
+import { onDesk } from '../ui/desk.ts'
 import { h, plural } from '../ui/dom.ts'
 import { glyph } from '../ui/glyph.ts'
 import { glyphSvg } from '../ui/glyphart.ts'
@@ -29,7 +30,7 @@ import { EVERYWHERE, lackOf, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
 import { stoneRow } from './stones.ts'
-import { another, bestOf, compare, early, gainOf, giftsOf, puzzled, SIGN, signed, touchWord, worthOf, type Gift, type Worth } from './worth.ts'
+import { another, bestOf, compare, early, firstCity, gainOf, giftsOf, puzzled, SIGN, signed, touchWord, worthOf, type Gift, type Worth } from './worth.ts'
 
 const YES = '#7fe3d4', NO = '#ff5a40', GOLD = '#ffd76a', STONE = '#fff0d2'
 /** Кольцо вокруг звезды, к которой зовём: теплее света клеток, на зелёном оно остаётся золотым. */
@@ -664,8 +665,10 @@ export class Build {
     return best?.[end] ?? null
   }
   private get fog() { return !!this.app.run && this.app.rules().hideForecast > 0 }
-  /** Прибавок на поле не показываем: их скрыл туман или это задача урока, и место игрок ищет сам. */
-  private get blind() { return this.fog || puzzled(this.app.run) }
+  /** Прибавок на поле не показываем: их скрыл туман, или это задача урока, или первый свой город, и место игрок ищет сам. */
+  private get blind() { return this.fog || puzzled(this.app.run) || this.equal || (firstCity(this.app) && (this.held.kind === 'offer' || this.held.kind === 'building')) }
+  /** Урок, а в руке здание, которому хватает одного касания: все места у дороги для него равны, и мерить их камнями значило бы сбить с толку. */
+  private get equal() { const { run } = this.app, hand = this.held, card = early(run) && hand.kind === 'offer' ? run!.offers?.[hand.offer] : undefined; return card?.kind === 'building' && enough(card.def, 1) === 1 }
 
   /**
    * Такое же здание уже стоит, и карта его поднимет. Карта в руке или под мышью: оно светится всё, а над ним крупно «Улучшить» и сколько это прибавит.
@@ -857,7 +860,7 @@ export class Build {
     const { hand } = this.app, lines: (Node | string)[] = [], facts: Node[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
     const bare = early(run), short = now.way > now.range, lost = p.board && shifted(run, p.board, -1), touch = p.board ? this.touched(run, p.board) : null, title = this.title(run)
     if (title) lines.push(h('div', { class: 'plan-title' }, title))
-    if (bare) lines.push(...(short ? ['Кубики не доедут.'] : was.way > was.range ? ['Кубики доедут.'] : touch ? [h('div', { class: 'plan-touch' }, touch)] : this.idle(p.board!) ? ['Дорога сюда не доходит.'] : lost ? [] : ['Касаний не прибавится.']))
+    if (bare) lines.push(...(short ? ['Кубики не доедут.'] : was.way > was.range ? ['Кубики доедут.'] : touch ? [h('div', { class: 'plan-touch' }, touch)] : this.idle(p.board!) ? ['Дорога сюда не доходит.'] : lost || this.equal ? [] : ['Касаний не прибавится.']))
     // Испытание «Туман»: прогноза нет, листок говорит только о касаниях и дороге.
     else if (!this.fog) {
       if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'в среднем', h('br'), 'за ход')); lines.push(line) }
@@ -867,7 +870,8 @@ export class Build {
       if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
     }
     if (touch && !bare) facts.push(h('span', { class: 'plan-touch' }, touch))
-    if (now.way !== was.way || now.range !== was.range) facts.push(h('span', { class: `plan-road${short ? ' long' : ''}` }, short ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
+    // В уроке о длине дороги говорим не раньше, чем её представят: до этого хватает касаний.
+    if ((now.way !== was.way || now.range !== was.range) && (short || onDesk(run, this.app.profile).has('range'))) facts.push(h('span', { class: `plan-road${short ? ' long' : ''}` }, short ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
     if (facts.length) lines.push(h('div', { class: 'plan-facts' }, facts))
     // Дорогу тянут рукой: о прибавке говорит строка с камнями. А когда ставят здание, она говорит только о нём самом.
     const got = p.board && hand.kind !== 'empty' && !bare ? shifted(run, p.board, 1) : ''
@@ -887,7 +891,7 @@ export class Build {
   private touched(run: RunState, next: Board): Node[] | null {
     const { hand } = this.app, a = this.aim, own = hand.kind === 'offer' || hand.kind === 'building'
     if (own) {
-      const house = a && next.buildings.find((b) => same(b.cell, a.cell)), praise = house && needsRoad(house.def) && (early(run) || enough(house.def, house.level) > 1) && !run.board.buildings.some((b) => b.id === house.id && same(b.cell, house.cell)), n = praise ? touching(run, next, house).length : 0
+      const house = a && next.buildings.find((b) => same(b.cell, a.cell)), praise = house && needsRoad(house.def) && enough(house.def, house.level) > 1 && !run.board.buildings.some((b) => b.id === house.id && same(b.cell, house.cell)), n = praise ? touching(run, next, house).length : 0
       return n ? [h('b', null, touchWord(n)), stoneRow(n)] : null
     }
     const up = gainer(run, next)

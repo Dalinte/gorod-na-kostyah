@@ -25,8 +25,9 @@ export class Hooks {
   /** Куда прилетит новый амулет: место, которое он только что занял. */
   get newest(): Element { return this.charms.find((c) => c.classList.contains('fresh')) ?? this.charms.at(-1) ?? this.el }
 
-  update(run: RunState) {
-    const places = Math.max(this.app.rules().hooks, run.amulets.length), key = JSON.stringify([places, run.amulets])
+  /** `slept`: амулеты, которые в проигранном ходу урока ничего не дали. На них, как и под зданиями, стоит красный ноль. */
+  update(run: RunState, slept: ReadonlySet<string>) {
+    const places = Math.max(this.app.rules().hooks, run.amulets.length), key = JSON.stringify([places, run.amulets, [...slept]])
     if (key === this.key) return
     const before = this.key ? new Set(this.charms.map((c) => c.dataset.key)) : null
     this.key = key
@@ -41,7 +42,7 @@ export class Hooks {
       }
       const def = amulet(own.id), badge = own.charge || own.counters?.find((n) => n > 0), id = `${own.id}${own.level ?? ''}`
       const charm = h('button', { class: `charm${before && !before.has(id) ? ' fresh' : ''}`, type: 'button', 'data-id': own.id, 'data-key': id, 'aria-label': `${def.name}${own.level ? ', улучшен' : ''}. ${i + 1}-й слева` },
-        amuletArt(own.id), own.level && h('i', { class: 'charm-up' }, glyph('level')), badge ? h('b', { class: 'badge' }, num(badge)) : null)
+        amuletArt(own.id), own.level && h('i', { class: 'charm-up' }, glyph('level')), slept.has(own.id) ? h('b', { class: 'badge none' }, '0') : badge ? h('b', { class: 'badge' }, num(badge)) : null)
       this.charms.push(charm)
       tip(charm, () => (this.dragging ? null : faceTip(amuletFace(own.id, false, own.level), run.amulets.length > 1 ? { foot: 'Перетащи, чтобы поменять порядок.' } : undefined)))
       dragRow(charm, () => i, {

@@ -52,7 +52,9 @@ test('среди карт хода, на полке и среди наград �
       shelves++
     }
     for (const o of s.offers ?? []) assert.ok(s.known!.includes(o.def))
-    for (const w of s.rewards) if ('options' in w) for (const id of w.options) assert.ok(s.known!.includes(id))
+    // Места для амулетов заняты: награда улучшает свой, и новых игрок не видит.
+    const full = s.amulets.length >= core.rulesOf(s).hooks
+    for (const w of s.rewards) if ('options' in w && !(w.kind === 'amulet' && full)) for (const id of w.options) assert.ok(s.known!.includes(id), `${w.kind} ${id}`)
   })
   assert.ok(offers > 200 && shelves > 60, `${offers} ${shelves}`)
   assert.ok(fresh > offers * 0.05, 'новое всё-таки приходит')
@@ -70,24 +72,45 @@ test('без списка известно всё: пометок нет, кар
   assert.ok(state.offers!.every((o) => !('fresh' in o)))
 })
 
-test('первый свой город: в каждом ходу и в каждой лавке ровно одно новое', () => {
-  const [land] = LANDS, trial = land!.first!
+/** Первый свой город по шагам: что нового видит игрок. Карты он пропускает, а раунд собирает, когда скажут. */
+function town(seed: string) {
+  let s = core.newRun(setup(seed)).state
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  const stars = () => s.board.pieces.some((p) => p.def === STAR.id)
+  return {
+    get s() { return s }, stars,
+    /** Незнакомое среди карт до броска. */
+    cards: () => { const out: string[] = []; while (s.offers) { out.push(...s.offers.filter((o) => o.fresh).map((o) => o.def)); go({ type: 'skipOffer' }) } return out },
+    play: (win: boolean) => { go({ type: 'roll' }); s = { ...s, tribute: win ? 1 : 1e9 }; go({ type: 'launch' }) },
+    shop: () => { go({ type: 'openShop' }); return { kinds: s.shop!.items.map((x) => x.kind).join(), fresh: s.shop!.items.filter((x) => 'fresh' in x && x.fresh).length, masters: s.shop!.services!.join() } },
+    leave: () => { go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 }) },
+  }
+}
+
+test('первый свой город: между двумя бросками одно новое', () => {
+  const trial = LANDS[0]!.first!
   for (let i = 0; i < 40; i++) {
-    let s = core.newRun(setup(`город-${i}`)).state
-    const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
-    /** Незнакомое среди карт этого хода. Карты берём первые попавшиеся, что ставится, то и ставим. */
-    const cards = () => { const out: string[] = []; while (s.offers) { out.push(...s.offers.filter((o) => o.fresh).map((o) => o.def)); go({ type: 'skipOffer' }) } return out }
-    const play = (win: boolean) => { s = { ...s, tribute: 1e9 }; go({ type: 'roll' }); if (win) s = { ...s, tribute: 1 }; go({ type: 'launch' }) }
-    const goods = () => s.shop!.items.flatMap((x) => ('fresh' in x && x.fresh ? [x.def] : []))
-    assert.equal(cards().length, 1, 'первый ход: одно новое здание'); play(false)
-    assert.deepEqual(cards(), [FIRST_DIE], 'второй ход: кубик'); play(true)
-    assert.deepEqual(cards(), [], 'карты за лишний ход знакомые'); go({ type: 'openShop' })
-    assert.deepEqual([goods(), s.shop!.services, s.shop!.items.some((x) => x.kind === 'decree')], [[], ['architect'], false], 'первая лавка: новое в ней Зодчий')
-    go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 })
-    assert.ok(s.board.pieces.some((p) => p.def === STAR.id)); assert.deepEqual(cards(), [], 'второй раунд: новое это звёзды'); play(false)
-    assert.ok(cards().length <= 1); play(true); cards(); go({ type: 'openShop' })
-    assert.ok(goods().length <= 1 && s.shop!.services!.join() === 'architect', 'вторая лавка: новое на полке, мастер прежний')
-    go({ type: 'leaveShop' }); if (s.phase === 'roads') go({ type: 'chooseRoad', index: 0 })
-    assert.deepEqual([s.trials, cards()], [[trial], []], 'третий раунд: новое это испытание')
+    const t = town(`город-${i}`)
+    assert.equal(t.cards().length, 1, 'первый ход: здание'); t.play(false)
+    assert.deepEqual(t.cards(), [FIRST_DIE], 'второй ход: кубик'); t.play(true)
+    assert.deepEqual(t.cards(), [], 'карты за лишний ход знакомые')
+    assert.deepEqual(t.shop(), { kinds: 'amulet,amulet,die', fresh: 0, masters: 'architect' }, 'первая лавка: новое в ней Зодчий'); t.leave()
+    assert.deepEqual([t.stars(), t.cards()], [false, []], 'второй раунд начинается без нового'); t.play(false)
+    assert.deepEqual([t.stars(), t.cards()], [true, []], 'второй ход: упали звёзды'); t.play(false)
+    assert.ok(t.cards().length <= 1, 'третий ход: может прийти здание'); t.play(true); t.cards()
+    const shop = t.shop(); assert.deepEqual([shop.fresh, shop.masters], [0, 'architect'], 'вторая лавка: всё знакомое, дальше испытание'); t.leave()
+    assert.deepEqual([t.s.trials, t.stars(), t.cards()], [[trial], true, []], 'третий раунд: новое это испытание')
+  }
+})
+
+test('раунды собраны с первого хода: новое не догоняет игрока пачкой', () => {
+  for (let i = 0; i < 40; i++) {
+    const t = town(`рано-${i}`)
+    t.cards(); t.play(true); assert.deepEqual(t.cards(), [], 'за лишние ходы нового нет')
+    // Особых кубиков он ещё не видел, поэтому нет их и на полке.
+    assert.deepEqual(t.shop(), { kinds: 'amulet,amulet', fresh: 0, masters: 'architect' }); t.leave()
+    assert.deepEqual([t.stars(), t.cards()], [false, []]); t.play(false)
+    assert.deepEqual([t.stars(), t.cards()], [true, []], 'второй ход второго раунда: звёзды'); t.play(false)
+    assert.deepEqual(t.cards(), [FIRST_DIE], 'третий: кубик')
   }
 })

@@ -629,6 +629,10 @@ export type HandMove = { click: TutorialSpot } | { drag: TutorialSpot; to: Tutor
 
 /** Что в обучающем забеге въезжает на стол по одному. Остальное стоит на нём сразу. */
 export type DeskItem = 'board' | 'rounds' | 'offers' | 'undo' | 'pace' | 'range' | 'coins' | 'hooks' | 'trial'
+  /** Комбинация и множитель на доске счёта и у казны. До них казна просто складывает очки. */
+  | 'combos'
+  /** Значок ворот в лотке: левый кубик едет первым. */
+  | 'gate'
   /** Кнопка «Пропустить»: монета вместо карты. */
   | 'refuse'
 export type TutorialMoment =
@@ -644,7 +648,7 @@ export type TutorialMoment =
   | 'ordered' | 'firstStall' | 'tributeDone' | 'shopOpened' | 'bought' | 'hung' | 'trialShown' | 'explained'
   | 'roadsShown' | 'roadChosen' | 'signLaid' | 'pieceTaken' | 'pieceLaid' | 'runEnded' | 'nodeLit' | 'closed'
 export type TutorialAnchor =
-  | 'tray' | 'rollButton' | 'launchButton' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
+  | 'tray' | 'rollButton' | 'launchButton' | 'combo' | 'street' | 'bend' | 'scales' | 'comboTable' | 'offers' | 'abacus'
   /** Все лишние кубики одной рамкой: перебросить можно несколько сразу. */
   | 'spares'
   /** Кубик, который стоит перебросить. Первая карта. Лучшая клетка для карты в руке. Куда тянуть дорогу. Куда поставить кубик в очереди. */
@@ -1063,6 +1067,8 @@ export type CityEvent =
   | { e: 'roadsShown'; roads: readonly RoadId[] }
   | { e: 'rewardWaiting'; reward: Reward }
   | { e: 'roundStarted'; round: number; tribute: number; trials: readonly TrialId[] }
+  /** Звёзды упали посреди раунда: в первом своём городе они ждут, пока до них дойдёт очередь. */
+  | { e: 'starsFell' }
   | { e: 'buildingClosed'; building: number }
   | { e: 'runWon' }
   | { e: 'runLost'; missing: number }

@@ -25,6 +25,12 @@ const RAISED = '.house-sign[data-up] .house-body'
 /** «По одной из трёх»: из скольких карт выбирают. */
 const OF = ['', '', 'двух', 'трёх', 'четырёх', 'пяти']
 
+/** Карт стало на одну меньше, а остальные те же: какую взяли. Они остаются на своих местах: рука уже тянется ко второй. -1: карты другие. */
+function takenFrom(before: readonly Offer[] | null, now: readonly Offer[]): number {
+  const [was, left] = [before ?? [], now].map((list) => list.map((o) => JSON.stringify(o))) as [string[], string[]], gone = was.findIndex((o, i) => o !== left[i])
+  return was.length === left.length + 1 && left.every((o, i) => o === was[i < gone ? i : i + 1]) ? gone : -1
+}
+
 /** Коробка с сукном: три фигурки на подставках, под каждой бирка. */
 export class Offers {
   readonly el: HTMLElement
@@ -64,10 +70,12 @@ export class Offers {
     const town = run.board.buildings.map((b) => b.def + b.level).join(), fresh = offers !== this.shown
     if (!this.shown) this.came = performance.now()
     if (fresh || town !== this.town) {
+      const taken = run.lesson ? takenFrom(this.shown, offers) : -1
       this.shown = offers
       this.town = town
-      this.cards.classList.toggle('fresh', fresh)
+      this.cards.classList.toggle('fresh', fresh && taken < 0)
       this.cards.replaceChildren(...offers.map((offer, i) => this.card(offer, i, run)))
+      if (taken >= 0) [...this.cards.children].forEach((el, i) => (el as HTMLElement).style.setProperty('--shift', String(i < taken ? -0.5 : 0.5)))
     }
     const change = canRefreshOffers(run) ? this.app.price('refreshOffers') : null
     this.tools.replaceChildren(

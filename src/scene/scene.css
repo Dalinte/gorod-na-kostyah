@@ -19,6 +19,8 @@
 .scales-mult{color:#ff8a6b}
 .scales-total{--grow:1;font-size:calc(3.9rem * var(--grow));line-height:1.02;font-weight:800;color:#ffd45c;-webkit-text-stroke:.42rem #2a1509;paint-order:stroke fill;transform-origin:50% 70%}
 .scales[data-mode=done] .scales-row{font-size:1.75rem}
+/* Самый первый ход: казна складывает очки и ничего не умножает */
+.scales.plain :is(.scales-combo,.scales-times),.scales.plain[data-mode=done] .scales-row{display:none}
 /* Итог летит с таблички в полосу пути */
 .total-fly{position:fixed;left:0;top:0;z-index:65;pointer-events:none;will-change:transform;font:800 3.9rem/1.02 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ffd45c;-webkit-text-stroke:.36rem #2a1509;paint-order:stroke fill;white-space:nowrap}
 

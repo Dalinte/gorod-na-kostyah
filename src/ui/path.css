@@ -90,7 +90,7 @@ button.path-turn.done:hover,button.path-turn.done[aria-expanded=true]{filter:dro
 .path-win.big{--h:4.6rem}
 .path .path-win b{font:800 calc(var(--h)*.535)/1 "Alegreya",serif;white-space:nowrap;background:linear-gradient(100deg,#ffe08a 30%,#fffbe6 47%,#ffe08a 64%) 0 0/300% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 .08rem 0 #6b0f0f) drop-shadow(0 .15rem .2rem #5a0a0a)}
 .path.cheer .path-win{opacity:1;visibility:visible;transform:translate(-50%,0);transition:none}
-.path.feast.cheer .path-win{animation:unroll .46s .1s cubic-bezier(.25,1.25,.45,1) backwards}.path.feast .path-win b{animation:shine 1.1s .35s ease-out both}
+.path:is(.feast,.say).cheer .path-win{animation:unroll .46s .1s cubic-bezier(.25,1.25,.45,1) backwards}.path.feast .path-win b{animation:shine 1.1s .35s ease-out both}
 @keyframes unroll{0%{clip-path:inset(-9rem 50%);transform:translate(-50%,-.9rem) scale(.72)}70%{clip-path:inset(-9rem -3rem)}100%{clip-path:inset(-9rem -3rem);transform:translate(-50%,0)}}
 @keyframes shine{0%{background-position:100% 0}100%{background-position:0 0}}
 /* Золотые звёздочки разлетаются из-за ленты один раз */

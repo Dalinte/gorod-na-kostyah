@@ -2,10 +2,10 @@
 import { STAR, STARS } from '../content/index.ts'
 import { graphOf, landOf, same } from './board.ts'
 import { compiled, landDef, type Compiled } from './defs.ts'
-import { greets } from './offers.ts'
+import { crammed, greets, newcomer } from './offers.ts'
 import { makeRng, shuffle } from './rng.ts'
 import { rulesNow } from './rules.ts'
-import type { Draft } from './state.ts'
+import type { Draft, Events } from './state.ts'
 import { bendStreet } from './street.ts'
 import type { Cell, PlacedPiece } from './types.ts'
 
@@ -28,11 +28,14 @@ function within(s: Draft, c: Cell, range: number): boolean {
   return false
 }
 
+/** Новичок звёзд ещё не видел. */
+const unseen = (s: Draft) => newcomer(s) && !s.known!.includes(STAR.id)
 /** Прошлые звёзды гаснут, новые ложатся на траву в стороне от дороги. До каждой по отдельности дорога дотянется. */
 export function dropStars(s: Draft) {
   const pieces = s.board.pieces.filter((p) => !isStar(p)), old = s.board.pieces.filter(isStar)
   if (pieces.length !== s.board.pieces.length) s.board = { ...s.board, pieces }
-  if (s.lesson || s.round < landDef(s.land).stars) return
+  // В лавке новичок только что узнал Зодчего, или начинается первое испытание: звёзды упадут ходом позже.
+  if (s.lesson || s.round < landDef(s.land).stars || (unseen(s) && crammed(s))) return
   const land = landOf(s.land), r = makeRng(s.seed, `stars-${s.round}-${s.again ?? 0}`), { range } = rulesNow(s), road = s.board.streets.flatMap((x) => x.cells)
   // Прошлые места тоже заняты: каждый раунд дорогу надо прокладывать заново.
   // Прямо за каруселью и малой казной клетку не видно: стоит она на поле, а место за ней прячет крыша.
@@ -50,6 +53,13 @@ export function dropStars(s: Draft) {
   greets(s, [STAR.id])
   const worth = STARS.worth[Math.min(s.round, STARS.worth.length) - 1]!
   s.board = { ...s.board, pieces: [...pieces, ...out.map((cell): PlacedPiece => ({ def: STAR.id, cell, fixed: true, worth }))] }
+}
+
+/** Звёзды, которые подождали, падают перед следующим ходом. */
+export function lateStars(s: Draft, ev: Events) {
+  if (!unseen(s) || s.board.pieces.some(isStar)) return
+  dropStars(s)
+  if (s.board.pieces.some(isStar)) ev.push({ e: 'starsFell' })
 }
 
 const byWorth = new Map<number, Compiled>()

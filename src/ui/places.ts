@@ -80,7 +80,7 @@ export function placesOf(o: Things): (at: TutorialSpot) => Place | null {
     card: () => (app.hand.kind === 'empty' ? grab(offers.el.querySelector('.card .card-fig')) : null),
     sameCard: () => { const t = twin(); return t && app.hand.kind === 'empty' ? grab(offers.el.querySelectorAll('.card')[t.i]) : null }, sameHouse: () => { const t = twin(); return t && scene.place({ building: t.building }) }, offers: () => (app.run?.offers ? around(offers.el, offers.el.querySelector('.box-tools')) : null),
     street, bend, bendTo: () => scene.place('bendTo'), scales: () => around(on('.scales:not([data-mode=off]) .scales-board')) ?? scene.place('treasury'),
-    comboTable: () => rect(o.dock.classList.contains('in') ? o.dock : o.tools.el), rounds: path, abacus: path, range: () => rect(o.purse.range),
+    combo: () => rect(on('.score.in .score-page')), comboTable: () => rect(o.dock.classList.contains('in') ? o.dock : o.tools.el), rounds: path, abacus: path, range: () => rect(o.purse.range),
     hooks: () => rect(o.hooks.el), trial: () => side(o.seal.el, 'left'), pieceBox: () => (app.run?.pieceBox.length ? rect(o.pieces.el) : null),
     shop: () => rect(on('.shelf')), shopItem: () => grab(on('.shelf .ware:not(.sold) .ware-art')), roads: () => around(...document.querySelectorAll('.sign')),
     oldCity: () => rect(on('.home.open:not(.poor)') ?? on('.city-candles')),

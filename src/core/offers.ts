@@ -44,16 +44,20 @@ export function meet(s: Draft, ids: readonly string[]) {
   const more = ids.filter((id) => !s.known!.includes(id))
   if (more.length) s.known = [...s.known, ...new Set(more)]
 }
-/** Ход считается от запуска до запуска: карты за лишние ходы приходят уже после своего. */
+/** Ход считается от запуска до запуска: карты за лишние ходы, лавка и начало следующего раунда это один промежуток, кубики в нём ни разу не катились. */
 const turnOf = (s: Draft) => `${s.round}.${s.stats.launches}`
+/** Новое пришло, и ход на него потрачен. */
+export function tells(s: Draft) { if (s.known) s.news = [...new Set([...(s.news ?? []), turnOf(s)])] }
 /** Незнакомое пришло в этом ходу, и ход на него потрачен: карты, звёзды, испытание. */
 export function greets(s: Draft, ids: readonly string[]) {
   if (!s.known || ids.every((id) => s.known!.includes(id))) return
-  s.news = [...new Set([...(s.news ?? []), turnOf(s)])]
+  tells(s)
   meet(s, ids)
 }
 /** Новому сейчас не место: в этом ходу одно уже пришло или раунд своё показал. */
-const crammed = (s: Draft) => { const here = (s.news ?? []).filter((x) => x.startsWith(`${s.round}.`)); return here.length >= FRESH.round || here.includes(turnOf(s)) }
+export const crammed = (s: Draft) => (s.news ?? []).some((x) => x.endsWith(`.${s.stats.launches}`)) || (s.news ?? []).filter((x) => x.startsWith(`${s.round}.`)).length >= FRESH.round
+/** Первый свой город: испытания, которым он кончается, игрок ещё не видел. */
+export const newcomer = (s: Pick<Draft, 'land'> & { known?: readonly string[] }): boolean => !!s.known && s.land === LANDS[0]!.id && !s.known.includes(LANDS[0]!.first!)
 /** Пометка «Новое» для вещи, которой игрок до этого мига не видел. */
 export function newTo(s: Draft): (id: string) => { fresh?: true } {
   const known = s.known && new Set(s.known)
@@ -124,14 +128,14 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readon
   return out
 }
 /** Амулеты, которых ещё нет на крючках и которым в этом городе есть за что платить. */
-function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped): AmuletId[] {
+function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped, familiar = false): AmuletId[] {
   const open = openOf(s.unlocked).amulets, fit = fitOf(s), out: AmuletId[] = []
   while (out.length < n) {
     const free = AMULETS.filter((a) => open.has(a.id) && fit(a.id) > 0 && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
     // Снятый приходит снова, только если больше предложить нечего.
     const kept = free.filter((a) => !s.dropped?.includes(a.id)), list = kept.length ? kept : free
     const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round), (a) => fit(a.id))
-    if (!amulet) break
+    if (!amulet || (familiar && !greet.knows(amulet.id))) break
     greet.show(amulet.id)
     out.push(amulet.id)
   }
@@ -141,16 +145,16 @@ function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId
 export const pickDice = (s: Draft, r: RngState, n: number) => diceFrom(s, r, n, new Greeter(s))
 export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []) => amuletsFrom(s, r, n, except, new Greeter(s))
 
-/** Полка лавки: амулеты и, если просят, один кубик. `gone`: что игрок с неё уже сменил. `spent`: новое в этой лавке уже есть, и на полке всё знакомое. */
+/** Полка лавки: амулеты и, если просят, один кубик. `gone`: что игрок с неё уже сменил. `spent`: новому в этой лавке не место, и на полке всё знакомое, даже если амулет останется один. */
 export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean, gone?: Swapped, spent = false): { amulets: AmuletId[]; dice: DieKindId[] } {
   const greet = new Greeter(s, spent), kinds = others(gone, [openDice(s)])
-  if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet, gone), dice: [] }
+  if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet, gone, spent), dice: [] }
   // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
   if (s.known && !kinds.some((d) => greet.knows(d.id))) {
     const dice = diceFrom(s, r, 1, greet, kinds)
     return { dice, amulets: amuletsFrom(s, r, n, except, greet, gone) }
   }
-  const amulets = amuletsFrom(s, r, n, except, greet, gone)
+  const amulets = amuletsFrom(s, r, n, except, greet, gone, spent)
   return { amulets, dice: diceFrom(s, r, 1, greet, kinds) }
 }
 
@@ -188,9 +192,9 @@ export function makeOffers(s: Draft): readonly Offer[] {
 /** В начале забега это здания одной гильдии, дальше три разные карты. */
 function drawCards(s: Draft): readonly Offer[] {
   if (s.lesson) return lessonTurn(s)!.cards!.map(namedCard)
-  // Первый особый кубик новичок встречает рано и наверняка: во втором ходу. Рядом с ним карты знакомые.
-  const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1 && s.stats.launches > 0
-  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (crammed(s) && !s.swapped)) }
+  // Первый особый кубик новичок встречает рано и наверняка: во втором ходу раунда. Рядом с ним карты знакомые. Раунд уже собран, и карты идут за лишние ходы: за ними сразу лавка с Зодчим, поэтому кубик подождёт.
+  const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.launch > 1 && s.gathered < s.tribute && !crammed(s)
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (newcomer(s) && s.gathered >= s.tribute) || (crammed(s) && !s.swapped)) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.stats.launches === 0) {

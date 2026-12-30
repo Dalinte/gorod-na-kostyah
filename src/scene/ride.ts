@@ -3,6 +3,7 @@ import { LANDS } from '../content/index.ts'
 import { isStar } from '../core/stars.ts'
 import type { Cell, Die, Face, GameEvent, LaunchEvent, Pips, RunState, Source } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
+import { sumsOnly } from '../ui/desk.ts'
 import { turnSpot } from '../ui/path.ts'
 import { carve } from './burin.ts'
 import type { City } from './city.ts'
@@ -147,7 +148,7 @@ export class Ride {
     this.plates = new Set(stars.map(key))
     this.goal = winner === null ? null : { runner: winner, big: !before.lesson && before.round === LANDS.find((l) => l.id === before.land)!.tributes.length, done: false }
     this.stage.scene.add(this.group)
-    this.scales.start(); this.own.start()
+    this.scales.start(sumsOnly(before)); this.own.start()
     this.bank = { sum: 0, mult: 0 }
     this.fx.amount = this.calm ? 0.4 : 1
     for (const e of events) if (e.e === 'move') { this.moves.set(e.runner + '|' + e.t, e); if (!e.from) this.gates.set(e.runner, e.to) }

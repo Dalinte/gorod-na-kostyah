@@ -1,10 +1,10 @@
 // Лавка после раунда: полки, мастера, амулеты, награды и развилка.
-import { COMBOS, COUNTER, LANDS, PRICES, ROAD_LEVELS, ROADS, RUN, SERVICES } from '../content/index.ts'
+import { COMBOS, COUNTER, DICE, LANDS, PRICES, ROAD_LEVELS, ROADS, RUN, SERVICES } from '../content/index.ts'
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
 import { amuletDef, amuletEffects, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { lessonRound } from './lesson.ts'
-import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
+import { meet, newTo, newcomer, others, pickAmulets, pickDice, pickWares, tells, type Swapped } from './offers.ts'
 import { fitOf, roomy, STRANGER } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { giveReward, paySpared, roundsIn, settleRewards, startRound } from './round.ts'
@@ -73,18 +73,17 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
   if (isTrialRound(s.round) && !lesson) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3), why: 'trial' })
 
   s.shop = { items: shelf ? wares(s, shelf) : makeShelves(s), servicesUsed: [], services: lesson ? [] : mastersFor(s), refreshPrice: refreshPrice(s, 0), refreshes: 0 }
+  // Новичок знакомится с Зодчим в первой же лавке, и до следующего броска новому больше не место.
+  if (!lesson && newcomer(s) && s.round === 1) tells(s)
   ev.push({ e: 'shopOpened', shop: s.shop })
 }
 
 /** Прибавка клеток нужна Дорожникам: остальным Каменотёс и награда «2 клетки» приходят реже. */
 const longRoad = (s: RunState) => (s.guilds.includes('road') ? 1 : STRANGER)
 
-/** Первый свой город: испытания, которым он кончается, игрок ещё не видел. */
-const novice = (s: RunState) => !!s.known && s.land === LANDS[0]!.id && !s.known.includes(LANDS[0]!.first!)
-
 /** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. В первом своём городе приходит один Зодчий: за раз одно новое. */
 function mastersFor(s: Draft): ServiceId[] {
-  if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, novice(s) ? 1 : s.round)
+  if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, newcomer(s) ? 1 : s.round)
   const rules = rulesNow(s), idle: Partial<Record<ServiceId, boolean>> = { mason: roomy(s), architect: s.board.buildings.every((b) => b.level > 2), joiner: rules.trayMax >= RUN.trayLimit, buyer: s.dice.length <= RUN.minDice }
   const out: ServiceId[] = []
   while (out.length < COUNTER.seats) {
@@ -110,18 +109,19 @@ function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
 /**
  * На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. `gone`: что игрок с неё уже сменил за монеты.
  * Места заняты: новый амулет один, на обмен, а рядом и кубик, и улучшение. Амулет уже куплен: их на новой полке нет совсем, второго лавка не продаст.
- * В самой первой лавке новичок знакомится с Зодчим, поэтому на полке всё знакомое. Свитков в первом городе нет: до них ещё дойдёт.
+ * В первом своём городе на полке всё знакомое: в первой лавке новое Зодчий, а сразу за второй начинается первое испытание. Свитков там нет, до них ещё дойдёт.
  */
 function makeShelves(s: Draft, gone?: Swapped): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
   const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : [])), count = s.shop?.hung ? 0 : hooksFull(s) ? 1 : rules.shopAmulets, both = count < rules.shopAmulets
-  const first = novice(s), withDie = chance(r, 0.5) || both || first, { amulets, dice: kinds } = pickWares(s, r, count, waiting, withDie, gone, first && s.round === 1), fresh = newTo(s)
+  // Новичок, который собирал раунды с первого хода, особых кубиков ещё не видел: тогда их нет и на полке.
+  const first = newcomer(s), early = first && !DICE.some((d) => d.id !== 'bone' && s.known!.includes(d.id)), withDie = (chance(r, 0.5) || both || first) && !early, { amulets, dice: kinds } = pickWares(s, r, count, waiting, withDie, gone, first), fresh = newTo(s)
   const items: ShopItem[] = [
     ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
     ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),
   ]
   meet(s, [...amulets, ...kinds])
-  if (kinds.length && !both) return items
+  if (early || (kinds.length && !both)) return items
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
   const fit = fitOf(s)

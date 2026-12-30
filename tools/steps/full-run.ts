@@ -12,7 +12,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
 
   // В первом раунде первого города кнопки скорости ещё нет: быструю включаем заранее.
   await run("localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, calm: false, hints: true }))"); await page.reload(); await page.waitForFunction('window.ready === true && !!window.ui', undefined, { timeout: 30000 })
-  await run(`game.startRun({ land: '${land}', step: 0, guilds: ['${a}', '${b}'], seed: 'полный-${land}' })`)
+  await run(`game.startRun({ land: '${land}', guilds: ['${a}', '${b}'], seed: 'полный-${land}' })`)
   await page.getByRole('button', { name: /Продолжить/ }).click({ timeout: 1500 }).catch(() => {})
   await page.waitForTimeout(900)
   // Карточка «Новое» приходит через секунду после экрана и может опередить щелчок: сначала закрываем её.

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START, PIECES } from '../src/content/index.ts'
 import { openOf } from '../src/core/defs.ts'
-import { core, diceFor } from '../src/core/index.ts'
+import { core, diceFor, trialsOf } from '../src/core/index.ts'
 import { fitOf, needsOf, onlyReach, propped, roomy, STRANGER } from '../src/core/props.ts'
 import { ALL_NODES, anyRun } from './play.ts'
 import type { Action, Effect, GuildId, NewRun, RunState } from '../src/core/types.ts'
 
 // Без подарков старого города: первым идёт предложение.
 const PLAIN = ALL_NODES.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
-const setup: NewRun = { land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN }
+const setup: NewRun = { land: 'river', guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN }
 
 test('лавка улучшает только комбинации, на которые хватит кубиков', () => {
   let seen = 0
@@ -34,9 +34,8 @@ test('подарки гильдий ждут за Предместьем: там
 
 test('в Предместье бывают только простые испытания: клеток, прогноза и перебросов они не отнимают', () => {
   const seen = new Set<string>()
-  // На пятой сложности их в последнем раунде два.
-  for (let i = 0; i < 60; i++) for (const step of [0, 5]) for (const id of core.newRun({ ...setup, land: 'suburb', step, seed: `easy-${i}` }).state.nextTrials) seen.add(id)
-  assert.deepEqual([...seen].sort(), ['collector', 'shortDay'])
+  for (let i = 0; i < 60; i++) for (const id of trialsOf(core.newRun({ ...setup, land: 'suburb', seed: `easy-${i}` }).state, 3)) seen.add(id)
+  assert.deepEqual([...seen], ['shortDay'])
 })
 
 test('перед каждым ходом ровно одна карта, в начале забега две, за каждый лишний ход ещё одна', () => {

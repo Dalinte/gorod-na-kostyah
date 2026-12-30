@@ -25,7 +25,7 @@ export function freeze<T>(x: T): T {
 export function anySetup(r: RngState, seed: string): NewRun {
   const guilds = shuffle(r, GUILD).slice(0, 2) as [GuildId, GuildId]
   return {
-    land: pick(r, LANDS).id, step: int(r, 0, 10), guilds, seed,
+    land: pick(r, LANDS).id, guilds, seed,
     unlocked: rand(r) < 0.3 ? ['lampSquare'] : rand(r) < 0.5 ? ALL_NODES : ALL_NODES.filter(() => rand(r) < 0.6),
   }
 }
@@ -142,7 +142,7 @@ export interface Town {
 }
 /** Город перед запуском, собранный вручную. */
 export function town(t: Town): RunState {
-  const { state } = core.newRun({ land: t.land ?? 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'town', unlocked: ALL_NODES })
+  const { state } = core.newRun({ land: t.land ?? 'suburb', guilds: ['smith', 'mirror'], seed: 'town', unlocked: ALL_NODES })
   let id = 100
   const dice: Die[] = (t.dice ?? [['bone', 6], ['bone', 6], ['bone', 4], ['bone', 3], ['bone', 1]]).map(([kind, , kept]) => ({
     id: id++, kind, kept: kept ?? 0, faces: (kind === 'loaded' ? [1, 1, 1, 6, 6, 6] : [1, 2, 3, 4, 5, 6]).map((pips) => ({ pips: pips as 1, engraved: 0 })),

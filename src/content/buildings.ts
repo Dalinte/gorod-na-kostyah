@@ -352,9 +352,10 @@ const road: BuildingDef[] = [
   {
     id: 'stable', name: 'Конюшня', guild: 'road', rarity: 'common',
     num: { a: [3, 5, 8] },
-    effects: [{ on: 'pass', once: true, do: { op: 'range', add: 'a' } }],
-    text: 'Кубик проедет дальше [[once|раз за ход]].',
-    tip: 'Ставь в начале дороги: кубики едут дальше.',
+    // Раньше клетки давал проезд, и указатель, который кубик встречал до Конюшни, о них ещё не знал: игрок поставил её у круга, а кубики на круг не свернули.
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } }],
+    text: 'Все кубики проедут дальше.',
+    tip: 'Ставь в стороне: место у дороги нужнее другим зданиям.',
   },
   {
     id: 'milestone', name: 'Верстовая башня', guild: 'road', rarity: 'common', opener: true,

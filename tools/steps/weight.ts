@@ -32,7 +32,7 @@ export default async (page: Page) => {
   await watch('заставка, картинки готовятся', 3)
   await page.waitForTimeout(6000)
   await watch('заставка, всё готово', 2)
-  await run('game.startRun({ land: "harbor", step: 0, guilds: ["painter", "glass"], seed: "вес" })')
+  await run('game.startRun({ land: "harbor", guilds: ["painter", "glass"], seed: "вес" })')
   await page.getByRole('button', { name: 'Продолжить' }).click().catch(() => {})
   await page.waitForTimeout(1500)
   await page.mouse.move(700, 420); await page.mouse.move(705, 424)

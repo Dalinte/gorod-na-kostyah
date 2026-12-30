@@ -1,7 +1,7 @@
 // Значки говорят то же, что делает ядро: строка собирается из эффектов и есть у каждого предмета.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AMULETS, BUILDINGS, DICE, GUILDS, PIECES, ROADS, STEPS, TRIALS } from '../src/content/index.ts'
+import { AMULETS, BUILDINGS, DICE, GUILDS, PIECES, ROADS, TRIALS } from '../src/content/index.ts'
 import type { Level } from '../src/core/types.ts'
 import { GLYPH_NAMES, glyphSvg, rowHtml, rowWords } from '../src/ui/glyphart.ts'
 import { GUILD_ROWS, MOST, badgeOf, roadRow, rowOf, type Rowed, type Token } from '../src/ui/glyphrow.ts'
@@ -9,7 +9,7 @@ import { GUILD_ROWS, MOST, badgeOf, roadRow, rowOf, type Rowed, type Token } fro
 const drawn = (row: readonly Token[]) => row.filter((t) => t.is === 'mark' || t.is === 'face' || t.is === 'pair').length
 const all: { name: string; def: Rowed; levels: readonly Level[] }[] = [
   ...BUILDINGS.map((def) => ({ name: def.name, def, levels: [1, 2, 3] as const })),
-  ...[...DICE, ...PIECES, ...AMULETS, ...TRIALS, ...STEPS].map((def) => ({ name: def.name, def, levels: [1] as const })),
+  ...[...DICE, ...PIECES, ...AMULETS, ...TRIALS].map((def) => ({ name: def.name, def, levels: [1] as const })),
 ]
 
 test('у каждого предмета есть строка значков, и в ней не больше пяти рисунков', () => {

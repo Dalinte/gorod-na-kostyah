@@ -1,5 +1,5 @@
 import type {
-  Action, AmuletDef, Amount, BuildingDef, ComboDef, Condition, Counter, DieKindDef, Effect, GuildId, Level, Num, NumTable, PieceDef, Pips, RoadDef, RuleId, ServiceId, StepDef, Trigger, TrialDef,
+  Action, AmuletDef, Amount, BuildingDef, ComboDef, Condition, Counter, DieKindDef, Effect, GuildId, Level, Num, NumTable, PieceDef, Pips, RoadDef, RuleId, ServiceId, Trigger, TrialDef,
 } from '../core/types.ts'
 import { COMBOS } from '../content/combos.ts'
 import type { MarkId } from './glyphart.ts'
@@ -19,7 +19,7 @@ export type Token =
   | { is: 'then' }
   | { is: 'gap' }
 
-export type Rowed = BuildingDef | DieKindDef | PieceDef | AmuletDef | TrialDef | StepDef
+export type Rowed = BuildingDef | DieKindDef | PieceDef | AmuletDef | TrialDef
 interface Clause { when: Token[]; does: Token[] }
 
 const mark = (id: MarkId, off?: boolean): Token => (off ? { is: 'mark', id, off: true } : { is: 'mark', id })
@@ -47,7 +47,7 @@ const RULED: Partial<Record<RuleId, MarkId>> = {
 const ENDLESS = 90
 
 type Kind = 'building' | 'die' | 'piece' | 'amulet' | 'rule'
-const kindOf = (def: Rowed): Kind => ('guild' in def ? 'building' : 'fromAct' in def || 'step' in def ? 'rule' : 'tip' in def ? (/^(ramp|bump|sign|bridge|square)/.test(def.id) || 'sign' in def || 'bridge' in def ? 'piece' : 'die') : 'amulet')
+const kindOf = (def: Rowed): Kind => ('guild' in def ? 'building' : 'fromAct' in def ? 'rule' : 'tip' in def ? (/^(ramp|bump|sign|bridge|square)/.test(def.id) || 'sign' in def || 'bridge' in def ? 'piece' : 'die') : 'amulet')
 
 /** `ones`: писать и единицы. Так строки двух уровней совпадают по устройству, и видно «2 → 1». */
 function clausesOf(def: Rowed, level: Level, ones: boolean): Clause[] {
@@ -266,10 +266,6 @@ function special(def: Rowed): Clause[] | null {
   }
   if ('bridge' in def && def.bridge) return [{ when: [mark('road')], does: [mark('water')] }]
   if ('faces' in def && def.faces) { const kinds = [...new Set(def.faces)]; return [{ when: [], does: kinds.flatMap((p) => [n(String(def.faces!.filter((x) => x === p).length)), face(p)]) }] }
-  if ('start' in def || 'doubleLastTrial' in def) {
-    const s = def as StepDef, own = rowsOf(def, 1)
-    return [...(s.start?.range ? [{ when: [], does: [signed(s.start.range), mark('cells') as Token] }] : []), ...(s.start?.dice ? [{ when: [], does: [n(String(s.start.dice), true), mark('die') as Token] }] : []), ...(s.doubleLastTrial ? [{ when: [], does: [n('2', true), mark('trial') as Token] }] : []), ...own]
-  }
   if (kindOf(def) === 'die' && !def.effects.length) return [{ when: [], does: [face(1), n('…'), face(6)] }]
   return null
 }

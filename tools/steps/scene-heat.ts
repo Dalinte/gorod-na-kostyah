@@ -61,7 +61,7 @@ export default async (first: Page) => {
   }
   const lesson = async () => {
     const p = await open('')
-    await p.run('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "a" })')
+    await p.run('game.startRun({ land: "suburb", guilds: ["smith", "mirror"], seed: "a" })')
     await p.page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
     await p.run('document.querySelectorAll(".place-screen").forEach((e) => e.remove()); for (let i = 0; i < 9 && game.run.offers; i++) game.send({ type: "skipOffer" }); game.send({ type: "roll" })')
     // Бросок занимает лоток на секунду с лишним: ход раньше не примут.
@@ -73,7 +73,7 @@ export default async (first: Page) => {
     await take(p.run, '{ kind: "offer", offer: 0 }', 'первый забег, карта после хода')
     await p.shot('lesson')
     // Город меряют обычным броском, поэтому места известны и до первого хода.
-    await p.run('game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" })')
+    await p.run('game.startRun({ land: "river", guilds: ["smith", "road"], seed: "proba" })')
     await p.page.waitForFunction('game.run.land === "river" && !!scene.place("gate")', undefined, { timeout: 20000 })
     await p.page.waitForTimeout(900)
     await take(p.run, '{ kind: "offer", offer: 0 }', 'броска ещё не было')

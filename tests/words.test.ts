@@ -7,7 +7,7 @@ import { DEMOS } from '../src/content/demos.ts'
 import { HINTS } from '../src/content/hints.ts'
 import type { NodeDef, Text } from '../src/core/types.ts'
 
-const { AMULETS, BUILDINGS, DICE, GUILDS, LANDS, OLD_CITY, PIECES, REFUSALS, ROADS, SERVICES, STEPS, TERMS, TRIALS } = content
+const { AMULETS, BUILDINGS, DICE, GUILDS, LANDS, OLD_CITY, PIECES, REFUSALS, ROADS, SERVICES, TERMS, TRIALS } = content
 
 /** Слова, которых в игре больше нет: корень и чем его заменили. */
 const GONE: readonly (readonly [RegExp, string])[] = [
@@ -40,7 +40,7 @@ test('в содержимом нет слов, от которых игра от
 test('описание это фраза до восьми слов, вторая строка только для второго правила', () => {
   const list: [string, string][] = [
     ...[...BUILDINGS, ...DICE, ...PIECES, ...AMULETS].flatMap((x) => each(x.text).map((t): [string, string] => [x.name, t])),
-    ...[...TRIALS, ...OLD_CITY, ...LANDS].map((x): [string, string] => [x.name, x.text]), ...ROADS.map((x): [string, string] => [x.id, x.text]), ...STEPS.map((x): [string, string] => [x.name, x.text]),
+    ...[...TRIALS, ...OLD_CITY, ...LANDS].map((x): [string, string] => [x.name, x.text]), ...ROADS.map((x): [string, string] => [x.id, x.text]),
     ...GUILDS.flatMap((g): [string, string][] => [[g.name, g.motto], [g.name, g.gift.text]]), ...Object.values(SERVICES).map((s): [string, string] => [s.name, s.text]),
     ...Object.entries(REFUSALS).map(([k, t]): [string, string] => [k, t]),
   ]

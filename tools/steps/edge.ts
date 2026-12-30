@@ -10,7 +10,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await shot('edge-title')
     await page.getByRole('button', { name: /Продолжить/ }).click(); await page.waitForTimeout(700)
   }
-  await run('localStorage.clear(); game.profile = { ...game.profile, runs: 3 }; game.setProfile(game.profile); game.startRun({ land: "river", step: 0, guilds: ["smith", "monk"], seed: "края" })')
+  await run('localStorage.clear(); game.profile = { ...game.profile, runs: 3 }; game.setProfile(game.profile); game.startRun({ land: "river", guilds: ["smith", "monk"], seed: "края" })')
   await back('стройка'); await shot('edge-build')
   for (let i = 0; i < 2; i++) await run('game.send({ type: "skipOffer" })')
   await page.waitForTimeout(300); await run('game.send({ type: "roll" })'); await page.waitForTimeout(1300)

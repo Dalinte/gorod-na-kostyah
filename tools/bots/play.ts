@@ -16,7 +16,6 @@ export type OpenName = 'start' | 'some' | 'all'
 export interface Order {
   bot: BotName
   land: LandId
-  step: number
   guilds: readonly [GuildId, GuildId]
   seed: string
   open: OpenName
@@ -74,7 +73,7 @@ export function play(o: Order): Outcome {
   Novice.love = o.love ?? null
   Rule.old = !!o.old
   const g = new Game({
-    land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
+    land: o.land, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)
   if (o.gift) g.s = { ...g.s, amulets: o.gift.map((id) => ({ id, charge: 0 })) }
   const r = makeRng(o.seed, 'bot')

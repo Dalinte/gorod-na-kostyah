@@ -97,7 +97,7 @@ export type Amount = Num | Scaled
  * - здание слышит кубики, которые проезжают мимо него;
  * - вид кубика слышит только свой кубик, `pass` для него это проезд мимо любого здания;
  * - деталь улицы слышит кубики на своей клетке;
- * - амулет, испытание, ступень и гильдия слышат всех.
+ * - амулет, испытание и гильдия слышат всех.
  */
 export type Trigger =
   | 'always'     // действует постоянно: правила забега и помощь соседям
@@ -465,16 +465,6 @@ export interface LandDef {
   first?: TrialId
 }
 
-export interface StepDef {
-  step: number
-  name: string
-  text: string
-  effects: readonly Effect[]
-  /** Чего нельзя выразить правилом. */
-  start?: { dice?: number; range?: number }
-  doubleLastTrial?: true
-}
-
 /** Развилка: какой раунд играть дальше. */
 /** Трудность цели на развилке. */
 export type RoadLevel = 'easy' | 'normal' | 'hard'
@@ -779,7 +769,6 @@ export interface RunState {
   rng: Record<RngStream, RngState>
 
   land: LandId
-  step: number                       // ступень сложности, 0–5
   guilds: readonly [GuildId, GuildId]
   /** Что открыто на карте старого города на миг начала забега. */
   unlocked: readonly NodeId[]
@@ -866,7 +855,7 @@ export interface ProfileState {
   version: 2
   candles: number
   lit: readonly NodeId[]
-  /** Наибольшая пройденная ступень в каждой земле. Нет записи: победы не было. */
+  /** Земли, где игрок победил. Число осталось от прежней общей сложности и ничего не значит. Нет записи: победы не было. */
   wins: Partial<Record<LandId, number>>
   runs: number
   /** Коды предметов, которые игрок встречал: в справочнике они открыты. */
@@ -934,7 +923,6 @@ export type ProfileCommand =
 
 export interface NewRun {
   land: LandId
-  step: number
   guilds: readonly [GuildId, GuildId]
   seed: string
   unlocked: readonly NodeId[]
@@ -1123,13 +1111,13 @@ export interface CoreApi {
    * Самая короткая, без концов; пустая, если клетки соседние. null: дороги нет.
    */
   sideStreet(state: RunState, from: Cell, into: Cell): readonly Cell[] | null
-  /** Все правила забега с прибавками амулетов, испытаний, зданий и ступени. */
+  /** Все правила забега с прибавками амулетов, испытаний и зданий. */
   rulesOf(state: RunState): Rules
   /** Итог без журнала: в лотке нынешнего броска, на стройке, в лавке и на развилке средний итог обычного. */
   totalOf(state: RunState): number
   /** Настоящий множитель каждой комбинации, которую можно собрать: улучшения и амулеты внутри. */
   multsOf(state: RunState): Partial<Record<ComboId, number>>
-  /** Дань раунда, если пойти этой дорогой. Амулеты и ступень учтены. */
+  /** Дань раунда, если пойти этой дорогой. Амулеты учтены. */
   tributeOf(state: RunState, round: number, road: RoadId | null): number
   /** Во что сейчас обходится любая покупка. */
   priceOf(state: RunState, what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number

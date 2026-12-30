@@ -5,13 +5,13 @@ import { core, newProfile } from '../src/core/index.ts'
 import type { ProfileState, RunState } from '../src/core/types.ts'
 import { town } from './play.ts'
 
-const end = (land: 'suburb' | 'river' | 'hill', phase: 'won' | 'lost', roundsWon: number, step = 0): RunState => {
+const end = (land: 'suburb' | 'river' | 'hill', phase: 'won' | 'lost', roundsWon: number): RunState => {
   const s = town({ land })
-  return { ...s, step, phase, stats: { ...s.stats, roundsWon } }
+  return { ...s, phase, stats: { ...s.stats, roundsWon } }
 }
 const finish = (p: ProfileState, run: RunState) => core.applyProfile(p, { type: 'finishRun', run })
 
-test('свечи: раунды, испытания, победа и первая победа на ступени', () => {
+test('свечи: раунды, испытания, победа и первая победа в земле', () => {
   const p = newProfile()
   assert.deepEqual(p.lit, ['lampSquare'])
   assert.equal(finish(p, end('suburb', 'lost', 0)).candles, CANDLES.firstRunMin, 'первый забег приносит не меньше')
@@ -21,8 +21,8 @@ test('свечи: раунды, испытания, победа и первая
   assert.equal(won.candles, 3 + 1 + 3 + 5)
   assert.ok(won.profile.lit.includes('riverGate') && !won.profile.lit.includes('hillGate'))
   assert.equal(finish(won.profile, end('suburb', 'won', 3)).candles, 7)
-  assert.equal(finish(won.profile, end('suburb', 'won', 3, 1)).candles, 12)
-  assert.equal(finish(won.profile, end('suburb', 'won', 3, 1)).profile.wins.suburb, 1)
+  // У прежних игроков в победах лежит номер пройденной сложности: он ничего не значит и не пропадает.
+  assert.equal(finish({ ...won.profile, wins: { suburb: 3 } }, end('suburb', 'won', 3)).profile.wins.suburb, 3)
 })
 
 test('новые ворота зажигаются у того, кто победил ещё до обновления', () => {

@@ -12,7 +12,7 @@ const states = JSON.parse(readFileSync('tests/fixtures/states.json', 'utf8')) as
 const bone = (id: number): Die => ({ id, kind: 'bone', faces: ([1, 2, 3, 4, 5, 6] as Pips[]).map((pips) => ({ pips, engraved: 0 })), kept: 0 })
 /** Город с одной Кузницей, в котором грани никто не поворачивает. */
 const plain = (dice: number, unlocked: readonly string[] = ['lampSquare']): RunState => {
-  const { state } = core.newRun({ land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'развилка', unlocked })
+  const { state } = core.newRun({ land: 'river', guilds: ['smith', 'road'], seed: 'развилка', unlocked })
   return { ...state, phase: 'roads', offers: null, picksLeft: 0, gathered: 1, tribute: 1, dice: Array.from({ length: dice }, (_, i) => bone(500 + i)), sample: [{ die: 500, face: 0, freeRerollsLeft: 0 }], board: { ...state.board, buildings: [{ id: 99, def: 'forge', cell: [2, 1], level: 1, counters: [] }] } }
 }
 const planOf = (run: RunState) => { const worth = core.totalOf({ ...run, phase: 'build' }); return { worth, need: planner(run, worth) } }
@@ -71,7 +71,7 @@ test('тайных комбинаций развилка не советует, 
 })
 
 test('в Столице обычный ход собирает обе казны, и развилка говорит о них обеих', () => {
-  const town = (dice: number): RunState => ({ ...plain(dice), land: 'capital', board: { ...core.newRun({ land: 'capital', step: 0, guilds: ['smith', 'road'], seed: 'столица', unlocked: ['lampSquare'] }).state.board, buildings: [] } })
+  const town = (dice: number): RunState => ({ ...plain(dice), land: 'capital', board: { ...core.newRun({ land: 'capital', guilds: ['smith', 'road'], seed: 'столица', unlocked: ['lampSquare'] }).state.board, buildings: [] } })
   for (const [dice, small, big, mult, text] of [[8, 'four', 'longRun', 48, 'с Каре и Большим стритом'], [7, 'four', 'shortRun', 18, 'с Каре и Малым стритом']] as const) {
     const run = town(dice), { worth, need } = planOf(run)
     assert.ok(usualRuns(run).every((l) => l.small === small && l.combo === big && l.mult === mult), usualRuns(run).map((l) => `${l.small}+${l.combo} ×${l.mult}`).join(', '))

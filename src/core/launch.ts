@@ -2,7 +2,7 @@
 import { COMBOS, PAINT_SETS, RUN } from '../content/index.ts'
 import { climb, graphOf } from './board.ts'
 import { combosOf, insideOf, sizeOf, type Made } from './combos.ts'
-import { amuletEffects, buildingDef, compiled, dieDef, openOf, pieceDef, stepsUpTo, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
+import { amuletEffects, buildingDef, compiled, dieDef, openOf, pieceDef, trialDef, tunedKind, type CEffect, type Compiled } from './defs.ts'
 import {
   ARRIVED, MOVING, PAINTS, PENDING, STALLED, cellAt, context, emit, everyone, fire, fireAll, fireGlobals, gain, gone, lose, pass, stalledNear,
   type BuildingOwner, type Owner, type Runner, type World, tenths } from './effects.ts'
@@ -89,7 +89,6 @@ function world(state: RunState, queue: readonly TrayDie[], log: boolean, plain: 
   const globals: Owner[] = [
     ...state.amulets.map((a, index) => own('amulet', -1, { by: 'amulet', index }, amuletEffects(a), a.charge, a.counters)),
     ...state.trials.map((id) => own('rule', -1, { by: 'trial', id }, compiled(trialDef(id)))),
-    ...stepsUpTo(state.step).map((s) => own('rule', -1, { by: 'rule' }, compiled(s))),
   ]
   const ears: World['ears'] = {}
   for (const o of globals) for (const on of Object.keys(o.effects.on) as Trigger[]) (ears[on] ??= []).push(o)

@@ -6,7 +6,7 @@ import { BOT, groups, table } from './report.ts'
 /** Дань круглая: две значащие цифры, а до тысячи шаг 50. */
 export const round = (x: number) => { const step = x < 1000 ? 50 : 10 ** (Math.floor(Math.log10(x)) - 1); return Math.round(x / step) * step }
 
-/** Доля побед и проигрыши по раундам, если бы дань была такой. Прибавки дорог и ступеней остаются. */
+/** Доля побед и проигрыши по раундам, если бы дань была такой. Прибавки дорог остаются. */
 export function replay(all: readonly Outcome[], tributes: readonly number[]) {
   const lost = tributes.map(() => 0)
   let won = 0
@@ -19,7 +19,7 @@ export function replay(all: readonly Outcome[], tributes: readonly number[]) {
 }
 
 export function fit(all: readonly Outcome[], goal: number) {
-  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot, x.order.step].join())) {
+  for (const [, list] of groups(all, (x) => [x.order.land, x.order.bot].join())) {
     const { order } = list[0]!, base = LANDS.find((l) => l.id === order.land)!.tributes, rounds = base.length
     // Начало прощает больше, конец меньше: доля проигрышей раунда растёт линейно.
     const weight = (i: number) => (i + 1.5) / (rounds * (rounds + 2) / 2), raw: number[] = []
@@ -34,7 +34,7 @@ export function fit(all: readonly Outcome[], goal: number) {
     }
     const now = replay(list, base), next = raw.map(round), then = replay(list, next)
     const pct = (x: number) => Math.round(x * 100)
-    console.log(`${LANDS.find((l) => l.id === order.land)!.name}, ${BOT[order.bot]}, ступень ${order.step}: сейчас ${pct(now.won)}%, с подобранной данью ${pct(then.won)}% (цель ${pct(goal)}%)`)
+    console.log(`${LANDS.find((l) => l.id === order.land)!.name}, ${BOT[order.bot]}: сейчас ${pct(now.won)}%, с подобранной данью ${pct(then.won)}% (цель ${pct(goal)}%)`)
     table(['Раунд', ...base.map((_, i) => String(i + 1))], [
       ['Дань сейчас', ...base], ['Проигрыши, %', ...now.lost.map(pct)], ['Подобрана', ...next], ['Проигрыши, %', ...then.lost.map(pct)],
     ])

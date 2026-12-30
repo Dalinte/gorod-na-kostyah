@@ -51,7 +51,7 @@ export default async (page: Page) => {
   await page.waitForTimeout(700)
   console.log('Вкладка скрыта:', JSON.stringify(await look()))
   await hide(false)
-  await page.evaluate('game.leaveRun(); game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"] })').catch((e) => console.log('Новый забег не начался:', String(e)))
+  await page.evaluate('game.leaveRun(); game.startRun({ land: "suburb", guilds: ["smith", "mirror"] })').catch((e) => console.log('Новый забег не начался:', String(e)))
   await page.waitForTimeout(1500)
   console.log('Новый забег:', JSON.stringify(await look()))
   const [data, rate] = await page.evaluate(() => {

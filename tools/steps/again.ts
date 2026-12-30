@@ -23,7 +23,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await ready()
   await run("localStorage.clear(); localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, hints: false, calm: false })); localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...game.profile, runs: 0, lessons: ['throw','house','bend','cards','order','copy','shop'], hints: ['news:town','news:guilds','news:oldCity'] } }))")
   await page.reload(); await ready()
-  await run("game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'повтор' })"); await pause(900)
+  await run("game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'повтор' })"); await pause(900)
   const start = await town(), first = await lose()
   await toEnd(); await shot('повтор-итоги')
   console.log('итоги:', (await page.locator('.end').innerText()).replace(/\s+/g, ' '))
@@ -33,7 +33,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   yes((await town()) === start, 'перезагрузка этого не портит')
   const second = await lose(); yes(first !== second, `кубики другие: ${first} и ${second}`)
   // Второй раунд начинается в лавке перед ним: покупка отменена, монеты вернулись.
-  await run("game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'повтор-лавка' })"); await pause(900)
+  await run("game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'повтор-лавка' })"); await pause(900)
   await run('game.run = { ...game.run, tribute: 1 }')
   while (await run('!!game.run.offers')) await run("game.send({ type: 'skipOffer' })")
   await run("game.send({ type: 'roll' })"); await pause(500); await run("game.send({ type: 'launch' })"); await pause(120); await page.keyboard.press('Space'); await idle()

@@ -13,7 +13,7 @@ import { h, num } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, serviceFormula } from './glyph.ts'
 import { usualWith } from './ladder.ts'
-import { master } from './look.ts'
+import { icon, master } from './look.ts'
 import { sayNo } from './pop.ts'
 import type { Screens } from './screens.ts'
 import { coinsFor } from './text.ts'
@@ -21,7 +21,13 @@ import { tip } from './tip.ts'
 
 const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', glyph('coin'), String(n))
 
-/** Лавка: на полке три вещи с бирками, у прилавка двое мастеров. Выбор маленький, поэтому всё крупное. Амулет за посещение один: купил, и остальные гаснут. */
+/** Почему второй амулет не купить. Так говорят и бирка под замком, и подсказка до покупки. */
+const ONE = 'Можно купить один амулет за раз'
+
+/**
+ * Лавка: на полке три вещи с бирками, у прилавка двое мастеров. Выбор маленький, поэтому всё крупное.
+ * Амулет за посещение один. Это видно ещё до покупки: между бирками амулетов стоит «или». Купил один, и на остальных висит замок.
+ */
 export class Shop {
   readonly el: HTMLElement
   private readonly app: App
@@ -83,9 +89,11 @@ export class Shop {
 
   private item(item: ShopItem, i: number, run: RunState) {
     const cost = this.app.price({ item: i }), closed = item.kind === 'amulet' && !item.sold && !!run.shop!.hung, poor = !closed && cost > run.coins, face = this.face(item, run), art = face.figure()
+    const either = item.kind === 'amulet' && run.shop!.items[i - 1]?.kind === 'amulet' && !run.shop!.hung
     const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${closed ? ' closed' : ''}${poor ? ' dear' : ''}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, disabled: item.sold, 'aria-disabled': closed || null, onclick: () => void this.buy(i, art) },
-      h('span', { class: 'ware-art' }, art), cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : closed ? h('b', { class: 'over' }, 'Один за раз') : price(cost, run.coins)))
-    if (!item.sold && item.kind !== 'decree') tip(el, () => cardTip(face), 300)
+      h('span', { class: 'ware-art' }, art), closed && icon('lock', 'ware-lock'), either && h('b', { class: 'ware-or', 'aria-hidden': 'true' }, 'или'),
+      cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : closed ? h('b', { class: 'over' }, ONE) : price(cost, run.coins)))
+    if (!item.sold && item.kind !== 'decree') tip(el, () => cardTip(face, item.kind === 'amulet' ? `${ONE}.` : undefined), 300)
     return el
   }
   private async buy(i: number, art: HTMLElement) {

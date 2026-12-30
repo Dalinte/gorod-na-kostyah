@@ -14,7 +14,7 @@ import { accountOf, comboName } from '../src/ui/account.ts'
 import { ALL_NODES, town, type Town } from './play.ts'
 
 const land = (id: string) => LANDS.find((l) => l.id === id)!
-const fresh = (id: string, seed = 'x'): RunState => ({ ...core.newRun({ land: id, step: 0, guilds: ['smith', 'road'], seed, unlocked: ALL_NODES }).state, rewards: [] })
+const fresh = (id: string, seed = 'x'): RunState => ({ ...core.newRun({ land: id, guilds: ['smith', 'road'], seed, unlocked: ALL_NODES }).state, rewards: [] })
 const bones = (...pips: number[]) => pips.map((p) => ['bone', p] as const)
 const run = (t: Town, plain = false) => { const s = town(t); return launch(s, s.tray, { plain }) }
 type Of<E extends LaunchEvent['e']> = Extract<LaunchEvent, { e: E }>
@@ -168,12 +168,10 @@ test('Столица: свиток хода называет обе казны, 
   assert.deepEqual([comboName('longRun', 'four'), comboName('scatter', 'four'), comboName('longRun')], ['Каре и Большой стрит', 'Каре', 'Большой стрит'])
 })
 
-test('Столица сразу даёт восемь кубиков, сложность отнимает один', () => {
+test('Столица сразу даёт восемь кубиков, остальные земли пять', () => {
   assert.equal(fresh('capital').dice.length, 8)
   assert.equal(core.rulesOf(fresh('capital')).trayMax, 8)
-  assert.equal(core.newRun({ land: 'capital', step: 4, guilds: ['smith', 'mirror'], seed: 'x', unlocked: ALL_NODES }).state.dice.length, 7)
   for (const id of ['suburb', 'river', 'hill', 'harbor', 'fair']) assert.equal(fresh(id).dice.length, 5, id)
-  assert.equal(core.newRun({ land: 'hill', step: 4, guilds: ['smith', 'mirror'], seed: 'x', unlocked: ALL_NODES }).state.dice.length, 4)
 })
 
 test('игра на новой земле переживает сохранение и перезагрузку, старые сохранения о новых полях не знают', () => {

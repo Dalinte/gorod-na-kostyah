@@ -1,7 +1,7 @@
 // Забег: начало и приём команд.
 import { LANDS, RING_SIGN, RUN } from '../content/index.ts'
 import { moveBuilding, razeBuilding, refreshOffers, skipOffer, take } from './build.ts'
-import { guildDef, landDef, lessonDef, stepsUpTo } from './defs.ts'
+import { guildDef, landDef, lessonDef } from './defs.ts'
 import { setTable } from './lesson.ts'
 import { meet, nextOffers } from './offers.ts'
 import { makeRng } from './rng.ts'
@@ -17,7 +17,7 @@ import type { ApplyResult, Command, GameEvent, NewRun, Refusal, RunState } from 
 function lessonRun(setup: NewRun): NewRun {
   if (!setup.lesson) return setup
   const { seeds } = lessonDef(setup.lesson)
-  return { ...setup, land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: seeds[(setup.attempt ?? 0) % seeds.length]!, unlocked: [] }
+  return { ...setup, land: 'suburb', guilds: ['smith', 'mirror'], seed: seeds[(setup.attempt ?? 0) % seeds.length]!, unlocked: [] }
 }
 
 export function newRun(asked: NewRun): { state: RunState; events: readonly GameEvent[] } {
@@ -26,7 +26,7 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
   const s: Draft = {
     version: 2, seed,
     rng: { roll: makeRng(seed, 'roll'), offers: makeRng(seed, 'offers'), shop: makeRng(seed, 'shop'), roads: makeRng(seed, 'roads') },
-    land: setup.land, step: setup.step, guilds: setup.guilds, unlocked: setup.unlocked,
+    land: setup.land, guilds: setup.guilds, unlocked: setup.unlocked,
     ...(setup.lesson ? { lesson: setup.lesson } : null), ...(setup.known ? { known: setup.known } : null),
     phase: 'build', round: 1, road: null, trials: [], nextTrials: [], tribute: 0, gathered: 0, launch: 1, launchesLeft: 0,
     coins: lesson ? 0 : RUN.startCoins, extraRules: {}, dice: [], tray: [], rerollsLeft: 0, rerollsUsed: 0,
@@ -46,10 +46,8 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
     usedCombos: [], lastActs: {}, closedBuilding: null, sample: [], nextId: 1,
     stats: { bestLaunch: 0, totalScore: 0, launches: 0, arrived: 0, bestDie: 0, mostArrived: 0, roundsWon: 0, byBuilding: {} },
   }
-  const steps = stepsUpTo(setup.step)
-  let count: number = land.dice ?? RUN.startDice, range = 0
-  // Сложность отнимает один кубик у любой земли, а не ставит всем четыре.
-  for (const x of steps) { count -= RUN.startDice - (x.start?.dice ?? RUN.startDice); range += x.start?.range ?? 0 }
+  const count: number = land.dice ?? RUN.startDice
+  let range = 0
   // В уроках и в Предместье подарков нет: новичок сначала узнаёт сами гильдии.
   const gifts = setup.land === LANDS[0]!.id ? [] : setup.guilds.map((id) => guildDef(id).gift)
   const special = gifts.flatMap((g) => g.dice ?? [])

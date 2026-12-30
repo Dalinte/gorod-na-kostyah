@@ -160,7 +160,7 @@ export class Game implements App {
 
   /** Сколько раз урок проигран: следующая попытка бросает другие кубики. */
   private readonly tries = new Map<LessonId, number>()
-  startLesson(id: LessonId) { this.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], lesson: id, attempt: this.tries.get(id) ?? 0 }) }
+  startLesson(id: LessonId) { this.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], lesson: id, attempt: this.tries.get(id) ?? 0 }) }
   nextLesson() { return LESSONS.find((l) => !this.profile.lessons.includes(l.id))?.id ?? null }
 
   /** Забег, который бросили посередине, кончается как сданный: свечи за пройденные раунды уже заработаны. */

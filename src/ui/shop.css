@@ -17,6 +17,9 @@
 .ware-tag::before,.ware-tag::after{content:"";position:absolute;top:-2rem;width:.16rem;height:2.1rem;background:#d8bf8c;box-shadow:.05rem 0 .1rem #000a}.ware-tag::before{left:22%}.ware-tag::after{right:22%}
 .ware:hover:not(:disabled) .ware-tag{filter:brightness(1.05);box-shadow:0 .25rem .7rem #0009,0 0 0 .16rem #7fe3d4,inset 0 0 1.4rem #a06a2a33}
 .ware.closed .ware-art,.ware.closed:hover:not(:disabled) .ware-art{filter:grayscale(.75) brightness(.5);transform:none}.ware.closed .ware-tag,.ware.closed:hover:not(:disabled) .ware-tag{filter:grayscale(.5) brightness(.66);box-shadow:0 .25rem .5rem #0009}.ware.sold{cursor:default}.ware.sold .ware-art{opacity:0;transform:translateY(-1rem) scale(.8);transition:opacity .25s,transform .3s}.ware.sold .ware-tag{filter:brightness(.72)}
+.ware-lock{position:absolute;left:50%;top:calc(var(--art)*.5);width:4.6rem;height:4.6rem;margin:-2.3rem 0 0 -2.3rem;filter:drop-shadow(0 .3rem .4rem #000c)}.ware-tag .over{text-wrap:balance}
+/* «или» между двумя амулетами: видно, что из них берут один */
+.ware-or{position:absolute;z-index:2;left:calc(var(--gap)*-.5);top:calc(100% - 7rem);translate:-50% -50%;min-width:4.2rem;height:4.2rem;display:grid;place-items:center;border-radius:50%;font:800 max(16px,1.55rem)/1 "Alegreya",serif;color:var(--ink);background:radial-gradient(circle at 38% 30%,#ffe9ad,#d9a441 70%,#a9772a);box-shadow:0 0 0 .18rem #5a3818,0 .35rem .6rem #000a}
 .ware-tag .price,.smith-tag .price{font-size:max(20px,1.95rem)}
 
 /* Двое мастеров стоят перед прилавком в пояс, рядом с каждым его бирка */

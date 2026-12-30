@@ -97,7 +97,7 @@ test('лишние касания и правда лишние: без них х
       assert.deepEqual([some.total, some.coins, some.runners], [all.total, all.coins, all.runners], `${b.name}, уровень ${level}: касаний нужно больше, чем ${n}`)
     }
   }
-  assert.ok(['mirrorshop', 'engraver', 'stable', 'chapel', 'redDye'].every((id) => short.includes(id)), 'хватает одного касания')
+  assert.ok(['mirrorshop', 'engraver', 'chapel', 'redDye'].every((id) => short.includes(id)), 'хватает одного касания')
   assert.ok(['forge', 'mill', 'weighhouse', 'barn', 'fountain', 'crooked'].every((id) => !short.includes(id)), 'каждое касание на счету')
   assert.equal(enough('arch', 1), 3, 'Триумфальная арка ждёт третьего проезда')
   assert.equal(enough('chapel', 1, 2), 2, 'с амулетом «раз за ход» срабатывает дважды')

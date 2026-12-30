@@ -1,6 +1,6 @@
 // Боты играют настоящим ядром и печатают таблицы для docs/BALANCE.md.
 //   npm run bots                                    короткий обзор: все земли, наугад, ученик и толковый
-//   npm run bots -- --bots master --lands hill --steps 0,5,10 --runs 60 --show wins,pairs
+//   npm run bots -- --bots master --lands hill --runs 60 --show wins,pairs
 //   npm run bots -- --lands hill --pairs wave1 --measure --show rounds     сила города по раундам, проигрыш не кончает забег
 //   npm run bots -- --lands hill --bots clever --measure --show fit --goal 0.5   подобрать дань под цель
 //   npm run bots -- --bots clever --still …                                    дорогу не тянут и зданий на неё не ставят: чего стоит главная механика
@@ -21,7 +21,7 @@ import { fit } from './bots/fit.ts'
 import { items, pairs, rounds, styles, trials, wins } from './bots/report.ts'
 
 const { values: v } = parseArgs({ options: {
-  bots: { type: 'string', default: 'random,novice,clever' }, lands: { type: 'string', default: 'suburb,river,hill,harbor,fair,capital' }, steps: { type: 'string', default: '0' },
+  bots: { type: 'string', default: 'random,novice,clever' }, lands: { type: 'string', default: 'suburb,river,hill,harbor,fair,capital' },
   pairs: { type: 'string', default: 'all' }, runs: { type: 'string', default: '28' }, seed: { type: 'string', default: 'a' }, open: { type: 'string', default: 'auto' },
   measure: { type: 'boolean', default: false }, still: { type: 'boolean', default: false }, lazy: { type: 'boolean', default: false }, old: { type: 'boolean', default: false }, love: { type: 'string' }, gift: { type: 'string' }, fresh: { type: 'boolean', default: false }, again: { type: 'string', default: '0' }, show: { type: 'string', default: 'wins' }, threads: { type: 'string', default: '4' },
   patch: { type: 'string' }, save: { type: 'string' }, load: { type: 'string' }, kinds: { type: 'string' }, only: { type: 'string', default: '0' }, quiet: { type: 'boolean', default: false }, goal: { type: 'string', default: '0.5' },
@@ -36,11 +36,11 @@ const couples = v.pairs === 'all' ? cross(ids(2)) : v.pairs === 'wave1' ? cross(
 
 // Соседние заказы разные: пары идут по кругу, а порядок гильдий в паре меняется.
 const orders: Order[] = []
-for (const land of v.lands.split(',')) for (const bot of v.bots.split(',') as BotName[]) for (const step of v.steps.split(',').map(Number)) {
+for (const land of v.lands.split(',')) for (const bot of v.bots.split(',') as BotName[]) {
   for (let i = 0; i < Number(v.runs); i++) {
     const [a, b] = couples[i % couples.length]!, turn = Math.floor(i / couples.length) % 2
     const open = v.open === 'auto' ? (land === 'suburb' ? 'start' : land === 'river' ? 'some' : 'all') : v.open as OpenName
-    orders.push({ bot, land, step, guilds: turn ? [b, a] : [a, b], seed: `${v.seed}-${i}`, open, measure: v.measure, ...(v.still ? { ban: 'road' as const } : v.lazy ? { ban: 'hands' as const } : null), fresh: v.fresh, again: Number(v.again), ...(v.old ? { old: true } : null), ...(v.love ? { love: v.love } : null), ...(v.gift ? { gift: v.gift.split(',') } : null) })
+    orders.push({ bot, land, guilds: turn ? [b, a] : [a, b], seed: `${v.seed}-${i}`, open, measure: v.measure, ...(v.still ? { ban: 'road' as const } : v.lazy ? { ban: 'hands' as const } : null), fresh: v.fresh, again: Number(v.again), ...(v.old ? { old: true } : null), ...(v.love ? { love: v.love } : null), ...(v.gift ? { gift: v.gift.split(',') } : null) })
   }
 }
 const start = performance.now()

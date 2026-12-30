@@ -1,6 +1,6 @@
 // Справочник содержимого по кодам и эффекты, готовые к счёту: буквы заменены числами по уровню.
 import {
-  AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, OLD_CITY, OPEN_FROM_START, PIECES, RING_SIGN, ROADS, STAR, STEPS, TRIALS,
+  AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, OLD_CITY, OPEN_FROM_START, PIECES, RING_SIGN, ROADS, STAR, TRIALS,
 } from '../content/index.ts'
 import type {
   Action, Amount, Amulet, BuildingTag, Counter, DieKindDef, DieKindId, Effect, Feature, GuildId, Level, NodeId, Num, NumKey, NumTable, Paint, Pips, RuleId, Target,
@@ -216,4 +216,3 @@ export function openOf(lit: readonly NodeId[]): Open {
 }
 
 /** Ступени складываются: на третьей действуют первая, вторая и третья. */
-export const stepsUpTo = (step: number) => STEPS.filter((s) => s.step <= step)

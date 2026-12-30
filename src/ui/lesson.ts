@@ -8,7 +8,7 @@ import { token } from './look.ts'
 import { DEAF, faceOf, paperCard, pressBySpace, showpiece } from './news.ts'
 
 /** Первый свой город: сразу после последнего урока. */
-export const FIRST_CITY = { land: 'suburb', step: 0, guilds: ['smith', 'mirror'] } as const
+export const FIRST_CITY = { land: 'suburb', guilds: ['smith', 'mirror'] } as const
 
 /** Конец урока. Прошёл: праздник и карточка следующей новой вещи. Не прошёл: одна фраза и ещё одна попытка. */
 export class LessonEnd {

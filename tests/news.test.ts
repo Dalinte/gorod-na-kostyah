@@ -28,7 +28,7 @@ test('перед уроком одна карточка, второй раз е�
 
 test('в забеге не больше одной карточки между двумя ходами', async () => {
   const { game, shown } = sit()
-  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'карточки' }); await settle()
+  game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'карточки' }); await settle()
   assert.deepEqual(shown.map((n) => n.id), ['town'])
   // Горка среди карт ждёт следующего хода.
   game.run = { ...game.run!, offers: [{ kind: 'piece', def: 'ramp' }, { kind: 'building', def: 'forge', level: 1 }] }
@@ -42,7 +42,7 @@ test('в забеге не больше одной карточки между �
 })
 
 test('земля со своим правилом представляется один раз, до первого хода, а подарки идут сразу за ней', async () => {
-  const { game, shown } = sit(), start = async (land: string) => { game.startRun({ land, step: 0, guilds: ['smith', 'road'], seed: `земля ${land} ${shown.length}` }); game.run = { ...game.run!, rewards: [] }; game.lock(Promise.resolve()); await settle() }
+  const { game, shown } = sit(), start = async (land: string) => { game.startRun({ land, guilds: ['smith', 'road'], seed: `земля ${land} ${shown.length}` }); game.run = { ...game.run!, rewards: [] }; game.lock(Promise.resolve()); await settle() }
   await start('fair')
   assert.deepEqual(shown.map((n) => n.id), ['land', 'gifts'])
   assert.deepEqual([shown[0]!.title, shown[0]!.demo, shown[0]!.text], ['Ярмарка', 'fair', 'Кубики проезжают кольцо три раза.'])
@@ -56,7 +56,7 @@ test('земля со своим правилом представляется �
 
 test('карточка не обрывает жест: пока карта в руке, она ждёт', async () => {
   const { game, shown } = sit()
-  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'жест' }); await settle()
+  game.startRun({ land: 'river', guilds: ['smith', 'road'], seed: 'жест' }); await settle()
   const before = shown.length
   game.hold({ kind: 'offer', offer: 0 })
   game.run = { ...game.run!, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 1 } }
@@ -69,7 +69,7 @@ test('карточка не обрывает жест: пока карта в р
 test('на заставке и в меню карточка не появляется, она ждёт игрока за столом', async () => {
   const { game, shown, table } = sit()
   table.free = false
-  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'заставка' }); await settle()
+  game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'заставка' }); await settle()
   assert.equal(shown.length, 0)
   table.free = true
   await new Promise((ok) => setTimeout(ok, 400))
@@ -78,7 +78,7 @@ test('на заставке и в меню карточка не появляе�
 
 test('испытание рассказывает своё правило', async () => {
   const { game, shown } = sit()
-  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()
+  game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'испытание' }); await settle()
   game.run = { ...game.run!, round: 3, trials: ['shortDay'], stats: { ...game.run!.stats, launches: 5 } }
   game.lock(Promise.resolve()); await settle()
   assert.deepEqual([shown.at(-1)!.id, shown.at(-1)!.ribbon, shown.at(-1)!.title], ['trial', 'Испытание', 'Короткий день'])
@@ -101,7 +101,7 @@ test('лавка урока представляется, когда откры�
   game.run = { ...game.run!, phase: 'shop', stats: { ...game.run!.stats, launches: 2 } }
   game.lock(Promise.resolve()); await settle()
   assert.equal(shown.at(-1)!.id, 'shop')
-  game.startRun({ land: 'river', step: 0, guilds: ['cheat', 'road'], seed: 'навсегда' }); await settle()
+  game.startRun({ land: 'river', guilds: ['cheat', 'road'], seed: 'навсегда' }); await settle()
   // Сначала подарки гильдий, за следующий ход звёзды на поле, потом карта, которая меняет грань навсегда.
   game.run = { ...game.run!, stats: { ...game.run!.stats, launches: 1 } }
   game.lock(Promise.resolve()); await settle()
@@ -113,9 +113,9 @@ test('лавка урока представляется, когда откры�
 
 test('подарок каждой гильдии представлен один раз: чьи они и что дают', async () => {
   const { game, shown } = sit(), gifts = () => shown.filter((n) => n.id === 'gifts').map((n) => n.guilds)
-  game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'подарки' }); await settle()
+  game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'подарки' }); await settle()
   assert.deepEqual(gifts(), [], 'в Предместье подарков нет')
-  for (const [i, guilds] of ([['smith', 'cheat'], ['smith', 'cheat'], ['smith', 'road']] as const).entries()) { game.startRun({ land: 'river', step: 0, guilds, seed: `подарки-${i}` }); await settle() }
+  for (const [i, guilds] of ([['smith', 'cheat'], ['smith', 'cheat'], ['smith', 'road']] as const).entries()) { game.startRun({ land: 'river', guilds, seed: `подарки-${i}` }); await settle() }
   assert.deepEqual(gifts(), [['smith', 'cheat'], ['road']])
 })
 

@@ -8,10 +8,10 @@ export interface CandlePart { why: CandleWhy; add: number; times: number }
 /** Из чего сложились свечи забега. Сами свечи считает ядро, здесь тот же счёт по частям: их сумму сверяет тест. */
 export function candleParts(p: ProfileState, run: RunState): readonly CandlePart[] {
   if (run.lesson) return []
-  const won = run.phase === 'won', rounds = run.stats.roundsWon, trials = Math.floor(rounds / 3), best = p.wins[run.land]
+  const won = run.phase === 'won', rounds = run.stats.roundsWon, trials = Math.floor(rounds / 3)
   const parts = ([
     { why: 'round', add: rounds * CANDLES.roundWon, times: rounds }, { why: 'trial', add: trials * CANDLES.trialWon, times: trials },
-    { why: 'won', add: won ? CANDLES.runWon : 0, times: 1 }, { why: 'first', add: won && (best === undefined || run.step > best) ? CANDLES.firstWin : 0, times: 1 },
+    { why: 'won', add: won ? CANDLES.runWon : 0, times: 1 }, { why: 'first', add: won && p.wins[run.land] === undefined ? CANDLES.firstWin : 0, times: 1 },
   ] satisfies CandlePart[] as CandlePart[]).filter((x) => x.add > 0)
   // Первый забег приносит не меньше: этого хватает на первую гильдию.
   const lack = p.runs === 0 ? CANDLES.firstRunMin - parts.reduce((n, x) => n + x.add, 0) : 0

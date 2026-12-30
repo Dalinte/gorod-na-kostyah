@@ -7,7 +7,7 @@ import { graphOf } from '../src/core/board.ts'
 import type { Cell, Command, LessonId, RunState } from '../src/core/types.ts'
 import { tryLesson, type How } from '../tools/bots/lesson.ts'
 
-const begin = (lesson: LessonId) => core.newRun({ land: 'river', step: 4, guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], lesson }).state
+const begin = (lesson: LessonId) => core.newRun({ land: 'river', guilds: ['road', 'cheat'], seed: 'любое', unlocked: [], lesson }).state
 const go = (s: RunState, c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r.state }
 const refuse = (s: RunState, c: Command, why: string) => { const r = core.apply(s, c); assert.equal(r.ok ? 'ok' : r.refusal, why, c.type) }
 const pipsOf = (s: RunState) => s.tray.map((q) => s.dice.find((d) => d.id === q.die)!.faces[q.face]!.pips)
@@ -22,7 +22,7 @@ test('урок берёт всё из своей записи: землю, чи�
   for (const l of LESSONS) {
     let s = begin(l.id)
     const rules = core.rulesOf(s)
-    assert.deepEqual([s.land, s.step, s.guilds, s.coins, s.trials, s.nextTrials, s.pieceBox], ['suburb', 0, ['smith', 'mirror'], 0, [], [], []], l.id)
+    assert.deepEqual([s.land, s.guilds, s.coins, s.trials, s.nextTrials, s.pieceBox], ['suburb', ['smith', 'mirror'], 0, [], [], []], l.id)
     assert.equal(l.range, 13, 'во всех уроках и в первом своём городе кубик проедет одинаково')
     assert.deepEqual([rules.range, rules.rerolls, rules.launches, s.tribute], [l.range, l.rerolls, l.turns, l.goals[0]])
     assert.ok(s.dice.length === 5 && s.dice.every((d) => d.kind === 'bone' && d.faces.every((f) => !f.engraved)))
@@ -113,7 +113,7 @@ function brightest(s: RunState): Cell[] {
 
 test('«Бросок»: послушал подсказку, и выпала третья шестёрка, с любой попытки', () => {
   for (const attempt of [0, 1, 2]) {
-    let s = go(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: 'throw', attempt }).state, { type: 'roll' })
+    let s = go(core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: 'throw', attempt }).state, { type: 'roll' })
     const spare = s.tray.filter((_, i) => pipsOf(s)[i] !== 6).map((q) => q.die), was = core.forecast(s).total
     s = go(s, { type: 'reroll', dice: spare })
     assert.ok(pipsOf(s).filter((p) => p === 6).length >= 3, pipsOf(s).join(' '))
@@ -164,6 +164,6 @@ test('игра не подыгрывает: готовая комбинация 
 })
 
 test('после уроков кубик проедет столько же и в первом своём городе', () => {
-  const s = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'home', unlocked: [] }).state
+  const s = core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'home', unlocked: [] }).state
   assert.equal(core.rulesOf(s).range, LESSONS[0]!.range)
 })

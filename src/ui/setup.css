@@ -1,4 +1,4 @@
-/* Сборы в забег: сверху вопрос и земли открытками, под ними гильдии знамёнами, внизу сложность лестницей */
+/* Сборы в забег: сверху вопрос и земли открытками, под ними гильдии знамёнами */
 .setup{background:#140c07}.setup::before{content:"";position:absolute;inset:-3rem;background:url("/ui/title.webp") 70% 50%/cover;filter:blur(1.1rem) brightness(.34) saturate(1.15)}.setup>*{z-index:1}
 .setup>h1{position:absolute;left:0;right:0;top:1rem;text-align:center;font-size:max(32px,3.7rem);line-height:1}
 
@@ -23,8 +23,6 @@ button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-
 /* Печать поперёк угла: красная краска на бумажной наклейке */
 .land-done{position:absolute;left:-1.3rem;top:1.7rem;z-index:2;rotate:-27deg;padding:.24em .7em .2em;border:.13em solid #a3261b;border-radius:.3em;outline:.05em solid #a3261b;outline-offset:-.24em;background:#f7e7c4;color:#a3261b;font:800 max(16px,1.55rem)/1 "Alegreya",serif;letter-spacing:.02em;box-shadow:0 .25rem .5rem #0009}
 .land.on .land-done{left:-2.1rem;top:2.6rem;font-size:max(20px,2.2rem)}
-.land-won{position:absolute;right:-.5rem;top:-1.3rem;z-index:2;width:3.6rem;filter:drop-shadow(0 .3rem .4rem #000b);rotate:8deg}.land.on .land-won{right:-1.2rem;top:-1.8rem;width:5rem}
-.land-won b{position:absolute;right:-.2rem;bottom:.1rem;min-width:1.7rem;border-radius:1rem;background:#a3281a;color:#fff1d2;font-size:max(14px,1.15rem);line-height:1.5}
 
 /* Гильдии: свои знамёна висят в рост, закрытые рядом маленькие и размытые */
 .setup>h2{position:absolute;left:0;right:0;top:33.9rem;text-align:center;font-size:max(20px,2.1rem);line-height:1;color:var(--points);text-shadow:0 .1rem .3rem #000}
@@ -37,7 +35,7 @@ button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-
 .setup .banner.on:not(.fixed){transform:translateY(-.3rem);filter:drop-shadow(0 .7rem .7rem #000a) drop-shadow(0 0 1.1rem #ffc766e6) brightness(1.07)}
 .banner-tick{position:absolute;right:-.9rem;top:-.9rem;z-index:3;width:3.1rem;height:3.1rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd08a,#2f8a3d 70%);box-shadow:0 0 0 .22rem #ffe09a,0 .3rem .5rem #000a;scale:0;transition:scale .25s var(--spring)}
 .banner-tick::after{content:"";position:absolute;left:28%;top:22%;width:44%;height:28%;border:solid #fffbe6;border-width:0 0 .42rem .42rem;rotate:-45deg}.banner.on>.banner-tick{scale:1}
-.banners{position:absolute;left:0;right:0;top:37.8rem;display:flex;justify-content:center;gap:1.3rem;--b:min(19rem,(100vw - 6rem - var(--shut)*7.4rem)/var(--n) - 1.3rem)}
+.banners{position:absolute;left:0;right:0;top:37.8rem;display:flex;justify-content:center;gap:1.3rem;--b:min(19rem,(100vw - 6rem - max(var(--shut)*7.4rem,min(var(--shut),1)*20.5rem))/var(--n) - 1.3rem)}
 .setup .banner{gap:.42rem;padding:.75rem .7rem 2.7rem}.setup .banner>.sp{width:min(6.4rem,60%);margin-top:.2rem}.setup .banner .formula{height:2.4rem}.setup .banner-houses>span{max-width:4.7rem}
 .setup .banner::before{clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 1.9rem),0 100%)}.banners.plain .guild-gift{display:none}
 .banner-new{position:absolute;left:50%;top:-1rem;z-index:2;transform:translateX(-50%) rotate(-3deg);padding:.2rem .9rem .15rem;border-radius:.35rem;background:var(--good);color:#0d2f2a;font-weight:800;font-size:max(14px,1.15rem);line-height:1.15;white-space:nowrap}
@@ -47,10 +45,4 @@ button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-
 .banner-shut>.sp{position:absolute;left:50%;top:5.9rem;width:3.1rem;margin-left:-1.55rem;filter:drop-shadow(0 .25rem .3rem #000c)}
 .banners-shut p{display:flex;align-items:center;gap:.2rem;color:#e6d0a0;font-size:max(15px,1.35rem);white-space:nowrap;text-shadow:0 .1rem .25rem #000}.banners-shut p .sp{width:2.1rem;margin:-.6rem 0}
 
-.setup-steps{position:absolute;left:2rem;bottom:1.1rem;display:grid;grid-template-columns:auto auto minmax(0,34rem);align-items:end;gap:1.4rem}.setup-steps h2{font-size:max(19px,1.8rem);color:var(--points);padding-bottom:.4rem}
-.stairs{display:flex;align-items:flex-end;gap:.25rem}
-.stair{width:3.4rem;height:calc(2.5rem + var(--i)*var(--rise,.95rem));display:grid;place-items:center;font:800 max(17px,1.6rem)/1 "Alegreya",serif;color:#d9c39a;background:linear-gradient(#7c5232,#4c2f1c);border-radius:.35rem .35rem 0 0;box-shadow:inset 0 .3rem 0 #a9774a,0 .3rem .4rem #0008;transition:filter .15s,transform .15s}
-.stair:hover{filter:brightness(1.25)}.stair:active{transform:translateY(.1rem)}
-.stair.on{color:var(--ink);background:linear-gradient(#ffe09a,#c9a24b);box-shadow:inset 0 .3rem 0 #fff0c4,0 0 1rem #ffc76699}.stair.under{background:linear-gradient(#a9774a,#6d4629)}
-.step-text{color:#ecd9b0;line-height:1.18;padding-bottom:.3rem}
 .setup-bar{position:absolute;right:1.6rem;bottom:1.1rem;display:flex;gap:1rem;align-items:center}.setup-bar .plate{min-width:15rem;min-height:4.4rem;font-size:max(22px,2.2rem)}

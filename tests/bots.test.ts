@@ -7,7 +7,7 @@ import { replay, round } from '../tools/bots/fit.ts'
 import { line } from '../tools/bots/dice.ts'
 import { town } from './play.ts'
 
-const order = (o: Partial<Order>): Order => ({ bot: 'novice', land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'bots', open: 'start', ...o })
+const order = (o: Partial<Order>): Order => ({ bot: 'novice', land: 'suburb', guilds: ['smith', 'mirror'], seed: 'bots', open: 'start', ...o })
 
 test('новичок и толковый доигрывают забег, ядро не отвергает их ходы', () => {
   for (const bot of ['novice', 'clever'] as const) for (const guilds of [['smith', 'mirror'], ['grave', 'glass']] as const) {
@@ -24,7 +24,9 @@ test('один и тот же заказ даёт один и тот же заб
 })
 
 test('в замере проигранный раунд не кончает забег: сила видна во всех раундах', () => {
-  const x = play(order({ step: 10, measure: true, seed: 'hard' }))
+  // «Наугад» проигрывает уже в первом раунде, а замер всё равно доходит до третьего.
+  const x = play(order({ bot: 'random', measure: true, seed: 'hard' }))
+  assert.ok(x.failed !== null, String(x.failed))
   assert.equal(x.notes.length, 3)
   assert.ok(x.notes.every((n) => n.power > 0))
 })

@@ -10,7 +10,7 @@ import type { Command, NewRun, Refusal, RunState } from '../../src/core/types.ts
 export interface RoundNote {
   round: number
   tribute: number
-  /** Дань земли без прибавок дорог и ступеней: в таблице она могла измениться уже после забега. */
+  /** Дань земли без прибавок дорог: в таблице она могла измениться уже после забега. */
   base: number
   gathered: number
   launches: number

@@ -65,7 +65,7 @@ test('доли домов вместе с гранями кубиков дают
 
 test('карта из руки не переходит в другую игру: новый урок, новый город и выход её отпускают', () => {
   const game = begin(), held = () => game.hold({ kind: 'offer', offer: 0 })
-  for (const leave of [() => game.startLesson('house'), () => game.startRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'] }), () => game.leaveRun()]) {
+  for (const leave of [() => game.startLesson('house'), () => game.startRun({ land: 'suburb', guilds: ['smith', 'mirror'] }), () => game.leaveRun()]) {
     held(); assert.equal(game.hand.kind, 'offer')
     leave(); assert.equal(game.hand.kind, 'empty')
   }
@@ -75,7 +75,7 @@ test('дом, зажжённый посреди игры, действует в 
   const game = new Game(core, false)
   game.start(quiet)
   game.profile = { ...game.profile, candles: 9 }
-  game.startRun({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: 'обновить' })
+  game.startRun({ land: 'river', guilds: ['smith', 'mirror'], seed: 'обновить' })
   const first = game.run!.offers!.map((o) => o.def), renew = () => game.send({ type: 'refreshOffers' })
   assert.ok(!renew(), 'Меняльный ряд не горит')
   game.sendProfile({ type: 'lightNode', node: 'changers' })
@@ -98,7 +98,7 @@ test('дом, зажжённый посреди игры, действует в 
 })
 
 test('игра, брошенная посередине, отдаёт свечи за пройденные раунды, как и сданная', () => {
-  const game = new Game(core, false), setup = { land: 'river', step: 0, guilds: ['smith', 'mirror'] } as const
+  const game = new Game(core, false), setup = { land: 'river', guilds: ['smith', 'mirror'] } as const
   game.start(quiet)
   game.profile = { ...game.profile, runs: 4 }
   game.startRun({ ...setup, seed: 'свечи' })
@@ -108,8 +108,8 @@ test('игра, брошенная посередине, отдаёт свечи
   assert.ok(now > 0)
   assert.equal(core.applyProfile(game.profile, { type: 'finishRun', run: gave }).candles, now)
   // С первого раунда: та же земля и те же гильдии, свечи уже получены, кубики и карты другие.
-  const { land, step, guilds, seed } = game.run
-  game.leaveRun(); game.startRun({ land, step, guilds })
+  const { land, guilds, seed } = game.run
+  game.leaveRun(); game.startRun({ land, guilds })
   assert.deepEqual([game.profile.candles, game.profile.runs, game.run!.round, game.run!.land, game.run!.guilds], [now, 5, 1, 'river', ['smith', 'mirror']])
   assert.notEqual(game.run!.seed, seed)
   // Урок свечей не приносит, а брошенный не считается пройденным.

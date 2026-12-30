@@ -3,6 +3,8 @@
 .own-body{position:absolute;left:0;bottom:0;transform:translateX(-50%);transform-origin:50% 100%}
 .own .house-badge{display:inline-flex;align-items:center;gap:.16em;font-size:1.5rem;font-weight:800;line-height:1.1;background:#24160cf0;color:#ffe9b0;box-shadow:0 0 0 .08em #c9a24b,0 .14em .3em #0009}
 .own .glyph{width:1.05em;height:1.05em;vertical-align:0}
+/* Указателю «По кругу» не хватает клеток */
+.own.lack{z-index:2}.own.lack .house-badge{white-space:nowrap;color:#ffd9cc;background:#6b1d10f2;box-shadow:0 0 0 .08em #ff8a6b,0 .14em .3em #0009}
 /* Две казны. Малая складывает одинаковые грани в ряд, у большой шесть мест под стрит: доехал кубик, и его грань загорелась */
 .small-board{display:flex;align-items:center;gap:.34rem;padding:.3rem .45rem;border-radius:.6rem;background:#24160cf2;box-shadow:0 0 0 .12rem #c9a24b,0 .25rem .6rem #000a}
 .small-faces{display:flex;gap:.18rem}

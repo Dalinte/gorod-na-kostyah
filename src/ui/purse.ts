@@ -4,7 +4,7 @@ import { settings } from '../app/settings.ts'
 import type { GameEvent, LaunchEvent, PieceId, RunState } from '../core/types.ts'
 import { TERMS } from '../content/index.ts'
 import { faceTip, pieceFace } from './card.ts'
-import { reachOf } from '../scene/reach.ts'
+import { lackOf, reachOf } from '../scene/reach.ts'
 import { cellsOf, roadCells } from './cells.ts'
 import { countTo } from './count.ts'
 import { h, num, plural } from './dom.ts'
@@ -144,9 +144,9 @@ export class Purse {
 
   /** Из чего сложились клетки. */
   private about(run: RunState) {
-    const list = cellsOf(this.app), way = roadCells(run), range = this.app.rules().range
+    const list = cellsOf(this.app), way = roadCells(run), range = this.app.rules().range, lack = lackOf(run)
     return h('div', { class: 'cells-from' },
-      way > range && h('p', { class: 'bad' }, h('b', null, `Дорога длиннее на ${way - range} ${plural(way - range, 'клетку', 'клетки', 'клеток')}.`)), h('p', null, `Кубик проедет ${range} ${plural(range, 'клетку', 'клетки', 'клеток')}.`),
+      way > range && h('p', { class: 'bad' }, h('b', null, `Дорога длиннее на ${way - range} ${plural(way - range, 'клетку', 'клетки', 'клеток')}.`)), lack > 0 && h('p', { class: 'bad' }, h('b', null, `На круг не хватает ${lack} ${plural(lack, 'клетки', 'клеток', 'клеток')}.`)), h('p', null, `Кубик проедет ${range} ${plural(range, 'клетку', 'клетки', 'клеток')}.`),
       list.length > 1 && h('ul', null, list.map((x, i) => h('li', null, x.art(), h('span', null, x.name), h('b', { class: x.add < 0 ? 'bad' : '' }, i ? `${x.add < 0 ? '−' : '+'}${Math.abs(x.add)}` : String(x.add))))))
   }
 

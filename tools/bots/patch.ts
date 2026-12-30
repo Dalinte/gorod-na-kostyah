@@ -9,8 +9,7 @@ export function patch(text: string | null) {
   for (const [key, change] of Object.entries(JSON.parse(text) as Record<string, Record<string, unknown>>)) {
     const found = lists.flatMap((l) => l.filter((x) => x.id === key))
     const table = (content as unknown as Record<string, Item>)[key]
-    const step = key.startsWith('step') ? (content.STEPS as unknown as Item[]).find((x) => `step${x.step}` === key) : undefined
-    const targets = found.length ? found : step ? [step] : table ? [table] : []
+    const targets = found.length ? found : table ? [table] : []
     if (!targets.length) throw new Error(`Нечего менять: ${key}`)
     for (const x of targets) for (const [k, v] of Object.entries(change)) {
       if (x.num && /^[abc]$/.test(k)) x.num[k] = v

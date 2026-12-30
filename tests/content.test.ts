@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, HINTS, LANDS, LESSONS, NEWS, OLD_CITY, OPEN_FROM_START, PAINT_SETS, PIECES, REFUSALS, ROADS, STEPS, TERMS,
+  AMULETS, BASE_RULES, BUILDINGS, COMBOS, DICE, GUILDS, HINTS, LANDS, LESSONS, NEWS, OLD_CITY, OPEN_FROM_START, PAINT_SETS, PIECES, REFUSALS, ROADS, TERMS,
   TRIALS,
 } from '../src/content/index.ts'
 import type { Action, Effect, NumTable, Text } from '../src/core/types.ts'
@@ -35,7 +35,6 @@ test('объём содержимого совпадает с замыслом',
   assert.equal(AMULETS.length, 43)
   assert.equal(TRIALS.length, 12)
   assert.equal(LANDS.length, 6)
-  assert.equal(STEPS.length, 10)
 })
 
 /** Всё, что игра говорит новичку: шаги уроков, подсказки забега, карточки «Новое», совет после неудачи. */
@@ -103,7 +102,7 @@ test('пояснение о краске называет ту же прибав
 test('тексты для игрока: законченные фразы без тире вместо глагола', () => {
   const all = [
     ...BUILDINGS.map((x) => x.tip), ...DICE.map((x) => x.tip), ...PIECES.map((x) => x.tip), ...TRIALS.map((x) => x.text),
-    ...STEPS.map((x) => x.text), ...ROADS.map((x) => x.text), ...OLD_CITY.map((x) => x.text), ...TERMS.map((x) => x.text),
+    ...ROADS.map((x) => x.text), ...OLD_CITY.map((x) => x.text), ...TERMS.map((x) => x.text),
     ...LANDS.map((x) => x.text), ...said, ...Object.values(REFUSALS),
     ...GUILDS.flatMap((x) => [x.motto, x.gift.text]),
   ]
@@ -115,7 +114,7 @@ test('тексты для игрока: законченные фразы без
 })
 
 test('правила в эффектах существуют', () => {
-  const all = [...things.flatMap((x) => x.effects), ...TRIALS.flatMap((x) => x.effects), ...STEPS.flatMap((x) => x.effects)]
+  const all = [...things.flatMap((x) => x.effects), ...TRIALS.flatMap((x) => x.effects)]
   for (const e of all) for (const a of actions(e)) if (a.op === 'rule') assert.ok(a.rule in BASE_RULES, a.rule)
 })
 

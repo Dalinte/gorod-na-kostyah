@@ -5,9 +5,9 @@ import { STARS } from './rules.ts'
 export const PIECES: readonly PieceDef[] = [
   {
     id: 'ramp', name: 'Горка', rarity: 'common', num: { a: 3 },
-    effects: [{ on: 'pass', once: true, do: { op: 'range', add: 'a' } }],
-    text: 'Кубик проедет дальше [[once|раз за ход]].',
-    tip: 'Клади в начало длинной дороги.',
+    effects: [{ on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } }],
+    text: 'Все кубики проедут дальше.',
+    tip: 'Клади на любую клетку: она удлиняет путь всем.',
   },
   {
     id: 'bump', name: 'Ухаб', rarity: 'common', num: { a: 6 }, leans: 'road',

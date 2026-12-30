@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core'
 export default async (page: Page) => {
   await page.waitForFunction('window.ready === true', undefined, { timeout: 30000 })
   if (process.env.CITY !== 'rich') {
-    await page.evaluate('game.startRun({ land: "suburb", step: 0, guilds: ["smith", "mirror"], seed: "first-dice" })')
+    await page.evaluate('game.startRun({ land: "suburb", guilds: ["smith", "mirror"], seed: "first-dice" })')
     await page.getByRole('button', { name: 'Продолжить' }).click().catch(() => {})
   }
   // STARS=1 кладёт две звезды: одну в траву, другую в дорогу. Рядом со строкой «без звёзд» видно, чего они стоят.

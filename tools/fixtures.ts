@@ -31,7 +31,7 @@ interface Plan {
 
 /** Город, собранный вручную: начало забега настоящее, остальное подставлено. */
 function plan(p: Plan): RunState {
-  const { state } = core.newRun({ land: p.land, step: 0, guilds: p.guilds, seed: 'fixture', unlocked: ALL })
+  const { state } = core.newRun({ land: p.land, guilds: p.guilds, seed: 'fixture', unlocked: ALL })
   let id = 100
   const kindFaces: Record<string, number[]> = { loaded: [1, 1, 1, 6, 6, 6] }
   const dice: Die[] = p.dice.map(([kind, pips, engraved]) => ({
@@ -194,7 +194,7 @@ const want: Record<string, (s: RunState) => boolean> = {
   lost: (s) => s.phase === 'lost' && s.round >= 3,
 }
 for (let i = 0; i < 60 && Object.keys(states).length < Object.keys(want).length; i++) {
-  let { state: s } = core.newRun({ land: 'river', step: 0, guilds: i % 2 ? ['smith', 'mirror'] : ['mirror', 'cheat'], seed: `states-${i}`, unlocked: LIT })
+  let { state: s } = core.newRun({ land: 'river', guilds: i % 2 ? ['smith', 'mirror'] : ['mirror', 'cheat'], seed: `states-${i}`, unlocked: LIT })
   for (let k = 0; k < 600; k++) {
     for (const name of Object.keys(want)) if (!states[name] && want[name]!(s)) states[name] = s
     if (s.phase === 'won' || s.phase === 'lost') break
@@ -205,7 +205,7 @@ for (let i = 0; i < 60 && Object.keys(states).length < Object.keys(want).length;
 }
 // Победу жадному игроку не вытянуть: её приносит толковый бот.
 for (let i = 0; !states.won && i < 12; i++) {
-  const g = new Game({ land: 'river', step: 0, guilds: ['smith', 'mirror'], seed: `won-${i}`, unlocked: LIT }), bot = new Brain(g, makeRng(`won-${i}`, 'bot'), CLEVER)
+  const g = new Game({ land: 'river', guilds: ['smith', 'mirror'], seed: `won-${i}`, unlocked: LIT }), bot = new Brain(g, makeRng(`won-${i}`, 'bot'), CLEVER)
   for (let k = 0; !g.over && k < 6000; k++) bot.step()
   if (g.s.phase === 'won') states.won = g.s
 }

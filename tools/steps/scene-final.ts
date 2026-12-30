@@ -26,7 +26,7 @@ export default async (first: Page) => {
   }
   const build = async () => {
     const page = await open(''), run = (code: string) => page.evaluate(code) as Promise<unknown>
-    await run('game.sendProfile({ type: "lessons", set: "skip" }); game.startRun({ land: "river", step: 0, guilds: ["smith", "road"], seed: "proba" }); document.querySelectorAll(".hint, .spot").forEach((e) => e.style.setProperty("display", "none"))')
+    await run('game.sendProfile({ type: "lessons", set: "skip" }); game.startRun({ land: "river", guilds: ["smith", "road"], seed: "proba" }); document.querySelectorAll(".hint, .spot").forEach((e) => e.style.setProperty("display", "none"))')
     await page.waitForFunction('!!scene.place("gate")', undefined, { timeout: 20000 })
     await page.waitForTimeout(700)
     const spot = async (x: number, y: number, dx = 0, dy = 0) => {

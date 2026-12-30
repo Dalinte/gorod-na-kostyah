@@ -9,7 +9,7 @@ import type { Cell, Command, LandId, RunState } from '../src/core/types.ts'
 import { anyRun, ALL_NODES, town } from './play.ts'
 
 const starsOf = (s: RunState) => s.board.pieces.filter(isStar), at = (list: readonly { cell: Cell }[]) => list.map((p) => p.cell.join())
-const begin = (land: LandId, seed: string, more = {}) => core.newRun({ land, step: 0, guilds: ['smith', 'mirror'], seed, unlocked: ALL_NODES, ...more }).state
+const begin = (land: LandId, seed: string, more = {}) => core.newRun({ land, guilds: ['smith', 'mirror'], seed, unlocked: ALL_NODES, ...more }).state
 const go = (s: RunState, c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); return r.state }
 /** Пройти раунд как придётся и открыть следующий. */
 function next(s: RunState): RunState {
@@ -89,7 +89,7 @@ test('переиграл раунд: звёзды на других местах
   }
   // Подходящих клеток на поле десяток, поэтому изредка место совпадёт.
   assert.ok(moved >= 3, String(moved))
-  for (const l of LESSONS) assert.equal(starsOf(core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: l.id }).state).length, 0)
+  for (const l of LESSONS) assert.equal(starsOf(core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson: l.id }).state).length, 0)
 })
 
 test('в раунде, где игрок впервые видит звёзды, незнакомых карт нет', () => {

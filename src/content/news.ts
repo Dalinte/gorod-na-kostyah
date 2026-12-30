@@ -31,7 +31,6 @@ export const NEWS: readonly NewsDef[] = [
   { id: 'trial', title: 'Испытание', glyph: 'trial', text: 'Этот раунд меняет одно правило.' },
   { id: 'oldCity', title: 'Старый город', glyph: 'candle', text: 'Зажги дом свечами, и он откроет новое.' },
   { id: 'gifts', title: 'Подарки гильдий', glyph: 'fresh', text: 'Они помогают с первого хода.' },
-  { id: 'difficulty', title: 'Сложность', glyph: 'crown', text: 'Победа открыла игру посложнее.' },
   { id: 'piece', title: 'Деталь дороги', glyph: 'road', text: 'Положи её на любую клетку дороги.' },
   // Первое здание, которое меняет грани до конца игры. Карточка представляет его само: какое, подставит `src/app/news.ts`.
   { id: 'forever', ribbon: 'Новое здание', building: 'engraver', title: 'Гравёрная', glyph: 'forever', demo: 'engraver', text: 'Усиливает грань первого кубика до конца игры.' },

@@ -131,8 +131,8 @@ export const mountUi: MountUi = (app, root, scene) => {
   /** Та же земля и те же гильдии с первого раунда: прошлая игра кончается, отдаёт свечи, и сразу начинается новая. Последний ход доехал до победы: тогда показываем её. */
   const restart = () => settled(() => {
     if (!app.run || app.run.phase === 'won') return
-    const { land, step, guilds } = app.run
-    chain(() => app.startRun({ land, step, guilds }))
+    const { land, guilds } = app.run
+    chain(() => app.startRun({ land, guilds }))
   })
   const giveUp = () => settled(() => { if (!isOver()) app.send({ type: 'giveUp' }) })
   /** Нынешний раунд с первого хода. Последний ход доехал до победы: ядро откажет, и раунд идёт дальше сам. */

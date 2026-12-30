@@ -120,7 +120,7 @@ test('испытания второй волны и Щербатый гребе�
 })
 
 test('Гавань: кубики выезжают из двух ворот по очереди, обе улицы ведут в казну и гнутся', () => {
-  const { state } = core.newRun({ land: 'harbor', step: 0, guilds: ['smith', 'road'], seed: 'bay', unlocked: ALL_NODES })
+  const { state } = core.newRun({ land: 'harbor', guilds: ['smith', 'road'], seed: 'bay', unlocked: ALL_NODES })
   assert.deepEqual(state.board.streets.map((s) => s.id), ['main', 'second'])
   const f = core.forecast({ ...state, phase: 'tray', offers: null, picksLeft: 0, tray: state.sample })
   const first = f.events.filter((e): e is Of<'move'> => e.e === 'move' && e.from === null).map((e) => String(e.to))

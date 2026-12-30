@@ -20,7 +20,7 @@ export function newProfile(): ProfileState {
   })
 }
 
-/** Свечи за забег: за раунды, испытания, победу и первую победу на этой ступени. */
+/** Свечи за забег: за раунды, испытания, победу и первую победу в этой земле. */
 export function candlesFor(p: ProfileState, run: RunState): number {
   if (run.lesson) return 0
   const won = run.phase === 'won', rounds = run.stats.roundsWon
@@ -28,8 +28,7 @@ export function candlesFor(p: ProfileState, run: RunState): number {
   for (let r = 1; r <= rounds; r++) if (isTrialRound(r)) n += CANDLES.trialWon
   if (won) {
     n += CANDLES.runWon
-    const best = p.wins[run.land]
-    if (best === undefined || run.step > best) n += CANDLES.firstWin
+    if (!wonIn(p, run.land)) n += CANDLES.firstWin
   }
   return p.runs === 0 ? Math.max(n, CANDLES.firstRunMin) : n
 }
@@ -62,7 +61,7 @@ export function applyProfile(profile: ProfileState, command: ProfileCommand): { 
       const candles = candlesFor(profile, run)
       const next: ProfileState = {
         ...profile, candles: profile.candles + candles, runs: profile.runs + 1,
-        wins: run.phase === 'won' ? { ...profile.wins, [run.land]: Math.max(profile.wins[run.land] ?? 0, run.step) } : profile.wins,
+        wins: run.phase === 'won' ? { ...profile.wins, [run.land]: profile.wins[run.land] ?? 0 } : profile.wins,
         seen,
         best: {
           launch: Math.max(profile.best.launch, stats.bestLaunch), die: Math.max(profile.best.die, stats.bestDie),

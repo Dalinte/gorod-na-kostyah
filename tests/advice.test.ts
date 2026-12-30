@@ -6,7 +6,7 @@ import type { BuildingId, Cell, RunState } from '../src/core/types.ts'
 import { adviceOf, study, type Found } from '../src/ui/advice.ts'
 import type { Turn } from '../src/ui/turns.ts'
 
-const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] })
+const { state } = core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] })
 const lost: RunState = { ...state, phase: 'lost', gathered: 600, tribute: 1000 }
 const turn = (combo: string, spare = 0) => ({ combo: { id: combo, mult: 1 }, spare }) as unknown as Turn
 const say = (list: readonly Turn[], more: { skips?: number; found?: Partial<Found>; run?: Partial<RunState> } = {}) =>
@@ -42,7 +42,7 @@ test('в лавку совет зовёт, только когда раунд н
 })
 
 test('на земле со своим правилом совет сначала о нём', () => {
-  const own = (land: string) => ({ ...core.newRun({ land, step: 0, guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] }).state, phase: 'lost', gathered: 600, tribute: 1000 }) as RunState
+  const own = (land: string) => ({ ...core.newRun({ land, guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] }).state, phase: 'lost', gathered: 600, tribute: 1000 }) as RunState
   const ask = (run: RunState, list: readonly Turn[]) => adviceOf(run, { list, skips: 0 }, { order: 0, bend: null })
   const pair = (small: string, id: string, other: number) => ({ combo: { id, mult: 12, pair: { small, mult: 6, other } }, spare: 0 }) as unknown as Turn
   assert.equal(ask(own('capital'), [pair('four', 'scatter', 1), turn('five')]).text, 'Оставляй и одинаковые, и стрит: множители двух казён перемножаются.')

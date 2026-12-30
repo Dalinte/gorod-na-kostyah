@@ -1,6 +1,6 @@
 // Раунд: дань, испытания, развилка, конец забега.
 import { ROAD_LEVELS, RUN, TRIALS } from '../content/index.ts'
-import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
+import { landDef, openOf, roadDef } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
@@ -18,17 +18,11 @@ const goalsOf = (s: Pick<RunState, 'land' | 'lesson'>): readonly number[] => les
 /** Испытания раунда. Весь список известен зерну с начала забега, поэтому не повторяется. */
 export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   if (s.lesson || !isTrialRound(round) || round > roundsIn(s)) return []
-  const r = makeRng(s.seed, 'trials'), { trials: here, first } = landDef(s.land), used: TrialId[] = [], last = roundsIn(s)
-  const twice = stepsUpTo(s.step).some((x) => x.doubleLastTrial)
+  const r = makeRng(s.seed, 'trials'), { trials: here, first } = landDef(s.land), used: TrialId[] = []
   for (let k = 3; ; k += 3) {
-    const now: TrialId[] = []
-    for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
-      const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id) && (!t.against || strikes(t.against, s.guilds)))
-      if (!list.length) break
-      const trial = first && !used.length ? first : pick(r, list).id
-      used.push(trial)
-      now.push(trial)
-    }
+    const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id) && (!t.against || strikes(t.against, s.guilds)))
+    const now = !list.length ? [] : [first && !used.length ? first : pick(r, list).id]
+    used.push(...now)
     if (k === round) return now
   }
 }

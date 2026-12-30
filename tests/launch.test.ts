@@ -118,9 +118,20 @@ test('предыдущий кубик это последний другой', (
 })
 
 test('«однажды» действует и на повторы, поэтому запас хода не растёт без конца', () => {
-  const s = town({ street: AROUND, buildings: [['stable', [3, 2], 3], ['hall', [3, 3], 3]], dice: bones(1) })
-  assert.equal(events(s, 'range').length, 1)
-  assert.equal(events({ ...s, amulets: [{ id: 'skeletonKey', charge: 0 }] }, 'range').length, 2)
+  const s = town({ street: AROUND, buildings: [['chapel', [3, 2], 3], ['hall', [3, 3], 3]], dice: bones(1) }), up = (x: RunState) => run(x).runners[0]!.pips
+  assert.deepEqual([up(s), up({ ...s, amulets: [{ id: 'skeletonKey', charge: 0 }] })], [2, 3])
+})
+
+test('Конюшня и Горка прибавляют клетки всем кубикам сразу, и указатель «По кругу» об этом знает', () => {
+  const loop = (more: Partial<Town>) => town({
+    street: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]], sides: [{ id: 's1', from: [4, 1], cells: [[4, 2], [3, 2], [2, 2]], into: [2, 1] }], range: -2, dice: bones(6, 5), ...more,
+    pieces: [{ def: 'signLoop', cell: [4, 1], street: 's1' }, ...(more.pieces ?? [])],
+  }), turns = (s: RunState) => events(s, 'sign').filter((e) => e.turned).length, cells = (s: RunState) => core.rulesOf(s).range, plain = loop({})
+  assert.equal(turns(plain), 0, 'без помощи на круг клеток не хватает')
+  // Стоит в стороне от дороги, у самого круга и за указателем: везде одинаково.
+  for (const at of [[0, 4], [3, 3], [5, 0]] as const) { const s = loop({ buildings: [['stable', at, 2]] }); assert.deepEqual([cells(s) - cells(plain), turns(s) > 0], [5, true], String(at)) }
+  assert.deepEqual(([1, 2, 3] as const).map((level) => cells(loop({ buildings: [['stable', [0, 4], level]] })) - cells(plain)), [3, 5, 8])
+  assert.equal(cells(loop({ pieces: [{ def: 'ramp', cell: [6, 1] }] })) - cells(plain), 3)
 })
 
 test('невозможное действие ничего не тратит: двойника не считает Рынок', () => {

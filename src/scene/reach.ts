@@ -53,4 +53,23 @@ function measure(run: RunState, board: Board): Reach {
   }
   return beyond.size ? { beyond, stops } : EVERYWHERE
 }
+
+/** Дороже этого круга не бывает: столько клеток дальше и не проверяем. */
+const FARTHEST = 40
+const lacks = new WeakMap<RunState, number>()
+/**
+ * Скольких клеток не хватает обычному кубику, чтобы свернуть на круг. Ноль: он сворачивает, круга нет или дело не в клетках.
+ * Указатель «По кругу» отправляет назад, только если потом хватит и на круг, и на остаток дороги. Считает ядро: прибавляем по клетке, пока кубик не свернёт.
+ */
+export function lackOf(run: RunState, board: Board = run.board): number {
+  const known = board === run.board ? lacks.get(run) : undefined
+  if (known !== undefined) return known
+  const round = board.streets.find((s) => s.from && s.cells.length && loops(board, s.from)), first = round && key(round.cells[0]!)
+  let lack = 0
+  if (first && reachOf(run, board).beyond.has(first)) for (let more = 1; more <= FARTHEST && !lack; more++) {
+    if (!measure({ ...run, extraRules: { ...run.extraRules, range: (run.extraRules.range ?? 0) + more } }, board).beyond.has(first)) lack = more
+  }
+  if (board === run.board) lacks.set(run, lack)
+  return lack
+}
 const loops = (board: Board, at: Cell) => { const sign = PIECES.find((p) => p.id === board.pieces.find((x) => key(x.cell) === key(at))?.def)?.sign; return !!sign && 'loop' in sign }

@@ -9,6 +9,7 @@ import { GLINT, MOTES, WAVE } from './faces.ts'
 import type { Fx } from './fx.ts'
 import type { Labels } from './labels.ts'
 import type { Ground } from './path.ts'
+import { lackOf } from './reach.ts'
 import type { Rider } from './rider.ts'
 import type { Box } from './spread.ts'
 import type { Stage } from './stage.ts'
@@ -26,7 +27,7 @@ type Combo = Extract<LaunchEvent, { e: 'combo' }>
 const isRun = (id: string) => 'run' in COMBOS.find((c) => c.id === id)!.shape
 const short = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
 
-/** Своё правило земли на поле: табличка у карусели, грани у обеих казён. */
+/** Своё правило земли на поле: табличка у карусели, грани у обеих казён. И указатель «По кругу», которому не хватает клеток: он говорит, скольких. */
 export class Own {
   private readonly labels: Labels
   private readonly fx: Fx
@@ -37,6 +38,8 @@ export class Own {
   private small: { el: HTMLElement; row: HTMLElement; mult: HTMLElement; at: THREE.Vector3 } | null = null
   private big: { el: HTMLElement; faces: HTMLElement[]; mult: HTMLElement; at: THREE.Vector3 } | null = null
   private riding = false
+  /** Табличка над указателем: где она стоит, что говорит и как её убрать. */
+  private lack: { says: string; drop?: () => void } = { says: '' }
 
   private readonly stage: Stage
   private readonly plates: { at: THREE.Vector3; body: HTMLElement }[] = []
@@ -58,6 +61,7 @@ export class Own {
     const land = run && ground ? ground.land : null
     if ((land?.id ?? '') !== this.land) {
       for (const drop of this.drops.splice(0)) drop()
+      this.lack.drop?.(); this.lack = { says: '' }
       this.plates.length = 0
       this.land = land?.id ?? ''; this.small = this.big = null
       if (land?.ring) this.plate('ring', ground!.at(land.ring.around, 1.12), h('span', { class: 'formula house-badge' }, glyph('repeat'), String(land.ring.laps)))
@@ -68,7 +72,19 @@ export class Own {
         this.big = { at: foot, faces, mult: more, el: this.plate('small big', foot, h('div', { class: 'small-board' }, h('div', { class: 'small-faces' }, ...faces), more)) }
       }
     }
+    this.short(run, ground)
     if (land && !this.riding) this.guess(run)
+  }
+
+  /** Кубики не сворачивают на круг, потому что не доедут обратно. Молча это выглядело поломкой: над указателем стоит, скольких клеток не хватает. */
+  private short(run: RunState | null, ground: Ground | null) {
+    const sign = run && ground ? run.board.pieces.find((p) => p.def === 'signLoop') : undefined, lack = sign ? lackOf(run!) : 0, says = lack ? `${sign!.cell} ${lack}` : ''
+    if (says === this.lack.says) return
+    if (this.lack.drop) { this.lack.drop(); this.plates.pop() }
+    this.lack = { says }
+    if (!lack) return
+    this.plate('lack', ground!.at(sign!.cell, 0.95), h('span', { class: 'formula house-badge' }, `Не хватает ${lack}`, glyph('cells')))
+    this.lack.drop = this.drops.pop()
   }
 
   /** Лоток брошен: обе казны заранее показывают грани, которые до них доедут. */

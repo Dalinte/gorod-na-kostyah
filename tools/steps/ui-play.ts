@@ -11,7 +11,7 @@ export default async (p: Page) => {
   const once = async (name: string) => { if (seen.has(name)) return; seen.add(name); await p.waitForTimeout(350); await p.screenshot({ path: `.shots/play-${name}.png` }) }
   p.setDefaultTimeout(4000)
   await p.goto(new URL(p.url()).origin + '/'); await p.waitForFunction('window.ready === true'); await p.waitForTimeout(500)
-  if (process.env.RUN) { await p.evaluate(([land, pair, cards]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, runs: 3, hints: cards }); g.startRun({ land, step: 0, guilds: pair!.split(','), seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror', NEWS.map((n) => `news:${n.id}`)] as const); await p.waitForTimeout(400) }
+  if (process.env.RUN) { await p.evaluate(([land, pair, cards]) => { const g = (window as unknown as { game: G }).game; g.setProfile({ ...g.profile, runs: 3, hints: cards }); g.startRun({ land, guilds: pair!.split(','), seed: 'ui-play' }) }, [process.env.RUN, process.env.GUILDS ?? 'smith,mirror', NEWS.map((n) => `news:${n.id}`)] as const); await p.waitForTimeout(400) }
   else await p.getByRole('button', { name: 'Играть' }).click()
   await p.waitForTimeout(500)
   let stuck = 0, last = '', fast = false

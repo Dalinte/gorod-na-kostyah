@@ -133,7 +133,7 @@ const pipsOf = (d: DemoDie) => (typeof d === 'number' ? d : d.pips)
 const CELLS = 30
 
 function cityOf(t: DemoTry): RunState {
-  const { state } = core.newRun({ land: t.land ?? 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [] })
+  const { state } = core.newRun({ land: t.land ?? 'suburb', guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [] })
   const dice: Die[] = t.dice.map((d, i) => {
     const o = typeof d === 'number' ? { pips: d } : d, kind = ('kind' in o && o.kind) || 'bone', list = DICE.find((x) => x.id === kind)!.faces ?? ([1, 2, 3, 4, 5, 6] as const)
     const at = list.indexOf(o.pips)
@@ -147,7 +147,7 @@ function cityOf(t: DemoTry): RunState {
     ...state, dice, extraRules: {}, coins: t.coins ?? 0, graves: t.graves ?? 0, board: { streets, buildings, pieces }, trials: [],
     amulets: (t.amulets ?? []).map((id) => ({ id, charge: 0, ...(id === t.raised ? { level: 2 as const } : null) })), phase: 'tray', launchesLeft: t.last ? 1 : 3, tribute: 1e9, gathered: 0, offers: null, rewards: [], pieceBox: [],
   }
-  const want = t.range ?? CELLS, base = core.rulesOf({ ...run, amulets: [] }).range
+  const want = t.range ?? CELLS, base = core.rulesOf({ ...run, amulets: [], board: { ...run.board, buildings: [], pieces: [] } }).range
   return { ...run, extraRules: { range: want - base }, rerollsLeft: t.rerollsLeft ?? 2, rerollsUsed: t.rerolled ? 1 : 0 }
 }
 

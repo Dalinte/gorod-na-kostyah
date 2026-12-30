@@ -14,7 +14,7 @@ import { Random } from './random.ts'
 export type How = 'with' | 'without' | 'random'
 
 const begin = (lesson: LessonId, attempt: number, seed?: string): RunState => {
-  const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson, attempt })
+  const { state } = core.newRun({ land: 'suburb', guilds: ['smith', 'mirror'], seed: '', unlocked: [], lesson, attempt })
   return seed ? { ...state, seed } : state
 }
 

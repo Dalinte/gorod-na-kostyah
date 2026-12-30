@@ -198,8 +198,8 @@ export const DEMOS: readonly DemoDef[] = [
   // ───────── Дорожники ─────────
   {
     id: 'stable', shows: 'points',
-    plain: { say: 'В конце дороги', houses: [['forge', 3, 1], ['stable', 6, 1]], street: AROUND, dice: [5, 3, 2], range: 8 },
-    smart: { say: 'В начале дороги', houses: [['stable', 0, 1], ['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 8 },
+    plain: { say: 'Без Конюшни', houses: [['forge', 3, 1]], street: AROUND, dice: [5, 3, 2], range: 8 },
+    smart: { say: 'С Конюшней', houses: [['forge', 3, 1], ['stable', 0, 3]], street: AROUND, dice: [5, 3, 2], range: 8 },
   },
   {
     id: 'milestone', shows: 'points',

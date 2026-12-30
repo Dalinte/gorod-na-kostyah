@@ -22,7 +22,7 @@ test('полный забег случайными командами не па�
 
 // Без подарков в начале забега: первым идёт предложение.
 const PLAIN = ALL_NODES.filter((id) => id !== 'jewelBox' && id !== 'diceChest')
-const setup: NewRun = { land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN }
+const setup: NewRun = { land: 'river', guilds: ['smith', 'road'], seed: 'x', unlocked: PLAIN }
 const replay = (s: NewRun, commands: readonly Command[], between: (x: RunState) => RunState = (x) => x) => {
   let { state } = core.newRun(s)
   for (const c of commands) {
@@ -118,19 +118,19 @@ test('после раунда приходят деньги, ход растёт
   assert.ok(s.tribute > 15000)
 })
 
-test('испытания видны заранее, не повторяются, на пятой ступени последнее двойное', () => {
+test('испытания видны заранее и не повторяются', () => {
   for (let i = 0; i < 40; i++) {
-    const { state } = core.newRun({ ...setup, land: 'hill', step: 5, seed: `t${i}` })
+    const { state } = core.newRun({ ...setup, land: 'hill', seed: `t${i}` })
     assert.equal(state.nextTrials.length, 1)
     const seen = [3, 6, 9].flatMap((round) => {
       let s: RunState = { ...state, round: round - 1, nextTrials: trialsOf(state, round), phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 }, rewards: [], offers: null }
       const r = core.apply(s, { type: 'leaveShop' })
       assert.ok(r.ok)
       s = r.state
-      assert.equal(s.trials.length, round === 9 ? 2 : 1)
+      assert.equal(s.trials.length, 1)
       return s.trials
     })
-    assert.equal(new Set(seen).size, 4)
+    assert.equal(new Set(seen).size, 3)
     assert.equal(seen[0], state.nextTrials[0])
   }
   // Обещанное полосой пути испытание приходит, даже если в новой версии игры жребий выпал бы другой.
@@ -141,12 +141,10 @@ test('испытания видны заранее, не повторяются,
 
 test('в Предместье первым всегда Короткий день, на Реке Туман, и второй раз за игру он не приходит', () => {
   for (let i = 0; i < 30; i++) {
-    const at = (land: 'suburb' | 'river', step = 0) => core.newRun({ ...setup, land, step, seed: `f${i}` }).state
+    const at = (land: 'suburb' | 'river') => core.newRun({ ...setup, land, seed: `f${i}` }).state
     assert.deepEqual([at('suburb').nextTrials, trialsOf(at('suburb'), 3)], [['shortDay'], ['shortDay']])
     assert.deepEqual([at('river').nextTrials, trialsOf(at('river'), 3)], [['fog'], ['fog']])
     assert.ok(!trialsOf(at('river'), 6).includes('fog'), `зерно ${i}`)
-    // Двойное испытание пятой сложности: к Короткому дню добавляется Сборщик.
-    assert.deepEqual(trialsOf(at('suburb', 5), 3), ['shortDay', 'collector'])
   }
   // Дальше решает жребий.
   const hill = new Set(Array.from({ length: 30 }, (_, i) => core.newRun({ ...setup, land: 'hill', seed: `f${i}` }).state.nextTrials[0]))

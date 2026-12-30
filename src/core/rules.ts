@@ -1,6 +1,6 @@
 // Правила забега: основа из содержимого плюс все прибавки.
 import { BASE_RULES, RUN } from '../content/index.ts'
-import { amuletEffects, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
+import { amuletEffects, buildingDef, compiled, landDef, nodeDef, pieceDef, trialDef, type Compiled } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { behind } from './state.ts'
 import type { RuleId, Rules, RunState } from './types.ts'
@@ -20,11 +20,11 @@ export function rulesNow(state: RunState): Rules {
   }
   more(state.extraRules)
   for (const id of state.unlocked) more(nodeDef(id).opens.rules)
-  for (const s of stepsUpTo(state.step)) addRules(rules, compiled(s))
   // Испытание кончается вместе с раундом: собрал цель, и кубики снова едут как обычно, а туман рассеялся.
   if (!behind(state)) for (const id of state.trials) addRules(rules, compiled(trialDef(id)))
   for (const a of state.amulets) addRules(rules, amuletEffects(a))
   for (const b of state.board.buildings) if (b.id !== state.closedBuilding) addRules(rules, compiled(buildingDef(b.def), b.level))
+  for (const p of state.board.pieces) addRules(rules, compiled(pieceDef(p.def)))
   rules.launches = Math.max(1, rules.launches)
   rules.rerolls = Math.max(0, rules.rerolls)
   rules.trayMax = Math.min(RUN.trayLimit, rules.trayMax)

@@ -24,7 +24,7 @@ import { Bends, gainer, onRing, type Bend } from './bends.ts'
 import { archesOf, Paving, slabsOf } from './paving.ts'
 import { banks, BRIDGE, bridgeCells, bridgeNo, calls, idleBridge, onWater, through } from './bridge.ts'
 import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, yawTo, type Dir, type Ground } from './path.ts'
-import { EVERYWHERE, reachOf, type Reach } from './reach.ts'
+import { EVERYWHERE, lackOf, reachOf, type Reach } from './reach.ts'
 import type { Note, Signs } from './signs.ts'
 import { Picker, type Stage } from './stage.ts'
 import { stoneRow } from './stones.ts'
@@ -841,6 +841,8 @@ export class Build {
     // Испытание «Туман»: прогноза нет, листок говорит только о касаниях и дороге.
     else if (!this.fog) {
       if (main) { const line = gift('b', worth, main, 'plan-gain'); line.append(h('small', null, 'в среднем', h('br'), 'за ход')); lines.push(line) }
+      // Конюшня и Горка очков не приносят, их прибавка это клетки: столько же прибудет у сапога.
+      else if (now.range > was.range) lines.push(h('b', { class: 'plan-gain' }, signed(now.range - was.range), glyph('cells')))
       else lines.push(this.idle(p.board!) ? 'Дорога сюда не доходит.' : 'Прибавки не будет.')
       if (more.length) lines.push(h('div', { class: 'plan-more' }, more.map((g) => gift('span', worth, g))))
     }
@@ -848,6 +850,8 @@ export class Build {
     if (now.way !== was.way || now.range !== was.range) facts.push(h('span', { class: `plan-road${short ? ' long' : ''}` }, short ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
     if (facts.length) lines.push(h('div', { class: 'plan-facts' }, facts))
     if (lost) lines.push(h('div', { class: 'plan-lost' }, lost))
+    const lack = p.board ? lackOf(run, p.board) : 0
+    if (lack) lines.push(h('div', { class: 'plan-lost' }, `На круг не хватит ${lack} ${plural(lack, 'клетки', 'клеток', 'клеток')}.`))
     if (p.board && run.board.pieces.some((x) => isStar(x) && !p.board!.pieces.some((y) => isStar(y) && same(x.cell, y.cell)))) lines.push(h('div', { class: 'plan-lost' }, 'Звезда погаснет.'))
     if (lines.length) this.note(true, lines)
   }

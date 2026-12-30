@@ -57,6 +57,19 @@ test('места заняты: на полке один амулет на обм
   assert.deepEqual(events.find((e) => e.e === 'amuletHung'), { e: 'amuletHung', index: 2, amulet: { id: own.def, charge: 0 }, instead: 'cherries' })
 })
 
+test('снятый амулет больше не приходит ни на полку, ни в награду, пока есть другие', () => {
+  const s = shop(FIVE), out = go(s, { type: 'buy', item: amuletAt(s), amulet: 2 }).state
+  assert.deepEqual(out.dropped, ['cherries'])
+  for (let i = 0; i < 40; i++) {
+    let next = go(out, { type: 'leaveShop' }).state
+    if (next.phase === 'roads') next = go(next, { type: 'chooseRoad', index: 0 }).state
+    // Награда за испытание приходит, пока место есть: сняли все пять, и выбор из трёх обходится без них.
+    const later = go({ ...next, offers: null, picksLeft: 0, gathered: next.tribute, round: 3, amulets: [], dropped: FIVE, rng: { ...next.rng, shop: [i + 1, 7, 7, 7] } }, { type: 'openShop' }).state
+    const seen = [...later.shop!.items, ...later.rewards].flatMap((x) => (x.kind === 'amulet' ? ('def' in x ? [x.def] : [...x.options]) : []))
+    assert.ok(seen.length >= 2 && !seen.some((id) => FIVE.includes(id)), `зерно ${i}: ${seen}`)
+  }
+})
+
 test('места заняты: награда улучшает свой амулет, а когда улучшены все, приходит монетами', () => {
   const gift: Reward = { kind: 'amulet', options: ['raven', 'skull', 'shovel'], why: 'trial' }, base = { ...shop(FIVE), rewards: [gift, gift] }
   no(base, { type: 'takeReward', option: 0 }, 'noHooks')

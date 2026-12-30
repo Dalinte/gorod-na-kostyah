@@ -812,6 +812,8 @@ export interface RunState {
   board: Board
   pieceBox: readonly PieceId[]       // детали, которые ждут места
   amulets: readonly Amulet[]         // порядок на крючках слева направо
+  /** Амулеты, которые игрок снял ради других. Сами они больше не приходят: он уже решил, что они слабее. */
+  dropped?: readonly AmuletId[]
   comboLevels: Partial<Record<ComboId, number>>
 
   /** Текущее предложение и сколько их ещё впереди в этой стройке. */

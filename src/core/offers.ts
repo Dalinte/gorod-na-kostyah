@@ -117,7 +117,9 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readon
 function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped): AmuletId[] {
   const open = openOf(s.unlocked).amulets, fit = fitOf(s), out: AmuletId[] = []
   while (out.length < n) {
-    const list = AMULETS.filter((a) => open.has(a.id) && fit(a.id) > 0 && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    const free = AMULETS.filter((a) => open.has(a.id) && fit(a.id) > 0 && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    // Снятый приходит снова, только если больше предложить нечего.
+    const kept = free.filter((a) => !s.dropped?.includes(a.id)), list = kept.length ? kept : free
     const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round), (a) => fit(a.id))
     if (!amulet) break
     greet.show(amulet.id)

@@ -5,7 +5,7 @@ import { hooksFull, roadPct } from '../core/index.ts'
 import type { Reward, RoadDef, RunState } from '../core/types.ts'
 import { NTH } from './berths.ts'
 import { amuletFace, cardTag, cardTip, dieFace } from './card.ts'
-import { amuletList, houseList } from './choose.ts'
+import { amuletList, charmGain, houseList } from './choose.ts'
 import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
@@ -112,12 +112,12 @@ export class RewardBox {
       return
     }
     this.homes.replaceChildren()
-    const isAmulet = reward.kind === 'amulet', { trayMax } = this.app.rules(), berth = berthOf(run, trayMax, true).kind
-    this.head.replaceChildren(gold, h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, this.why(run), isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
+    const isAmulet = reward.kind === 'amulet', gains = reward.options.map((id, option) => (isAmulet ? charmGain(this.app, id, { type: 'takeReward', option }) : null)), { trayMax } = this.app.rules(), berth = berthOf(run, trayMax, true).kind
+    this.head.replaceChildren(gold, h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, this.why(run), isAmulet ? `Он останется до конца игры.${gains.some(Boolean) ? ` Зелёным написано, сколько прибавит ход ${usualWith(run)}.` : ''}` : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, { run, trayMax, reward: true })
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },
-        h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face))
+        h('span', { class: 'gift-fig' }, stand(face.rarity), face.figure()), cardTag(face, 'card-tag', gains[i] && h('span', { class: 'gift-foot' }, gains[i])))
       tip(el, () => cardTip(face), 300)
       return el
     }))

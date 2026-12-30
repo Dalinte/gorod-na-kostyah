@@ -146,6 +146,7 @@ function hang(s: Draft, ev: Events, id: string, index?: number): Refusal | void 
   const old = s.amulets[index]
   if (!old) return 'noSuchThing'
   s.amulets = s.amulets.map((a) => (a === old ? amulet : a))
+  s.dropped = [...(s.dropped ?? []), old.id]
   ev.push({ e: 'amuletHung', index, amulet, instead: old.id })
 }
 

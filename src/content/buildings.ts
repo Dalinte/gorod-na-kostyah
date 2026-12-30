@@ -211,7 +211,7 @@ const mirror: BuildingDef[] = [
     id: 'twinhouse', name: 'Дом близнецов', guild: 'mirror', rarity: 'common', opener: true,
     num: { a: [6, 10, 16] },
     effects: [{ on: 'pass', if: { prev: 'same' }, do: { op: 'points', add: 'a' } }],
-    text: 'Добавляет очки, если прошлый кубик такой же.',
+    text: 'Добавляет очки, если одинаковые кубики едут подряд.',
     tip: 'Ставь одинаковые кубики рядом в лотке.',
   },
   {

@@ -25,6 +25,8 @@ export interface Spot {
 /** Сколько миллисекунд кадра можно отдать примеркам: пока игрок ведёт призрак по полю и пока он только смотрит на карту и на поле ничего не движется. */
 export const SLICE = { busy: 4, calm: 8 } as const
 const ROOM = 64, STRIDE = 8, SPREAD = 0.55
+/** Счёт идёт дольше стольких миллисекунд: игрок уже смотрит на пустые клетки и решает, что пользы здесь нет. */
+const LONG = 250
 /** Едва видный край клетки, пока рядом зовёт здание: поставить второе такое же можно, но карта пришла не за этим. */
 const HUSH = 0.16
 /** Свет клетки, где прибавки нет: поставить можно, но звать туда незачем. */
@@ -84,7 +86,7 @@ export function marked(worths: readonly (Worth | null)[], stepped = false): ('be
 /** Сколько мест уже примерено, каким по счёту способом занять следующее и что дал лучший из прежних. */
 interface Tried { gains: (Worth | null)[]; next: number; best: Worth | null }
 /** Счёт по одному предмету: какие места уже примерены и на чём остановились. */
-interface Count extends Tried { key: string; city: object; weigh: boolean; spots: readonly Spot[] }
+interface Count extends Tried { key: string; city: object; weigh: boolean; spots: readonly Spot[]; since: number }
 
 export class Heat {
   readonly mesh: THREE.Mesh
@@ -108,6 +110,8 @@ export class Heat {
   onReady: (() => void) | null = null
   /** Здания, которые можно поднять, примерены: они стоят в начале списка, и своё число говорят, не дожидаясь клеток. */
   onHouses: (() => void) | null = null
+  /** Счёт затянулся и продвинулся: первые числа можно показать. */
+  onSome: (() => void) | null = null
 
   constructor(stage: Stage) {
     this.stage = stage
@@ -134,7 +138,7 @@ export class Heat {
   show(city: object, key: string, weigh: boolean, spots: () => readonly Spot[]) {
     if (this.now && this.now.city === city && this.now.key === key && this.now.weigh === weigh) return
     const list = spots().slice(0, ROOM), memo = this.known.get(city)?.get(key)
-    this.now = { key, city, weigh, spots: list, gains: memo?.gains ?? [], next: memo?.next ?? 0, best: memo?.best ?? null }
+    this.now = { key, city, weigh, spots: list, gains: memo?.gains ?? [], next: memo?.next ?? 0, best: memo?.best ?? null, since: performance.now() }
     this.mix.value = 0
     if (this.now.gains.length === list.length) this.settle(this.now)
     else { this.write(list.map((s) => (s.house ? 1 : 0)), this.first(list)); if (this.raised(this.now)) this.onHouses?.() }
@@ -144,6 +148,9 @@ export class Heat {
 
   /** Что посчитано. null: ещё считаем или показывать нечего. */
   get ready(): { spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length === n.spots.length ? n : null }
+
+  /** Счёт затянулся: что уже посчитано, места с начала списка. null: всё готово, ещё рано или показывать нечего. */
+  get some(): { spots: readonly Spot[]; gains: readonly (Worth | null)[] } | null { const n = this.now; return n && n.gains.length < n.spots.length && performance.now() - n.since > LONG ? n : null }
 
   /** Что даст подъём здания на этой клетке. undefined: ещё не примерено. */
   raise(cell: Cell): Worth | null | undefined { const n = this.now; return n?.gains[n.spots.findIndex((s) => s.house && s.cell[0] === cell[0] && s.cell[1] === cell[1])] }
@@ -187,7 +194,10 @@ export class Heat {
     const memo = this.known.get(n.city) ?? new Map<string, Tried>()
     this.known.set(n.city, memo.set(n.key, { gains: n.gains, next: n.next, best: n.best }))
     if (n.gains.length === n.spots.length) this.settle(n)
-    else if (!had && this.raised(n)) this.onHouses?.()
+    else {
+      if (!had && this.raised(n)) this.onHouses?.()
+      if (this.some) this.onSome?.()
+    }
   }
   private raised(n: Count) { const houses = n.spots.filter((s) => s.house).length; return houses > 0 && n.gains.length >= houses }
 

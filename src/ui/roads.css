@@ -33,7 +33,7 @@
 .gift-fig .stand{position:absolute;left:0;bottom:-2.6rem;width:100%;filter:drop-shadow(0 .7rem .5rem #0009)}
 .gift-fig .fig{position:absolute;left:50%;bottom:3rem;width:10.6rem;height:10.6rem;margin-left:-5.3rem;object-fit:contain;filter:drop-shadow(0 .5rem .4rem #000b);transition:transform .25s var(--spring)}
 .gift:hover .fig{transform:translateY(-.9rem) scale(1.08)}.gift:active .fig{transform:scale(.98)}
-.gift .card-tag{min-height:11rem;padding:1rem 1rem .9rem;gap:.4rem;--wide:20.6rem;--row:2rem}.gift .ribs{top:-1.1rem}.gift .card-name{font-size:max(19px,1.8rem)}.gift .card-text{font-size:max(16px,1.35rem)}
+.gift .card-tag{min-height:12.8rem;padding:1rem 1rem .9rem;gap:.4rem;grid-template-rows:auto auto 1fr auto;--wide:20.6rem;--row:2rem}.gift .ribs{top:-1.1rem}.gift .card-name{font-size:max(19px,1.8rem)}.gift .card-text{font-size:max(16px,1.35rem)}
 /* Середину держит `translate`, а не `transform`: его занимает нажатие кнопки, и под мышью она уезжала вправо */
 .reward>.patch{position:absolute;left:50%;bottom:8.6rem;translate:-50%}
 /* Награда «уровень дому»: дома лежат сразу, выбирают щелчком */

@@ -2,10 +2,11 @@ import './choose.css'
 import type { App } from '../app/contract.ts'
 import type { AmuletId, Building, BuildPreview, Command, Die, EngraveChoice, GlyphId, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
+import { core, hooksFull } from '../core/index.ts'
 import { wasPips } from '../scene/remade.ts'
 import { amuletFace, cardTag, cardTip, houseFace, lift } from './card.ts'
 import { dieFigure, faceOf } from './dieart.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { usualWith } from './ladder.ts'
 import { amulet, amuletArt, building, dieKind, hasFeature, pip, stand } from './look.ts'
@@ -54,11 +55,12 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
   const rich = new Map<number, RunState>(), purse = (price: number) => { if (price <= run.coins) return run; if (!rich.has(price)) rich.set(price, { ...run, coins: run.coins + price }); return rich.get(price)! }
   const costs = (b: Building) => o.price?.(b) ?? 0, tried = new Map(run.board.buildings.filter((b) => b.level < 3).map((b) => [b.id, app.preview(o.command(b.id), purse(costs(b)))]))
   const worth = (b: Building) => { const p = tried.get(b.id); return p?.ok && costs(b) <= run.coins ? [p.after - p.before, p.forever ?? 0, p.coins ?? 0] : [b.level < 3 ? -1e9 : -2e9, 0, 0] }
-  const list = [...run.board.buildings].sort((a, b) => { const x = worth(a), y = worth(b); return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]! || a.level - b.level })
+  // Выросшие до предела места в окне не занимают: их только называют числом.
+  const grown = run.board.buildings.filter((b) => b.level >= 3).length, list = run.board.buildings.filter((b) => b.level < 3 || grown === run.board.buildings.length).sort((a, b) => { const x = worth(a), y = worth(b); return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]! || a.level - b.level })
   if (!list.length) return { lead: 'В городе пока нет зданий.', list: h('div', { class: 'pick-grid' }) }
   const gains = blind ? 0 : [...tried.values()].filter((p) => gainOf(p)).length
   return {
-    lead: gains ? `Зелёным написано, сколько прибавит ход ${usualWith(run)}.` : '',
+    lead: [gains && `Зелёным написано, сколько прибавит ход ${usualWith(run)}.`, grown > 0 && list[0]!.level < 3 && `${grown === 1 ? 'Одно здание уже выросло' : `${grown} ${plural(grown, 'здание уже выросло', 'здания уже выросли', 'зданий уже выросли')}`} до предела.`].filter(Boolean).join(' '),
     list: h('div', { class: 'pick-grid' }, list.map((b) => {
       const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = top ? 0 : costs(b), poor = price > run.coins
       const twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), face = houseFace(b.def, next, top ? undefined : b.level, false, run)
@@ -79,20 +81,43 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
 export const chooseBuilding = (app: App, screens: Screens, o: Raise & { title: string }): Promise<number | null> =>
   ask<number>(screens, { title: o.title, wide: true, build: (done) => { const { lead, list } = houseList(app, o, done); return h('div', { class: 'pick-all' }, lead && h('p', { class: 'lead' }, lead), list) } })
 
+/** Амулет работает только в последнем ходу раунда. */
+const waitsLast = (id: AmuletId) => amulet(id).effects.some((e) => e.if?.lastLaunch)
+/** Сколько город принёс бы за третий, последний ход раунда. */
+const lastTurn = (run: RunState) => core.totalOf({ ...run, phase: 'build', gathered: 0, tribute: 1e9, trials: [], closedBuilding: null, usedCombos: [], launchesLeft: 1 })
+
+/**
+ * Сколько очков прибавит новый амулет: столько же, сколько стоит у зданий на клетках. Без числа три амулета не с чем сравнить.
+ * Огарок ждёт третьего хода, поэтому и меряем его третьим. Мест нет: это покажет окно обмена. В уроках сравнивать ещё не с чем. null: ход этого не видит.
+ */
+export function charmGain(app: App, id: AmuletId, command: Command, price = 0): Node[] | null {
+  const run = app.run!, rich = { ...run, coins: run.coins + price }, last = waitsLast(id)
+  if (run.lesson || hooksFull(run) || app.rules().hideForecast) return null
+  const next = last ? core.apply(rich, command) : null, p = last ? null : app.preview(command, rich)
+  const stars = next?.ok ? lastTurn(next.state) - lastTurn(rich) : p?.ok ? p.after - p.before : 0
+  return stars > 0 ? [h('b', { class: 'pick-gain' }, `+${amount(stars)}`, glyph('points')), ...(last ? [h('small', null, 'в третьем ходу')] : [])] : null
+}
+
 /**
  * Свои амулеты в том же порядке, что на рейке. `raise`: какой из них улучшить, и тогда видно, как вырастет его число. Иначе это обмен: какой снять.
  * Под каждым стоит, сколько прибавит или отнимет обычный ход. `command` это само дело: по нему ядро и считает.
- * Лишний переброс и последний ход раунда в обычный ход не входят: снять Лапку на таком счету выходило бы даром, поэтому вместо числа там честное слово.
+ * Лишний переброс в обычный ход не входит: снять Лапку на таком счету выходило бы даром, поэтому вместо числа там честное слово. Огарок ждёт третьего хода, им его и меряем.
  */
 export function amuletList(app: App, o: { raise?: boolean; command: (amulet: number) => Command }, pick: (amulet: number) => void): { lead: string; list: HTMLElement } {
   const run = app.run!, blind = app.rules().hideForecast > 0, tried = run.amulets.map((a, i) => (o.raise && a.level ? undefined : app.preview(o.command(i)))), hidden = (i: number) => !o.raise && app.loss(run, { amulet: run.amulets[i]!.id }) === 0
+  /** Прибавка третьего, последнего хода раунда: только его и видит Огарок. */
+  const late = (i: number) => {
+    const next = waitsLast(run.amulets[i]!.id) ? core.apply(run, o.command(i)) : null, gain = next?.ok ? lastTurn(next.state) - lastTurn(run) : 0
+    return gain ? [h('b', { class: `pick-gain${gain < 0 ? ' bad' : ''}` }, `${gain < 0 ? '−' : '+'}${amount(Math.abs(gain))}`, glyph('points')), h('small', null, 'в третьем ходу')] : null
+  }
   return {
     lead: !blind && tried.some((p) => gainOf(p)) ? `${o.raise ? 'Зелёным написано' : 'Под каждым написано'}, сколько ${o.raise ? 'прибавит' : 'прибавит или потеряет'} ход ${usualWith(run)}.` : '',
     list: h('div', { class: 'pick-grid' }, run.amulets.map((a, i) => {
-      const top = !!o.raise && !!a.level, face = o.raise && !top ? amuletFace(a.id, false, 2, 1) : amuletFace(a.id, false, a.level)
+      // Здание игрок помнит по городу, а что делает амулет, забывает: на карте вся фраза, а не только «станет сильнее».
+      const top = !!o.raise && !!a.level, grows = o.raise && !top, face = amuletFace(a.id, false, grows ? 2 : a.level), row = grows ? amuletFace(a.id, false, 2, 1).row : face.row
       const el = h('button', { class: 'pick-house pick-charm', type: 'button', disabled: top, onclick: () => pick(i) },
         h('span', { class: 'pick-fig' }, o.raise && !top ? lift() : stand(face.rarity), face.figure()),
-        cardTag({ ...face, ribbons: [] }, 'pick-tag', h('span', { class: 'pick-foot' }, top ? h('b', { class: 'over' }, 'Уже улучшен') : !blind && (hidden(i) ? h('b', { class: 'over' }, 'Не измерить') : gainOf(tried[i])))))
+        cardTag({ ...face, row, ribbons: [] }, `pick-tag${grows ? ' grow' : ''}`, h('span', { class: 'pick-foot' }, top ? h('b', { class: 'over' }, 'Уже улучшен') : !blind && (late(i) ?? (hidden(i) ? h('b', { class: 'over' }, 'Не измерить') : gainOf(tried[i]))))))
       tip(el, () => cardTip(face), 500)
       return el
     })),

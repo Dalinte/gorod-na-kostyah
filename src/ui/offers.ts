@@ -9,6 +9,7 @@ import { dieFigure } from './dieart.ts'
 import { h, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph } from './glyph.ts'
+import { building } from './look.ts'
 import { hideTip, tip, type Tip } from './tip.ts'
 import type { Tray } from './tray.ts'
 
@@ -17,6 +18,8 @@ const pays = (n: number) => h('span', { class: 'pays' }, `${n < 0 ? '−' : '+'}
 
 /** Знакомый дом сначала показывает свои числа на поле, и лишь когда мышь задержалась, встаёт подсказка со сценкой: она большая и закрывает клетки. О новом доме игрок ещё ничего не знает, и сценка приходит быстро. */
 const LINGER = 850, SOON = 260
+/** Щелчок раньше этого начат ещё до карт: столько миллисекунд они его не слушают. */
+const HASTE = 400
 /** Дома, которые поднимет карта улучшения: на них игрок и смотрит, поэтому большая подсказка отступает от них в сторону. */
 const RAISED = '.house-sign[data-up] .house-body'
 /** «По одной из трёх»: из скольких карт выбирают. */
@@ -36,6 +39,8 @@ export class Offers {
   /** С какого числа карт начался этот ход: одну уже взял, и надпись говорит «ещё». */
   private turn = { key: '', cards: 0 }
   private shown: readonly Offer[] | null = null
+  /** Когда коробка въехала. Карты ложатся туда, где только что была кнопка «Дальше», и щелчок, начатый до них, предназначен ей. */
+  private came = 0
   private town = ''
 
   constructor(app: App, tray: Tray, spots: Spots) {
@@ -43,6 +48,8 @@ export class Offers {
     this.tray = tray
     this.spots = spots
     this.el = h('section', { class: 'box', 'aria-label': 'Карты' }, h('div', { class: 'box-body' }), h('div', { class: 'box-sign' }, 'Карты'), this.tools, this.cards)
+    // Город примерил карту ко всем клеткам. Он считает и пока мышь лежит на карте: тогда ответ готов раньше, чем карту взяли.
+    app.on('weighed', ({ offer, best, raise }) => { this.vain = !best && !raise ? { run: app.run!, offer } : this.vain?.offer === offer ? null : this.vain; this.hand(app.hand) })
   }
 
   /** `held`: карты уже ждут, но коробка приедет позже. `refuse`: игрок уже знает, что такое монеты, и может взять их вместо карты. */
@@ -55,6 +62,7 @@ export class Offers {
     if (!offers) { this.shown = null; return }
     // Карта обещает надстройку, пока такое здание стоит в городе: снос и перестройка меняют её текст.
     const town = run.board.buildings.map((b) => b.def + b.level).join(), fresh = offers !== this.shown
+    if (!this.shown) this.came = performance.now()
     if (fresh || town !== this.town) {
       this.shown = offers
       this.town = town
@@ -70,14 +78,25 @@ export class Offers {
     this.hand(this.app.hand)
   }
 
+  /** Карта, которая сейчас не прибавит ничего ни на одной клетке. */
+  private vain: { run: RunState; offer: number } | null = null
+  /** Надпись над полем, пока карта в руке. Прибавки нет нигде: молча это выглядит поломкой, ведь числа на клетках просто не появились. */
+  private asks(held: Offer, offer: number, run: RunState): string {
+    const back = 'Правая кнопка вернёт карту.'
+    // Карта улучшения зовёт к своему зданию, а не на пустую клетку.
+    if (offerFace(held, run, this.app.rules().trayMax).better) return `Улучши здание. ${back}`
+    // Конюшня даёт клетки, Игорный дом переброс, Меха крепче стекло: очков у них нет, а польза есть.
+    const helps = held.kind === 'building' && building(held.def).effects.some((e) => e.on === 'always' && [e.do].flat().some((a) => a.op === 'rule' || a.op === 'tune'))
+    return `${this.vain?.run === run && this.vain.offer === offer && !run.lesson && !helps ? 'Сейчас она ничего не прибавит' : 'Выбери клетку'}. ${back}`
+  }
+
   /** Карта, которую игрок держит, уходит с подставки. */
   hand(hand: Hand) {
     const run = this.app.run, held = hand.kind === 'offer' ? run?.offers?.[hand.offer] : undefined
     this.say.replaceChildren(...(run?.offers ? this.howMany(run) : []))
     this.say.classList.toggle('long', this.say.textContent!.length > 24)
     this.say.classList.toggle('two', !!this.say.querySelector('br'))
-    // Карта улучшения зовёт к своему зданию, а не на пустую клетку.
-    if (held) this.call.textContent = `${offerFace(held, run, this.app.rules().trayMax).better ? 'Улучши здание' : 'Выбери клетку'}. Правая кнопка вернёт карту.`
+    if (held && hand.kind === 'offer') this.call.textContent = this.asks(held, hand.offer, run!)
     this.call.classList.toggle('on', !!held)
     this.tools.classList.toggle('away', !!held)
     ;[...this.cards.children].forEach((el, i) => el.classList.toggle('held', hand.kind === 'offer' && hand.offer === i))
@@ -181,7 +200,7 @@ export class Offers {
 
   private card(offer: Offer, i: number, run: RunState) {
     const face = offerFace(offer, run, this.app.rules().trayMax)
-    const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
+    const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else if (performance.now() - this.came > HASTE) void this.pick(i) } },
       cardFig(face), cardTag(face))
     this.draggable(el, i, offer)
     // Навёл на карту кубика: в лотке светится место, куда он ляжет.

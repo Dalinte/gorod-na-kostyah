@@ -43,7 +43,7 @@
 .plan-road{display:flex;align-items:center;gap:.22rem;font-weight:800;font-size:1.12em;line-height:1}
 .plan-road i:not(.glyph){font-style:normal;opacity:.6}.plan-road .glyph{font-size:1.15em;margin-right:.12rem}
 .plan-road.long{color:#b0301a}
-.plan-lost{color:#b0301a;font-weight:700}
+.plan-lost{color:#b0301a;font-weight:700}.plan-got{color:#1f6d34;font-weight:700}
 /* Копия листка после того, как дорогу отпустили: две секунды стоит, потом тает. */
 .plan.stay{opacity:1;animation:stay 2.4s forwards}
 @keyframes stay{0%,82%{opacity:1}100%{opacity:0;transform:translateY(-.6rem)}}

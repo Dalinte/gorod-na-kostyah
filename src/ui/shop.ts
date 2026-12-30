@@ -6,7 +6,7 @@ import { REFUSALS, SERVICES } from '../content/index.ts'
 import { hooksFull } from '../core/index.ts'
 import { berths } from './berths.ts'
 import { amuletFace, cardTag, cardTip, comboFace, dieFace, type Face } from './card.ts'
-import { chooseAmulet, chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
+import { charmGain, chooseAmulet, chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
 import { multAt } from './combos.ts'
 import { mastersOf, metMasters } from './desk.ts'
 import { h, num } from './dom.ts'
@@ -60,9 +60,11 @@ export class Shop {
     const stock = JSON.stringify(shop.items.map((i) => ({ ...i, sold: 0 }))), fresh = stock !== this.stock
     this.stock = stock
     this.shelf.classList.toggle('fresh', fresh)
-    this.shelf.style.setProperty('--n', String(shop.items.length))
-    this.shelf.classList.toggle('crowd', shop.items.length > 4)
-    this.shelf.replaceChildren(...shop.items.map((item, i) => this.item(item, i, run)))
+    // Амулет куплен, полку сменили, и амулетов на ней больше нет. Место за ними остаётся: пропади они молча, игрок искал бы, куда делись.
+    const spent = !!shop.hung && !shop.items.some((i) => i.kind === 'amulet'), wares = shop.items.length + Number(spent)
+    this.shelf.style.setProperty('--n', String(wares))
+    this.shelf.classList.toggle('crowd', wares > 4)
+    this.shelf.replaceChildren(...(spent ? [this.spent()] : []), ...shop.items.map((item, i) => this.item(item, i, run)))
     const { here, fresh: strangers } = mastersOf(run, this.app.profile), come = this.opening ? strangers.filter((id) => !this.here.includes(id)) : []
     this.here = here
     this.opening = false
@@ -92,9 +94,13 @@ export class Shop {
     const either = item.kind === 'amulet' && run.shop!.items[i - 1]?.kind === 'amulet' && !run.shop!.hung
     const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${closed ? ' closed' : ''}${poor ? ' dear' : ''}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, disabled: item.sold, 'aria-disabled': closed || null, onclick: () => void this.buy(i, art) },
       h('span', { class: 'ware-art' }, art), closed && icon('lock', 'ware-lock'), either && h('b', { class: 'ware-or', 'aria-hidden': 'true' }, 'или'),
-      cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : closed ? h('b', { class: 'over' }, ONE) : price(cost, run.coins)))
+      cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : closed ? h('b', { class: 'over' }, ONE) : h('span', { class: 'ware-foot' }, item.kind === 'amulet' && charmGain(this.app, item.def, { type: 'buy', item: i }, cost), price(cost, run.coins))))
     if (!item.sold && item.kind !== 'decree') tip(el, () => cardTip(face, item.kind === 'amulet' ? `${ONE}.` : undefined), 300)
     return el
+  }
+  /** Место амулета на полке, которую сменили после покупки. */
+  private spent() {
+    return h('div', { class: 'ware closed spent' }, h('span', { class: 'ware-art' }), icon('lock', 'ware-lock'), h('span', { class: 'sheet ware-tag' }, h('span', { class: 'card-name' }, 'Амулеты'), h('b', { class: 'over' }, ONE)))
   }
   private async buy(i: number, art: HTMLElement) {
     const run = this.app.run!, item = run.shop!.items[i]!

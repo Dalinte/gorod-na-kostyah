@@ -63,15 +63,19 @@ const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize
 const noBoot = () => { const el = h('i', { class: 'glyph g-cells' }); el.innerHTML = glyphSvg('cells', true); return el }
 /** «+40 ★» */
 const gift = (tag: 'b' | 'span', w: Worth, g: Gift, cls = '') => h(tag, { class: `${cls} ${w[g] > 0 ? 'up' : 'down'}`.trim() }, signed(w[g]), glyph(SIGN[g]))
-/** Дорога отошла от дома, который уже стоит. Камни у его таблички это показывают, но новичок смотрит на новый дом и не замечает. */
-function parted(run: RunState, next: Board): string {
-  const left = run.board.buildings.flatMap((b) => {
-    const now = next.buildings.find((x) => x.id === b.id), lost = now && same(now.cell, b.cell) && needsRoad(b.def) ? touching(run, run.board, b).length - touching(run, next, b).length : 0
-    return lost > 0 ? [{ def: b.def, lost }] : []
+/**
+ * Дорога сдвинулась у зданий, которые уже стоят: `way` 1, если подошла к ним, и −1, если отошла. Камни у таблички это показывают, но новичок смотрит на новое здание и не замечает.
+ * Поэтому и прибавка в тысячи на неприметной клетке, и потеря названы словами.
+ */
+function shifted(run: RunState, next: Board, way: 1 | -1): string {
+  const all = run.board.buildings.flatMap((b) => {
+    const now = next.buildings.find((x) => x.id === b.id), n = now && same(now.cell, b.cell) && needsRoad(b.def) ? way * (touching(run, next, b).length - touching(run, run.board, b).length) : 0
+    return n > 0 ? [{ def: b.def, n }] : []
   })
-  if (left.length !== 1) return left.length ? `${left.length} ${plural(left.length, 'здание потеряет', 'здания потеряют', 'зданий потеряют')} касания.` : ''
-  const [{ def, lost }] = left as [(typeof left)[0]], { name } = BUILDINGS.find((b) => b.id === def)!
-  return `${name} ${kinOf(name) === 'pl' ? 'потеряют' : 'потеряет'} ${lost > 1 ? touchWord(lost) : 'касание'}.`
+  if (all.length > 1) return `${all.length} ${plural(all.length, 'здание', 'здания', 'зданий')} ${way > 0 ? 'получат больше касаний' : 'потеряют касания'}.`
+  if (!all.length) return ''
+  const [{ def, n }] = all as [(typeof all)[0]], { name } = BUILDINGS.find((b) => b.id === def)!, many = kinOf(name) === 'pl'
+  return `${name} ${way > 0 ? (many ? 'получат ещё' : 'получит ещё') : many ? 'потеряют' : 'потеряет'} ${n > 1 ? touchWord(n) : 'касание'}.`
 }
 /** Длина дороги в клетках кубика и сколько он проедет. */
 const roadOf = (run: RunState) => ({ way: roadCells(run), range: core.rulesOf(run).range })
@@ -130,6 +134,8 @@ export class Build {
   /** Прибавки на клетках. `best`: место из лучших, его число важнее остальных. */
   private readonly numbers: { label: Label; cell: Cell; best: boolean }[] = []
   private numbersFor: object | null = null
+  /** Счёт затянулся, и его числа встают на клетки по одному: чей это счёт и сколько мест из него уже пройдено. */
+  private some: { of: object; done: number } | null = null
   /** Перечёркнутые сапоги там, где кубик встанет. */
   private readonly boots: Label[] = []
   private callsFor = ''
@@ -160,6 +166,7 @@ export class Build {
     this.heat = new Heat(stage)
     this.heat.onReady = () => this.count()
     this.heat.onHouses = () => this.beckon()
+    this.heat.onSome = () => this.count()
     this.bends = new Bends(app)
     this.bends.onReady = () => this.tell()
     this.bends.onAimed = () => this.refresh()
@@ -510,38 +517,48 @@ export class Build {
    * В первых уроках вместо звёзд камни: сколько касаний будет у здания. Карта поднимет то, что уже стоит, и клетки молчат все: говорит само здание.
    */
   private count() {
-    const ready = this.fog ? null : this.heat.ready, own = this.aim && !(this.app.hand.kind === 'empty' && !this.drag) ? this.aim.cell : null
-    if (ready !== this.numbersFor) {
+    const ready = this.fog ? null : this.heat.ready, some = this.fog ? null : this.heat.some, own = this.aim && !(this.app.hand.kind === 'empty' && !this.drag) ? this.aim.cell : null, bare = early(this.app.run)
+    if (ready !== this.numbersFor || (this.some && this.some.of !== some)) {
+      // Число, которое встало на клетку до конца счёта, стоит и дальше: второй раз оно не выскакивает.
+      const stood = new Set(this.some && this.some.of === ready ? this.numbers.map((n) => key(n.cell)) : [])
       this.numbersFor = ready
+      this.some = null
       for (const { label } of this.numbers.splice(0)) this.labels.drop(label)
       this.callsFor = ''
       this.beckon()
-      const g = this.ground, wide = g ? Math.abs(this.stage.project(g.at([1, 1])).x - this.stage.project(g.at([0, 1])).x) / rem() : 6
-      const bare = early(this.app.run)
-      if (ready && !ready.spots.some((s) => s.house)) marked(ready.gains, bare).forEach((how, i) => {
-        const spot = ready.spots[i]!, w = ready.gains[i]!, [main] = giftsOf(w), touches = bare ? w?.touches ?? 0 : 0
-        if (!how || (bare && !touches)) return
-        const text = touches ? pic('stone').repeat(touches) : signed(w[main!]) + pic(SIGN[main!]), best = how === 'best', em = touches ? 1.04 * touches : 0.58 * text.length + 0.6
-        // Число не шире своей клетки: иначе соседние слились бы в одно.
-        const label = this.labels.hang(best ? Math.min(touches ? 2.2 : 1.95, (0.94 * wide) / em) : Math.min(1.5, (0.8 * wide) / em), best ? '#fff4d2' : '#f5e9ca', best ? 82 : 80)
-        label.at.copy(spot.at); label.text = text; label.still = true; label.lift = label.size * -0.18; label.bump = 0.35; label.ink = best || touches ? 1 : 0.86
-        // Число стоит за плитой: звезда, к которой зовут, должна быть видна сама.
-        if (this.city.stars.has(spot.cell)) this.above(label, spot.cell)
-        this.numbers.push({ label, cell: spot.cell, best })
-      })
-      // Подсказка карты закрывает часть поля: лучшее число она скажет сама.
+      if (ready && !ready.spots.some((s) => s.house)) marked(ready.gains, bare).forEach((how, i) => { if (how) this.number(ready.spots[i]!, ready.gains[i]!, how === 'best', stood.has(key(ready.spots[i]!.cell))) })
+      // Подсказка карты закрывает часть поля: лучшее число она скажет сама. А о карте, которая не даст ничего нигде, скажет надпись над полем.
       const { held } = this
       const top = (house: boolean) => bestOf(ready!.gains.filter((_, i) => !!ready!.spots[i]!.house === house))
-      if (ready && held !== this.app.hand && held.kind === 'offer') this.app.weighed(held.offer, top(false), top(true))
+      if (ready && held.kind === 'offer') this.app.weighed(held.offer, top(false), top(true))
       // Числа появились позже листка: пусть он выберет место заново.
       this.corner = -1
       this.ringed()
+    }
+    // Пустая клетка читается как «здесь пользы нет», и карту возвращали, не дождавшись чисел. Какое из них лучшее, станет ясно в конце: тогда лучшие вырастут.
+    if (some && !bare && !some.spots.some((s) => s.house)) {
+      let i = this.some?.done ?? 0
+      for (; i < some.gains.length; i++) if (gainOf(some.gains[i]!) > 0) this.number(some.spots[i]!, some.gains[i]!, false)
+      this.some = { of: some, done: i }
     }
     for (const { label, cell } of this.numbers) label.on = !(own && same(own, cell))
     this.lone()
     this.signs.yield(this.notes())
     this.tell()
     this.follow()
+  }
+  /** Прибавка на клетке: звёзды, а в первых уроках камни касаний. `stood`: число здесь уже стояло. */
+  private number(spot: Spot, w: Worth, best: boolean, stood = false) {
+    const g = this.ground, bare = early(this.app.run), [main] = giftsOf(w), touches = bare ? w.touches ?? 0 : 0
+    if (bare && !touches) return
+    const wide = g ? Math.abs(this.stage.project(g.at([1, 1])).x - this.stage.project(g.at([0, 1])).x) / rem() : 6
+    const text = touches ? pic('stone').repeat(touches) : signed(w[main!]) + pic(SIGN[main!]), em = touches ? 1.04 * touches : 0.58 * text.length + 0.6
+    // Число не шире своей клетки: иначе соседние слились бы в одно.
+    const label = this.labels.hang(best ? Math.min(touches ? 2.2 : 1.95, (0.94 * wide) / em) : Math.min(1.5, (0.8 * wide) / em), best ? '#fff4d2' : '#f5e9ca', best ? 82 : 80, stood)
+    label.at.copy(spot.at); label.text = text; label.still = true; label.lift = label.size * -0.18; label.bump = stood && !best ? 0 : 0.35; label.ink = best || touches ? 1 : 0.86
+    // Число стоит за плитой: звезда, к которой зовут, должна быть видна сама.
+    if (this.city.stars.has(spot.cell)) this.above(label, spot.cell)
+    this.numbers.push({ label, cell: spot.cell, best })
   }
   private above(label: Label, cell: Cell) { label.at.copy(this.ground!.at(cell, 0.1)).z -= 0.42; label.lift = label.size * OVER }
 
@@ -834,8 +851,8 @@ export class Build {
    */
   private explain(run: RunState, p: BuildPreview) {
     if (!p.ok) { this.note(false, [REFUSALS[p.refusal ?? 'cellTaken']]); return }
-    const lines: (Node | string)[] = [], facts: Node[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
-    const bare = early(run), short = now.way > now.range, lost = p.board && parted(run, p.board), touch = p.board ? this.touched(run, p.board) : null, title = this.title(run)
+    const { hand } = this.app, lines: (Node | string)[] = [], facts: Node[] = [], worth = worthOf(p)!, [main, ...more] = giftsOf(worth), was = roadOf(run), now = p.board ? roadOf({ ...run, board: p.board }) : was
+    const bare = early(run), short = now.way > now.range, lost = p.board && shifted(run, p.board, -1), touch = p.board ? this.touched(run, p.board) : null, title = this.title(run)
     if (title) lines.push(h('div', { class: 'plan-title' }, title))
     if (bare) lines.push(...(short ? ['Кубики не доедут.'] : touch ? [h('div', { class: 'plan-touch' }, touch)] : this.idle(p.board!) ? ['Дорога сюда не доходит.'] : lost ? [] : ['Касаний не прибавится.']))
     // Испытание «Туман»: прогноза нет, листок говорит только о касаниях и дороге.
@@ -849,6 +866,9 @@ export class Build {
     if (touch && !bare) facts.push(h('span', { class: 'plan-touch' }, touch))
     if (now.way !== was.way || now.range !== was.range) facts.push(h('span', { class: `plan-road${short ? ' long' : ''}` }, short ? noBoot() : glyph('cells'), h('b', null, Number.isFinite(now.way) ? String(now.way) : '?'), h('i', null, '/'), String(now.range)))
     if (facts.length) lines.push(h('div', { class: 'plan-facts' }, facts))
+    // Дорогу тянут рукой: о прибавке говорит строка с камнями. А когда ставят здание, она говорит только о нём самом.
+    const got = p.board && hand.kind !== 'empty' && !bare ? shifted(run, p.board, 1) : ''
+    if (got) lines.push(h('div', { class: 'plan-got' }, got))
     if (lost) lines.push(h('div', { class: 'plan-lost' }, lost))
     const lack = p.board ? lackOf(run, p.board) : 0
     if (lack) lines.push(h('div', { class: 'plan-lost' }, `На круг не хватит ${lack} ${plural(lack, 'клетки', 'клеток', 'клеток')}.`))

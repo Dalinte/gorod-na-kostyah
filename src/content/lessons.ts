@@ -101,13 +101,13 @@ export const LESSONS: readonly LessonDef[] = [
       },
       {
         goal: 290, puzzle: true, town: { street: WAVES, houses: [{ def: 'twinhouse', cell: [3, 1] }] },
-        turns: [{ rolls: [[6, 2, 6, 2, 6]] }],
+        turns: [{ rolls: [[6, 2, 6, 2, 6]], desk: ['pace'] }],
         help: [{ id: 'order.help.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом.', until: 'ordered' }],
       },
     ],
   },
   {
-    id: 'copy', name: 'Копия', desk: ['rounds', 'board', 'offers', 'undo'],
+    id: 'copy', name: 'Копия', desk: ['rounds', 'board', 'offers', 'undo', 'pace'],
     rounds: [
       {
         // Кузница стоит у казны: почти отовсюду копия успеет к ней и привезёт своё.
@@ -126,7 +126,7 @@ export const LESSONS: readonly LessonDef[] = [
     ],
   },
   {
-    id: 'cards', name: 'Карты', desk: ['rounds', 'board', 'offers', 'undo'],
+    id: 'cards', name: 'Карты', desk: ['rounds', 'board', 'offers', 'undo', 'pace'],
     rounds: [
       {
         // Три знакомых здания: любое поможет, но одного хода мало. Во втором те же карты, и одна из них уже стоит в городе.
@@ -135,15 +135,15 @@ export const LESSONS: readonly LessonDef[] = [
         steps: [{ id: 'cards.same', when: 'sameCard', turn: 2, at: 'sameCard', hand: { drag: 'sameCard', to: 'sameHouse' }, text: 'Перетащи карту на такое же здание: оно улучшится.', until: 'taken' }],
       },
       {
-        // Улучшить можно оба, но у Кузницы три касания, а у Пекарни одно. Новое здание встанет только туда, где касаний два.
+        // Улучшить можно оба, но у Кузницы три касания, а у Пекарни одно. Мельница новая и оттого заманчивая, а встанет только туда, где касаний два.
         goal: 320, puzzle: true, town: { street: BEND, houses: [{ def: 'forge', cell: [3, 2] }, { def: 'bakery', cell: [3, 0] }] },
-        turns: [{ rolls: [[5, 2, 5, 3, 5]], cards: ['bakery', 'twinhouse', 'forge'] }],
+        turns: [{ rolls: [[5, 2, 5, 3, 5]], cards: ['bakery', 'mill', 'forge'] }],
         help: [{ id: 'cards.help.raise', when: 'offered', card: 'forge', at: { card: 'forge' }, hand: { drag: { card: 'forge' }, to: { cell: [3, 2] } }, text: 'Улучши Кузницу: у неё три касания.', until: 'taken' }],
       },
     ],
   },
   {
-    id: 'shop', name: 'Лавка', desk: ['rounds', 'board', 'offers', 'undo', 'coins'],
+    id: 'shop', name: 'Лавка', desk: ['rounds', 'board', 'offers', 'undo', 'pace', 'coins'],
     rounds: [
       {
         // Хватает одного хода из трёх: два лишних приносят монеты.

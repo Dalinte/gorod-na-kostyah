@@ -2,7 +2,7 @@
 import { STAR, STARS } from '../content/index.ts'
 import { graphOf, landOf, same } from './board.ts'
 import { compiled, landDef, type Compiled } from './defs.ts'
-import { meet } from './offers.ts'
+import { greets } from './offers.ts'
 import { makeRng, shuffle } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import type { Draft } from './state.ts'
@@ -46,8 +46,8 @@ export function dropStars(s: Draft) {
     if (cell) out.push(cell)
   }
   if (!out.length) return
-  // Звёзды тоже новинка: в раунде, где игрок видит их впервые, карты знакомые.
-  if (s.known && !s.known.includes(STAR.id)) { s.metIn = s.round; meet(s, [STAR.id]) }
+  // Звёзды тоже новинка: в ходу, где игрок видит их впервые, карты знакомые.
+  greets(s, [STAR.id])
   const worth = STARS.worth[Math.min(s.round, STARS.worth.length) - 1]!
   s.board = { ...s.board, pieces: [...pieces, ...out.map((cell): PlacedPiece => ({ def: STAR.id, cell, fixed: true, worth }))] }
 }

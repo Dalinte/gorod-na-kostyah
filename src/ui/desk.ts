@@ -14,11 +14,11 @@ function brought(l: LessonDef, run?: RunState): readonly DeskItem[] {
 }
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
-/** Первый свой город после уроков. Быстрая скорость есть сразу: показ хода уже знаком. Крючки приезжают с лавкой, «Пропустить» во втором раунде, печать вместе с испытанием. */
+/** Первый свой город после уроков. Крючки приезжают с лавкой, печать вместе с испытанием, а «Пропустить» ждёт второй игры: нового и без неё хватает. */
 function firstTown(run: RunState): ReadonlySet<DeskItem> {
   const out = new Set(ALL)
   if (!shopSeen(run)) out.delete('hooks')
-  if (run.round < 2) out.delete('refuse')
+  out.delete('refuse')
   if (!run.trials.length) out.delete('trial')
   return out
 }

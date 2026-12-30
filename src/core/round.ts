@@ -2,7 +2,7 @@
 import { ROAD_LEVELS, RUN, TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef } from './defs.ts'
 import { lessonOf, setTable } from './lesson.ts'
-import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
+import { greets, lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
 import { strikes } from './props.ts'
 import { hooksFull, rulesNow, rulesOf } from './rules.ts'
@@ -58,6 +58,7 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   s.offerRefreshes = 0
   s.shop = null
   s.roads = null
+  greets(s, s.trials)
   dropStars(s)
   ev.push({ e: 'roundStarted', round, tribute: s.tribute, trials: s.trials })
   strike(s, ev)

@@ -76,8 +76,8 @@ export class Shop {
     if (come.length) this.app.cue('slide')
     const refresh = this.app.price('refreshShop')
     this.side.replaceChildren(
-      // Полка урока всегда одна и та же, менять на ней нечего.
-      ...(run.lesson ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, glyph('renew'), 'Обновить', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
+      // Полка урока всегда одна и та же, менять на ней нечего. В первом своём городе хватает и того, что на ней лежит.
+      ...(run.lesson || !this.app.profile.runs ? [] : [h('button', { class: 'patch', type: 'button', disabled: refresh > run.coins, onclick: () => this.app.send({ type: 'refreshShop' }) }, glyph('renew'), 'Обновить', refresh ? h('span', { class: 'pays' }, `−${refresh}`, glyph('coin')) : ' даром')]),
       ...(mustBuy(run) ? [] : [h('button', { class: 'plate', type: 'button', onclick: () => this.app.send({ type: 'leaveShop' }) }, 'Дальше')]))
   }
 

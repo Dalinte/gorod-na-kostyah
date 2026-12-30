@@ -95,14 +95,15 @@ test('профиль: победа в уроке записана один ра�
   assert.deepEqual(core.applyProfile(skipped, { type: 'lessons', set: 'reset' }).profile.lessons, [])
 })
 
-test('за ход приходит не больше одного нового: здание или предмет стола, и новое здание всегда представлено карточкой', () => {
+test('за ход приходит не больше одного нового: здание или предмет стола', () => {
   const met = new Set<string>()
   for (const l of LESSONS) {
     let desk = l.desk.length
     l.rounds.forEach((r, i) => r.turns.forEach((t, k) => {
       const houses = [...new Set([...(k ? [] : (r.town?.houses ?? []).map((x) => x.def)), ...(t.cards ?? [])])].filter((id) => !met.has(id)), things = t.desk?.length ?? 0, where = `${l.name}, раунд ${i + 1}, ход ${k + 1}`
       assert.ok(houses.length + things <= 1, `${where}: ${[...houses, ...(t.desk ?? [])].join(', ')}`)
-      for (const id of houses) { met.add(id); assert.ok(k === 0 && NEWS.some((n) => n.id === r.news && n.building === id), `${where}: ${id} без карточки`) }
+      // Новое здание представляет карточка. Среди трёх карт хватает ленты «Новое»: взять его никто не просит.
+      for (const id of houses) { met.add(id); assert.ok((k === 0 && NEWS.some((n) => n.id === r.news && n.building === id)) || t.cards?.length === 3, `${where}: ${id} без карточки`) }
       desk += things
     }))
     // Задача проверяет то, что игрок уже видел: показ всегда раньше неё.

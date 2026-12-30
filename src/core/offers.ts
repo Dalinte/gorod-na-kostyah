@@ -1,6 +1,6 @@
 // Предложения: что выпадает на картах.
 import {
-  AMULETS, BUILDINGS, DICE, FIRST_DIE, GUILDS, LANDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
+  AMULETS, BUILDINGS, DICE, FIRST_DIE, FRESH, GUILDS, LANDS, OFFER_LEVEL_WEIGHTS, OWNED_WEIGHT, PIECES, RARITY_WEIGHTS, THIRD_CARD_WEIGHTS,
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonTurn } from './lesson.ts'
@@ -44,6 +44,16 @@ export function meet(s: Draft, ids: readonly string[]) {
   const more = ids.filter((id) => !s.known!.includes(id))
   if (more.length) s.known = [...s.known, ...new Set(more)]
 }
+/** Ход считается от запуска до запуска: карты за лишние ходы приходят уже после своего. */
+const turnOf = (s: Draft) => `${s.round}.${s.stats.launches}`
+/** Незнакомое пришло в этом ходу, и ход на него потрачен: карты, звёзды, испытание. */
+export function greets(s: Draft, ids: readonly string[]) {
+  if (!s.known || ids.every((id) => s.known!.includes(id))) return
+  s.news = [...new Set([...(s.news ?? []), turnOf(s)])]
+  meet(s, ids)
+}
+/** Новому сейчас не место: в этом ходу одно уже пришло или раунд своё показал. */
+const crammed = (s: Draft) => { const here = (s.news ?? []).filter((x) => x.startsWith(`${s.round}.`)); return here.length >= FRESH.round || here.includes(turnOf(s)) }
 /** Пометка «Новое» для вещи, которой игрок до этого мига не видел. */
 export function newTo(s: Draft): (id: string) => { fresh?: true } {
   const known = s.known && new Set(s.known)
@@ -51,7 +61,7 @@ export function newTo(s: Draft): (id: string) => { fresh?: true } {
 }
 
 /**
- * Незнакомая вещь среди показанных разом бывает одна, и среди всех карт раунда тоже (`spent`). Пока её нет, выбор свободный.
+ * Незнакомая вещь среди показанных разом бывает одна, а если новому сейчас не место (`spent`), то ни одной. Пока её нет, выбор свободный.
  * Потом `only` оставляет знакомое, а если знакомого нет, возвращает список как есть: заменить нечем.
  */
 class Greeter {
@@ -131,9 +141,9 @@ function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId
 export const pickDice = (s: Draft, r: RngState, n: number) => diceFrom(s, r, n, new Greeter(s))
 export const pickAmulets = (s: Draft, r: RngState, n: number, except: readonly AmuletId[] = []) => amuletsFrom(s, r, n, except, new Greeter(s))
 
-/** Полка лавки: амулеты и, если просят, один кубик. `gone`: что игрок с неё уже сменил. */
-export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean, gone?: Swapped): { amulets: AmuletId[]; dice: DieKindId[] } {
-  const greet = new Greeter(s), kinds = others(gone, [openDice(s)])
+/** Полка лавки: амулеты и, если просят, один кубик. `gone`: что игрок с неё уже сменил. `spent`: новое в этой лавке уже есть, и на полке всё знакомое. */
+export function pickWares(s: Draft, r: RngState, n: number, except: readonly AmuletId[], withDie: boolean, gone?: Swapped, spent = false): { amulets: AmuletId[]; dice: DieKindId[] } {
+  const greet = new Greeter(s, spent), kinds = others(gone, [openDice(s)])
   if (!withDie) return { amulets: amuletsFrom(s, r, n, except, greet, gone), dice: [] }
   // Кубик на полке один, и заменить его нечем. Если он точно будет новым, амулеты приходят знакомые.
   if (s.known && !kinds.some((d) => greet.knows(d.id))) {
@@ -171,17 +181,16 @@ function namedCard(id: string): Offer {
 /** Новое предложение. Незнакомая вещь на картах отмечена, и с этого мига игрок её знает. */
 export function makeOffers(s: Draft): readonly Offer[] {
   const cards = drawCards(s), fresh = newTo(s)
-  if (cards.some((o) => fresh(o.def).fresh)) s.metIn = s.round
-  meet(s, cards.map((o) => o.def))
+  greets(s, cards.map((o) => o.def))
   return cards.map((o) => ({ ...o, ...fresh(o.def) }))
 }
 
 /** В начале забега это здания одной гильдии, дальше три разные карты. */
 function drawCards(s: Draft): readonly Offer[] {
   if (s.lesson) return lessonTurn(s)!.cards!.map(namedCard)
-  // Первый особый кубик новичок встречает рано и наверняка. Место новинки в этом раунде его, поэтому остальные карты знакомые.
-  const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1
-  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (s.metIn === s.round && !s.swapped)) }
+  // Первый особый кубик новичок встречает рано и наверняка: во втором ходу. Рядом с ним карты знакомые.
+  const debut = !!s.known && !s.known.includes(FIRST_DIE) && s.land === LANDS[0]!.id && s.round === 1 && s.stats.launches > 0
+  const rules = rulesNow(s), cards: Offer[] = [], ctx: Cards = { taken: new Set(), greet: new Greeter(s, debut || (crammed(s) && !s.swapped)) }
   const add = (o: Offer | null) => { if (o) { cards.push(o); ctx.greet.show(o.def); if (o.kind === 'building') ctx.taken.add(o.def) } }
 
   if (s.stats.launches === 0) {

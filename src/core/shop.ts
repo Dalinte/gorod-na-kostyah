@@ -79,9 +79,12 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
 /** Прибавка клеток нужна Дорожникам: остальным Каменотёс и награда «2 клетки» приходят реже. */
 const longRoad = (s: RunState) => (s.guilds.includes('road') ? 1 : STRANGER)
 
-/** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. */
+/** Первый свой город: испытания, которым он кончается, игрок ещё не видел. */
+const novice = (s: RunState) => !!s.known && s.land === LANDS[0]!.id && !s.known.includes(LANDS[0]!.first!)
+
+/** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. В первом своём городе приходит один Зодчий: за раз одно новое. */
 function mastersFor(s: Draft): ServiceId[] {
-  if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, s.round)
+  if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, novice(s) ? 1 : s.round)
   const rules = rulesNow(s), idle: Partial<Record<ServiceId, boolean>> = { mason: roomy(s), architect: s.board.buildings.every((b) => b.level > 2), joiner: rules.trayMax >= RUN.trayLimit, buyer: s.dice.length <= RUN.minDice }
   const out: ServiceId[] = []
   while (out.length < COUNTER.seats) {
@@ -107,11 +110,12 @@ function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
 /**
  * На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. `gone`: что игрок с неё уже сменил за монеты.
  * Места заняты: новый амулет один, на обмен, а рядом и кубик, и улучшение. Амулет уже куплен: их на новой полке нет совсем, второго лавка не продаст.
+ * В самой первой лавке новичок знакомится с Зодчим, поэтому на полке всё знакомое. Свитков в первом городе нет: до них ещё дойдёт.
  */
 function makeShelves(s: Draft, gone?: Swapped): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
   const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : [])), count = s.shop?.hung ? 0 : hooksFull(s) ? 1 : rules.shopAmulets, both = count < rules.shopAmulets
-  const withDie = chance(r, 0.5) || both, { amulets, dice: kinds } = pickWares(s, r, count, waiting, withDie, gone), fresh = newTo(s)
+  const first = novice(s), withDie = chance(r, 0.5) || both || first, { amulets, dice: kinds } = pickWares(s, r, count, waiting, withDie, gone, first && s.round === 1), fresh = newTo(s)
   const items: ShopItem[] = [
     ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
     ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),

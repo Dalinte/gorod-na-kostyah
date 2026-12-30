@@ -118,6 +118,8 @@ export const SERVICES: Record<ServiceId, {
  * Числа это вес: Зодчий нужен чаще всех. Скупщика здесь нет: продавать кубик незачем, его помнят только старые сохранения. В первой земле мастера приходят по одному, в этом порядке.
  */
 export const COUNTER = { seats: 2, weight: { architect: 3, engraver: 2, mason: 2, joiner: 2 } as Partial<Record<ServiceId, number>>, first: ['architect', 'mason'] as readonly ServiceId[] } as const
+/** Сколько незнакомого приходит разом: за ход одно, за раунд не больше двух. Так просил игрок. Считаются вещи среди карт, звёзды на поле и испытание. */
+export const FRESH = { turn: 1, round: 2 } as const
 /** Кубик, с которого новичок узнаёт, что кубики бывают разные: он лежит среди карт во втором ходу первого своего города. */
 export const FIRST_DIE = 'jade'
 

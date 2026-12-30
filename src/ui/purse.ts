@@ -64,7 +64,8 @@ export class Purse {
   update(run: RunState, won = false) {
     const range = this.app.rules().range, way = roadCells(run), long = reachOf(run).beyond.size > 0, own = won && this.seed === run.seed
     this.seed = run.seed
-    if (!this.flying) { this.gain('coins', run.coins, own); this.gain('range', range, own) }
+    // Метка `held`: идёт праздник Джекпота, монеты приза прилетают на нём, и число ведёт он.
+    if (!this.flying && !this.coins.classList.contains('held')) { this.gain('coins', run.coins, own); this.gain('range', range, own) }
     this.way.textContent = Number.isFinite(way) ? String(way) : '?'
     this.range.classList.toggle('long', long)
     this.range.setAttribute('aria-label', `Дорога ${way} из ${range} клеток`)

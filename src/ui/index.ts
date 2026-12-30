@@ -18,6 +18,7 @@ import { End } from './end.ts'
 import type { Spots } from './fly.ts'
 import { Hooks } from './hooks.ts'
 import { Ledger } from './ledger.ts'
+import { jackpot } from './jackpot.ts'
 import { LessonEnd } from './lesson.ts'
 import { token } from './look.ts'
 import { confirm, openPause, openSettings, reaps, skipLessons } from './menus.ts'
@@ -293,20 +294,30 @@ export const mountUi: MountUi = (app, root, scene) => {
     // За лишние ходы монеты приходят в миг победы, остальные награды раунда при выходе в лавку.
     const paid = events.some((e) => e.e === 'money' && (e.why === 'round' || e.why === 'spare' || e.why === 'combo')), last = run?.phase === 'won'
     if (paid && run) purse.income.note(run, events)
-    const cash = run && !away && paid ? purse.cash(events, { prize: path.prize, spare: path.spare, amulets: hooks.el }, won ? SEEN : 0) : null
-    if (won) hold(last && run.lesson ? 1150 : FEAST, () => { cash?.skip(); path.rest() }, true, onward)
-    // Проигран: у цели стоит, сколько не хватило, и экран поражения приходит сам.
-    else if (launched && over) hold(run!.lesson ? 900 : LOSS, () => {}, true)
-    // Лавка открывается, когда все награды раунда долетели до запаса.
-    else if (cash) { const own: Moment = moment = { skip: cash.skip, over: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
+    /** Лента пройденного раунда и остальные награды. Проигран: миг, чтобы увидеть, сколько не хватило. */
+    const reap = (events: readonly GameEvent[]) => {
+      const cash = run && !away && paid ? purse.cash(events, { prize: path.prize, spare: path.spare, amulets: hooks.el }, won ? SEEN : 0) : null
+      if (won) hold(last && run!.lesson ? 1150 : FEAST, () => { cash?.skip(); path.rest() }, true, onward)
+      // Проигран: у цели стоит, сколько не хватило, и экран поражения приходит сам.
+      else if (launched && over) hold(run!.lesson ? 900 : LOSS, () => {}, true)
+      // Лавка открывается, когда все награды раунда долетели до запаса.
+      else if (cash) { const own: Moment = moment = { skip: cash.skip, over: cash.skip }; void cash.done.then(() => { if (moment === own) { moment = null; if (app.run) paint() } }) }
+    }
+    // Последний раунд урока ленты не просит: за ним сразу «Готово!».
+    const ribbon = () => { if (won) path.feast(!last ? 'Раунд пройден!' : run!.lesson ? undefined : 'Город построен!', last) }
+    // Редкую комбинацию празднуем первой: её монеты прилетают на самом празднике. Потом лента раунда, выбор амулета и лавка.
+    const joy = run && !away ? jackpot(run, events, purse.coins) : null
+    if (joy) {
+      const since = performance.now(), own: Moment = moment = { feast: true, over: joy.skip, skip: () => { if (performance.now() - since > SEEN) joy.skip() } }
+      void joy.done.then(() => { if (moment !== own) return; moment = null; reap(events.filter((e) => e.e !== 'money' || e.why !== 'combo')); paint(); ribbon() })
+    } else reap(events)
     // Приз за последний ход забрали или от последней карты отказались: в городе делать нечего.
     if (!launched && run && !run.rewards.length && (place === reward.el || events.some((e) => e.e === 'money' && e.why === 'skip'))) window.setTimeout(onward, STEP)
     if (events.some((e) => e.e === 'shopOpened')) shop.open()
     tray.update(run, events)
     // Переигранный раунд возвращает прежние монеты: они не прилетают, а просто снова здесь.
     paint(back ? [] : events)
-    // Последний раунд урока ленты не просит: за ним сразу «Готово!».
-    if (won) path.feast(!last ? 'Раунд пройден!' : run.lesson ? undefined : 'Город построен!', last)
+    if (!joy) ribbon()
   })
   app.on('profile', () => { if (away === 'setup') setup.update(); else if (app.run && place === shop.el) shop.update(app.run) })
   app.on('busy', (on) => { if (hop) return; hushTips(); if (!on) rolling = false; tray.busy(on); paint() })

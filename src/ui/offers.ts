@@ -184,6 +184,8 @@ export class Offers {
     const el = h('button', { class: `card ${face.rarity}${cardKind(face)}`, type: 'button', 'aria-label': face.better ? `Улучшение: ${face.name}` : face.name, style: { '--i': i }, onclick: () => { if (this.dragged) this.dragged = false; else void this.pick(i) } },
       cardFig(face), cardTag(face))
     this.draggable(el, i, offer)
+    // Навёл на карту кубика: в лотке светится место, куда он ляжет.
+    if (offer.kind === 'die') for (const [type, on] of [['pointerenter', true], ['pointerleave', false]] as const) el.addEventListener(type, () => this.tray.expect(on))
     const best = offer.kind === 'building' ? peek(this.app, el, i, !!face.better) : undefined
     tip(el, (): Tip | null => (this.app.hand.kind === 'offer' || this.letGo ? null : { ...cardTip(face, best?.()), ...(face.better && { avoid: RAISED }) }), offer.kind === 'building' && !offer.fresh ? LINGER : SOON)
     return el

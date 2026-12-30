@@ -2,7 +2,7 @@
 // и разные остальные. Последний бросок игрока сюда не попадает, поэтому прибавка дома не зависит от того, повезло ли ему.
 import { launch, type Launched } from './launch.ts'
 import { rulesOf } from './rules.ts'
-import { lying, roundIsWon } from './state.ts'
+import { behind, lying, roundIsWon } from './state.ts'
 import type { Die, Pips, RunState, TrayDie } from './types.ts'
 
 const FACES: readonly Pips[] = [1, 2, 3, 4, 5, 6]
@@ -47,8 +47,7 @@ export interface Usual {
 
 /** Город между раундами меряем так, будто раунд только начался: испытания в нём нет, и ход не последний. */
 function calm(s: RunState): RunState {
-  const between = s.phase === 'shop' || s.phase === 'roads' || roundIsWon(s)
-  return between ? { ...s, trials: [], closedBuilding: null, usedCombos: [], launchesLeft: 99 } : s
+  return behind(s) || roundIsWon(s) ? { ...s, trials: [], closedBuilding: null, usedCombos: [], launchesLeft: 99 } : s
 }
 
 /** Шесть запусков обычного броска. `quiet`: журнал не нужен, так вдвое быстрее. */

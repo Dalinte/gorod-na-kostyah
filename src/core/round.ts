@@ -4,6 +4,7 @@ import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
+import { strikes } from './props.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { dropStars } from './stars.ts'
 import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
@@ -22,7 +23,7 @@ export function trialsOf(s: RunState, round: number): readonly TrialId[] {
   for (let k = 3; ; k += 3) {
     const now: TrialId[] = []
     for (let i = 0; i < (twice && k === last ? 2 : 1); i++) {
-      const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id))
+      const list = TRIALS.filter((t) => (!here || here.includes(t.id)) && t.fromAct <= actOf(k) && !used.includes(t.id) && (!t.against || strikes(t.against, s.guilds)))
       if (!list.length) break
       const trial = first && !used.length ? first : pick(r, list).id
       used.push(trial)
@@ -46,12 +47,15 @@ export function startRound(s: Draft, ev: Events, round: number, road: RoadId | n
   s.round = round
   s.road = road
   s.phase = 'build'
-  s.trials = trialsOf(s, round)
+  // Испытание, о котором полоса пути уже сказала, не меняется, даже если игра обновилась посреди забега.
+  s.trials = isTrialRound(round) && s.nextTrials.length ? s.nextTrials : trialsOf(s, round)
   s.nextTrials = isTrialRound(round) ? [] : trialsOf(s, Math.ceil(round / 3) * 3)
   s.closedBuilding = null
+  // Прошлый раунд был собран, а собранному правила испытания не писаны: сначала счёт с нуля, потом правила нового.
+  s.gathered = 0
+  s.tribute = 1
   const rules = rulesNow(s)
   s.tribute = tributeFor(s, round, road, rules.tributePct)
-  s.gathered = 0
   s.launch = 1
   s.launchesLeft = rules.launches
   s.usedCombos = []

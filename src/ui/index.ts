@@ -48,8 +48,8 @@ import { TrialSeal } from './trialseal.ts'
 import { replayed, Turns } from './turns.ts'
 import { warmUp } from './warm.ts'
 
-/** Сколько миллисекунд держится лента пройденного раунда и сколько игрок смотрит на проигранный: потом экран сменяется сам. Первые `SEEN` из них щелчка не слушают: игрок мог ещё торопить кубики пробелом. */
-const FEAST = 1500, LOSS = 1900, SEEN = 350
+/** Сколько миллисекунд держится лента пройденного раунда: чуть дольше, если за ней экран сменится сам. И сколько игрок смотрит на проигранный. Первые `SEEN` из них щелчка не слушают: игрок мог ещё торопить кубики пробелом. */
+const FEAST = 1500, LAST = 1900, LOSS = 1900, SEEN = 350
 /** Из награды сразу в лавку: столько видно город между двумя экранами. */
 const STEP = 420
 /** Миг, который нельзя перебивать. `skip`: игрок торопит. `over`: кончить сразу, началось другое. `feast`: раунд кончился, миг обрывает и щелчок, а большой кнопки в это время нет. */
@@ -297,7 +297,7 @@ export const mountUi: MountUi = (app, root, scene) => {
     /** Лента пройденного раунда и остальные награды. Проигран: миг, чтобы увидеть, сколько не хватило. */
     const reap = (events: readonly GameEvent[]) => {
       const cash = run && !away && paid ? purse.cash(events, { prize: path.prize, spare: path.spare, amulets: hooks.el }, won ? SEEN : 0) : null
-      if (won) hold(last && run!.lesson ? 1150 : FEAST, () => { cash?.skip(); path.rest() }, true, onward)
+      if (won) hold(last && run!.lesson ? 1150 : run!.offers ? FEAST : LAST, () => { cash?.skip(); path.rest() }, true, onward)
       // Проигран: у цели стоит, сколько не хватило, и экран поражения приходит сам.
       else if (launched && over) hold(run!.lesson ? 900 : LOSS, () => {}, true)
       // Лавка открывается, когда все награды раунда долетели до запаса.

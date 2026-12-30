@@ -1,5 +1,6 @@
 import type { App } from '../app/contract.ts'
 import { graphOf } from '../core/board.ts'
+import { behind } from '../core/state.ts'
 import type { Action, Effect, RunState } from '../core/types.ts'
 import { BASE_RULES, LESSONS, SERVICES, STEPS } from '../content/index.ts'
 import { amulet, amuletArt, building, crest, figure, guild, icon, land, master, seal, trial } from './look.ts'
@@ -28,7 +29,7 @@ export function cellsOf(app: App): CellsFrom[] {
   put(SERVICES.mason.name, mason, () => master('mason'))
   for (const a of run.amulets) put(amulet(a.id).name, adds(amulet(a.id)), () => amuletArt(a.id))
   for (const b of run.board.buildings) put(building(b.def).name, adds(building(b.def), b.level), () => figure(b.def))
-  for (const id of run.trials) put(trial(id).name, adds(trial(id)), () => seal(id))
+  if (!behind(run)) for (const id of run.trials) put(trial(id).name, adds(trial(id)), () => seal(id))
   put('Сложность', start + STEPS.slice(0, run.step).reduce((n, s) => n + adds(s), 0), () => icon('lock'))
   const lost = rules.range - list.reduce((n, x) => n + x.add, 0)
   put('Остальное', lost, boot)

@@ -389,6 +389,8 @@ export interface TrialDef {
   effects: readonly Effect[]
   /** С какого круга встречается: 1 это раунды 1–3, 2 это 4–6, 3 это 7–9. */
   fromAct: 1 | 2 | 3
+  /** Бьёт по копиям или по прибавкам навсегда и краске: приходит, только если ими живёт одна из гильдий игрока. */
+  against?: 'twin' | 'lasting'
 }
 
 export interface GuildDef {
@@ -713,11 +715,13 @@ export type Offer =
   | { kind: 'piece'; def: PieceId; fresh?: true }
 
 /** Награда на выбор. Кубик в начале забега ложится вместо костяного. `upgrade` поднимает одно здание. */
-export type Reward =
+/** За что награда: за испытание или за цель, которую игрок выбрал на развилке. */
+type Why = { why?: 'trial' | 'road' }
+export type Reward = Why & (
   /** `combo`: это приз за редкую комбинацию. */
   | { kind: 'amulet'; options: readonly AmuletId[]; combo?: ComboId }
   | { kind: 'die'; options: readonly DieKindId[] }
-  | { kind: 'upgrade' }
+  | { kind: 'upgrade' })
 
 export type ShopItem =
   | { kind: 'amulet'; def: AmuletId; price: number; sold: boolean; fresh?: true }

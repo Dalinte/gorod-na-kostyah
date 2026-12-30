@@ -98,7 +98,8 @@ export interface App {
   mults(): Partial<Record<ComboId, number>>
   /** Дань раунда: следующего на выбранной дороге или любого будущего. */
   tribute(round: number, road?: RoadId): number
-  preview(command: Command): BuildPreview
+  /** Что изменит команда. `as`: примерить её к другому состоянию, например будто монет хватает. */
+  preview(command: Command, as?: RunState): BuildPreview
   bend(street: StreetId, grab: Cell, to: Cell): readonly Cell[] | null
   sideStreet(from: Cell, into: Cell): readonly Cell[] | null
   rules(): Rules

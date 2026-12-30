@@ -67,10 +67,10 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
     ev.push({ e: 'money', coins: reward.coins, why: 'road' })
   }
   moreRule(s, ev, 'range', reward.range ?? 0)
-  if (reward.dice) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.shop, reward.dice) })
-  if (reward.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, reward.amulets) })
-  for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade' })
-  if (isTrialRound(s.round) && !lesson) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3) })
+  if (reward.dice) giveReward(s, ev, { kind: 'die', options: pickDice(s, s.rng.shop, reward.dice), why: 'road' })
+  if (reward.amulets) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, reward.amulets), why: 'road' })
+  for (let i = 0; i < (reward.upgrade ?? 0); i++) giveReward(s, ev, { kind: 'upgrade', why: 'road' })
+  if (isTrialRound(s.round) && !lesson) giveReward(s, ev, { kind: 'amulet', options: pickAmulets(s, s.rng.shop, 3), why: 'trial' })
 
   s.shop = { items: shelf ? wares(s, shelf) : makeShelves(s), servicesUsed: [], services: lesson ? [] : mastersFor(s), refreshPrice: refreshPrice(s, 0), refreshes: 0 }
   ev.push({ e: 'shopOpened', shop: s.shop })
@@ -228,8 +228,8 @@ export const leaveShop: Handler<'leaveShop'> = (s, _c, ev) => {
   s.shop = null
   // Развилки бывают со второй земли и только перед обычным раундом.
   if (s.land === LANDS[0]!.id || isTrialRound(next) || next > roundsIn(s)) return startRound(s, ev, next, null)
-  // Улучшать нечего или клеток и так с лихвой: такую награду не предлагаем.
-  const grown = s.board.buildings.every((b) => b.level > 2), far = roomy(s)
+  // Улучшать почти нечего или клеток и так с лихвой: такую награду не предлагаем.
+  const grown = s.board.buildings.filter((b) => b.level < 3).length < 3, far = roomy(s)
   const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade) && !(far && x.reward.range)), (x) => x.weight).id)
   s.phase = 'roads'
   s.roads = roads

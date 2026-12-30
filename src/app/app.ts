@@ -138,7 +138,7 @@ export class Game implements App {
   }
   mults() { return this.core.multsOf(this.run!) }
   tribute: App['tribute'] = (round, road) => this.core.tributeOf(this.run!, round, road ?? null)
-  preview(command: Command) { return this.core.previewBuild(this.run!, command) }
+  preview: App['preview'] = (command, as = this.run!) => this.core.previewBuild(as, command)
   bend: App['bend'] = (street, grab, to) => (this.run ? this.core.bendStreet(this.run, street, grab, to) : null)
   sideStreet: App['sideStreet'] = (from, into) => (this.run ? this.core.sideStreet(this.run, from, into) : null)
   rules() { return this.core.rulesOf(this.run!) }

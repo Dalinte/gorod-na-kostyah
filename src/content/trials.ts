@@ -49,7 +49,7 @@ export const TRIALS: readonly TrialDef[] = [
     text: 'Перебрасывать кубики нельзя.',
   },
   {
-    id: 'rain', name: 'Ливень', fromAct: 2,
+    id: 'rain', name: 'Ливень', fromAct: 2, against: 'lasting',
     effects: [{ on: 'always', do: { op: 'rule', rule: 'rain', add: 1 } }],
     text: 'Прибавки навсегда и краски не работают.',
   },
@@ -59,7 +59,7 @@ export const TRIALS: readonly TrialDef[] = [
     text: 'Соседние здания не помогают друг другу.',
   },
   {
-    id: 'paleMoon', name: 'Бледная луна', fromAct: 2,
+    id: 'paleMoon', name: 'Бледная луна', fromAct: 2, against: 'twin',
     effects: [{ on: 'always', do: { op: 'rule', rule: 'paleTwins', add: 1 } }],
     text: 'Копии не приносят очков.',
   },

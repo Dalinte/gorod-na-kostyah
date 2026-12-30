@@ -51,7 +51,8 @@ export function placesOf(o: Things): Record<TutorialAnchor, () => Place | null> 
     }
     if (app.hand.kind !== 'empty') return pull ?? street()
     if (pullOf !== run) { pullOf = run; pull = null; asked = now }
-    return pull ?? (now - asked > 1500 ? street() : null)
+    // В уроке дорогу показываем и так: гнуть её учат именно здесь. А «выйдет больше» без выгодного изгиба было бы неправдой.
+    return pull ?? (run?.lesson && now - asked > 1500 ? street() : null)
   }
   // Подсказка о мастере встаёт на пустое место рядом с ним. Нет такого места, тогда поверх портрета: имя и цена остаются видны.
   // Портрет в это время ещё может выезжать, поэтому берём место, куда он встанет.

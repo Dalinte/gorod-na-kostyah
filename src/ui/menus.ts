@@ -85,8 +85,8 @@ export const anew = second('anew', 'Начать с первого раунда'
 /** Сколько свечей принесёт нынешняя игра, если закончить её сейчас. */
 export const reaps = (app: App) => (app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за эту игру пока нет.')
 
-/** Раунд уже идёт, и начало у него своё. В первом раунде оно то же, что у всей игры: хватает «Начать с первого раунда». */
-const underway = (run: RunState) => !run.lesson && run.round > 1 && !roundDone(run) && (run.phase === 'tray' || (run.phase === 'build' && run.launch > 1))
+/** Раунд уже идёт, и есть куда вернуться. В первом раунде тоже: «Начать с первого раунда» сменило бы и карты, а здесь первые остаются. */
+const underway = (run: RunState) => !run.lesson && !roundDone(run) && (run.phase === 'tray' || (run.phase === 'build' && run.launch > 1))
 
 export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void; retry: () => void; restart: () => void; giveUp: () => void }) {
   const item = (label: string, act: () => void, cls = 'patch', focus = false) => h('button', { class: cls, type: 'button', autofocus: focus, onclick: act }, label), leave = (act: () => void) => () => { screens.close(el); act() }

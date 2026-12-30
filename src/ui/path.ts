@@ -177,7 +177,8 @@ export class Path {
     this.el.classList.toggle('between', between)
     this.el.classList.toggle('lost', run.phase === 'lost')
     const now = h('div', { class: 'path-now' },
-      at.all > 1 && h('span', { class: 'path-name' }, `Раунд ${round}`),
+      // Лента «Раунд пройден!» держится полторы секунды. Отвернулся, и победы не видно: поэтому о ней говорит и имя раунда, пока игрок ещё в городе.
+      at.all > 1 && h('span', { class: `path-name${between ? '' : at.won ? ' won' : run.phase === 'lost' ? ' lost' : ''}` }, `Раунд ${round}${between ? '' : at.won ? ' пройден' : run.phase === 'lost' ? ' проигран' : ''}`),
       h('div', { class: 'path-turns' }, this.turns.flatMap((t, i) => (i ? [h('i', { class: `path-plus${at.won && !between && i >= at.done ? ' off' : ''}` }, '+'), t] : [t])), h('i', { class: 'path-then' }), this.flag),
       h('div', { class: 'path-trough' }, this.pale, this.gold), this.short)
     const links = (near: boolean) => shops && near ? [h('i', { class: 'path-link' }), this.shop(false), h('i', { class: 'path-link' })] : [h('i', { class: 'path-link long' })]

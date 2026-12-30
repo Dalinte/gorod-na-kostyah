@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BASE_RULES, LANDS, ROADS } from '../src/content/index.ts'
+import { BASE_RULES, GUILDS, LANDS, ROADS } from '../src/content/index.ts'
 import { core, roadPct, trialsOf } from '../src/core/index.ts'
+import { strikes } from '../src/core/props.ts'
 import { ALL_NODES, anyRun, audit, freeze } from './play.ts'
 import type { Command, NewRun, RunState } from '../src/core/types.ts'
 
@@ -123,7 +124,7 @@ test('испытания видны заранее, не повторяются,
     const { state } = core.newRun({ ...setup, land: 'hill', step: 5, seed: `t${i}` })
     assert.equal(state.nextTrials.length, 1)
     const seen = [3, 6, 9].flatMap((round) => {
-      let s: RunState = { ...state, round: round - 1, phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 }, rewards: [], offers: null }
+      let s: RunState = { ...state, round: round - 1, nextTrials: trialsOf(state, round), phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 }, rewards: [], offers: null }
       const r = core.apply(s, { type: 'leaveShop' })
       assert.ok(r.ok)
       s = r.state
@@ -133,6 +134,10 @@ test('испытания видны заранее, не повторяются,
     assert.equal(new Set(seen).size, 4)
     assert.equal(seen[0], state.nextTrials[0])
   }
+  // Обещанное полосой пути испытание приходит, даже если в новой версии игры жребий выпал бы другой.
+  const { state } = core.newRun({ ...setup, land: 'river', seed: 'обещано' }), kept = core.apply({ ...state, round: 5, nextTrials: ['feud'], phase: 'shop', shop: { items: [], servicesUsed: [], refreshPrice: 1 }, rewards: [], offers: null }, { type: 'leaveShop' })
+  assert.ok(kept.ok)
+  assert.deepEqual(kept.state.trials, ['feud'])
 })
 
 test('в Предместье первым всегда Короткий день, на Реке Туман, и второй раз за игру он не приходит', () => {
@@ -250,4 +255,36 @@ test('сохранение, где раунд выигран по прежним
   s = { ...old, coins: coins - 4 }
   go({ type: 'openShop' })
   assert.equal(s.coins, coins + core.rulesOf(s).roundCoins)
+})
+
+test('цель собрана, и правил испытания уже нет, хотя карты за лишние ходы ещё разбирают; следующий раунд начинается со своими', () => {
+  const { state } = core.newRun({ ...setup, land: 'river' }), range = core.rulesOf(state).range
+  const foggy: RunState = { ...state, round: 3, trials: ['fog', 'humpback'], tribute: 1000, gathered: 0 }
+  assert.deepEqual([core.rulesOf(foggy).hideForecast, core.rulesOf(foggy).range], [1, range - 4])
+  const won = { ...foggy, gathered: 1000 }
+  assert.deepEqual([core.rulesOf(won).hideForecast, core.rulesOf(won).range], [0, range])
+  // «Короткий день» отнимает ход у нового раунда, хотя прошлый был собран.
+  let s: RunState = core.newRun({ ...setup, land: 'suburb' }).state
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  for (let round = 1; round < 3; round++) {
+    while (s.offers) go({ type: 'skipOffer' })
+    s = { ...s, tribute: 1 }; go({ type: 'roll' }); go({ type: 'launch' }); while (s.offers) go({ type: 'skipOffer' })
+    go({ type: 'openShop' }); while (s.rewards.length) go({ type: 'takeReward' }); go({ type: 'leaveShop' })
+  }
+  assert.deepEqual([s.round, s.trials, s.launchesLeft], [3, ['shortDay'], 2])
+})
+
+test('награда помнит, за что её дали: за цель с развилки или за испытание', () => {
+  let s: RunState = core.newRun({ ...setup, land: 'river' }).state
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  const why = (more: Partial<RunState>) => { const x = core.apply({ ...s, offers: null, picksLeft: 0, tribute: 1, gathered: 5, ...more }, { type: 'openShop' }); assert.ok(x.ok); return x.state.rewards.map((r) => r.why) }
+  while (s.offers) go({ type: 'skipOffer' })
+  assert.deepEqual([why({ round: 2, road: 'jewellers' }), why({ round: 2, road: 'carvers' }), why({ round: 3, trials: ['fog'] }), why({ round: 1 })], [['road'], ['road'], ['trial'], []])
+})
+
+test('испытание не бьёт мимо: Бледная луна приходит к копиям, Ливень к краске и прибавкам навсегда', () => {
+  assert.deepEqual(GUILDS.filter((g) => strikes('twin', [g.id])).map((g) => g.id), ['mirror', 'glass'])
+  assert.deepEqual(GUILDS.filter((g) => !strikes('lasting', [g.id])).map((g) => g.id), ['mirror', 'road', 'monk', 'glass'])
+  const met = (guilds: NewRun['guilds']) => new Set(Array.from({ length: 60 }, (_, i) => { const { state } = core.newRun({ ...setup, land: 'hill', guilds, seed: `мимо-${i}` }); return [3, 6, 9].flatMap((r) => trialsOf(state, r)) }).flat())
+  assert.deepEqual([met(['smith', 'mirror']).has('paleMoon'), met(['smith', 'road']).has('paleMoon'), met(['road', 'monk']).has('rain'), met(['road', 'monk']).size > 6], [true, false, false, true])
 })

@@ -2,6 +2,7 @@
 import { BASE_RULES, RUN } from '../content/index.ts'
 import { amuletDef, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
 import { lessonOf } from './lesson.ts'
+import { behind } from './state.ts'
 import type { RuleId, Rules, RunState } from './types.ts'
 
 export function addRules(rules: Rules, c: Compiled) {
@@ -20,8 +21,8 @@ export function rulesNow(state: RunState): Rules {
   more(state.extraRules)
   for (const id of state.unlocked) more(nodeDef(id).opens.rules)
   for (const s of stepsUpTo(state.step)) addRules(rules, compiled(s))
-  // Испытание кончается вместе с раундом: в лавке и на развилке кубики снова едут как обычно, и туман уже рассеялся.
-  if (state.phase !== 'shop' && state.phase !== 'roads') for (const id of state.trials) addRules(rules, compiled(trialDef(id)))
+  // Испытание кончается вместе с раундом: собрал цель, и кубики снова едут как обычно, а туман рассеялся.
+  if (!behind(state)) for (const id of state.trials) addRules(rules, compiled(trialDef(id)))
   for (const a of state.amulets) addRules(rules, compiled(amuletDef(a.id)))
   for (const b of state.board.buildings) if (b.id !== state.closedBuilding) addRules(rules, compiled(buildingDef(b.def), b.level))
   rules.launches = Math.max(1, rules.launches)

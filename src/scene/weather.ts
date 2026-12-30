@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { behind } from '../core/state.ts'
 import type { RunState, TrialId } from '../core/types.ts'
 import type { Grade } from './grade.ts'
 import type { Stage } from './stage.ts'
@@ -55,9 +56,9 @@ export class Weather {
     this.shared = { uTime: stage.breath, uPower: { value: 0 }, uField: { value: new THREE.Vector4() } }
   }
 
-  /** Испытание идёт, только пока идёт его раунд: в лавке и на развилке над городом снова день. */
+  /** Испытание идёт, только пока идёт его раунд: собрал цель, и над городом снова день. */
   show(run: RunState | null, size: readonly [number, number]) {
-    const on = !!run && (run.phase === 'build' || run.phase === 'tray'), sky = (on && run.trials.map((id) => SKY[id]).find(Boolean)) || null
+    const on = !!run && (run.phase === 'build' || run.phase === 'tray') && !behind(run), sky = (on && run.trials.map((id) => SKY[id]).find(Boolean)) || null
     this.shared.uField.value.set((size[0] - 1) / 2, (size[1] - 1) / 2, size[0] / 2 + 2.4, size[1] / 2 + 2.2)
     if (sky === this.now) return
     this.grade.tint(sky ? LIGHT[sky] : DAY)

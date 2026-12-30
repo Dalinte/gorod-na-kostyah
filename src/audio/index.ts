@@ -1,5 +1,6 @@
 import type { MountSound } from '../app/contract.ts'
 import { onSettings, settings } from '../app/settings.ts'
+import { behind } from '../core/state.ts'
 import type { CityEvent, RunState } from '../core/types.ts'
 import { onFeast, onJoy } from '../scene/feastplan.ts'
 import { Sound } from './engine.ts'
@@ -9,7 +10,7 @@ import { Lute, type Mood } from './music.ts'
 import { midi } from './scale.ts'
 
 const moodOf = (run: RunState | null): Mood =>
-  !run || run.phase === 'won' || run.phase === 'lost' ? 'menu' : run.phase === 'shop' || run.phase === 'roads' ? 'shop' : run.trials.length ? 'trial' : 'build'
+  !run || run.phase === 'won' || run.phase === 'lost' ? 'menu' : run.phase === 'shop' || run.phase === 'roads' ? 'shop' : run.trials.length && !behind(run) ? 'trial' : 'build'
 
 /** Звук слушает приложение и сам ничего не решает: кость по камню, голоса гильдий, казна, руки игрока и лютня. */
 export const mountSound: MountSound = (app) => {

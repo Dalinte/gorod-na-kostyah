@@ -48,15 +48,17 @@ interface Raise { price?: (b: Building) => number; command: (building: number) =
  */
 export function houseList(app: App, o: Raise, pick: (building: number) => void): { lead: string; list: HTMLElement } {
   const run = app.run!, blind = app.rules().hideForecast > 0
-  const tried = new Map(run.board.buildings.filter((b) => b.level < 3).map((b) => [b.id, app.preview(o.command(b.id))]))
-  const worth = (b: Building) => { const p = tried.get(b.id); return p?.ok ? [p.after - p.before, p.forever ?? 0, p.coins ?? 0] : [b.level < 3 ? -1e9 : -2e9, 0, 0] }
+  // Не хватает монет: примеряем так, будто их хватило. Сколько даст улучшение, видно всегда, а копить ли на него, решает игрок.
+  const rich = new Map<number, RunState>(), purse = (price: number) => { if (price <= run.coins) return run; if (!rich.has(price)) rich.set(price, { ...run, coins: run.coins + price }); return rich.get(price)! }
+  const costs = (b: Building) => o.price?.(b) ?? 0, tried = new Map(run.board.buildings.filter((b) => b.level < 3).map((b) => [b.id, app.preview(o.command(b.id), purse(costs(b)))]))
+  const worth = (b: Building) => { const p = tried.get(b.id); return p?.ok && costs(b) <= run.coins ? [p.after - p.before, p.forever ?? 0, p.coins ?? 0] : [b.level < 3 ? -1e9 : -2e9, 0, 0] }
   const list = [...run.board.buildings].sort((a, b) => { const x = worth(a), y = worth(b); return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]! || a.level - b.level })
   if (!list.length) return { lead: 'В городе пока нет зданий.', list: h('div', { class: 'pick-grid' }) }
   const gains = blind ? 0 : [...tried.values()].filter((p) => gainOf(p)).length
   return {
     lead: gains ? `Зелёным написано, сколько прибавит ход ${usualWith(run)}.` : '',
     list: h('div', { class: 'pick-grid' }, list.map((b) => {
-      const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = o.price && !top ? o.price(b) : 0, poor = price > run.coins
+      const def = building(b.def), top = b.level >= 3, next = Math.min(3, b.level + 1) as Level, price = top ? 0 : costs(b), poor = price > run.coins
       const twin = run.board.buildings.filter((x) => x.def === b.def).length > 1, passes = passesOf(run, b), face = houseFace(b.def, next, top ? undefined : b.level, false, run)
       const el = h('button', { class: 'pick-house', type: 'button', disabled: top || poor, onclick: () => pick(b.id) },
         h('span', { class: 'pick-fig' }, top ? stand(def.rarity) : lift(), face.figure()),

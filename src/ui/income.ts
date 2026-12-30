@@ -1,6 +1,7 @@
 import type { App } from '../app/contract.ts'
 import { slot } from '../app/save.ts'
-import type { GameEvent, RunState } from '../core/types.ts'
+import { ROAD_LEVELS } from '../content/index.ts'
+import type { GameEvent, RoadLevel, RunState } from '../core/types.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { amulet, amuletArt, road, token } from './look.ts'
@@ -10,6 +11,8 @@ import { tip } from './tip.ts'
 /** Одна прибавка раунда: за сам раунд, за лишний ход, за путь или от амулета. `id`: какой путь, какой амулет. */
 interface Part { why: 'round' | 'spare' | 'road' | 'amulet'; coins: number; id?: string }
 interface Kept { of: string; parts: readonly Part[] }
+/** «Награда за сложную цель». */
+export const GOAL: Record<RoadLevel, string> = { easy: 'лёгкую', normal: 'среднюю', hard: 'сложную' }
 /** В каком порядке стоят бирки. */
 const ORDER: readonly Part['why'][] = ['round', 'spare', 'road', 'amulet']
 
@@ -71,7 +74,8 @@ export class Income {
     switch (p.why) {
       case 'round': return token('flagWon')
       case 'spare': return token('die')
-      case 'road': return glyph('road')
+      // Дорога на значке ничего не говорила: награду дали за цель, которую игрок выбрал сам, так её и зовём.
+      case 'road': return p.id ? h('span', { class: 'income-word' }, ROAD_LEVELS[road(p.id).level].name) : glyph('road')
       case 'amulet': return p.id ? amuletArt(p.id) : glyph('amulet')
     }
   }
@@ -79,7 +83,7 @@ export class Income {
     switch (p.why) {
       case 'round': return 'За раунд'
       case 'spare': return 'За лишний ход'
-      case 'road': return 'Награда за цель'
+      case 'road': return p.id ? `Награда за ${GOAL[road(p.id).level]} цель` : 'Награда за цель'
       case 'amulet': return p.id ? amulet(p.id).name : 'От амулета'
     }
   }

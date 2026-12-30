@@ -1,9 +1,9 @@
 // Опора: чего вещь ждёт от города и что сама ему даёт. Оптик умножает очки копий, и пока копировать некому, он стоит без дела.
 // Собирается из эффектов, руками не пишется.
-import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
+import { AMULETS, BUILDINGS, DICE, GUILDS, PIECES } from '../content/index.ts'
 import { graphOf } from './board.ts'
-import { rulesOf } from './rules.ts'
-import type { Action, BuildingTag, Counter, Effect, RunState } from './types.ts'
+import { rulesNow } from './rules.ts'
+import type { Action, BuildingTag, Counter, Effect, GuildId, RunState } from './types.ts'
 
 /** Чего в городе нет, пока кто-нибудь этого не сделает. */
 export type Prop = 'twin' | 'paint' | 'glass' | 'grave' | BuildingTag
@@ -49,6 +49,15 @@ export function propped(s: City): (id: string) => boolean {
   return (id) => needsOf(id).every((p) => have.has(p))
 }
 
+// ───────── Против кого испытание ─────────
+
+const STRUCK = { twin: ['twin'], lasting: ['engrave', 'paint'] } as const
+/** Бледная луна бьёт по копиям, Ливень по краске и прибавкам навсегда. Кто из гильдий этим живёт, видно по их зданиям и подаркам. */
+export const strikes = (against: keyof typeof STRUCK, guilds: readonly GuildId[]) => guilds.some((id) => {
+  const { gift } = GUILDS.find((g) => g.id === id)!
+  return (against === 'lasting' && !!(gift.engrave || gift.engraveAll)) || BUILDINGS.some((b) => b.guild === id && b.effects.some((e) => actions(e).some((a) => (STRUCK[against] as readonly string[]).includes(a.op))))
+})
+
 // ───────── Клетки ─────────
 
 const longer = (a: Action) => (a.op === 'range' || (a.op === 'rule' && a.rule === 'range')) && !(typeof a.add === 'number' && a.add < 0)
@@ -64,5 +73,6 @@ const SPARE = 4
 export function roomy(s: RunState): boolean {
   if (s.guilds.includes('road')) return false
   const g = graphOf(s.land, s.board)
-  return rulesOf(s).range - 1 - Math.max(...g.gates.map((gate) => g.dist[gate]!)) >= SPARE
+  // Карты и полки раздают посреди команды, поэтому `rulesNow`: `rulesOf` запомнил бы правила ещё не готового состояния.
+  return rulesNow(s).range - 1 - Math.max(...g.gates.map((gate) => g.dist[gate]!)) >= SPARE
 }

@@ -27,4 +27,4 @@
 .income{display:flex;gap:.4rem}.income:empty{display:none}
 .income-chip{display:flex;align-items:center;gap:.15rem;padding:.12rem .55rem .1rem .7rem;border-radius:1.4rem;background:#1a0f08d9;box-shadow:0 0 0 .1rem #8a6630;animation:rise .4s var(--soft) calc(var(--i)*90ms + .15s) backwards}
 .res~.income b{font:800 max(15px,1.4rem)/1 "Alegreya Sans",sans-serif;color:#ffd970}
-.income-chip .sp,.income-chip .glyph{width:1.95rem;height:1.95rem;margin:-.15rem -.1rem -.15rem 0;vertical-align:0}
+.income-word{margin-left:.25rem;font-weight:800;color:#ffd97a}.income-chip .sp,.income-chip .glyph{width:1.95rem;height:1.95rem;margin:-.15rem -.1rem -.15rem 0;vertical-align:0}

@@ -48,5 +48,7 @@ export function lying(die: Die, pips: Pips): TrayDie {
 }
 
 export const roundIsWon = (s: RunState) => s.gathered >= s.tribute
+/** Раунд позади, и правила испытания больше не действуют: лавка, развилка и город, где цель собрана, а карты за лишние ходы ещё разбирают. */
+export const behind = (s: RunState) => s.phase === 'shop' || s.phase === 'roads' || (s.phase === 'build' && roundIsWon(s))
 export const actOf = (round: number) => Math.min(3, Math.ceil(round / 3)) as 1 | 2 | 3
 export const isTrialRound = (round: number) => round % 3 === 0

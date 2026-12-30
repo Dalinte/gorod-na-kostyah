@@ -9,8 +9,9 @@ import { houseList } from './choose.ts'
 import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
+import { GOAL } from './income.ts'
 import { planner, usualWith, WITH, type Need } from './ladder.ts'
-import { combo, land, pip, road, roadSign, stand, token } from './look.ts'
+import { combo, land, pip, road, roadSign, stand, token, trial } from './look.ts'
 import { berthOf } from './lying.ts'
 import { tip } from './tip.ts'
 
@@ -77,6 +78,12 @@ export class RewardBox {
       h('button', { class: 'patch', type: 'button', onclick: () => this.app.send({ type: 'takeReward' }) }, 'Не брать'))
   }
 
+  /** За что награда: в лавке игрок уже не помнит, какую цель собрал. */
+  private why(run: RunState): string {
+    const why = run.rewards[0]?.why, trialId = run.trials[0]
+    return why === 'road' && run.road ? `Награда за ${GOAL[road(run.road).level]} цель. ` : why === 'trial' && trialId ? `Награда за испытание «${trial(trialId).name}». ` : ''
+  }
+
   update(run: RunState) {
     const reward = run.rewards[0]
     if (!reward) { this.shown = null; return }
@@ -85,7 +92,7 @@ export class RewardBox {
     this.el.classList.toggle('upgrade', reward.kind === 'upgrade')
     if (reward.kind === 'upgrade') {
       const { lead, list } = houseList(this.app, { command: (building) => ({ type: 'takeReward', building }) }, (building) => { this.app.send({ type: 'takeReward', building }) })
-      this.head.replaceChildren(h('h1', null, 'Улучши одно здание на уровень'), h('p', { class: 'lead' }, lead))
+      this.head.replaceChildren(h('h1', null, 'Улучши одно здание на уровень'), h('p', { class: 'lead' }, this.why(run) + lead))
       this.row.replaceChildren()
       this.homes.replaceChildren(list)
       return
@@ -95,7 +102,7 @@ export class RewardBox {
     // Приз за редкую комбинацию называет её той же золотой надписью, что и праздник.
     const prize = reward.kind === 'amulet' && reward.combo ? combo(reward.combo) : null
     this.el.classList.toggle('prized', !!prize)
-    this.head.replaceChildren(prize ? h('p', { class: 'prize-for' }, h('span', { class: 'combo-dice' }, prize.sample.map((p) => pip(p))), h('b', null, `Приз за ${prize.name}`)) : '', h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
+    this.head.replaceChildren(prize ? h('p', { class: 'prize-for' }, h('span', { class: 'combo-dice' }, prize.sample.map((p) => pip(p))), h('b', null, `Приз за ${prize.name}`)) : '', h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, this.why(run), isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, { run, trayMax, reward: true })
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },

@@ -1,6 +1,7 @@
 /* Заставка: название и одна большая кнопка */
 .title{background-image:url("/ui/title.webp")}
-.title-side{position:absolute;left:7.4rem;top:50%;width:36rem;transform:translateY(-50%);display:grid;gap:2.2rem;justify-items:start}
+/* Высота от верха, а не от середины: кнопок со временем больше, и «Продолжить» уезжала из-под руки */
+.title-side{position:absolute;left:7.4rem;top:13.2rem;width:36rem;display:grid;gap:2.2rem;justify-items:start}
 .title.on .title-side>*{animation:rise .7s var(--soft) backwards}.title.on .title-side>:nth-child(2){animation-delay:.16s}
 .title h1{display:grid;font-size:max(64px,8.6rem);line-height:.86;letter-spacing:-.01em;text-shadow:none;filter:drop-shadow(0 .12rem 0 #6b4212) drop-shadow(0 .5rem .7rem #000c)}
 .title h1 span,.title h1 small{background:linear-gradient(#fff3cc 12%,#efc566 52%,#b57a26 88%);background-clip:text;-webkit-background-clip:text;color:transparent;padding-bottom:.12em}

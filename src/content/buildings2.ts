@@ -67,7 +67,7 @@ const painter: BuildingDef[] = [
     id: 'tapestry', name: 'Гобеленовая', guild: 'painter', rarity: 'rare',
     num: { a: [4, 3, 2], b: [4, 7, 12] },
     effects: [{ on: 'pass', if: { painted: true, nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: '[[paint|Крашеные]] увеличивают [[mult|множитель]]. Максимум {b} за ход.',
+    text: 'Каждый {a}-й [[paint|крашеный]] кубик увеличивает множитель на 1. Максимум {b} за ход.',
     tip: 'Крась кубики раньше и ставь на изгибе дороги.',
   },
 ]

@@ -69,17 +69,22 @@ export function newRun(asked: NewRun): { state: RunState; events: readonly GameE
  * В уроке вернёмся к началу самого раунда: купленное остаётся, учиться покупать второй раз незачем.
  */
 function keepStart(s: Draft) {
-  const { start: _, again: __, ...now } = s
-  s.start = now
+  s.start = snapshot(s)
+  delete s.first
   delete s.again
 }
-/** Переиграть проигранный раунд. Город и полки прежние, а кубики и карты берутся из новых потоков: заученный бросок неинтересен. */
-function replay(state: RunState): ApplyResult {
-  if (state.phase !== 'lost' || !state.start) return { ok: false, refusal: 'wrongPhase' }
-  const { start } = state, again = (state.again ?? 0) + 1, fresh = (stream: string) => makeRng(state.seed, `${stream}-${state.round}-${again}`)
+const snapshot = ({ start: _, first: __, again: ___, ...now }: Draft): NonNullable<RunState['start']> => now
+/**
+ * Раунд заново. Город и полки прежние, а кубики и карты берутся из новых потоков: заученный бросок неинтересен.
+ * `first`: игрок понял, что не соберёт, и возвращается к первому ходу. Купленное остаётся, и первые три карты те же: иначе это была бы бесплатная смена карт.
+ */
+function replay(state: RunState, first: boolean): ApplyResult {
+  const start = first ? state.first ?? state.start : state.start, playing = (state.phase === 'build' || state.phase === 'tray') && state.gathered < state.tribute
+  if (!start || !(state.phase === 'lost' || (first && playing))) return { ok: false, refusal: 'wrongPhase' }
+  const again = (state.again ?? 0) + 1, fresh = (stream: string) => makeRng(state.seed, `${stream}-${state.round}-${again}`)
   // Ходы урока бросают из зерна попытки: берём следующее.
   const seeds: readonly string[] = state.lesson ? lessonDef(state.lesson).seeds : [start.seed], seed = seeds[(seeds.indexOf(start.seed) + again) % seeds.length]!
-  const back: RunState = { ...start, seed, start, again, rng: { ...start.rng, roll: fresh('roll'), offers: fresh('offers') } }
+  const back: RunState = { ...start, seed, start: state.start, ...(state.first && first ? { first: state.first } : null), again, rng: { ...start.rng, roll: fresh('roll'), offers: fresh('offers') } }
   const event: GameEvent = back.shop ? { e: 'shopOpened', shop: back.shop } : { e: 'roundStarted', round: back.round, tribute: back.tribute, trials: back.trials }
   return { ok: true, state: back, events: [event], undo: 'clear' }
 }
@@ -99,7 +104,7 @@ const HANDLERS: Handlers = {
 const REVEALS: ReadonlySet<Command['type']> = new Set(['roll', 'reroll', 'launch', 'refreshOffers', 'refreshShop', 'openShop', 'leaveShop', 'chooseRoad', 'giveUp'])
 
 export function apply(state: RunState, command: Command): ApplyResult {
-  if (command.type === 'replayRound') return replay(state)
+  if (command.type === 'replayRound') return replay(state, command.from === 'first')
   const s = draftOf(state), events: Events = []
   if (command.type === 'launch') {
     if (state.phase !== 'tray') return { ok: false, refusal: 'wrongPhase' }
@@ -111,6 +116,7 @@ export function apply(state: RunState, command: Command): ApplyResult {
     if (refusal) return { ok: false, refusal }
   }
   if (s.lesson ? s.round !== state.round : command.type === 'openShop') keepStart(s)
+  else if (s.round !== state.round) s.first = snapshot(s)
   // Здание или амулет, который даёт переброс, сразу меняет остаток.
   if (command.type !== 'roll') {
     const more = rulesNow(s).rerolls - rulesOf(state).rerolls

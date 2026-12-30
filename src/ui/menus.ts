@@ -26,7 +26,7 @@ function wipe() {
 const KEYS: readonly { caps: readonly string[]; does: string; with?: DeskItem }[] = [
   { caps: ['Пробел'], does: 'Нажимает большую кнопку' },
   { caps: ['R'], does: 'Перебрасывает выбранные кубики' },
-  { caps: ['1', '2', '3'], does: 'Выбирают карту или путь', with: 'offers' },
+  { caps: ['1', '2', '3'], does: 'Выбирают карту или цель', with: 'offers' },
   { caps: ['Z'], does: 'Отменяет прошлый шаг', with: 'undo' },
   { caps: ['Tab'], does: 'Показывает все комбинации', with: 'board' },
   { caps: ['E'], does: 'Раскрывает разбор хода' },
@@ -87,7 +87,7 @@ export function openPause(app: App, screens: Screens, go: { codex: () => void; b
   const lesson = !!app.run?.lesson
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu pause' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
     // Вторая после главной. До первого хода её нет: игра и так в самом начале.
-    !lesson && !!app.run?.stats.launches && anew(() => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, карты придут другие. ${reaps(app)}`, 'Начать', leave(go.restart))),
+    !lesson && !!app.run?.stats.launches && anew(() => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, а здания и кубики придут другие. ${reaps(app)}`, 'Начать', leave(go.restart))),
     ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('На заставку', leave(go.title)),
     lesson ? item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')
       : item('Сдаться', () => confirm(screens, 'Закончить игру?', reaps(app), 'Сдаться', leave(go.giveUp)))))

@@ -213,6 +213,6 @@ export class Game implements App {
   private opened(run: RunState): RunState {
     if (run.lesson || run.phase === 'won' || run.phase === 'lost' || this.profile.lit.every((id) => run.unlocked.includes(id))) return run
     const unlocked = [...new Set([...run.unlocked, ...this.profile.lit])]
-    return { ...run, unlocked, ...(run.start ? { start: { ...run.start, unlocked } } : null) }
+    return { ...run, unlocked, ...(run.start ? { start: { ...run.start, unlocked } } : null), ...(run.first ? { first: { ...run.first, unlocked } } : null) }
   }
 }

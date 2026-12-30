@@ -66,6 +66,7 @@ export interface CCondition {
   turning: boolean
   terrain: Terrain | null
   tag: BuildingTag | null
+  unburnt: boolean
   minActs: number
   maxActs: number
   combo: readonly string[] | null
@@ -132,7 +133,7 @@ function compileEffect(e: Effect, i: number, t: NumTable, level: number): CEffec
     pips: c.pips ?? null, twin: c.twin ?? null, kind: c.kind ?? null, painted: c.painted ?? null, lacks: c.lacks ?? null, buried: !!c.buried, alone: !!c.alone,
     minPoints: n(c.minPoints, -Infinity), maxPoints: n(c.maxPoints, Infinity), order: c.order ?? null, prev: c.prev ?? null,
     newFace: !!c.newFace, visit: n(c.visit, 0), turning: !!c.turning, terrain: c.terrain ?? null, tag: c.tag ?? null,
-    minActs: n(c.minActs, 0), maxActs: n(c.maxActs, Infinity), combo: c.combo ?? null, maxArrived: c.maxArrived ?? Infinity, maxStreet: c.maxStreet ?? Infinity,
+    unburnt: !!c.unburnt, minActs: n(c.minActs, 0), maxActs: n(c.maxActs, Infinity), combo: c.combo ?? null, maxArrived: c.maxArrived ?? Infinity, maxStreet: c.maxStreet ?? Infinity,
     noReroll: !!c.noReroll, lastLaunch: !!c.lastLaunch,
   } : null
   const actions = (Array.isArray(e.do) ? e.do : [e.do]) as readonly Action[]

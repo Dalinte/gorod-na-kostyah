@@ -232,6 +232,7 @@ function test(w: World, o: Owner, c: CCondition | null, ctx: Ctx): boolean {
   if (c.turning && !ctx.turning) return false
   if (c.terrain && !(o.b >= 0 && w.buildings[o.b]!.terrain.has(c.terrain))) return false
   if (c.tag && !ctx.tags?.includes(c.tag)) return false
+  if (c.unburnt && r?.burns) return false
   if (c.minActs && !(r && r.acts >= c.minActs)) return false
   if (c.maxActs < Infinity && !(r && r.acts <= c.maxActs)) return false
   if (c.combo && !(ctx.combo && c.combo.includes(ctx.combo))) return false

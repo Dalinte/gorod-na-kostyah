@@ -11,7 +11,8 @@ export const DICE: readonly DieKindDef[] = [
     id: 'wood', name: 'Деревянный кубик', rarity: 'common', num: { a: 6, b: 3 },
     effects: [
       { on: 'always', do: { op: 'rule', rule: 'range', add: 'a' } },
-      { on: 'act', if: { tag: 'fire' }, once: true, do: [{ op: 'points', mul: 'b' }, { op: 'burn' }] },
+      // Сгореть дважды нельзя даже с Отмычкой: вдвоём с ней огонь умножал очки на девять, и один ход собирал три цели раунда.
+      { on: 'act', if: { tag: 'fire', unburnt: true }, once: true, do: [{ op: 'points', mul: 'b' }, { op: 'burn' }] },
     ],
     text: 'Едет дальше. [[fire|Огонь]] утраивает очки и сжигает его.',
     tip: 'Держи подальше от огня или сожги последним ходом.',
@@ -45,7 +46,7 @@ export const DICE: readonly DieKindDef[] = [
       { on: 'always', do: { op: 'rule', rule: 'immune', add: 1 } },
       { on: 'pass', do: { op: 'points', add: 'a' } },
     ],
-    text: 'Здания не меняют его, но платят очками.',
+    text: 'Здания не меняют его, но каждое добавляет очки.',
     tip: 'Не важно, что выпало: веди мимо зданий.',
   },
   {

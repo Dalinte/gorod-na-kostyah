@@ -73,7 +73,7 @@ export const LESSONS: readonly LessonDef[] = [
     rolls: [[6, 2, 6, 2, 6], [5, 3, 1, 5, 3], [4, 1, 6, 4, 1]],
     desk: ['rounds', 'board', 'range'],
     steps: [
-      { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом: Дом близнецов заплатит.', until: 'ordered' },
+      { id: 'order.sort', when: 'orderPays', at: 'queue', hand: { drag: 'queue', to: 'queueTo' }, insists: true, text: 'Поставь одинаковые рядом: Дом близнецов добавит очки.', until: 'ordered' },
     ],
     retry: 'Перед запуском ставь одинаковые рядом.',
   },

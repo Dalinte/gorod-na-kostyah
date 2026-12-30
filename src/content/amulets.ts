@@ -85,7 +85,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'twine', name: 'Клубок', rarity: 'uncommon', num: { a: 5 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'streetCells', each: 'a' } } }],
-    text: 'Увеличивает множитель за длину дороги.',
+    text: 'Каждые {a} клеток дороги увеличивают множитель на 1.',
   },
   {
     // Начальную дорогу Реки и Холма он награждал даром, поэтому прибавка небольшая, а один изгиб разрешён. В Гавани две дороги вместе не короче 18 клеток.
@@ -101,7 +101,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'sleighBells', name: 'Бубенцы', rarity: 'uncommon', num: { a: 3, b: 7 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'arrived', each: 'a', max: 'b' } } }],
-    text: 'Доехавшие кубики увеличивают множитель. Максимум +{b}.',
+    text: 'Каждый {a}-й доехавший кубик увеличивает множитель на 1. Максимум +{b}.',
   },
   {
     id: 'donkeyEar', name: 'Ослиное ухо', rarity: 'uncommon', num: { a: 6 },
@@ -132,9 +132,10 @@ export const AMULETS: readonly AmuletDef[] = [
     id: 'ashes', name: 'Ладанка с пеплом', rarity: 'uncommon', num: { a: 6 },
     effects: [
       { on: 'depart', if: { order: 'first' }, do: [{ op: 'kind', to: 'wood' }, { op: 'range', add: 'a' }] },
-      { on: 'grave', do: { op: 'revive' } },
+      // Бережёт только первый. Пока она возвращала всех, горели сразу три кубика, каждый ход и даром.
+      { on: 'grave', if: { order: 'first' }, do: { op: 'revive' } },
     ],
-    text: '[[first|Первый кубик]] становится [[wood|деревянным]]. Погибшие кубики возвращаются.',
+    text: '[[first|Первый кубик]] становится [[wood|деревянным]]. Он сгорит и вернётся.',
   },
 
   // ───────── Легендарные ─────────
@@ -209,7 +210,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'skull', name: 'Черепок', rarity: 'uncommon', num: { a: 2 },
     effects: [{ on: 'score', do: { op: 'mult', add: { per: 'graves', each: 'a' } } }],
-    text: 'Увеличивает множитель за [[grave|могилы]].',
+    text: 'Каждые {a} [[grave|могилы]] увеличивают множитель на 1.',
   },
   {
     id: 'raven', name: 'Вороново перо', rarity: 'uncommon', num: { a: 35 },
@@ -219,7 +220,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'tambourine', name: 'Бубен', rarity: 'uncommon', num: { a: 25, b: 5 },
     effects: [{ on: 'act', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: 'Увеличивает множитель за работу зданий. Максимум {b}.',
+    text: 'Каждая {a}-я работа зданий увеличивает множитель на 1. Максимум {b}.',
   },
   {
     id: 'dominoes', name: 'Домино', rarity: 'uncommon', num: { a: 2 },
@@ -229,7 +230,7 @@ export const AMULETS: readonly AmuletDef[] = [
   {
     id: 'spyglass', name: 'Подзорная труба', rarity: 'uncommon', num: { a: 2 },
     effects: [{ on: 'arrive', do: { op: 'points', add: { per: 'steps', each: 'a' } } }],
-    text: 'Добавляет очки за пройденный путь.',
+    text: 'Добавляет очко за каждые {a} клетки пути.',
   },
   {
     id: 'comb', name: 'Щербатый гребень', rarity: 'rare', num: { a: 1, b: 6 },

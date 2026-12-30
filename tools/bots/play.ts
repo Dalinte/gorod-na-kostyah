@@ -25,6 +25,8 @@ export interface Order {
   ban?: 'road' | 'hands'
   /** Любимое здание ученика: берёт его всегда и улучшает первым. Так видно, не решает ли оно всю игру. */
   love?: string
+  /** С этими амулетами забег начинается. Так видно, не решает ли всю игру один амулет или пара. */
+  gift?: readonly string[]
   /** Первый забег: игрок знает только то, что было в уроках, и новое приходит по одному. */
   fresh?: boolean
   /** Сколько раз игрок согласен переиграть один и тот же раунд. */
@@ -70,6 +72,7 @@ export function play(o: Order): Outcome {
   const g = new Game({
     land: o.land, step: o.step, guilds: o.guilds, seed: o.seed, unlocked: opened(o.open), ...(o.fresh ? { known: TAUGHT } : null),
   }, o.measure)
+  if (o.gift) g.s = { ...g.s, amulets: o.gift.map((id) => ({ id, charge: 0 })) }
   const r = makeRng(o.seed, 'bot')
   const bot: Bot = o.bot === 'random' ? new Random(g, r) : o.bot === 'novice' ? new Novice(g, r) : new Brain(g, r, o.bot === 'clever' ? CLEVER : MASTER)
   let replays = 0

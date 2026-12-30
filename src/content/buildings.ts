@@ -115,7 +115,7 @@ const town: BuildingDef[] = [
     id: 'weighhouse', name: 'Весовая', guild: null, rarity: 'uncommon', tags: ['trade'],
     num: { a: [8, 6, 4], b: [3, 5, 8] },
     effects: [{ on: 'pass', if: { nth: 'a' }, perLaunch: 'b', do: { op: 'mult', add: 1 } }],
-    text: 'Увеличивает [[mult|множитель]]. Максимум {b} за ход.',
+    text: 'Каждый {a}-й [[pass|проезд]] увеличивает [[mult|множитель]] на 1. Максимум {b} за ход.',
     tip: 'Ставь на изгибе дороги: считается каждое касание.',
   },
 ]
@@ -314,7 +314,7 @@ const cheat: BuildingDef[] = [
       { on: 'always', do: { op: 'rule', rule: 'rerolls', add: 1 } },
       { on: 'pass', do: { op: 'points', add: { per: 'rerollsLeft', times: 'a' } } },
     ],
-    text: 'Даёт переброс. Платит за те, что остались.',
+    text: 'Даёт переброс. Добавляет очки за каждый оставшийся переброс.',
     tip: 'Запускай раньше: сбережённый переброс приносит очки.',
   },
   {

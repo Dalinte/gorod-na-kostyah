@@ -112,7 +112,7 @@ test('новая гильдия представляется один раз: ч
   game.profile = { ...game.profile, lit: ['lampSquare', 'cheatHouse', 'jeweller', 'roadHouse'] }
   assert.deepEqual(newGuilds(game.profile), ['road', 'cheat'], 'открытая последней идёт первой')
   game.news('guild:road'); await settle(); game.news('guild:road'); await settle()
-  assert.deepEqual(shown.map((n) => [n.id, n.ribbon, n.title, n.text, n.guilds]), [['guild', 'Новая гильдия', 'Дорожники', 'Платят за длинную дорогу и повороты.', ['road']]])
+  assert.deepEqual(shown.map((n) => [n.id, n.ribbon, n.title, n.text, n.guilds]), [['guild', 'Новая гильдия', 'Дорожники', 'Добавляют очки за длинную дорогу и повороты.', ['road']]])
   // Что такое гильдия, эта карточка уже показала: общую после неё не ждём.
   game.news('guilds'); await settle()
   assert.equal(shown.length, 1)

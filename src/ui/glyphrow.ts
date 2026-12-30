@@ -182,7 +182,8 @@ function whenOf(e: Effect, kind: Kind, at: (v: Num | undefined, or?: number) => 
   if (c.kind) about.push(mark(c.kind === 'wood' ? 'wood' : 'glass'))
   if (c.painted) about.push(mark('dyed'))
   if (c.buried) about.push(mark('grave'), mark('die'))
-  if (c.order) about.push(mark(c.order))
+  // Чья могила, уже сказала первая часть строки: «первый ▸ деревянный, могила ▸ кубик».
+  if (c.order && e.on !== 'grave') about.push(mark(c.order))
   if (c.prev) about.push(PREV[c.prev])
   if (c.newFace) about.push(pair(5, 2, '≠'))
   if (c.combo) about.push(...COMBOS.find((x) => x.id === c.combo![0])!.sample.map(face))

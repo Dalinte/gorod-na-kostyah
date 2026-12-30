@@ -68,11 +68,12 @@ test('осколки: Люстра, Лавка осколков, Калейдо�
   assert.deepEqual([launch(s, s.tray).dice.length, launch(saved, saved.tray).dice.length], [2, 3])
 })
 
-test('Ладанка с пеплом выпускает первый кубик деревянным и возвращает сгоревшие', () => {
+test('Ладанка с пеплом выпускает первый кубик деревянным и бережёт только его, а с Отмычкой огонь не утраивает дважды', () => {
   const s = (amulets: string[]) => town({ street: LINE, dice: [['wood', 6], ['wood', 5], ['wood', 4], ['bone', 3]], buildings: [['forge', [3, 1]]], amulets })
   assert.equal(launch(s([]), s([]).tray).dice.length, 1)
   const l = launch(s(['ashes']), s(['ashes']).tray)
-  assert.deepEqual([l.dice.length, l.graves], [4, 3])
+  assert.deepEqual([l.dice.map((d) => d.kind), l.graves], [['wood', 'bone'], 3])
+  assert.deepEqual(launch(s(['skeletonKey']), s(['skeletonKey']).tray).runners.map((r) => r.points), launch(s([]), s([]).tray).runners.map((r) => r.points))
   const bone = (amulets: string[]) => town({ street: LINE, dice: bones(6, 5), buildings: [['forge', [3, 1]]], amulets })
   const plain = launch(bone([]), bone([]).tray), burnt = launch(bone(['ashes']), bone(['ashes']).tray)
   assert.equal(burnt.runners[0]!.points, plain.runners[0]!.points * 3)

@@ -24,7 +24,7 @@ function phrase(a: Action, up: { often: boolean; more: boolean; every: boolean; 
     case 'points': return a.mul !== undefined ? 'Умножит очки сильнее.' : up.born ? 'Ещё и добавит очки.' : 'Добавит больше очков.'
     case 'charge': return 'Накопит больше очков.'
     case 'sum': return 'Казна получит больше очков.'
-    case 'coins': return up.often ? 'Будет платить чаще.' : 'Принесёт больше монет.'
+    case 'coins': return up.often ? 'Будет приносить монеты чаще.' : 'Принесёт больше монет.'
     case 'mult': return 'Увеличит множитель сильнее.'
     case 'face': return up.more ? 'Превратит больше кубиков.' : 'Поднимет грань выше.'
     case 'range': return 'Кубик проедет ещё дальше.'

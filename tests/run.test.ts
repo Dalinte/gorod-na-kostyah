@@ -202,6 +202,33 @@ test('проигранный раунд можно переиграть: гор�
   assert.notEqual(second(), third)
 })
 
+test('раунд можно начать с первого хода, не дожидаясь проигрыша: покупки и первые карты те же, броски другие', () => {
+  let { state: s } = core.newRun({ ...setup, land: 'river' })
+  const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }
+  const back: Command = { type: 'replayRound', from: 'first' }, no = (why: string) => assert.equal(core.apply(s, back).ok, false, why)
+  const city = () => JSON.stringify([s.round, s.road, s.launch, s.launchesLeft, s.gathered, s.tribute, s.coins, s.board, s.dice, s.amulets, s.offers, s.picksLeft, s.phase, s.nextTrials])
+  const turn = () => { while (s.offers) go({ type: 'skipOffer' }); go({ type: 'roll' }); const tray = JSON.stringify(s.tray); go({ type: 'launch' }); return tray }
+  // Первый раунд начинается со своего начала.
+  const opening = city()
+  turn(); go(back); assert.equal(city(), opening)
+  while (s.offers) go({ type: 'skipOffer' })
+  s = { ...s, tribute: 1 }; turn(); no('раунд уже пройден')
+  while (s.offers) go({ type: 'skipOffer' })
+  go({ type: 'openShop' }); no('в лавке раунд ещё не начался')
+  s = { ...s, coins: 99 }; go({ type: 'buy', item: s.shop!.items.findIndex((x) => x.kind === 'amulet') }); go({ type: 'leaveShop' }); no('цель ещё не выбрана'); go({ type: 'chooseRoad', index: 1 })
+  s = { ...s, tribute: 1e9 }; s = { ...s, first: { ...s.first!, tribute: 1e9 } }
+  const fresh = city(), seen = new Set<string>()
+  assert.equal(s.amulets.length, 1)
+  // Посреди хода, между ходами и после проигрыша: всякий раз то же начало и другие кубики.
+  for (const turns of [1, 2, 3]) { const rolls = Array.from({ length: turns }, turn).join(); seen.add(rolls.slice(0, 200)); go(back); assert.equal(city(), fresh); assert.equal(s.again, turns) }
+  while (s.offers) go({ type: 'skipOffer' })
+  go({ type: 'roll' }); seen.add(JSON.stringify(s.tray).slice(0, 200)); go(back); assert.equal(city(), fresh)
+  assert.equal(seen.size, 4, 'каждый раз другие броски')
+  // Проигранный раунд по-прежнему переигрывают с лавки, и купленное там можно сменить.
+  for (let i = 0; i < 3; i++) turn()
+  go({ type: 'replayRound' }); assert.deepEqual([s.phase, s.amulets.length, s.first], ['shop', 0, undefined])
+})
+
 test('в уроке заново начинается только проигранный раунд, купленный амулет остаётся', () => {
   let { state: s } = core.newRun({ ...setup, lesson: 'shop' })
   const go = (c: Command) => { const r = core.apply(s, c); assert.ok(r.ok, `${c.type}: ${!r.ok && r.refusal}`); s = r.state }

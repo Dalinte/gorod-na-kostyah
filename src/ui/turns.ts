@@ -6,8 +6,8 @@ import { aidOf } from './aid.ts'
 
 /** Сколько ходов раунда уже сыграно. Последний ход раунда номера не меняет. */
 export const playedOf = (run: RunState) => run.launch - (run.gathered >= run.tribute || !run.launchesLeft ? 0 : 1)
-/** Проигранный раунд начали заново: город вернулся в лавку перед ним или к его началу. */
-export const replayed = (past: RunState | null, run: RunState) => past?.phase === 'lost' && (run.again ?? 0) > (past.again ?? 0)
+/** Раунд начали заново: город вернулся в лавку перед ним или к его первому ходу. */
+export const replayed = (past: RunState | null, run: RunState) => !!past && (run.again ?? 0) > (past.again ?? 0)
 
 /** Сыгранный ход. `spare`: сколько перебросов осталось непотраченными. */
 export interface Turn extends Account { spare?: number }
@@ -42,7 +42,7 @@ export class Turns {
       const aid = aidOf(this.app, past!), helped = { ...this.helped }
       for (const x of aid) if (x.by === 'building') helped[x.key] = (helped[x.key] ?? 0) + x.gain
       this.list = [...this.list, { ...played, aid: aid.slice(0, 5), spare: past!.rerollsLeft }]
-      const { start: _, ...roll } = past!
+      const { start: _, first: __, ...roll } = past!
       this.rolls = [...this.rolls, roll]
       this.helped = helped
       this.save(run)

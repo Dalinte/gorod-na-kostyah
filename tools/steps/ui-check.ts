@@ -536,7 +536,9 @@ export default async (p: Page) => {
           const r = { cut: [...card.querySelectorAll<HTMLElement>('.demo-say, .demo-worth, .news-side .plate, .news-side p, h2 span, .banner-name, .gift-say, .copying-die small, .crew-card, .crew-card b, .crew-card .formula')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > out.right - 12 || e.getBoundingClientRect().left < out.left + 12).map((e) => e.textContent), apart: side.every((r, i) => r.left > show.right && (!i || r.top >= side[i - 1]!.bottom - 1)) && box('.news-ribbon').bottom <= side[0]!.top + 14 && show.bottom < out.bottom && show.top > out.top, name: parseFloat(getComputedStyle(card.querySelector('h2 span')!).fontSize) / parseFloat(getComputedStyle(card.querySelector('.news-side p')!).fontSize) }
           for (const e of document.querySelectorAll<HTMLElement>('.news.on')) { e.classList.remove('on', 'news'); e.style.display = 'none' }
           return r })
-        if (q.cut.length) cut.push([n.title, q.cut]); if (!q.apart) tangled.push(n.title); name = Math.min(name, q.name)
+        if (q.cut.length) cut.push([n.title, q.cut])
+        // Карточка новой земли широкая, и слова у неё под картинкой: её смотрит своя часть.
+        if (!q.apart && n.id !== 'land') tangled.push(n.title); name = Math.min(name, q.name)
       }
       check(`карточка не шире 800 и не выше 540, их ${list.length}`, list.length > 45 && !large.length, [large, most]); check('слова на карточках не срезаны', !cut.length, cut); check('картинка слева, лента, рисунок, фраза и кнопка справа друг под другом', !tangled.length, tangled); check('имя в полтора раза крупнее фразы', name > 1.35, name)
       // Карточка звёзд: сценка с двумя противоположными условиями, рядом с именем та же плита, что лежит на поле.

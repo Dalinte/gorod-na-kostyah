@@ -157,6 +157,13 @@ function build(land: Land, board: Board): Graph {
   return { land, cell, street, next, side, gates, end, dist, sideCost, pieceAt, buildingAt, ring, paved, size }
 }
 
+/** Клетки кольца по порядку, от въезда до поворота. Пусто: у земли кольца нет. */
+export function ringCells(g: Graph): Cell[] {
+  const out: Cell[] = []
+  if (g.ring) for (let node = g.ring.into; ; node = g.next[node]!) { out.push(g.land.cells[g.cell[node]!]!); if (node === g.ring.node) break }
+  return out
+}
+
 /** Код детали, которая сворачивает кубики на новый круг. */
 export const RING = 'ring'
 /** Карусель внутри кольца: луч от неё вверх пересекает кольцо нечётное число раз. */

@@ -2,6 +2,7 @@ import { AROUND, DEMOS, STRAIGHT, type DemoDef, type DemoDie, type DemoTry } fro
 import { AMULETS, BUILDINGS, DICE, PIECES, STAR } from '../content/index.ts'
 import { core } from '../core/index.ts'
 import { launch, type Launched } from '../core/launch.ts'
+import { isStar } from '../core/stars.ts'
 import type {
   Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, PieceDef, Pips, PlacedPiece, RunState, Street, TrayDie,
 } from '../core/types.ts'
@@ -131,15 +132,16 @@ const pipsOf = (d: DemoDie) => (typeof d === 'number' ? d : d.pips)
 const CELLS = 30
 
 function cityOf(t: DemoTry): RunState {
-  const { state } = core.newRun({ land: 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [] })
+  const { state } = core.newRun({ land: t.land ?? 'suburb', step: 0, guilds: ['smith', 'mirror'], seed: 'demo', unlocked: [] })
   const dice: Die[] = t.dice.map((d, i) => {
     const o = typeof d === 'number' ? { pips: d } : d, kind = ('kind' in o && o.kind) || 'bone', list = DICE.find((x) => x.id === kind)!.faces ?? ([1, 2, 3, 4, 5, 6] as const)
     const at = list.indexOf(o.pips)
     return { id: i + 1, kind, kept: 0, faces: list.map((pips, k) => ({ pips, engraved: k === at && 'engraved' in o ? o.engraved ?? 0 : 0 })), ...('buried' in o && o.buried ? { buried: true as const } : {}) }
   })
   const buildings: Building[] = (t.houses ?? []).map(([def, x, y, level = 1], i) => ({ id: i + 1, def, cell: [x, y] as Cell, level, counters: [] }))
-  const streets: Street[] = [{ id: 'main', cells: t.street ?? STRAIGHT }, ...(t.side ? [{ id: 's1', cells: t.side.cells, from: t.side.from, into: t.side.into }] : [])]
-  const pieces: PlacedPiece[] = [...(t.pieces ?? []).map(([def, x, y]) => ({ def, cell: [x, y] as Cell })), ...(t.stars ?? []).map(([x, y, worth]): PlacedPiece => ({ def: STAR.id, cell: [x, y], fixed: true, worth })), ...(t.side ? [{ def: t.side.sign, cell: t.side.from, street: 's1' }] : [])]
+  const streets: Street[] = [...(t.land ? state.board.streets : [{ id: 'main', cells: t.street ?? STRAIGHT }]), ...(t.side ? [{ id: 's1', cells: t.side.cells, from: t.side.from, into: t.side.into }] : [])]
+  // Со своей земли берём только поворот кольца: её звёзды к делу не относятся.
+  const pieces: PlacedPiece[] = [...state.board.pieces.filter((p) => !isStar(p)), ...(t.pieces ?? []).map(([def, x, y]) => ({ def, cell: [x, y] as Cell })), ...(t.stars ?? []).map(([x, y, worth]): PlacedPiece => ({ def: STAR.id, cell: [x, y], fixed: true, worth })), ...(t.side ? [{ def: t.side.sign, cell: t.side.from, street: 's1' }] : [])]
   const run: RunState = {
     ...state, dice, extraRules: {}, coins: t.coins ?? 0, graves: t.graves ?? 0, board: { streets, buildings, pieces }, trials: [],
     amulets: (t.amulets ?? []).map((id) => ({ id, charge: 0 })), phase: 'tray', launchesLeft: t.last ? 1 : 3, tribute: 1e9, gathered: 0, offers: null, rewards: [], pieceBox: [],

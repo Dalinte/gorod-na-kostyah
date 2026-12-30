@@ -1,4 +1,4 @@
-import type { AmuletId, BuildingId, Cell, DieKindId, Level, PieceId, Pips } from '../core/types.ts'
+import type { AmuletId, BuildingId, Cell, DieKindId, LandId, Level, PieceId, Pips } from '../core/types.ts'
 
 /**
  * Живые сценки: маленькое Предместье, где один и тот же предмет ставят сначала плохо, а потом хорошо.
@@ -8,12 +8,16 @@ import type { AmuletId, BuildingId, Cell, DieKindId, Level, PieceId, Pips } from
  * Очки считает ядро. `tests/demo.test.ts` проверяет, что предмет сработал и что умелая попытка принесла больше.
  *
  * Дорога идёт слева направо по второй строке, видны строки с первой по третью. Дома удобнее ставить над дорогой, в первой строке.
+ *
+ * Своё правило земли показываем на ней самой: `land` ставит её поле, начальную дорогу, кольцо и обе казны. Видны строки со второй по пятую.
  */
 export type DemoDie = Pips | { pips: Pips; kind?: DieKindId; engraved?: number; buried?: true }
 
 export interface DemoTry {
   /** Условие этой попытки: одно, два или три слова. */
   say: string
+  /** Земля со своим правилом. Обычно сценка идёт в Предместье. */
+  land?: LandId
   houses?: readonly (readonly [def: BuildingId, x: number, y: number, level?: Level])[]
   /** Дорога, если она не прямая. */
   street?: readonly Cell[]
@@ -75,6 +79,20 @@ export const DEMOS: readonly DemoDef[] = [
     id: 'guilds', shows: 'points',
     plain: { say: 'Одна гильдия', houses: [['forge', 4, 1, 2]], dice: [6, 4] },
     smart: { say: 'Две гильдии', houses: [['mirrorshop', 1, 1, 2], ['forge', 4, 1, 2]], dice: [6, 4] },
+  },
+
+  // ───────── Земли со своим правилом ─────────
+  {
+    // Кузница та же и касание у неё одно. У кольца кубики проедут мимо неё три раза.
+    id: 'fair', shows: 'points',
+    plain: { say: 'Вдали от кольца', land: 'fair', houses: [['forge', 1, 3]], dice: [5, 3, 2] },
+    smart: { say: 'У кольца', land: 'fair', houses: [['forge', 2, 2]], dice: [5, 3, 2] },
+  },
+  {
+    // Четыре шестёрки в обеих попытках одни и те же, точек почти поровну. Вся разница в том, что соберёт большая казна.
+    id: 'capital', shows: 'total',
+    plain: { say: 'Без стрита', land: 'capital', dice: [6, 6, 6, 6, 5, 5, 4, 1] },
+    smart: { say: 'Со стритом', land: 'capital', dice: [6, 6, 6, 6, 5, 4, 3, 2] },
   },
 
   // ───────── Общие здания ─────────

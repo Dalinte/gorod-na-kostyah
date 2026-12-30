@@ -1,5 +1,6 @@
-import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
-import { landOf } from '../core/board.ts'
+import { COMBOS, RING_SIGN, WEAK_COMBOS } from '../content/index.ts'
+import { graphOf, landOf, ringCells } from '../core/board.ts'
+import { buildingDef, landDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import type { BuildingId, Cell, ComboId, GlyphId, Pips, RunState } from '../core/types.ts'
 import { num, plural } from './dom.ts'
@@ -62,6 +63,18 @@ export function* study(start: RunState, rolls: readonly RunState[], found: Found
 const WORTHY = 0.08
 /** Сколько в среднем приносит одна карта и сколько амулет. */
 const CARD = 0.2, AMULET = 0.25
+/** Во сколько раз стрит дороже обычного: столько теряет ход, в котором сработала только одна казна Столицы. */
+const BOTH = 3
+/** Здание у кольца работает втрое чаще. Столько потерял бы город, у которого все здания в стороне. */
+const ROUND = 1.2
+
+/** Комбинация слабая, только если и малая казна Столицы ничего крепче не собрала. */
+const weak = ({ combo: { id, pair } }: Turn) => WEAK_COMBOS.has(id) && (!pair || WEAK_COMBOS.has(pair.small))
+/** Какая доля зданий, которым нужна дорога, стоит в стороне от кольца. На земле без кольца ноль. */
+function aside(run: RunState): number {
+  const ring = ringCells(graphOf(run.land, run.board)), houses = run.board.buildings.filter((b) => buildingDef(b.def).effects.some((e) => e.on === 'pass'))
+  return ring.length && houses.length ? houses.filter((b) => !ring.some((c) => near(c, b.cell))).length / houses.length : 0
+}
 
 /** Хватало ли в лавке перед раундом монет ещё на амулет. Монеты, которые пришли уже в раунде, не в счёт: в лавке их не будет. */
 function spared(run: RunState, rolls: readonly RunState[]): boolean {
@@ -77,10 +90,13 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
   const { list, skips } = turns, mults = core.multsOf(run), multOf = (id: ComboId) => mults[id] ?? COMBOS.find((c) => c.id === id)!.mult
   const all = Math.max(1, run.gathered), lost: [number, Advice][] = []
   const add = (share: number, advice: Advice) => { if (share >= WORTHY) lost.push([share, advice]) }
-  const bare = list.filter((t) => WEAK_COMBOS.has(t.combo.id))
+  const bare = list.filter(weak), two = !!landDef(run.land).small
   if (bare.length) add((bare.length / list.length) * (multOf('three') - 1), bare.some((t) => t.spare)
     ? { sign: 'reroll', text: 'Трать перебросы, пока не соберёшь три одинаковых.' }
     : { sign: 'mult', text: `Собирай три одинаковых: Сет умножает очки на ${spell(multOf('three'))}.` })
+  // Своё правило земли. В Столице ход, где стрита нет, теряет вторую казну; на Ярмарке здание в стороне от кольца работает втрое реже.
+  if (two && list.length) add((list.filter((t) => !weak(t) && !((t.combo.pair?.other ?? 1) > 1)).length / list.length) * BOTH, { sign: 'mult', text: 'Оставляй и одинаковые, и стрит: множители двух казён перемножаются.' })
+  add(aside(run) * ROUND, { sign: 'repeat', text: RING_SIGN.tip })
   // Другого порядка хватило бы: это важнее всего остального.
   if (found?.order) { const enough = run.gathered + found.order >= run.tribute; add(found.order / all + (enough ? 100 : 0), { sign: 'first', ...(found.swing && { swing: found.swing }), text: enough ? 'Меняй кубики местами: другого порядка хватило бы.' : `Меняй кубики местами: другой порядок дал бы ещё ${num(found.order)}.` }) }
   if (skips) add(skips * CARD, { sign: 'house', text: `Бери карту каждый ход: ты пропустил ${skips} ${plural(skips, 'карту', 'карты', 'карт')}.` })
@@ -88,6 +104,6 @@ export function adviceOf(run: RunState, turns: { list: readonly Turn[]; skips: n
   if (found?.bend) add(found.bend.gain / Math.max(1, core.totalOf({ ...run, phase: 'build' })), { sign: 'road', house: found.bend.house, text: `Обогни это здание дорогой: ход принесёт на ${num(found.bend.gain)} больше.` })
   if (lost.length) return lost.sort((a, b) => b[0] - a[0])[0]![1]
   // Упущенного нет: зовём к комбинации постарше той, что получалась.
-  const top = Math.max(1, ...list.map((t) => multOf(t.combo.id))), next = COMBOS.filter((c) => !WEAK_COMBOS.has(c.id) && (mults[c.id] ?? 0) > top).sort((a, b) => mults[a.id]! - mults[b.id]!)[0]
+  const top = Math.max(1, ...list.map((t) => multOf(t.combo.id))), next = two ? undefined : COMBOS.filter((c) => !WEAK_COMBOS.has(c.id) && (mults[c.id] ?? 0) > top).sort((a, b) => mults[a.id]! - mults[b.id]!)[0]
   return next ? { sign: 'mult', text: `Собирай ${next.name}: множитель вырастет до ${spell(mults[next.id]!)}.` } : { sign: 'reroll', text: 'Попробуй ещё раз, кубики выпадут другие.' }
 }

@@ -2,7 +2,7 @@
 // Камера без перспективы, поэтому куски складываются в поле клетка к клетке.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { BUILDINGS, PIECES } from '../src/content/index.ts'
+import { BUILDINGS, LANDS, PIECES } from '../src/content/index.ts'
 import type { DieKindId, Paint, Pips } from '../src/core/types.ts'
 import { waterPaint } from '../src/scene/ambient.ts'
 import { DIE_KINDS, DieView } from '../src/scene/die.ts'
@@ -11,7 +11,8 @@ import { EAST, NORTH, SOUTH, WEST, tileModel, type Dir } from '../src/scene/path
 import { Soil, SUN } from '../src/scene/soil.ts'
 import { Stage } from '../src/scene/stage.ts'
 import { candleRoom } from '../src/scene/world.ts'
-import { DICE_ROWS, FIELD, FLAT, HOUSE, PITCH, ROADS, SLAB, TALL } from '../src/ui/demoview.ts'
+import { SHIFT } from '../src/scene/own.ts'
+import { DICE_ROWS, FLAT, HOUSE, PITCH, PLACES, RIDE, ROADS, SLAB, TALL } from '../src/ui/demoview.ts'
 
 declare global { interface Window { shots?: string[]; take?: (name: string) => string } }
 
@@ -24,7 +25,7 @@ renderer.setPixelRatio(1)
 
 const models = new Models()
 await Promise.all([
-  models.load(['../models/buildings.glb', '../models/world.glb']), models.load(['../models/land_suburb.glb'], undefined, 'suburb:'),
+  models.load(['../models/buildings.glb', '../models/world.glb']), ...Object.keys(PLACES).map((id) => models.load([`../models/land_${id}.glb`], undefined, `${id}:`)),
   fetch('../models/parts.json').then(async (r) => { models.parts = await r.json() }),
 ])
 // Металл и зеркало отражают комнату: в комнате при свечах они чёрные, поэтому кубики снимаем в светлой, как портреты для карт.
@@ -71,19 +72,6 @@ const DIRS: Record<string, Dir> = { n: NORTH, e: EAST, s: SOUTH, w: WEST }
 const things = new Set([...BUILDINGS.map((b) => b.id), ...PIECES.filter((p) => !p.bridge).map((p) => p.id)])
 
 const takes: Record<string, () => string> = {
-  field: () => {
-    const land = new THREE.Group(), base = models.make('suburb:land'), pond = models.make('suburb:water')
-    base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = soil.material })
-    pond.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = water; o.castShadow = false } })
-    land.add(base, pond)
-    return url(shoot(land, FIELD, FLAT, undefined, false), 0.86)
-  },
-  gates: () => {
-    const both = new THREE.Group(), gate = models.make('gate'), treasury = models.make('treasury')
-    gate.position.set(-1, 0, 2); treasury.position.set(7, 0, 2)
-    both.add(gate, treasury)
-    return url(shoot(both, FIELD, FLAT))
-  },
   road: () => {
     const w = Math.round((SLAB.r - SLAB.l) * FLAT), h = Math.round((SLAB.t - SLAB.b) * FLAT)
     return url(sheet(ROADS.length, 1, w, h, (i) => {
@@ -93,6 +81,43 @@ const takes: Record<string, () => string> = {
       return shoot(slab, SLAB, FLAT, undefined, over)
     }))
   },
+}
+// У каждой земли, где бывает сценка, своё поле и свои ворота с казной.
+for (const [id, { view, gate, treasury, field, gates }] of Object.entries(PLACES)) {
+  takes[field] = () => {
+    const land = new THREE.Group(), base = models.make(`${id}:land`)
+    base.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'matte') o.material = soil.material })
+    land.add(base)
+    if (models.has(`${id}:water`)) {
+      const pond = models.make(`${id}:water`)
+      pond.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = water; o.castShadow = false } })
+      land.add(pond)
+    }
+    // Малая казна стоит за дорогой: кубики проезжают перед ней, поэтому она на картинке поля.
+    const small = LANDS.find((l) => l.id === id)!.small
+    if (small) { const o = models.make(`${id}:small`); o.position.set(small[0], 0, small[1]); land.add(o) }
+    return url(shoot(land, view, FLAT, undefined, false), 0.86)
+  }
+  takes[gates] = () => {
+    const both = new THREE.Group(), from = models.make('gate'), to = models.make('treasury')
+    from.position.set(gate[0], 0, gate[1]); to.position.set(treasury[0], 0, treasury[1])
+    both.add(from, to)
+    if (models.has(`${id}:stairs`)) { const o = models.make(`${id}:stairs`), [x, z] = SHIFT.stairs!; o.position.set(treasury[0] + x, 0, treasury[1] + z); both.add(o) }
+    return url(shoot(both, view, FLAT))
+  }
+}
+/** Карусель на листе: каждый следующий кадр повёрнут чуть дальше, в ту же сторону, что и на поле. */
+takes.ride = () => {
+  const n = RIDE.cols * RIDE.rows, w = Math.round((HOUSE.r - HOUSE.l) * RIDE.px), h = Math.round((HOUSE.t - HOUSE.b) * RIDE.px)
+  renderer.toneMappingExposure = 1.24
+  const c = sheet(RIDE.cols, RIDE.rows, w, h, (i) => {
+    const both = new THREE.Group(), top = models.make('fair:ride_top')
+    top.rotation.y = -(i / n) * Math.PI * 2
+    both.add(models.make('fair:ride_base'), top)
+    return shoot(both, HOUSE, RIDE.px)
+  })
+  renderer.toneMappingExposure = 1.12
+  return url(c)
 }
 for (const id of things) takes[id] = () => {
   renderer.toneMappingExposure = 1.24

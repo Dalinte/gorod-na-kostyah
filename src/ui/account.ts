@@ -34,7 +34,8 @@ export interface Account {
   rest: { count: number; amount: number; houses: boolean } | null
   /** Кто помог больше всех: насколько меньше принёс бы ход без него. Считает ядро, см. aid.ts. */
   aid?: readonly Aid[]
-  combo: { id: ComboId; mult: number }
+  /** `pair`: в Столице множитель сложили две казны, малая и большая. `mult` тогда их произведение, а улучшения уже внутри. */
+  combo: { id: ComboId; mult: number; pair?: { small: ComboId; mult: number; other: number } }
   steps: readonly Step[]
   sum: number
   mult: number
@@ -106,7 +107,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[]): Accou
         if (e.mult !== extra) put({ ...whose(e.source), how: 'add', amount: near(e.mult - extra) })
         bank = e.sum; extra = e.mult
         break
-      case 'combo': combo = { id: e.combo, mult: near(e.mult - extra) }; mult = e.mult; sum = e.sum; break
+      case 'combo': combo = { id: e.combo, mult: near(e.mult - extra), ...(e.small ? { pair: { small: e.small.combo, mult: e.small.mult, other: e.small.other } } : null) }; mult = e.mult; sum = e.sum; break
       case 'paintSet': steps.push({ by: 'paint', id: e.color, name: PAINT_SET[e.color], how: 'add', amount: e.add, to: near(e.mult) }); mult = e.mult; break
       case 'scoreStep':
         plus(gifts, key(whose(e.source)), e.sum - sum)
@@ -117,7 +118,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[]): Accou
   }
   // Улучшения входят в множитель комбинации: показываем их отдельной строкой, если сложение сходится.
   const def = COMBOS.find((c) => c.id === combo.id)!, level = before.comboLevels[combo.id] ?? 0
-  if (level && combo.mult === def.mult + def.up * level) { steps.unshift({ by: 'decree', id: combo.id, name: 'Улучшение', how: 'add', amount: def.up * level }); combo.mult = def.mult }
+  if (!combo.pair && level && combo.mult === def.mult + def.up * level) { steps.unshift({ by: 'decree', id: combo.id, name: 'Улучшение', how: 'add', amount: def.up * level }); combo.mult = def.mult }
   let so = combo.mult
   for (const s of steps) so = s.to ??= near(so + s.amount)
 
@@ -140,6 +141,10 @@ export function accountOf(before: RunState, events: readonly GameEvent[]): Accou
     combo, steps, sum: total.sum, mult: total.mult, total: total.total, gathered: total.gathered, tribute: total.tribute,
   }
 }
+
+const named = (id: ComboId) => COMBOS.find((c) => c.id === id)!.name
+/** «Каре и Большой стрит»: в Столице казны называют обе комбинации, в том порядке, в каком их проезжают кубики. */
+export const comboName = (id: ComboId, small?: ComboId): string => (!small ? named(id) : id === 'scatter' ? named(small) : `${named(small)} и ${named(id)}`)
 
 export const PAINT_SET: Record<Paint, string> = { red: 'Набор красной краски', blue: 'Набор синей краски', yellow: 'Набор жёлтой краски' }
 

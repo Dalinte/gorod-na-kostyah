@@ -1,6 +1,8 @@
 import type { DemoDef } from '../content/demos.ts'
+import { COMBOS } from '../content/index.ts'
 import type { Cell, LaunchEvent, Paint, Pips, Source } from '../core/types.ts'
 import type { Played, Round } from './demoplan.ts'
+import { placeOf } from './demoview.ts'
 import type { MarkId } from './glyphart.ts'
 import { spell } from './glyphrow.ts'
 
@@ -36,13 +38,17 @@ export interface Film {
   stores: { t: number; house: number; text: string }[]
   /** Что показывает табличка казны. */
   tally: { t: number; sum: number; mult: number; coins: number; total?: number }[]
+  /** Столица: грани, которые увидела малая казна, грани, доехавшие до большой, множитель каждой и миг, когда обе сосчитали. */
+  two?: { small: Face[]; big: Face[]; mults: readonly [small: number, big: number]; t: number }
 }
+/** Грань на дощечке казны. `won`: она вошла в комбинацию. */
+export interface Face { t: number; pips: Pips; won: boolean }
 
-const GATE = -1.02, TREASURY = 7.02
 const turnedTo = (from: Pips, to: Pips): MarkId => (from + to === 7 && Math.abs(from - to) > 1 ? 'flip' : to > from ? 'faceUp' : 'faceDown')
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${spell(Math.abs(n))}`
 
 export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): Film {
+  const { gate, treasury } = placeOf(played.run.land), start = { x: gate[0] - 0.02, y: gate[1] }, finish = { x: treasury[0] + 0.02, y: treasury[1] }
   const riders = new Map<number, Rider>(), pops: Pop[] = [], acts: Film['acts'] = [], hits: Film['hits'] = [], stores: Film['stores'] = []
   /** Что и когда легло в казну. */
   const gifts: { t: number; sum: number; coins: number }[] = []
@@ -50,7 +56,10 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
   /** Последний, на ком сработал дом: монеты и множитель журнал пишет без имени. */
   let who: Rider | null = null, last = 0, bank = 0, mult = 0
   const busy = new Map<string, number>()
-  const at = (r: Rider | null) => { const p = r?.track.at(-1); return p ? { x: p.x, y: p.y } : { x: TREASURY - 0.3, y: 2 } }
+  /** Что показал каждый кубик малой казне и с чем доехал до большой. */
+  const shown = new Map<number, Face>(), home = new Map<number, Face>()
+  let mults: readonly [number, number] | null = null
+  const at = (r: Rider | null) => { const p = r?.track.at(-1); return p ? { x: p.x, y: p.y } : { x: finish.x - 0.3, y: finish.y } }
   /** Прибавки одного кубика на одной клетке выскакивают друг за другом. */
   function pop(t: number, r: Rider | null, text: string, mark: MarkId, bad?: boolean) {
     const key = `${t}:${r?.id ?? 'казна'}`, n = busy.get(key) ?? 0
@@ -68,7 +77,7 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
     switch (e.e) {
       case 'depart': {
         const engraved = round.tray[e.runner]!.engraved
-        riders.set(e.runner, { id: e.runner, copy: false, seat: e.runner, born: e.t - 1, track: [{ t: e.t - 1, x: GATE, y: 2 }], looks: [{ t: e.t - 1, kind: e.kind, pips: e.pips, paints: [], wild: false }], marks: [{ t: e.t - 1, engraved }], end: null })
+        riders.set(e.runner, { id: e.runner, copy: false, seat: e.runner, born: e.t - 1, track: [{ t: e.t - 1, ...start }], looks: [{ t: e.t - 1, kind: e.kind, pips: e.pips, paints: [], wild: false }], marks: [{ t: e.t - 1, engraved }], end: null })
         who = riders.get(e.runner)!
         break
       }
@@ -96,8 +105,17 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
       case 'stall': r!.end = { t: e.t - 0.6, how: 'stalled' }; pop(e.t - 0.4, r, '', 'stall', true); break
       case 'arrive': {
         const t = e.t + 1
-        r!.track.push({ t, x: TREASURY, y: 2 }); r!.end = { t, how: 'arrived' }; last = Math.max(last, t)
-        if (shows !== 'coins') { pops.push({ t, x: TREASURY - 0.45, y: 2, text: signed(e.pays), mark: 'points', nth: 1 }); give(t, e.pays) }
+        r!.track.push({ t, ...finish }); r!.end = { t, how: 'arrived' }; last = Math.max(last, t); home.set(e.runner, { t, pips: e.pips, won: false })
+        if (shows !== 'coins') { pops.push({ t, x: finish.x - 0.45, y: finish.y, text: signed(e.pays), mark: 'points', nth: 1 }); give(t, e.pays) }
+        break
+      }
+      case 'shown': shown.set(e.runner, { t: e.t + 0.4, pips: e.pips, won: false }); break
+      case 'combo': {
+        if (!shown.size) break
+        const row = 'run' in COMBOS.find((c) => c.id === e.combo)!.shape
+        for (const id of e.small?.runners ?? []) shown.get(id)!.won = true
+        if (row) for (const id of e.runners) home.get(id)!.won = true
+        mults = [e.small?.mult ?? 0, row ? e.small?.other ?? e.mult : 0]
         break
       }
       case 'treasury':
@@ -108,10 +126,12 @@ export function filmOf(played: Played, round: Round, shows: DemoDef['shows']): F
       case 'coins': pop(e.t, who, signed(e.add), 'coin', e.add < 0); give(e.t + 0.5, 0, e.add); break
     }
   }
-  const tally: Film['tally'] = [{ t: 0, sum: 0, mult: 0, coins: 0 }], { result } = round, end = last + 1.4
+  const tally: Film['tally'] = [{ t: 0, sum: 0, mult: 0, coins: 0 }], { result } = round, count = last + 0.4
+  // Две казны считают по очереди, а потом множители сходятся: на это нужно время.
+  const end = last + (mults ? 7 : 1.4)
   for (const g of gifts.sort((a, b) => a.t - b.t)) { const p = tally.at(-1)!; tally.push({ t: g.t, sum: p.sum + g.sum, coins: p.coins + g.coins, mult: 0 }) }
   tally.push({ t: end - 0.5, sum: result.sum, mult: result.mult, coins: tally.at(-1)!.coins, ...(shows === 'total' ? { total: result.total } : {}) })
-  return { length: end + 0.6, riders: [...riders.values()], pops, acts, hits, stores, tally }
+  return { length: end + 0.6, riders: [...riders.values()], pops, acts, hits, stores, tally, ...(mults ? { two: { small: [...shown.values()], big: [...home.values()], mults, t: count } } : null) }
 }
 
 // ───────── Мостовая ─────────

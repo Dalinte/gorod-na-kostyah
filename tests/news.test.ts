@@ -41,6 +41,19 @@ test('в забеге не больше одной карточки между �
   assert.doesNotMatch(shown.at(-1)!.text, /\[\[|\{/, 'разметки в словах не осталось')
 })
 
+test('земля со своим правилом представляется один раз, до первого хода, а подарки идут сразу за ней', async () => {
+  const { game, shown } = sit(), start = async (land: string) => { game.startRun({ land, step: 0, guilds: ['smith', 'road'], seed: `земля ${land} ${shown.length}` }); game.run = { ...game.run!, rewards: [] }; game.lock(Promise.resolve()); await settle() }
+  await start('fair')
+  assert.deepEqual(shown.map((n) => n.id), ['land', 'gifts'])
+  assert.deepEqual([shown[0]!.title, shown[0]!.demo, shown[0]!.text], ['Ярмарка', 'fair', 'Кубики проезжают кольцо три раза.'])
+  await start('fair')
+  assert.equal(shown.filter((n) => n.id === 'land').length, 1, 'второй раз не показываем')
+  await start('capital')
+  assert.deepEqual(shown.filter((n) => n.id === 'land').map((n) => n.demo), ['fair', 'capital'], 'у каждой земли карточка своя')
+  await start('harbor')
+  assert.equal(shown.filter((n) => n.id === 'land').length, 2, 'у Гавани своего правила в карточке нет')
+})
+
 test('карточка не обрывает жест: пока карта в руке, она ждёт', async () => {
   const { game, shown } = sit()
   game.startRun({ land: 'river', step: 0, guilds: ['smith', 'road'], seed: 'жест' }); await settle()

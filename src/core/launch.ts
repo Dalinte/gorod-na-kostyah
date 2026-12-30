@@ -320,12 +320,12 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   const made = combosOf(hand, open, w.rules.oneIsSix > 0, w.rules.rowGap > 0)
   // Малая казна помнит грани всех, кто проехал мимо неё, даже если до большой они не добрались. Считает она одинаковые: ни стрит, ни Радуга ей не нужны.
   const shown = w.runners.filter((r) => r.shown && r.of === null).map((r) => ({ id: r.id, pips: r.shown as Pips, kind: r.kind, wild: r.shownWild, weight: r.weight }))
+  const worthOf = (def: ComboDef) => (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0))
   // Стрит при малой казне большая собирает из настоящих граней, джокер заменит в нём одну. Иначе семь единиц у малой казны превращались бы потом в любой ряд.
   const rows = two && hand.filter((h) => h.wild).length > 0 ? combosOf(hand, open, w.rules.oneIsSix > 0, w.rules.rowGap > 0, 1) : made
-  const smalls = two ? combosOf(shown, open, w.rules.oneIsSix > 0).filter((m) => !isRun(m.def) && !('kinds' in m.def.shape) && m.def.id !== 'scatter') : []
+  const smalls = two ? combosOf(shown, open, w.rules.oneIsSix > 0).filter((m) => !isRun(m.def) && !('kinds' in m.def.shape) && worthOf(m.def) > 1) : []
   const paint = paintSet(w, home)
   const start = { sum: w.sum + points, mult: w.mult + (paint?.add ?? 0) }
-  const worthOf = (def: ComboDef) => (w.rules.comboOnce > 0 && state.usedCombos.includes(def.id) ? 1 : def.mult + def.up * (state.comboLevels[def.id] ?? 0))
   const multOf = ({ def }: { def: ComboDef }, small: { def: ComboDef } | null = null) => tenths(start.mult + worthOf(def) * (small ? worthOf(small.def) : 1))
 
   // Казна пробует каждую комбинацию вместе с амулетами и берёт лучшую, при равенстве старшую.
@@ -333,7 +333,8 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   w.scoring = true
   let best = made[0]!, bestSmall: Made | null = null, bestTotal = -Infinity
   for (const small of [null, ...smalls]) for (const m of small ? rows : made) {
-    if (small && !isRun(m.def) && m.def.id !== 'scatter') continue
+    // При малой казне большой годится только стрит, которого Ревизор не запретил.
+    if (small && m.def.id !== 'scatter' && !(isRun(m.def) && worthOf(m.def) > 1)) continue
     w.sum = start.sum
     w.mult = multOf(m, small)
     score(w, m.def.id, false, small?.def.id)

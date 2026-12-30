@@ -1,5 +1,6 @@
 import './ledger.css'
 import type { App } from '../app/contract.ts'
+import type { ComboId } from '../core/types.ts'
 import { did, type Account, type Fate, type Step } from './account.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
@@ -12,11 +13,18 @@ const LOST: Record<Fate, string> = { stalled: 'не доехал', broken: 'ра
 const times = (n: number) => `× ${amount(n)}`
 /** «Подкова прибавила +2», «Огарок умножил ×1,5». Чем множитель стал в итоге, написано один раз, последней строкой. */
 const change = (s: Step): [string, string] => s.how === 'mul' ? [did(s.name, 'умножил'), `× ${amount(s.amount)}`] : s.amount < 0 ? [did(s.name, 'убавил'), `− ${amount(-s.amount)}`] : [did(s.name, 'прибавил'), `+ ${amount(s.amount)}`]
+/** Грани комбинации вместо рисунка: одинаковые или ряд. */
+const faces = (id: ComboId) => h('span', { class: 'fig ledger-pips' }, id === 'scatter' ? glyph('mult') : combo(id).sample.slice(0, 3).map((p) => pip(p)))
+/** Чем умножила казна. В Столице казны две: каждая своей строкой, и под ними то, что вышло вместе. */
+function counted({ id, mult, pair }: Account['combo']): HTMLElement[] {
+  if (!pair) return [line(faces(id), [combo(id).name], times(mult))]
+  const own = (which: ComboId, whose: string, n: number) => line(faces(which), [combo(which).name, h('small', null, whose)], times(n))
+  return [own(pair.small, 'малая казна', pair.mult), ...(pair.other > 1 ? [own(id, 'большая казна', pair.other), line(glyph('mult'), ['Перемножились'], times(mult))] : [])]
+}
 const line = (pic: Node, text: (Node | string | false)[], value: string, cls = '') => h('li', { class: cls }, pic, h('span', null, text), h('b', null, value))
 
 /** Страница свитка: кубики, множитель, итог, в том же порядке, в каком казна считала. */
 function page(a: Account, turn: number): HTMLElement {
-  const first = combo(a.combo.id)
   return h('div', { class: 'ledger-page' },
     h('header', { class: 'ledger-top' }, h('h2', null, `Ход ${turn}`), h('p', null, h('b', null, num(a.sum)), glyph('points'), h('i', null, `× ${amount(a.mult)} =`), h('b', { class: 'whole' }, num(a.total)))),
     h('section', null,
@@ -29,7 +37,7 @@ function page(a: Account, turn: number): HTMLElement {
         a.rest && line(prop('scroll', 'fig'), [`Ещё ${num(a.rest.count)} ${a.rest.houses ? plural(a.rest.count, 'здание', 'здания', 'зданий') : plural(a.rest.count, 'помощник', 'помощника', 'помощников')}`], num(a.rest.amount)))),
     h('section', null, h('h3', null, 'Множитель'),
       h('ul', { class: 'ledger-mult' },
-        line(h('span', { class: 'fig ledger-pips' }, first.id === 'scatter' ? glyph('mult') : first.sample.slice(0, 3).map((p) => pip(p))), [first.name], times(a.combo.mult)),
+        counted(a.combo),
         a.steps.map((s) => { const [what, by] = change(s); return line(portrait(s), [what], by) }),
         a.steps.length > 0 && h('li', { class: 'whole' }, h('span', null, 'Вышло'), h('b', null, times(a.mult))))),
     !!a.aid?.length && h('section', null, h('h3', null, 'Кто помог больше всех'),

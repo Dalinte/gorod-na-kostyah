@@ -18,8 +18,6 @@ export const dieKind = by(DICE)
 export const piece = by(PIECES)
 export const amulet = by(AMULETS)
 export const combo = by(COMBOS)
-/** «Каре и Большой стрит»: в Столице казны называют обе комбинации, в том порядке, в каком их проезжают кубики. */
-export const comboName = (id: ComboId, small?: ComboId): string => (!small ? combo(id).name : id === 'scatter' ? combo(small).name : `${combo(small).name} и ${combo(id).name}`)
 export const guild = by(GUILDS)
 export const land = by(LANDS)
 export const road = by(ROADS)
@@ -97,9 +95,10 @@ const DOTS: Record<Pips, readonly (readonly [number, number])[]> = {
   1: [[12, 12]], 2: [[7, 17], [17, 7]], 3: [[6.5, 17.5], [12, 12], [17.5, 6.5]], 4: [[7, 7], [17, 7], [7, 17], [17, 17]],
   5: [[6.5, 6.5], [17.5, 6.5], [12, 12], [6.5, 17.5], [17.5, 17.5]], 6: [[7, 6], [7, 12], [7, 18], [17, 6], [17, 12], [17, 18]],
 }
+export const pipSvg = (pips: Pips): string => `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5"/>${DOTS[pips].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${pips === 1 ? 3.4 : 2.5}"/>`).join('')}</svg>`
 export function pip(pips: Pips, cls = ''): HTMLElement {
   const box = h('i', { class: `pip ${cls}`, role: 'img', 'aria-label': String(pips) })
-  box.innerHTML = `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5"/>${DOTS[pips].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${pips === 1 ? 3.4 : 2.5}"/>`).join('')}</svg>`
+  box.innerHTML = pipSvg(pips)
   return box
 }
 

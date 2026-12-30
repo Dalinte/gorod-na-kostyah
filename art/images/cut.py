@@ -24,7 +24,7 @@ SHEET = {
 PLATES = {'panels': (2, 2, ['panel-paper', 'panel-brass', 'panel-wood', 'panel-leather'], 640)}
 # непрозрачные картины: ширина и качество
 SCENE = {'shop': (1920, 82), 'oldcity': (1920, 80), 'title': (1920, 84), 'victory': (1920, 82), 'defeat': (1920, 82),
-         'land_suburb': (900, 84), 'land_river': (900, 84), 'land_hill': (900, 84), 'land_harbor': (900, 84)}
+         'land_suburb': (900, 84), 'land_river': (900, 84), 'land_hill': (900, 84), 'land_harbor': (900, 84), 'land_fair': (900, 84), 'land_capital': (900, 84)}
 
 
 def load(name):

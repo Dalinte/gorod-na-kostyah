@@ -1,5 +1,5 @@
 import { BUILDINGS, DICE, GUILDS, LANDS, LESSONS, NEWS, OLD_CITY, PIECES, TRIALS } from '../content/index.ts'
-import type { BuildingDef, DieKindDef, GuildDef, GuildId, NewsDef, NewsId, NumKey, PieceDef, ProfileState, RunState, TrialId } from '../core/types.ts'
+import type { BuildingDef, DieKindDef, GuildDef, GuildId, LandDef, LandId, NewsDef, NewsId, NumKey, PieceDef, ProfileState, RunState, TrialId } from '../core/types.ts'
 import { isStar } from '../core/stars.ts'
 import { num, plural } from '../ui/dom.ts'
 import { numAt } from '../ui/num.ts'
@@ -18,6 +18,9 @@ export const newsMark = (id: NewsId) => `news:${id}`
 const giftMark = (id: GuildId) => `gift:${id}`
 /** И у каждого испытания: правило у него своё, и первая карточка о втором ничего не сказала. */
 const trialMark = (id: TrialId) => `trial:${id}`
+/** Земля со своим правилом тоже представляется сама: в Столице о двух казнах, на Ярмарке о кольце. */
+const landMark = (id: LandId) => `land:${id}`
+const ruled = (id: LandId): LandDef | undefined => LANDS.find((l) => l.id === id && (l.ring || l.small))
 /** Карточка новой гильдии у каждой своя: `guild:cheat`. */
 const guildOf = (id: NewsId): GuildDef | undefined => GUILDS.find((g) => id === `guild:${g.id}`)
 /** Гильдии, которые открыл старый город, а игрок ни одного их здания ещё не видел. Открытая последней идёт первой. */
@@ -53,6 +56,8 @@ const say = (def: PieceDef | DieKindDef | BuildingDef) => (typeof def.text === '
 function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
   const guild = guildOf(id)
   if (guild) return { title: guild.name, text: guild.motto, guilds: [guild.id] }
+  const land = id === 'land' && run ? ruled(run.land) : undefined
+  if (land) return { title: land.name, demo: land.id, text: land.text }
   const cards = [...(run?.offers ?? []), ...(run?.shop?.items ?? [])]
   const def = id === 'piece' ? PIECES.find((p) => cards.some((c) => c.kind === 'piece' && c.def === p.id)) : id === 'die' ? DICE.find((d) => cards.some((c) => c.kind === 'die' && c.def === d.id)) : undefined
   if (def) return { title: def.name, demo: def.id, text: say(def) }
@@ -68,10 +73,10 @@ function detail(id: NewsId, run: RunState | null): Partial<NewsDef> {
  * Экраны вне забега просят свою карточку сами: `app.news('oldCity')`.
  */
 export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
-  const marksOf = (id: NewsId, guilds?: readonly GuildId[]) => { const trial = id === 'trial' ? trialOf(app.run) : undefined; return guilds?.map(giftMark) ?? (trial ? [newsMark(id), trialMark(trial)] : guildOf(id) ? [newsMark(id), newsMark('guilds')] : [newsMark(id)]) }
+  const marksOf = (id: NewsId, guilds?: readonly GuildId[]) => { const trial = id === 'trial' ? trialOf(app.run) : undefined; const land = id === 'land' && app.run ? landMark(app.run.land) : undefined; return guilds?.map(giftMark) ?? (land ? [newsMark(id), land] : trial ? [newsMark(id), trialMark(trial)] : guildOf(id) ? [newsMark(id), newsMark('guilds')] : [newsMark(id)]) }
   const seen = (id: NewsId) => marksOf(id).every((mark) => app.profile.hints.includes(mark))
-  /** Ход и экран, на котором карточку уже показали. */
-  let shown = ''
+  /** Ход и экран, на котором карточку уже показали. Карточка земли открывает забег, и после неё в тот же ход могут прийти только подарки. */
+  let shown = '', opened = ''
   let open = false
   /** Какой экран сейчас и с какого мига игрок его видит. */
   let screen = '', since = 0, timer: ReturnType<typeof setTimeout> | undefined
@@ -112,9 +117,12 @@ export function mountNews(app: App, ui: Ui, wait = LOOK_ROUND): void {
     }
     const here = `${run.seed} ${run.round} ${run.stats.launches} ${run.phase === 'shop' || run.phase === 'roads' ? run.phase : ''}`
     if (here === shown) return
+    // Правило земли важнее всего: без него не понять, куда ставить здание и какие грани оставлять. Подарки идут сразу за ним.
+    if (run.stats.launches === 0 && ruled(run.land) && !seen('land')) { if (seated() && rested()) { opened = here; void tell('land') } return }
     // Подарок лежит на столе с первой минуты: пока не скажешь, откуда «+12» на шестёрках, его не поймут.
     const gifts = run.stats.launches || run.land === LANDS[0]!.id ? [] : run.guilds.filter((g) => !app.profile.hints.includes(giftMark(g)))
     if (gifts.length) { if (seated() && rested()) { shown = here; void tell('gifts', gifts) } return }
+    if (here === opened) return
     const next = FIRST.find((x) => !seen(x.id) && x.now(run, app.profile))
     if (next && seated() && rested()) { shown = here; void tell(next.id) }
   }

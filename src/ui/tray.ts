@@ -827,7 +827,7 @@ export class Tray {
     const made = guess && (guess.small || combo(guess.combo).id !== 'scatter') ? guess.events.find((e) => e.e === 'combo') : undefined, inCombo = new Set(made?.e === 'combo' ? [...made.runners, ...(made.small?.runners ?? [])] : [])
     const lit = new Set(guess?.runners.filter((r) => r.die !== null && inCombo.has(r.runner)).map((r) => r.die!)), weak = !!guess && WEAK_COMBOS.has(guess.combo) && !(guess.small && !WEAK_COMBOS.has(guess.small)), frame = weak ? 'pale' : 'gold'
     // Пару собирает почти любой бросок, поэтому её только обводим, без золота и праздника.
-    const party = weak || !lit.size ? '' : `${guess!.combo} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
+    const party = weak || !lit.size ? '' : `${guess!.combo} ${guess!.small ?? ''} ${[...lit].sort((a, b) => a - b).join()}`, news = !!party && party !== this.made
     this.made = party
     const marks = tray && !this.app.busy ? orderMarks(this.app, run) : []
     this.el.classList.toggle('asking', !!this.asking)
@@ -870,7 +870,7 @@ export class Tray {
       seat.el.setAttribute('aria-pressed', String(chosen))
       seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${born ? `${FACES[born]}, переделана в ${FACES_WHOM[face.pips]}` : FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
-    const prized = made?.e === 'combo' ? combo(made.combo) : undefined, rare = prized?.prize && !run.lesson ? { name: prized.name, big: 'same' in prized.shape && prized.shape.same >= 8 } : undefined
+    const prized = made?.e === 'combo' ? [made.combo, ...(made.small ? [made.small.combo] : [])].map((id) => combo(id)).find((c) => c.prize) : undefined, rare = prized?.prize && !run.lesson ? { name: prized.name, big: 'same' in prized.shape && prized.shape.same >= 8 } : undefined
     if (news) this.cheer(rare)
     // Праздник в казне начинается без заминки: его кубики рисуем, пока игрок смотрит на лоток.
     if (news && rare) window.setTimeout(() => { if (this.app.run === run) warmFeast(guess!.events) }, 1100)

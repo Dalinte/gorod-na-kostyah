@@ -2,11 +2,11 @@ import './score.css'
 import type { App } from '../app/contract.ts'
 import { WEAK_COMBOS } from '../content/index.ts'
 import type { ComboDef, ComboId, LaunchForecast, RunState } from '../core/types.ts'
-import { accountOf, did, type Owner } from './account.ts'
+import { accountOf, comboName, did, type Owner } from './account.ts'
 import { countTo, onReflow, squeeze } from './count.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
-import { combo, comboName, pip, seal } from './look.ts'
+import { combo, pip, seal } from './look.ts'
 import { meet, portrait } from './portrait.ts'
 import { amount } from './text.ts'
 import { tip } from './tip.ts'
@@ -71,8 +71,9 @@ export class Score {
     this.name.replaceChildren(h('span', null, comboName(guess.combo, guess.small)), ...(guess.small ? [] : [h('span', { class: 'score-faces' }, pips.slice(0, 8).map((p) => pip(p)))]))
     this.name.classList.toggle('plain', plain)
     // Новая комбинация выскакивает, прежняя просто стоит.
-    if (guess.combo !== this.made) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.toggle('made', !plain) }
-    this.made = guess.combo
+    const made = `${guess.combo} ${guess.small ?? ''}`
+    if (made !== this.made) { this.name.classList.remove('made'); void this.name.offsetWidth; this.name.classList.toggle('made', !plain) }
+    this.made = made
     if (first) for (const el of [this.sum, this.total]) el.dataset.n = '0'
     this.mult.textContent = amount(guess.mult)
     // Рамку мерим по конечным числам: пока они набегают, строка не дёргается.

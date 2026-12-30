@@ -699,7 +699,7 @@ export class Ride {
   private reckon(e: LaunchEvent, skipped: boolean) {
     this.scales.count(e, skipped)
     if (skipped && e.e !== 'total') return
-    if (e.e === 'combo') { const joy = joyOf(e.combo); if (joy) this.world.shake(joy > 1 ? 0.32 : 0.16); this.city.glow(null) }
+    if (e.e === 'combo') { const joy = Math.max(joyOf(e.combo), e.small ? joyOf(e.small.combo) : 0); if (joy) this.world.shake(joy > 1 ? 0.32 : 0.16); this.city.glow(null) }
     if (e.e === 'scoreStep' || e.e === 'paintSet') this.world.shake(0.13)
     if (e.e !== 'total') return
     // Ход доиграли мгновенно: залп всё равно за игроком.

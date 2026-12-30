@@ -22,13 +22,16 @@ export interface Pomp {
 const SHOWN = 8
 /** Редкая комбинация среди событий хода. null: праздновать нечего. Проигранную игру не празднуем. */
 export function pompOf(events: readonly GameEvent[]): Pomp | null {
-  const made = events.find((e) => e.e === 'combo'), def = made?.e === 'combo' ? COMBOS.find((c) => c.id === made.combo) : undefined
-  if (made?.e !== 'combo' || !def?.prize || events.some((e) => e.e === 'runLost')) return null
+  const score = events.find((e) => e.e === 'combo')
+  // В Столице редкую комбинацию могла собрать и малая казна: тогда праздник о ней и о гранях, которые видела она.
+  const small = score?.e === 'combo' && score.small && COMBOS.find((c) => c.id === score.small!.combo)!.prize ? score.small : undefined
+  const made = small ?? (score?.e === 'combo' ? score : undefined), def = made && COMBOS.find((c) => c.id === made.combo)
+  if (!made || !def?.prize || events.some((e) => e.e === 'runLost')) return null
   const riders = new Map<number, Actor & { pips: Pips }>()
   for (const e of events) {
     if (e.e === 'depart' || e.e === 'twin') riders.set(e.runner, { kind: e.kind, twin: e.e === 'twin', pips: e.pips })
     else if (e.e === 'kind') riders.get(e.runner)!.kind = e.to
-    else if (e.e === 'arrive') riders.get(e.runner)!.pips = e.pips
+    else if (e.e === (small ? 'shown' : 'arrive')) riders.get(e.runner)!.pips = e.pips
   }
   // Копий бывает десятки: на празднике стоят сами кубики, а копии занимают оставшиеся места. Джокер показывает общую грань.
   const all = made.runners.flatMap((r) => riders.get(r) ?? []).sort((a, b) => Number(a.twin) - Number(b.twin)), count = (p: Pips) => all.filter((r) => r.pips === p).length

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { App, Hand } from '../app/contract.ts'
 import type { Board, Building, BuildPreview, Cell, Command, Level, Offer, PlacedPiece, RunState, StreetId } from '../core/types.ts'
-import { BUILDINGS, LESSONS, PIECES, REFUSALS, STAR } from '../content/index.ts'
+import { BUILDINGS, LESSONS, PIECES, REFUSALS, RING_SIGN, STAR } from '../content/index.ts'
+import { landDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { isStar } from '../core/stars.ts'
 import { kinOf } from '../ui/account.ts'
@@ -19,7 +20,7 @@ import { enough, needsRoad, touching } from './here.ts'
 import { pic, type Label, type Labels } from './labels.ts'
 import { Marks, Trail } from './marks.ts'
 import { ghostPaint, type Models } from './models.ts'
-import { Bends, gainer, type Bend } from './bends.ts'
+import { Bends, gainer, onRing, type Bend } from './bends.ts'
 import { archesOf, Paving, slabsOf } from './paving.ts'
 import { banks, BRIDGE, bridgeCells, bridgeNo, calls, idleBridge, onWater, through } from './bridge.ts'
 import { EAST, edge, higher, key, lineOf, NORTH, same, SOUTH, step, STEP, tilesOf, touchesOf, WEST, yawTo, type Dir, type Ground } from './path.ts'
@@ -311,7 +312,7 @@ export class Build {
 
   /** Почему дорогу не дотянуть до этой клетки. `to` null: мышь за краем города. */
   private why(grab: Cell, to: Cell | null): string {
-    if (this.isEnd(grab)) return 'Концы дороги закреплены.'
+    if (this.isEnd(grab)) return this.pinned(grab)
     const ground = to && this.ground!.land.map[to[1]]?.[to[0]]
     if (!ground) return 'За край города дорога не выйдет.'
     if (this.streetAt(to)) return 'Здесь дорога уже идёт.'
@@ -376,8 +377,10 @@ export class Build {
   private streetAt(cell: Cell): StreetId | null {
     return this.app.run?.board.streets.find((s) => s.cells.some((c) => same(c, cell)))?.id ?? null
   }
-  /** Концы дороги закреплены у ворот и казны. */
-  private isEnd(cell: Cell) { const s = this.app.run?.board.streets.find((x) => !x.from && x.cells.some((c) => same(c, cell))); return !!s && (same(s.cells[0]!, cell) || (!s.into && same(s.cells.at(-1)!, cell))) }
+  /** Концы дороги закреплены у ворот и казны, а на Ярмарке ещё начало кольца: въезд и клетка со знаком. */
+  private isEnd(cell: Cell) { const s = this.app.run?.board.streets.find((x) => !x.from && x.cells.some((c) => same(c, cell))); return !!s && (same(s.cells[0]!, cell) || (!s.into && same(s.cells.at(-1)!, cell)) || onRing(this.app.run!, cell)) }
+  /** Почему эту клетку дороги не потянуть. */
+  private pinned(cell: Cell) { return onRing(this.app.run!, cell) ? 'Начало кольца закреплено. Тяни остальное кольцо.' : 'Концы дороги закреплены.' }
 
   /** Дом на дороге: она обходит его той стороной, с которой прибавка больше. Эту же прибавку обещает клетка. Отказ остаётся, когда не проходит ни одна. */
   private around(a: Aim, make: (side: 'left' | 'right') => Command): Command {
@@ -548,7 +551,7 @@ export class Build {
     clearTimeout(this.waiting)
     const a = this.aim, { run } = this.app, hand = this.held, street = a && a.building === null ? this.streetAt(a.cell) : null
     if (!this.open || !run || this.fixed || hand.kind !== 'empty' || !a || !street || (this.drag ? !same(a.cell, this.drag.grab) : this.pieceAt(a.cell))) return
-    let text = 'Концы дороги закреплены.', show = () => {}
+    let text = this.pinned(a.cell), show = () => {}
     if (!this.isEnd(a.cell)) {
       const ready = this.fog ? null : this.heat.ready, stuck = ready && !ready.gains.some((w) => gainOf(w) > 0) ? this.bends.stuck(street, this.free(run)) : null
       if (!stuck) return
@@ -720,6 +723,7 @@ export class Build {
       showTip({ title: def.name, text: def.text, foot: 'Щёлкни, чтобы взять.' }, { x: p.x, y: p.y }, this)
       return
     }
+    if (this.open && a.building === null && this.present(a.cell)) return
     if (!road || !this.open) return
     const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
     if (def) {
@@ -728,6 +732,18 @@ export class Build {
     }
     // Концы дороги закреплены: они не светятся, будто за них можно взяться, а листок говорит почему.
     if (!this.isEnd(a.cell)) this.frames.add(g.at(a.cell, 0.1), GOLD, 0.9)
+  }
+
+  /** Карусель и малая казна рассказывают о своём правиле. Поворот кольца говорит то же самое: на нём стоит знак. */
+  private present(cell: Cell): boolean {
+    const { ring, small } = landDef(this.app.run!.land), turn = !!ring && same(ring.from, cell)
+    const tip = ring && (turn || same(ring.around, cell)) ? { title: RING_SIGN.name, text: RING_SIGN.text, best: RING_SIGN.tip, foot: turn ? this.pinned(cell) : undefined }
+      : small && same(small, cell) ? { title: 'Малая казна', text: 'Считает одинаковые грани всех кубиков, которые проехали мимо.', best: 'Собери в большой казне стрит: множители перемножатся.' } : null
+    if (!tip) return false
+    // Та же сценка, что на карточке земли: её можно пересмотреть в любой миг. Самого предмета подсказка не закрывает.
+    const g = this.ground!, foot = this.stage.project(g.at(cell).add(new THREE.Vector3(-0.5, 0, 0.45))), top = this.stage.project(g.at(cell, turn ? 0.5 : 1.35).add(new THREE.Vector3(0.5, 0, -0.45)))
+    showTip({ ...tip, demo: this.app.run!.land }, { x: foot.x, y: top.y, w: top.x - foot.x, h: foot.y - top.y }, this)
+    return true
   }
 
   private greeting = 0

@@ -11,6 +11,8 @@ import { Table } from './table.ts'
 
 /** Полосы экрана, которые занимает интерфейс, в долях окна 1920×1080. Город помещается между ними. */
 const FREE = { top: 116 / 1080, bottom: 284 / 1080, left: 188 / 1920, right: 84 / 1920 }
+/** Высота чисел над кубиком в заднем ряду, в клетках от земли. */
+const NUMBERS = 1.5
 /** Камера смотрит с юга под углом 51° к столу. */
 const VIEW = new THREE.Vector3(0, Math.sin(0.89), Math.cos(0.89))
 
@@ -184,9 +186,10 @@ export class World {
     const { camera } = this.stage, w = this.stage.canvas.clientWidth || innerWidth, h = this.stage.canvas.clientHeight || innerHeight
     const land = this.ground?.land, [cols, rows] = land?.size ?? [9, 6]
     this.home.look.set((cols - 1) / 2, 0, (rows - 1) / 2)
-    // Что обязано попасть в кадр: крыши заднего ряда, передний край, ворота и казна.
-    const points: THREE.Vector3[] = []
-    for (let x = 0; x < cols; x++) { points.push(new THREE.Vector3(x, (this.ground?.level([x, 0]) ?? 0) * STEP + 1, -0.3), new THREE.Vector3(x, 0, rows - 0.45)) }
+    // Что обязано попасть в кадр: крыши заднего ряда, передний край, ворота и казна. На Ярмарке кольцо поднимают к дальнему краю, и над кубиками три круга подряд
+    // стоят числа: там над задним рядом нужно место и для них, иначе они прячутся за полосой пути.
+    const points: THREE.Vector3[] = [], sky = land?.ring ? NUMBERS : 1
+    for (let x = 0; x < cols; x++) { points.push(new THREE.Vector3(x, (this.ground?.level([x, 0]) ?? 0) * STEP + sky, -0.3), new THREE.Vector3(x, 0, rows - 0.45)) }
     for (const y of [0, rows - 1]) points.push(new THREE.Vector3(-0.5, 0, y), new THREE.Vector3(cols - 0.5, 0, y))
     for (const [x, y] of land?.gates ?? []) points.push(new THREE.Vector3(x - 1.55, 0.4, y), new THREE.Vector3(x - 1.3, 1.5, y))
     for (const [x, y] of land?.treasuries ?? []) points.push(new THREE.Vector3(x + 1.55, 0.3, y), new THREE.Vector3(x + 1.4, 1.5, y), new THREE.Vector3(x + 1.4, 0, y + 0.5))

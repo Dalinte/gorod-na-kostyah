@@ -9,6 +9,8 @@ import { int, makeRng, pick } from '../src/core/rng.ts'
 import type { Cell, LaunchEvent, RunState } from '../src/core/types.ts'
 import { Game } from '../src/app/app.ts'
 import { intact } from '../src/app/restore.ts'
+import { pompOf } from '../src/scene/feastplan.ts'
+import { accountOf, comboName } from '../src/ui/account.ts'
 import { ALL_NODES, town, type Town } from './play.ts'
 
 const land = (id: string) => LANDS.find((l) => l.id === id)!
@@ -137,6 +139,33 @@ test('Столица: Радуга это разные кубики, а не о�
   const alone = run({ land: 'capital', dice: hand(1, 1, 2, 2, 4, 4, 5, 6) })
   assert.equal(alone.combo, 'rainbow')
   assert.equal(alone.small, undefined)
+})
+
+test('Столица: Ревизор запрещает одинаковые и стрит порознь, запрещённое множителем не становится', () => {
+  const after = (...used: string[]) => run({ land: 'capital', dice: bones(1, 2, 3, 4, 5, 5, 5, 5), more: { trials: ['auditor'], usedCombos: used } })
+  assert.deepEqual([after().small, after().combo, after().mult], ['four', 'longRun', 48])
+  assert.deepEqual([after('four').small, after('four').combo], ['three', 'longRun'])
+  assert.deepEqual([after('longRun').small, after('longRun').combo], ['four', 'shortRun'])
+  const bare = after('longRun', 'shortRun')
+  assert.deepEqual([bare.small, bare.combo, bare.mult], ['four', 'scatter', 6], 'стрита нет, малая казна считает одна')
+  // Ход запоминает обе, и второй раз за раунд не пройдёт ни та ни другая.
+  const s = town({ land: 'capital', dice: bones(1, 2, 3, 4, 5, 5, 5, 5), more: { trials: ['auditor'], launchesLeft: 3, tribute: 1e9 } }), next = core.apply(s, { type: 'launch' })
+  assert.ok(next.ok && next.state.usedCombos.includes('four') && next.state.usedCombos.includes('longRun'))
+})
+
+test('Столица: редкую комбинацию малой казны празднуют и награждают один раз', () => {
+  const s = town({ land: 'capital', dice: bones(6, 6, 6, 6, 6, 6, 6, 1), more: { launchesLeft: 3, tribute: 1e9 } }), next = core.apply(s, { type: 'launch' })
+  assert.ok(next.ok)
+  const pomp = pompOf(next.events)!, prize = COMBOS.find((c) => c.id === 'seven')!.prize!
+  assert.deepEqual([pomp.combo, pomp.pips, pomp.dice.length, pomp.coins], ['seven', 6, 7, prize.coins])
+  assert.equal(next.state.coins - s.coins, prize.coins)
+})
+
+test('Столица: свиток хода называет обе казны, и множители сходятся', () => {
+  const s = town({ land: 'capital', dice: bones(1, 2, 3, 4, 5, 5, 5, 5), more: { comboLevels: { four: 1 } } }), a = accountOf(s, core.forecast(s).events)!
+  assert.deepEqual(a.combo, { id: 'longRun', mult: 64, pair: { small: 'four', mult: 8, other: 8 } })
+  assert.equal(a.total, a.sum * a.mult)
+  assert.deepEqual([comboName('longRun', 'four'), comboName('scatter', 'four'), comboName('longRun')], ['Каре и Большой стрит', 'Каре', 'Большой стрит'])
 })
 
 test('Столица сразу даёт восемь кубиков, сложность отнимает один', () => {

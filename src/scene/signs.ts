@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { graphOf } from '../core/board.ts'
+import { graphOf, ringCells } from '../core/board.ts'
 import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { marksOf } from '../ui/cares.ts'
@@ -112,7 +112,7 @@ export class Signs {
   sync(run: RunState | null, ground: Ground | null) {
     this.run = run; this.ground = ground
     if (!run || !ground) { this.clear(); return }
-    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run), echo = echoOf(run, run.board), ring = ringOf(run), laps = String(ground.land.ring?.laps ?? '')
+    const alive = new Map(run.board.buildings.map((b) => [b.id, b])), here = placesOf(run), echo = echoOf(run, run.board), ring = new Set(ringCells(graphOf(run.land, run.board)).map(key)), laps = String(ground.land.ring?.laps ?? '')
     for (const [id, s] of this.signs) if (alive.get(id)?.def !== s.def) { s.el.remove(); this.signs.delete(id) }
     for (const b of run.board.buildings) {
       const s = this.signs.get(b.id) ?? this.make(b)
@@ -123,7 +123,7 @@ export class Signs {
       s.el.classList.toggle('shut', run.closedBuilding === b.id)
       this.light(s, touching(run, run.board, b).length)
       // Здание у кольца Ярмарки работает на каждом круге: рядом с камнями касаний стоит «↻ 3».
-      s.el.classList.toggle('ringed', !!ring && touchesOf(run.board, b.cell).some((c) => ring.has(key(c))))
+      s.el.classList.toggle('ringed', touchesOf(run.board, b.cell).some((c) => ring.has(key(c))))
       if (s.laps.textContent !== laps) s.laps.textContent = laps
     }
     if (this.earned && (run.phase === 'tray' || this.earned.of !== markOf(run))) this.earned = null
@@ -468,11 +468,3 @@ function echoOf(run: RunState, board: Board): (b: Pick<Building, 'id' | 'def'>) 
 }
 /** Ход, которому принадлежат числа: другой забег или следующий ход, и числа уже не о нём. */
 const markOf = (run: RunState) => `${run.seed} ${run.lesson ?? ''} ${run.stats.launches}`
-
-/** Клетки кольца на Ярмарке. На других землях null. */
-function ringOf(run: RunState): Set<string> | null {
-  const g = graphOf(run.land, run.board)
-  if (!g.ring) return null
-  const out = new Set<string>()
-  for (let node = g.ring.into; ; node = g.next[node]!) { out.add(key(g.land.cells[g.cell[node]!]!)); if (node === g.ring.node) return out }
-}

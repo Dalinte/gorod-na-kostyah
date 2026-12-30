@@ -43,12 +43,12 @@ export const multAt = (run: RunState, id: ComboId, level: number): number =>
 const raisers = (run: RunState, id: ComboId) => run.amulets.filter((a) => amulet(a.id).effects.some((e) =>
   e.on === 'score' && (!e.if?.combo || e.if.combo.includes(id)) && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'mult')))
 
-/** Что собралось бы из этих же кубиков, не будь Ревизора. null: он ничего не отнял. Ядро прикидывает весь ход, поэтому считаем один раз на бросок. */
-let lost: { of: RunState; id: ComboId | null } | null = null
-function lostNow(run: RunState, made: ComboId): ComboId | null {
-  if (!run.usedCombos.length) return null
-  if (lost?.of !== run) { const best = core.forecast({ ...run, usedCombos: [] }).combo; lost = { of: run, id: best !== made && run.usedCombos.includes(best) ? best : null } }
-  return lost.id
+/** Что собралось бы из этих же кубиков, не будь Ревизора. Пусто: он ничего не отнял. В Столице он может запретить обе. Ядро прикидывает весь ход, поэтому считаем один раз на бросок. */
+let lost: { of: RunState; ids: readonly ComboId[] } | null = null
+function lostNow(run: RunState, made: readonly (ComboId | undefined)[]): readonly ComboId[] {
+  if (!run.usedCombos.length) return []
+  if (lost?.of !== run) { const best = core.forecast({ ...run, usedCombos: [] }); lost = { of: run, ids: [best.combo, ...(best.small ? [best.small] : [])].filter((id) => !made.includes(id) && run.usedCombos.includes(id)) } }
+  return lost.ids
 }
 
 /** Столько строк встаёт в один столбец. Дальше столбцов два, и слабая комбинация в них вот настолько ниже остальных. */
@@ -99,16 +99,16 @@ export class ComboBoard {
     return row
   }
 
-  /** `small`: комбинация малой казны, в Столице горят обе строки. */
-  light(id: ComboId | null, small?: ComboId) { for (const [key, row] of this.rows) row.classList.toggle('now', key === id || key === small) }
+  /** В Столице комбинаций бывает две: большой казны и малой. */
+  light(...ids: (ComboId | null | undefined)[]) { for (const [key, row] of this.rows) row.classList.toggle('now', ids.includes(key)) }
 
   /** Комбинация прогноза, если её можно показывать. */
   follow(app: App) {
     const guess = app.run?.phase === 'tray' && !app.busy && !app.rules().hideForecast ? app.forecast() : null
     // Кубики сложились в запрещённую комбинацию: обводим её, а горит та, которую казна посчитает вместо неё. Считать нечего: не горит никто.
-    const run = app.run, made = guess ? combo(guess.combo).id : null, gone = !made || !app.rules().comboOnce ? null : run!.usedCombos.includes(made) ? made : lostNow(run!, made)
-    this.light(made === gone ? null : made, guess?.small)
-    for (const [key, row] of this.rows) row.classList.toggle('lost', key === gone)
+    const run = app.run, made = guess ? combo(guess.combo).id : null, gone = !made || !app.rules().comboOnce ? [] : run!.usedCombos.includes(made) ? [made] : lostNow(run!, [made, guess!.small])
+    this.light(made && gone.includes(made) ? null : made, guess?.small)
+    for (const [key, row] of this.rows) row.classList.toggle('lost', gone.includes(key))
   }
 }
 

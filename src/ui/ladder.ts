@@ -1,4 +1,5 @@
 import type { ComboId, RunState } from '../core/types.ts'
+import { landDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { usualRuns } from '../core/usual.ts'
 
@@ -9,12 +10,14 @@ import { usualRuns } from '../core/usual.ts'
 export const WITH: Readonly<Record<ComboId, string>> = {
   scatter: 'без комбинации', pair: 'с Парой', twoPairs: 'с Двумя парами', three: 'с Сетом', shortRun: 'с Малым стритом', house: 'с Фулл-хаусом', four: 'с Каре',
   longRun: 'с Большим стритом', rainbow: 'с Радугой', five: 'с Покером', snakes: 'со Всеми единицами', stairs: 'с Королевским стритом', six: 'с Большим покером', seven: 'с Королевским покером', eight: 'с Джекпотом',
+  // В Столице казны две, и обычный ход собирает сразу обе комбинации.
+  'four+longRun': 'с Каре и Большим стритом', 'four+shortRun': 'с Каре и Малым стритом',
 }
 /** Что стоит обещать, от лёгкой к трудной. Тайных и самых редких здесь нет: на них раунд не строят. */
 const LADDER: readonly ComboId[] = ['three', 'shortRun', 'house', 'four', 'longRun', 'five']
 
-/** Что выпало в обычном броске: Сет, а когда кубиков семь и больше, Каре. */
-const usualCombo = (run: RunState): ComboId => (run.dice.length > 6 ? 'four' : 'three')
+/** Что выпало в обычном броске: Сет, а когда кубиков семь и больше, Каре. В Столице вместе с ним стрит, какой помещается в остальные кубики. */
+const usualCombo = (run: RunState): ComboId => (run.dice.length < 7 ? 'three' : !landDef(run.land).small ? 'four' : run.dice.length > 7 ? 'four+longRun' : 'four+shortRun')
 /** «Ход с Сетом приносит…» */
 export const usualWith = (run: RunState): string => WITH[usualCombo(run)]!
 
@@ -24,7 +27,8 @@ export interface Need { turns: number; all: number; combo: ComboId | null }
 /** Город между раундами: что нужно на эту цель. `worth`: сколько приносит обычный ход. */
 export function planner(run: RunState, worth: number): (goal: number) => Need {
   const rolls = usualRuns(run, true), usual = usualCombo(run), all = core.rulesOf(run).launches
-  const harder = LADDER.slice(LADDER.indexOf(usual) + 1).filter((id) => rolls[0]!.mults[id])
+  // Дороже Каре с Большим стритом из восьми кубиков ничего не собрать, и звать в Столице некуда.
+  const harder = LADDER.includes(usual) ? LADDER.slice(LADDER.indexOf(usual) + 1).filter((id) => rolls[0]!.mults[id]) : []
   // Здания поворачивают грани, и Сет нередко приезжает в казну чем-то посильнее. Меньше обычного хода трудная комбинация не принесёт.
   const turn = (id: ComboId) => rolls.reduce((n, l) => n + Math.max(l.total, l.sum * l.mults[id]!), 0) / rolls.length
   return (goal) => {

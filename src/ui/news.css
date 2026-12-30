@@ -11,6 +11,11 @@
 .news-side .plate{min-width:13.4rem;min-height:4rem;margin-top:.15rem;font-size:max(18px,2rem)}
 .news-ribbon{position:absolute;left:50%;top:-3.35rem;height:3.9rem;min-width:8.6rem;width:max-content;transform:translateX(-50%);display:grid;place-items:start center;padding:.86rem .5rem 0;white-space:nowrap;border:solid transparent;border-width:0 3.8rem;border-image:url("/ui/ribbon.webp") 0 165 fill / 0 3.9rem / 0 stretch;filter:drop-shadow(0 .35rem .35rem #0009)}
 .news-ribbon b{color:#fff3da;font:800 max(16px,1.75rem)/1 "Alegreya",serif;text-shadow:0 .1rem .2rem #5a0a0acc}
+/* Новая земля: сценка во всю ширину, под ней имя, фраза и кнопка в одну строку. Лента висит на верхнем крае карточки */
+.news-card.wide{grid-template-columns:minmax(0,1fr);gap:.4rem;padding:1.2rem .5rem .5rem}
+.wide>.news-side{position:static;align-self:auto;min-height:0;padding:0 .9rem;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1.4rem}
+.wide .news-ribbon{top:-2rem}.wide .news-side>p{text-align:left;font-size:max(17px,1.75rem);line-height:1.12}.wide .news-side .plate{min-width:11.6rem;min-height:3.6rem;margin:0}
+.wide .demo{gap:.35em}.wide .demo-tries{grid-template-columns:1fr 1fr;grid-auto-rows:auto;gap:.6em}.wide .demo-try{padding:.12em .65em .8em .5em}.wide .demo-frame{right:auto;bottom:0;width:calc(50% - .3em);height:auto}.news-card.wide .demo[data-turn="1"] .demo-frame{transform:translateX(calc(100% + .6em))}
 /* Сукно под сценкой или крупным значком */
 .news-stage{width:100%;border-radius:.7rem;overflow:hidden;box-shadow:0 0 0 .18rem #6d4629,0 .3rem .8rem #0006}
 .news-stage>*{display:block;width:100%}

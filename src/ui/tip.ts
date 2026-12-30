@@ -42,8 +42,8 @@ export interface Tip {
  */
 export type Place = { x: number; y: number; w?: number; h?: number; side?: 'right' | 'left' | 'bottom'; on?: Box; grip?: true }
 
-/** `live`: пояснение посреди игры, когда можно показать сами здания, а не примеры. */
-interface Term { title: string; text: string; glyph?: GlyphId; live?: () => { text: string; body: HTMLElement } | null }
+/** `live`: пояснение посреди игры: сами здания вместо примеров или другое правило на этой земле. */
+interface Term { title: string; text: string; glyph?: GlyphId; live?: () => { text: string; body?: HTMLElement } | null }
 const terms = new Map<string, Term>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */
 export function defineTerms(list: Record<string, Term>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }

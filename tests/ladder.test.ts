@@ -19,7 +19,8 @@ const planOf = (run: RunState) => { const worth = core.totalOf({ ...run, phase: 
 
 test('у каждой комбинации есть творительный падеж', () => {
   for (const c of COMBOS) assert.match(WITH[c.id] ?? '', c.id === 'scatter' ? /^без комбинации$/ : /^(с|со) [А-ЯЁ]/, c.name)
-  assert.equal(new Set(Object.values(WITH)).size, COMBOS.length)
+  // Ещё две строки про Столицу: там обычный ход собирает две комбинации сразу.
+  assert.equal(new Set(Object.values(WITH)).size, COMBOS.length + 2)
 })
 
 test('мало обычного хода: называем самую лёгкую комбинацию, с которой трёх ходов хватит', () => {
@@ -67,4 +68,16 @@ test('тайных комбинаций развилка не советует, 
     assert.equal(usualWith(run), dice > 6 ? 'с Каре' : 'с Сетом')
     assert.ok(usualRuns(run).every((l) => l.combo === (dice > 6 ? 'four' : 'three')), `${dice}: ${usualRuns(run).map((l) => l.combo)}`)
   }
+})
+
+test('в Столице обычный ход собирает обе казны, и развилка говорит о них обеих', () => {
+  const town = (dice: number): RunState => ({ ...plain(dice), land: 'capital', board: { ...core.newRun({ land: 'capital', step: 0, guilds: ['smith', 'road'], seed: 'столица', unlocked: ['lampSquare'] }).state.board, buildings: [] } })
+  for (const [dice, small, big, mult, text] of [[8, 'four', 'longRun', 48, 'с Каре и Большим стритом'], [7, 'four', 'shortRun', 18, 'с Каре и Малым стритом']] as const) {
+    const run = town(dice), { worth, need } = planOf(run)
+    assert.ok(usualRuns(run).every((l) => l.small === small && l.combo === big && l.mult === mult), usualRuns(run).map((l) => `${l.small}+${l.combo} ×${l.mult}`).join(', '))
+    assert.equal(usualWith(run), text)
+    assert.equal(WITH[need(worth * 2).combo!], text)
+    assert.equal(need(worth * 4).combo, null, 'из этих кубиков дороже ничего не собрать')
+  }
+  assert.equal(usualWith(town(6)), 'с Сетом')
 })

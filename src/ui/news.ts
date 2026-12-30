@@ -67,18 +67,20 @@ export interface CardFace {
   text: string
   /** Что стоит под фразой: подарок новой гильдии. */
   more?: HTMLElement
+  /** Сценка на всю ширину карточки, имя и фраза под ней: поле новой земли крупнее Предместья. */
+  wide?: boolean
   button: string
 }
 /** Лицо карточки «Новое»: одно и то же поверх стола и в конце урока. */
 export const faceOf = (app: App, news: NewsDef): Omit<CardFace, 'button'> => ({
-  ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text,
+  ribbon: news.ribbon ?? 'Новое', title: news.title, sign: news.glyph, show: stageOf(app, news), text: news.text, wide: news.id === 'land',
   ...(news.id === 'guild' ? { figure: crest(news.guilds![0]!), more: giftOf(guild(news.guilds![0]!)) } : news.building ? { figure: figure(news.building) } : news.id === 'star' ? { figure: starFigure() } : news.id === 'die' && news.demo ? { figure: dieFigure(news.demo as DieKindId) } : news.id === 'piece' && news.demo ? { figure: figure(news.demo) } : {}),
 })
-/** Карточка лежит на боку: слева картинка или сценка, справа лента, рисунок или значок с именем, одна фраза и большая кнопка. Она не выше половины экрана. */
+/** Карточка лежит на боку: слева картинка или сценка, справа лента, рисунок или значок с именем, одна фраза и большая кнопка. У новой земли сценка сверху во всю ширину. Она не выше половины экрана. */
 export function paperCard(o: CardFace, act: () => void): HTMLElement {
   // Тот же знак уже крупно стоит на картинке: рядом с именем он был бы вторым.
-  const drawn = !o.figure && !!o.show.querySelector(`:scope>.g-${o.sign}`)
-  return h('div', { class: `news-card framed${o.ribbon ? ' ribboned' : ''}` }, o.show, h('div', { class: 'news-side' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
+  const drawn = !o.figure && (!!o.wide || !!o.show.querySelector(`:scope>.g-${o.sign}`))
+  return h('div', { class: `news-card framed${o.ribbon ? ' ribboned' : ''}${o.wide ? ' wide' : ''}` }, o.show, h('div', { class: 'news-side' }, o.ribbon && h('span', { class: 'news-ribbon' }, h('b', null, o.ribbon)),
     h('h2', { class: o.figure ? 'pictured' : '' }, o.figure ?? (!drawn && glyph(o.sign)), h('span', null, o.title)), h('p', null, o.text), o.more,
     h('button', { class: 'plate', type: 'button', autofocus: true, onclick: act }, o.button)))
 }

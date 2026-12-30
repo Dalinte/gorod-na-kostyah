@@ -1,5 +1,6 @@
 // Обычный бросок: чем меряют город, пока кубики не брошены. Шесть бросков, по одному на каждую грань: Сет этой грани
 // и разные остальные. Последний бросок игрока сюда не попадает, поэтому прибавка дома не зависит от того, повезло ли ему.
+import { landDef } from './defs.ts'
 import { launch, type Launched } from './launch.ts'
 import { rulesOf } from './rules.ts'
 import { behind, lying, roundIsWon } from './state.ts'
@@ -19,6 +20,12 @@ const spares: readonly (readonly Pips[])[][] = [0, 1, 2, 3, 4].map((n) => FACES.
   return rest.sort((a, b) => (i % 2 ? a - b : b - a))
 }))
 
+/** Столица ждёт и одинаковые, и стрит, поэтому обычный бросок там другой: остальные вместе с этой гранью стоят в ряд. `n`: сколько их. */
+const inRow = (face: Pips, turn: number, n: number): readonly Pips[] => {
+  const size = Math.min(6, n + 1), from = Math.max(1, Math.min(7 - size, face - (size >> 1)))
+  return FACES.filter((p) => p >= from && p < from + size && p !== face).sort((a, b) => (turn % 2 ? a - b : b - a))
+}
+
 /** Очередь обычного броска. Порядок кубиков тот, что оставил игрок; первые из них показывают Сет. */
 function usualQueue(s: RunState, turn: number): TrayDie[] {
   const known = s.sample.flatMap((q) => s.dice.filter((d) => d.id === q.die)), queue = [...known, ...s.dice.filter((d) => !known.includes(d))]
@@ -31,7 +38,7 @@ function usualQueue(s: RunState, turn: number): TrayDie[] {
   const weight = (d: Die) => (d.kind === 'double' ? 2 : 1), face = FACES[turn]!
   let need = queue.length > 6 ? 4 : 3
   const set = queue.map((d) => { const mine = need > 0; if (mine) need -= weight(d); return mine })
-  const rest = spares[Math.min(4, set.filter((x) => !x).length)]![turn]!
+  const others = set.filter((x) => !x).length, rest = landDef(s.land).small && others ? inRow(face, turn, others) : spares[Math.min(4, others)]![turn]!
   let k = 0
   return queue.map((d, i) => lying(d, set[i] ? face : rest[k++ % rest.length]!))
 }

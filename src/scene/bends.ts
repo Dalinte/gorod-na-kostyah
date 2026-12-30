@@ -1,4 +1,5 @@
 import type { App } from '../app/contract.ts'
+import { landDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { isStar } from '../core/stars.ts'
 import type { Board, Cell, RunState, StreetId } from '../core/types.ts'
@@ -34,6 +35,8 @@ const WORTHY = 0.03
 const LOUD = 0.15
 /** Дома, что встали на пути, ищем рядом с дорогой: до каждой клетки земли не дальше стольких шагов и от стольких ближних клеток дороги. */
 const NEAR = 4, GRABS = 3
+/** Въезд на кольцо Ярмарки и поворот на новый круг: эти две клетки дорога не покидает. */
+export const onRing = (run: RunState, cell: Cell): boolean => { const { ring } = landDef(run.land); return !!ring && (same(ring.from, cell) || same(ring.into, cell)) }
 const steps = (a: Cell, b: Cell) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
 
 /**
@@ -66,8 +69,8 @@ export class Bends {
 
   constructor(app: App) { this.app = app }
 
-  /** Клетки, которые можно потянуть: концы дороги закреплены. */
-  private grabs(run: RunState) { return run.board.streets.flatMap((s) => s.cells.slice(s.from ? 0 : 1, s.into ? undefined : -1).map((grab) => ({ street: s.id, grab }))) }
+  /** Клетки, которые можно потянуть: концы дороги закреплены, въезд на кольцо и поворот тоже. */
+  private grabs(run: RunState) { return run.board.streets.flatMap((s) => s.cells.slice(s.from ? 0 : 1, s.into ? undefined : -1).filter((c) => !onRing(run, c)).map((grab) => ({ street: s.id, grab }))) }
 
   /** Другой город: всё, что посчитано, уже неправда. */
   private fresh(): RunState | null {

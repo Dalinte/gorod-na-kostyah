@@ -41,6 +41,17 @@ test('в лавку совет зовёт, только когда раунд н
   assert.doesNotMatch(tip({ coins: 5, start: { ...start, phase: 'build', shop: null } }), /лавк/, 'первый раунд начинается без лавки')
 })
 
+test('на земле со своим правилом совет сначала о нём', () => {
+  const own = (land: string) => ({ ...core.newRun({ land, step: 0, guilds: ['smith', 'mirror'], seed: 'совет', unlocked: [] }).state, phase: 'lost', gathered: 600, tribute: 1000 }) as RunState
+  const ask = (run: RunState, list: readonly Turn[]) => adviceOf(run, { list, skips: 0 }, { order: 0, bend: null })
+  const pair = (small: string, id: string, other: number) => ({ combo: { id, mult: 12, pair: { small, mult: 6, other } }, spare: 0 }) as unknown as Turn
+  assert.equal(ask(own('capital'), [pair('four', 'scatter', 1), turn('five')]).text, 'Оставляй и одинаковые, и стрит: множители двух казён перемножаются.')
+  assert.equal(ask(own('capital'), [pair('four', 'longRun', 8), pair('three', 'stairs', 16)]).text, 'Попробуй ещё раз, кубики выпадут другие.', 'обе казны работали: упрекнуть не в чем')
+  const at = (cell: Cell, id: number) => ({ id, def: 'forge', cell, level: 1, counters: [] }) as unknown as RunState['board']['buildings'][number], fair = own('fair'), town = (...cells: Cell[]) => ({ ...fair, board: { ...fair.board, buildings: cells.map(at) } })
+  assert.equal(ask(town([1, 3], [7, 4]), [turn('three')]).text, 'Строй у кольца: там здание работает трижды.')
+  assert.doesNotMatch(ask(town([2, 2], [4, 1]), [turn('three')]).text, /кольц/, 'здания и так у кольца')
+})
+
 test('совет говорит полной фразой', () => {
   const all = [say([turn('scatter', 1)]), say([turn('scatter')]), say([turn('three')], { skips: 1 }), say([turn('three')], { found: { order: 300 } }), say([turn('three')], { found: { order: 500 } }), say([turn('six')], { found: { bend: { house: 'forge' as BuildingId, gain: 900 } } }), say([])]
   for (const { text } of all) { assert.match(text, /^[А-ЯЁ].*\.$/); assert.ok(text.split(/\s+/).length <= 12, text); assert.doesNotMatch(text, /амулет|лавк|улучш| — /i, 'в первом раунде лавки не было') }

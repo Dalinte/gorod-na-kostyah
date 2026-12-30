@@ -11,6 +11,7 @@ import type { Labels } from './labels.ts'
 import type { Ground } from './path.ts'
 import { lackOf } from './reach.ts'
 import type { Rider } from './rider.ts'
+import type { Note } from './signs.ts'
 import type { Box } from './spread.ts'
 import type { Stage } from './stage.ts'
 import type { World } from './world.ts'
@@ -42,17 +43,24 @@ export class Own {
   private lack: { says: string; drop?: () => void } = { says: '' }
 
   private readonly stage: Stage
-  private readonly plates: { at: THREE.Vector3; body: HTMLElement }[] = []
+  /** `left`: табличка растёт от точки вправо, а не в обе стороны. */
+  private readonly plates: { at: THREE.Vector3; body: HTMLElement; left: boolean }[] = []
 
   constructor(stage: Stage, labels: Labels, fx: Fx, world: World) { this.stage = stage; this.labels = labels; this.fx = fx; this.world = world }
 
   /** Места табличек на экране: таблички зданий их обходят. */
-  boxes(): Box[] { return this.plates.map(({ at, body }) => { const p = this.stage.project(at), w = body.offsetWidth, tall = body.offsetHeight; return { x: p.x, y: p.y - tall / 2, w, h: tall } }) }
+  boxes(): Box[] { return this.plates.map(({ at, body, left }) => { const p = this.stage.project(at), w = body.offsetWidth, tall = body.offsetHeight; return { x: p.x + (left ? w / 2 : 0), y: p.y - tall / 2, w, h: tall } }) }
+
+  /** На клетках стоят числа: табличка, которая легла на одно из них, гаснет. За каруселью самая выгодная клетка поля, и именно её число нельзя было прочесть. */
+  yield(numbers: readonly Note[]) {
+    const taken = numbers.map((n) => { const p = this.stage.project(n.at); return { x: p.x, y: p.y - n.up, w: n.w, h: n.h } })
+    this.boxes().forEach((b, i) => this.plates[i]!.body.parentElement?.classList.toggle('under', taken.some((n) => Math.abs(n.x - b.x) < (n.w + b.w) / 2 && Math.abs(n.y - b.y) < (n.h + b.h) / 2)))
+  }
 
   private plate(cls: string, at: THREE.Vector3, ...inner: (HTMLElement | string)[]): HTMLElement {
     const body = h('div', { class: 'own-body' }, ...inner), el = h('div', { class: `own ${cls}` }, body)
     this.drops.push(this.labels.pin(el, () => at, body))
-    this.plates.push({ at, body })
+    this.plates.push({ at, body, left: cls.includes('big') })
     return el
   }
 
@@ -66,10 +74,12 @@ export class Own {
       this.land = land?.id ?? ''; this.small = this.big = null
       if (land?.ring) this.plate('ring', ground!.at(land.ring.around, 1.12), h('span', { class: 'formula house-badge' }, glyph('repeat'), String(land.ring.laps)))
       if (land?.small) {
-        const at = ground!.at(land.small, 1.02), row = h('div', { class: 'small-faces' }), mult = h('b', { class: 'small-mult' }, '×')
-        this.small = { at, row, mult, el: this.plate('small', at, h('div', { class: 'small-board' }, row, mult)) }
-        const [x, y] = land.treasuries[0]!, foot = ground!.at([x + 1, y]).add(new THREE.Vector3(-0.05, -0.05, 1.42)), faces = FACES.map((p) => pip(p)), more = h('b', { class: 'small-mult' }, '×')
-        this.big = { at: foot, faces, mult: more, el: this.plate('small big', foot, h('div', { class: 'small-board' }, h('div', { class: 'small-faces' }, ...faces), more)) }
+        const board = (name: string, what: string, row: HTMLElement, mult: HTMLElement) => h('div', { class: 'small-board' }, h('span', { class: 'small-name' }, h('b', null, name), h('small', null, what)), row, mult)
+        const at = ground!.at(land.small, 1.02), row = h('div', { class: 'small-faces' }), mult = h('b', { class: 'small-mult' })
+        this.small = { at, row, mult, el: this.plate('small', at, board('Малая казна', 'одинаковые', row, mult)) }
+        // У подножия большой казны, справа от последней клетки: здания на поле дощечка не закрывает.
+        const [x, y] = land.treasuries[0]!, foot = ground!.at([x + 1, y]).add(new THREE.Vector3(-0.44, 0, 1.12)), faces = FACES.map((p) => pip(p)), more = h('b', { class: 'small-mult' })
+        this.big = { at: foot, faces, mult: more, el: this.plate('small big', foot, board('Большая казна', 'стрит', h('div', { class: 'small-faces' }, ...faces), more)) }
       }
     }
     this.short(run, ground)
@@ -96,7 +106,8 @@ export class Own {
     // С Кривой короной в комбинацию входят и копии.
     this.crowd = !!run && core.rulesOf(run).twinsInCombo > 0
     for (const r of f?.runners ?? []) if ((r.die !== null || this.crowd) && r.fate === 'arrived') this.home.set(r.runner, r.pips)
-    for (const x of [this.small, this.big!]) x.el.classList.toggle('guess', !!f)
+    // Кубики не брошены, и показывать нечего: на дощечках стоят имена казён, как на карточке земли, и что каждая собирает.
+    for (const x of [this.small, this.big!]) { x.el.classList.toggle('guess', !!f); x.el.classList.toggle('named', !f) }
     this.light(f?.events.find((e): e is Combo => e.e === 'combo') ?? null)
   }
   /** Грани, которые видела малая казна, и грани, с которыми кубики доехали до большой. */
@@ -109,17 +120,17 @@ export class Own {
     const count = (p: Pips) => all.filter(([, x]) => x === p).length
     all.sort((x, y) => Number(won.has(y[0])) - Number(won.has(x[0])) || count(y[1]) - count(x[1]) || y[1] - x[1])
     s.row.replaceChildren(...all.map(([id, p]) => { const el = pip(p, 'on'); el.classList.toggle('row', won.has(id)); el.classList.toggle('dim', won.size > 0 && !won.has(id)); return el }), ...Array.from({ length: Math.max(0, 4 - all.length) }, () => h('i', { class: 'pip none' })))
-    s.mult.textContent = combo?.small ? `×${short(combo.small.mult)}` : '×'
-    s.mult.classList.toggle('on', !!combo?.small)
+    s.mult.textContent = combo?.small ? `×${short(combo.small.mult)}` : ''
     const got = new Set(this.home.values()), times = run ? run.small?.other ?? run.mult : 0
     b.faces.forEach((el, i) => { const p = (i + 1) as Pips; el.classList.toggle('on', got.has(p)); el.classList.toggle('row', row.has(p)); el.classList.toggle('dim', row.size > 0 && !row.has(p)) })
-    b.mult.textContent = times ? `×${short(times)}` : '×'
-    b.mult.classList.toggle('on', times > 0)
+    b.mult.textContent = times ? `×${short(times)}` : ''
   }
 
   /** Ход начался: грани гаснут и загораются заново, когда кубики проедут мимо. */
-  start() { this.riding = true; this.seen.clear(); this.home.clear(); if (this.small) { for (const x of [this.small, this.big!]) x.el.classList.remove('guess'); this.light(null) } }
-  stop() { this.riding = false }
+  start() { this.riding = true; this.quiet(true); this.seen.clear(); this.home.clear(); if (this.small) { for (const x of [this.small, this.big!]) x.el.classList.remove('guess', 'named'); this.light(null) } }
+  stop() { this.riding = false; this.quiet(false) }
+  /** Пока кубики едут, карусель показывает круги сама: табличка над ней только спорила бы с их числами. */
+  private quiet(on: boolean) { for (const { body } of this.plates) body.parentElement?.classList.toggle('riding', on) }
 
   /** Событие хода на своём предмете. Ложь: оно не о нём. */
   show(e: LaunchEvent, r: Rider | undefined, skipped: boolean, sign: THREE.Vector3): boolean {

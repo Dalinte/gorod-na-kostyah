@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, places, toss, cut, combos, jackpot, copies, charms, cells, count, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, places, toss, cut, combos, jackpot, copies, charms, cells, count, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, lands, fair, capital, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
@@ -14,7 +14,7 @@ import { anyRun } from '../../tests/play.ts'
 const rowsOf = (a: Account) => a.shares.reduce((n, x) => n + x.amount, 0) + (a.rest?.amount ?? 0)
 const digits = (text: string | null | undefined) => Number((text ?? '').replace(/[^\d,-]/g, '').replace(',', '.'))
 /** Карточки «Новое», которые в этих проверках только мешали бы. */
-const NEWS = [...CARDS.map((x) => `news:${x.id}`), ...GUILDS.map((g) => `news:guild:${g.id}`)]
+const NEWS = [...CARDS.map((x) => `news:${x.id}`), ...GUILDS.map((g) => `news:guild:${g.id}`), 'land:fair', 'land:capital']
 const ALL_LESSONS = LESSONS.map((l) => l.id)
 
 export default async (p: Page) => {
@@ -558,7 +558,7 @@ export default async (p: Page) => {
     /** Карточка «Новое» лежит на боку и вместе с лентой не больше 800×540, что бы она ни показывала. Имя крупное, ничего не срезано. */
     async news() {
       const plain = (t: string | readonly string[]) => String(t).replace(/\{[abc](?::[^|}]*\|[^|}]*\|([^}]*))?\}/g, '10 $1').replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a: string, b: string) => b || a), by = (id: string) => CARDS.find((n) => n.id === id)!, as = (id: string, x: { id: string; name: string; text: string | readonly string[] }, more = {}) => ({ ...by(id), title: x.name, demo: x.id, text: plain(x.text), ...more })
-      const list = [...CARDS.filter((n) => !['die', 'piece', 'trial', 'gifts', 'guild'].includes(n.id)), ...DICE.map((d) => as('die', d)), ...PIECES.map((d) => as('piece', d)), ...TRIALS.map((d) => as('trial', d, { ribbon: 'Испытание', demo: undefined })), { ...by('gifts'), guilds: ['smith', 'cheat'] }, { ...by('gifts'), guilds: ['road', 'glass'] }, ...GUILDS.map((g) => ({ ...by('guild'), title: g.name, text: g.motto, guilds: [g.id] }))]
+      const list = [...CARDS.filter((n) => !['die', 'piece', 'trial', 'gifts', 'guild', 'land'].includes(n.id)), ...DICE.map((d) => as('die', d)), ...PIECES.map((d) => as('piece', d)), ...TRIALS.map((d) => as('trial', d, { ribbon: 'Испытание', demo: undefined })), { ...by('gifts'), guilds: ['smith', 'cheat'] }, { ...by('gifts'), guilds: ['road', 'glass'] }, ...GUILDS.map((g) => ({ ...by('guild'), title: g.name, text: g.motto, guilds: [g.id] }))]
       await open('?state=tray'); const large: unknown[] = [], cut: unknown[] = [], tangled: unknown[] = []; let most = { w: 0, h: 0 }, name = 99
       for (const n of list) {
         await p.evaluate((x) => { void (window as unknown as { ui: { announce(n: unknown): Promise<void> } }).ui.announce(x) }, n); await p.locator('.news.on .news-card').waitFor(); await pause(40); const s = await share('.news.on .news-card'); most = { w: Math.max(most.w, s.w), h: Math.max(most.h, s.h) }
@@ -885,6 +885,11 @@ export default async (p: Page) => {
         await flag(1); await pause(400); check('две выбраны: начать можно, остальные темнее прежнего', (await text('.setup h2')) === 'Они построят город' && (await off()) === 'false' && (await dim(3)) < dull * 0.7, [await text('.setup h2'), await dim(3), dull])
         await flag(3); await pause(400); check('третья гильдия вытесняет первую, и это сказано', (await text('.setup h2')) === 'Кузнецы уступили место' && (await many('.setup .banner.on')) === 2, await text('.setup h2')); const s = await neat(); check('с выбранными тоже ничего не налезает', !s.over && !s.out, s) }
 
+      // Пройдено всё: шесть земель и восемь гильдий. Окно поменьше тоже вмещает.
+      await camp({ wins: { suburb: 0, river: 0, hill: 0, harbor: 0, fair: 0, capital: 0 }, lit: OLD_CITY.map((n) => n.id) })
+      for (const [w, h] of [[home.width, home.height], [1366, 768]] as const) { await p.setViewportSize({ width: w, height: h }); await pause(500); const s = await neat(), all = await lands(); check(`${w}×${h}: шесть земель и восемь гильдий помещаются`, all.length === 6 && !(await many('.land.shut')) && (await many('.setup .banner')) === 8 && !s.over && !s.out, [s, all.length]) }
+      await p.setViewportSize(home)
+
       // Новая гильдия: на первых же сборах карточка говорит, чем она занята, какие здания и подарок принесла. За раз не больше двух, последняя открытая первой.
       const card = () => p.evaluate(() => { const e = document.querySelector('.news.on'); return e && { rib: e.querySelector('.news-ribbon')!.textContent, title: e.querySelector('h2')!.textContent, crest: e.querySelectorAll('h2>.sp').length, says: e.querySelector('.news-side p')!.textContent, gift: e.querySelectorAll('.guild-gift .gift-pic>*').length, houses: [...e.querySelectorAll('.crew-card')].map((c) => [c.querySelector('b')!.textContent, c.querySelectorAll('.fig').length, c.querySelectorAll('.formula').length]) } }), next = async () => { await pause(500); await p.locator('.news.on .plate').click(); await pause(900) }
       await camp({ wins: { suburb: 0 }, lit: ['lampSquare', 'riverGate', 'cheatHouse', 'roadHouse', 'monkHouse'], hints: NEWS.filter((x) => !x.startsWith('news:guild:')) })
@@ -892,6 +897,79 @@ export default async (p: Page) => {
       { await p.mouse.move(40, 40); const a = await at('.crew-card', 3); await p.mouse.move(a.x, a.y, { steps: 4 }); await pause(1100); const t = await p.evaluate(() => { const e = document.querySelector('.tips.on'), r = e?.getBoundingClientRect(), c = document.querySelector('.news.on .news-card')!.getBoundingClientRect(); return e && r ? { says: (e as HTMLElement).innerText, demo: e.querySelectorAll('.demo').length, aside: r.left >= c.right || r.right <= c.left, inside: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0 } : null }); check('навёл на её здание: рассказ со сценкой встал сбоку от карточки', !!t && t.says.includes((await card())!.houses[3]![0] as string) && t.demo === 1 && t.aside && t.inside, t) }
       await next(); check('следом вторая гильдия', (await card())?.title === 'Дорожники', await card()); await next(); check('третьей в тот же раз нет, а новизну видно на знамёнах', !(await card()) && (await p.evaluate(() => [...document.querySelectorAll('.banner-new')].map((e) => e.textContent).join())) === 'Новая гильдия,Новая гильдия,Новая гильдия'); { const s = await neat(); check('пять знамён с лентами помещаются', !s.over && !s.out, s) }
       await p.getByRole('button', { name: 'Назад' }).click(); await pause(600); await p.getByRole('button', { name: 'Играть' }).click(); await pause(1100); check('третья приходит в следующий раз', (await card())?.title === 'Шулеры', await card()); await next(); await p.getByRole('button', { name: 'Назад' }).click(); await pause(600); await p.getByRole('button', { name: 'Играть' }).click(); await pause(1100); check('каждую показывают один раз', !(await card()), await card())
+    },
+
+    /** Новая земля: ворота после старой победы, сборы, карточка со сценкой. Посреди сценки её закрывают, посреди неё же страницу перезагружают. */
+    async lands() {
+      const old = OLD_CITY.map((n) => n.id).filter((id) => !['fairGate', 'capitalGate'].includes(id)), won = { suburb: 0, river: 0, hill: 0, harbor: 0 }, seenAll = [...NEWS.filter((x) => !x.includes('land')), ...GUILDS.map((g) => `gift:${g.id}`)]
+      const names = () => p.evaluate(() => [...document.querySelectorAll('button.land')].map((e) => e.querySelector('.land-name')!.textContent!)), camp = async () => { await p.getByRole('button', { name: 'Играть' }).click(); await pause(1100) }
+      // Кто победил в Гавани до обновления, уже заслужил Ярмарку: ворота зажигаются, как только игра открылась.
+      await open(''); await profile({ wins: won, lit: old, hints: seenAll }); await open(''); await camp()
+      check('победа в Гавани до обновления: Ярмарка открыта, следующая земля одна и без имени', (await names()).join() === 'Предместье,Речной город,Холм,Гавань,Ярмарка' && (await many('.land.shut')) === 1 && (await text('.land.shut')) === 'Победи на Ярмарке', [await names(), await text('.land.shut')])
+      check('выбрана самая дальняя земля, открытка у неё своя', (await text('.land.on .land-name')) === 'Ярмарка' && (await p.evaluate(() => document.querySelector<HTMLImageElement>('.land.on img')?.src ?? '')).includes('land-fair.webp'))
+      for (const n of [0, 1]) { await p.locator('.setup .banner').nth(n).click(); await pause(120) }
+      await p.getByRole('button', { name: 'Начать' }).click(); await p.waitForFunction('window.game.run && window.game.run.land === "fair"', undefined, { timeout: 5000 })
+      const gifts = async () => { for (let i = 0; i < 6 && (await run<number>('r.rewards.length')); i++) { await run("g.send({ type: 'takeReward', option: 0 })"); await pause(120) } }
+      check('пока выбирают здания гильдий, карточки нет', (await run<number>('r.rewards.length')) > 0 && !(await many('.news.on'))); await gifts()
+      const card = async (land: string, says: string, tries: readonly string[], worth: readonly string[]) => {
+        await p.locator('.news.on .news-card.wide').waitFor({ timeout: 6000 }); await pause(500)
+        const c = await p.evaluate(() => { const e = document.querySelector('.news.on .news-card')!, q = (sel: string) => [...e.querySelectorAll<HTMLElement>(sel)].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), b = e.getBoundingClientRect(); return { rib: q('.news-ribbon').join(), title: q('h2').join(), says: q('.news-side p').join('|'), tries: q('.demo-say'), worth: q('.demo-try').map((x) => x.replace(/\D+$/, '').split(/[^\d\s]/).at(-1)!.trim()), demos: e.querySelectorAll('.demo').length, cut: [...e.querySelectorAll<HTMLElement>('.demo-say, .demo-worth, .plate, h2 span, p')].filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > b.right - 8).map((x) => x.textContent) } })
+        check(`${land}: одна сценка, одна фраза, два случая и их очки`, c.rib === 'Новая земля' && c.title === land && c.says === says && c.demos === 1 && c.tries.slice(0, 2).join() === tries.join() && c.worth.slice(0, 2).join() === worth.join() && !c.cut.length, c)
+        const s = await share('.news.on .news-card'); check(`${land}: карточка не шире 800 и не выше 540`, s.w > 0 && s.w <= 800 && s.h <= 540, s)
+      }
+      await card('Ярмарка', 'Кубики проезжают кольцо три раза.', ['Вдали от кольца', 'У кольца'], ['22', '46'])
+      // Посреди сценки: перезагрузка не теряет игру, а правило можно пересмотреть на самой карусели.
+      const before = await run<string>('JSON.stringify([r.land, r.round, r.launch, r.coins, r.board.buildings.length])'); await p.reload(); await ready(); await pause(400); await p.getByRole('button', { name: 'Продолжить' }).click(); await pause(900)
+      check('перезагрузка посреди сценки: игра та же, карточка второй раз не приходит', (await run<string>('JSON.stringify([r.land, r.round, r.launch, r.coins, r.board.buildings.length])')) === before && !(await many('.news.on')))
+      { const spot = await p.evaluate('(() => { const q = window.scene.stage.project(window.scene.parts.world.ground.at([4, 3], 0.5)); return { x: q.x, y: q.y } })()') as { x: number; y: number }; await p.mouse.move(spot.x - 60, spot.y - 40); await p.mouse.move(spot.x, spot.y, { steps: 5 }); await pause(900); check('карусель показывает ту же сценку', (await many('.tips.on .demo')) === 1 && (await text('.tips.on')).includes('Кубики проезжают кольцо три раза.'), await text('.tips.on')) }
+      // Столица: карточку закрывают пробелом посреди показа. Следом приходит подарок новой гильдии, а больше в этот ход ничего.
+      await profile({ wins: { ...won, fair: 0 }, lit: OLD_CITY.map((n) => n.id), hints: seenAll.filter((x) => x !== 'gift:mirror') }); await run("g.startRun({ land: 'capital', guilds: ['smith', 'mirror'], seed: 'земли' })"); await pause(900); await gifts()
+      await card('Столица', 'Собери одинаковые и стрит: их множители перемножатся.', ['Без стрита', 'Со стритом'], ['234', '1 824']); await pause(1500); await p.keyboard.press('Space'); await p.locator('.news.on .guilds').waitFor({ timeout: 5000 }).catch(() => {})
+      check('карточка закрылась посреди показа, следом подарок гильдии', (await text('.news.on h2')) === CARDS.find((n) => n.id === 'gifts')!.title, await text('.news.on h2')); await pause(800); await p.keyboard.press('Space'); await pause(1700); check('больше карточек в этот ход нет', !(await many('.news.on')), await text('.news.on h2'))
+    },
+
+    /** Ярмарка мышью: начало кольца держится, остальное тянется, здание у кольца помечено, а перезагрузка посреди хода его не теряет. */
+    async fair() {
+      const spot = async (x: number, y: number, up = 0) => (await p.evaluate(`(() => { const q = window.scene.stage.project(window.scene.parts.world.ground.at([${x}, ${y}], ${up})); return { x: q.x, y: q.y } })()`)) as { x: number; y: number }, road = () => run<string>("r.board.streets.map((s) => s.cells.join(' ')).join(' | ')")
+      const over = async (x: number, y: number, up = 0) => { const a = await spot(x, y, up); await p.mouse.move(a.x - 50, a.y - 50); await p.mouse.move(a.x, a.y, { steps: 5 }); await pause(850) }
+      await open(''); await profile({ wins: { suburb: 0, river: 0, hill: 0, harbor: 0 }, lit: OLD_CITY.map((n) => n.id), hints: [...NEWS, ...GUILDS.map((g) => `gift:${g.id}`)] }); await run("g.startRun({ land: 'fair', guilds: ['smith', 'mirror'], seed: 'кольцо' })"); await pause(900)
+      for (let i = 0; i < 6 && (await run<number>('r.rewards.length')); i++) { await run("g.send({ type: 'takeReward', option: 0 })"); await pause(120) }
+      await pause(700); const start = await road()
+      await over(4, 4); check('знак кольца говорит, что начало закреплено', (await text('.tips.on')).includes('Начало кольца закреплено') && (await many('.tips.on .demo')) === 1, await text('.tips.on'))
+      { const [a, b] = [await spot(3, 4), await spot(3, 5)]; await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(b.x, b.y, { steps: 8 }); await pause(200); const says = await text('.plan'); await p.mouse.up(); await pause(300); check('въезд потянуть нельзя, и сказано почему', (await road()) === start && says.includes('Начало кольца закреплено'), says) }
+      { const [a, b] = [await spot(4, 2), await spot(4, 1)]; await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(b.x, b.y, { steps: 8 }); await pause(200); await p.mouse.up(); await pause(400); const now = await road(); check('верх кольца тянется, карусель остаётся внутри', now !== start && now.includes('4,1') && !now.includes('4,3'), now); await p.keyboard.press('KeyZ'); await pause(300); check('Z возвращает кольцо', (await road()) === start) }
+      // Первая карта на клетку у кольца: на табличке здания тот же знак, что над каруселью.
+      const card = await run<number>("r.offers.findIndex((o) => o.kind === 'building')"); const clear = () => p.evaluate(() => Number(getComputedStyle(document.querySelector('.own.ring')!).opacity)); await p.mouse.move(40, 400); await p.keyboard.press(`Digit${card + 1}`); await pause(1300); check('карта в руке: табличка карусели уступает числу самой выгодной клетки', (await clear()) === 0, await clear()); { const a = await spot(2, 2); await p.mouse.move(a.x, a.y, { steps: 6 }); await pause(300); await p.mouse.click(a.x, a.y); await pause(700) }
+      check('рука пуста: табличка карусели на месте', (await clear()) === 1, await clear()); check('здание встало у кольца, и на нём «↻ 3»', (await run<number>('r.board.buildings.length')) === 1 && (await many('.ringed')) === 1, [await run('r.board.buildings'), await many('.ringed')])
+      while (await run<boolean>('!!r.offers')) { await run("g.send({ type: 'skipOffer' })"); await pause(150) }
+      await p.keyboard.press('Space'); await pause(500); await free(); await still('.seat'); await pause(700)
+      const plan = await run<{ total: number; laps: number; dice: number }>("(() => { const f = g.forecast(); return { total: f.total, laps: f.events.filter((e) => e.e === 'sign' && e.turned).length, dice: r.tray.length } })()"); check('каждый кубик дважды уходит на новый круг', plan.laps === plan.dice * 2, plan); check('на доске прогноз ядра', digits(await text('.score-total')) === plan.total, [await text('.score-total'), plan.total])
+      await p.keyboard.press('Space'); await pause(1900); check('ход идёт, и таблички у кольца не спорят с числами', (await run<boolean>('g.busy')) && (await clear()) === 0 && (await p.evaluate(() => [...document.querySelectorAll('.house-sign:not(.star) .house-badge')].every((e) => getComputedStyle(e).opacity === '0'))), await clear()); await p.reload(); await ready(); await pause(400); await p.getByRole('button', { name: 'Продолжить' }).click(); await pause(900)
+      check('перезагрузка посреди хода: очки хода на месте', (await run<number>('r.stats.launches')) === 1 && (await run<number>('r.gathered')) === plan.total, [await run('r.gathered'), plan.total])
+    },
+
+    /** Столица мышью: две комбинации в формуле, в таблице и в свитке, щелчки посреди хода и перезагрузка. */
+    async capital() {
+      const spot = async (x: number, y: number, up = 0) => (await p.evaluate(`(() => { const q = window.scene.stage.project(window.scene.parts.world.ground.at([${x}, ${y}], ${up})); return { x: q.x, y: q.y } })()`)) as { x: number; y: number }
+      await fast(); await open('?fixture=land-capital'); await patch('{ tribute: 90000000 }'); await pause(500)
+      const plan = await run<{ total: number; small: string; combo: string }>('(() => { const f = g.forecast(); return { total: f.total, small: f.small ?? "", combo: f.combo } })()'), name = (id: string) => COMBOS.find((c) => c.id === id)?.name ?? ''
+      check('в лотке собраны обе комбинации, и доска называет обе', !!plan.small && (await text('.score-combo')).startsWith(`${name(plan.small)} и ${name(plan.combo)}`), [plan, await text('.score-combo')])
+      check('в таблице горят две строки', (await p.evaluate(() => [...document.querySelectorAll('.dock .combo-row.now')].length)) === 2); check('итог на доске и на полосе пути один', digits(await text('.score-total')) === plan.total && digits(await text('.path-turn.now b')) === plan.total, [await text('.score-total'), await text('.path-turn.now b'), plan.total])
+      // У каждой строки таблицы свой множитель: от того, что сейчас в другой казне, он не прыгает.
+      { const list = () => p.evaluate(() => [...document.querySelectorAll('.dock .combo-row .combo-mult b')].map((e) => e.textContent).join()), was = await list(); await patch('{ tray: r.tray.map((q, i) => ({ ...q, face: i % 6 })) }'); const now = await list(); await patch('{ tray: r.tray.map((q, i) => ({ ...q, face: 0 })) }'); const same = await list(); check('в таблице у комбинации свой множитель, после переброса он прежний', was === now && now === same && was.includes('×6,') && was.includes('×8,'), [was, now, same]); await open('?fixture=land-capital'); await patch('{ tribute: 90000000 }'); await pause(500) }
+      { const f = await p.evaluate(() => ({ small: document.querySelectorAll('.own.small:not(.big) .pip.row, .own.small:not(.big) .row').length, big: document.querySelectorAll('.own.big .row').length })); check('казны на поле показывают свои грани', f.small >= 2 && f.big >= 4, f) }
+      { const a = await spot(4, 3, 0.4); await p.mouse.move(a.x - 60, a.y - 60); await p.mouse.move(a.x, a.y, { steps: 5 }); await pause(900); check('малая казна рассказывает о себе и показывает сценку', (await text('.tips.on')).includes('Малая казна') && (await many('.tips.on .demo')) === 1, await text('.tips.on')) }
+      // Посреди хода игрок щёлкает по полю, лотку и казне, потом пропускает показ. Счёт от этого не меняется.
+      await p.mouse.move(40, 400); await p.keyboard.press('Space'); await pause(900); for (const [x, y] of [[4, 3], [6, 2], [8, 2]] as const) { const a = await spot(x, y, 0.3); await p.mouse.click(a.x, a.y); await pause(120) }
+      { const a = await at('.seat', 1); await p.mouse.click(a.x, a.y) } check('посреди хода щелчки ничего не меняют', (await run<boolean>('g.busy')) && !(await many('.slip'))); await p.keyboard.press('Space'); await free(); await pause(900)
+      check('ход принёс столько, сколько обещал прогноз', (await run<number>('r.gathered - (r.turns ?? []).slice(0, -1).reduce((n, t) => n + t, 0)')) >= plan.total && digits(await text('.path-turn.done b')) > 0, [await run('r.gathered'), plan.total])
+      { const a = await at('.path-turn.done', (await many('.path-turn.done')) - 1); await p.mouse.move(a.x, a.y, { steps: 4 }); await pause(900); const rows = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ledger.open .ledger-mult > li')].map((e) => e.innerText.replace(/\s+/g, ' ').trim())), n = (t = '') => Number(/×\s*([\d,]+)/.exec(t)?.[1]?.replace(',', '.') ?? 0)
+        check('в свитке обе казны и то, что вышло вместе', /малая казна/.test(rows[0] ?? '') && /большая казна/.test(rows[1] ?? '') && /^Перемножились/.test(rows[2] ?? '') && Math.abs(n(rows[0]) * n(rows[1]) - n(rows[2])) < 0.11, rows) }
+      // Настоящая игра, а не запись: ход, посреди него перезагрузка.
+      await open(''); await profile({ wins: { suburb: 0, river: 0, hill: 0, harbor: 0, fair: 0 }, lit: OLD_CITY.map((n) => n.id), hints: [...NEWS, ...GUILDS.map((g) => `gift:${g.id}`)] }); await run("g.startRun({ land: 'capital', guilds: ['smith', 'mirror'], seed: 'казны' })"); await pause(700)
+      await run("(() => { for (let i = 0; i < 6 && g.run.rewards.length; i++) g.send({ type: 'takeReward', option: 0 }); while (g.run.offers) g.send({ type: 'skipOffer' }) })()"); await pause(500); { const t = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.own.small')].map((e) => e.innerText.replace(/\s+/g, ' ').trim())); check('до броска на дощечках имена казён и что они собирают, пустого крестика нет', t.join('|') === 'Малая казна одинаковые|Большая казна стрит', t) } check('кубиков сразу восемь', (await run<number>('r.dice.length')) === 8 || (await run<number>('r.dice.length')) === 9, await run('r.dice.length'))
+      await p.keyboard.press('Space'); await pause(500); await free(); await pause(200); const total = await run<number>('g.forecast().total'); await p.keyboard.press('Space'); await pause(800); check('ход в Столице идёт', await run<boolean>('g.busy')); await p.reload(); await ready(); await pause(400); await p.getByRole('button', { name: 'Продолжить' }).click(); await pause(800)
+      check('перезагрузка посреди хода в Столице: очки на месте', (await run<number>('r.gathered')) === total, [await run('r.gathered'), total])
     },
 
     /** Карточка ушла, экран сменился, меню закрылось: под неподвижной мышью подсказка не выскакивает, пока игрок её не тронет. */

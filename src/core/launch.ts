@@ -344,12 +344,20 @@ function finish(w: World, state: RunState, wantMults: boolean): Launched {
   if (wantMults) {
     const dice = state.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0)
     for (const def of COMBOS) if (open.has(def.id) && sizeOf(def) <= dice) {
-      // В Столице вторая половина множителя та, что собрана сейчас: Каре вместе с нынешним стритом, стрит вместе с нынешним Каре.
-      const row = isRun(def) || def.id === 'scatter', big = !two || row ? def : isRun(best.def) ? best.def : null, side = !two ? null : row ? bestSmall?.def ?? null : def
+      // В Столице у строки таблицы стоит её собственный множитель. С нынешней второй половиной и амулетами он менялся бы с каждым перебросом,
+      // и строки нельзя было бы сравнить. Произведение и прибавки показывают формула у лотка и дощечки казён.
+      if (two) { mults[def.id] = worthOf(def); continue }
       w.sum = start.sum
-      w.mult = big ? multOf({ def: big }, side && { def: side }) : multOf({ def })
-      score(w, big?.id ?? def.id, false, big ? side?.id : null)
+      w.mult = multOf({ def })
+      score(w, def.id, false)
       mults[def.id] = Math.max(1, w.mult)
+    }
+    // Развилка Столицы обещает две комбинации сразу: «с Каре и Большим стритом». Такая пара нужна ей и тогда, когда сейчас её нет.
+    if (two) for (const a of COMBOS) for (const b of COMBOS) if (isRun(b) && ('same' in a.shape || 'house' in a.shape) && open.has(a.id) && open.has(b.id)) {
+      w.sum = start.sum
+      w.mult = multOf({ def: b }, { def: a })
+      score(w, b.id, false, a.id)
+      mults[`${a.id}+${b.id}`] = Math.max(1, w.mult)
     }
     // В Каре есть и Сет. Если Сет с Вишнями дороже, казна возьмёт его: игрок, собравший Каре, ничего не теряет.
     const own = { ...mults }

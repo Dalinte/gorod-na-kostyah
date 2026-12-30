@@ -34,10 +34,12 @@ function memoOf(s: RunState): Map<string, number | null> {
 
 export class Novice implements Bot {
   /**
-   * Любимое здание: ученик берёт его всегда, ставит у ворот, улучшает первым и оставляет кубики, которые доедут одинаковыми.
-   * Так видно, не решает ли одно здание всю игру: игрок с Часовней третьего уровня каждый ход собирал Большой покер.
+   * Любимое здание: ученик берёт его всегда и улучшает первым. Так видно, не решает ли одно здание всю игру:
+   * игрок с Часовней третьего уровня каждый ход собирал Большой покер. Такое, что меняет грани, он ставит у ворот
+   * и оставляет кубики, которые доедут одинаковыми, остальное туда, где число на клетке самое большое.
    */
   static love: string | null = null
+  private get turns() { return !!Novice.love && buildingDef(Novice.love).effects.some((e) => [e.do].flat().some((a) => a.op === 'face')) }
   private readonly g: Game
   private readonly r: RngState
   /** Чего он ещё не умеет: в уроке это всё, что будет в следующих. `without` отнимает одно умение для проверки урока. */
@@ -131,8 +133,16 @@ export class Novice implements Bot {
     return best ? { type: 'take', offer, at: best.at } : null
   }
 
+  /** Клетка с самым большим числом, а если здание уже стоит, оно само. */
+  private brightest(s: RunState, offer: number): Command | null {
+    const def = (s.offers![offer] as { def: string }).def, own = s.board.buildings.find((b) => b.def === def && b.level < 3), ones = s.board.buildings.map(() => 1)
+    if (own) return { type: 'take', offer, at: own.cell }
+    const list = spots(s, cellValues(s, ones), ones, needOf(def), 99).filter((x) => x.rank > 0).map((x): Command => ({ type: 'take', offer, at: x.at, side: x.side }))
+    return this.bright(s, list)[0]?.c ?? null
+  }
+
   private offer(s: RunState) {
-    const loved = Novice.love ? s.offers!.findIndex((o) => o.kind === 'building' && o.def === Novice.love) : -1, there = loved >= 0 ? this.atGate(s, loved) : null
+    const loved = Novice.love ? s.offers!.findIndex((o) => o.kind === 'building' && o.def === Novice.love) : -1, there = loved < 0 ? null : this.turns ? this.atGate(s, loved) : this.brightest(s, loved)
     if (there && this.g.do(there)) return
     const cards = shuffle(this.r, s.offers!.map((_, i) => i)).flatMap((i) => this.card(s, i) ?? [])
     // Не всегда берёт что приглянулось, но чаще сравнивает карты по яркости.
@@ -177,17 +187,18 @@ export class Novice implements Bot {
     // Когда одинаковых поровну, выбирает на вкус, а не только старшие.
     const most = Math.max(...pips.map((p) => pips.filter((x) => x === p).length)), even = [...new Set(pips.filter((p) => pips.filter((x) => x === p).length === most))]
     if (even.length > 1 && chance(this.r, 0.4)) { const face = pick(this.r, even); keep = pips.map((p) => p === face) }
-    if (Novice.love && s.board.buildings.some((b) => b.def === Novice.love)) keep = this.landed(s)
+    const { turns } = this
+    if (turns && s.board.buildings.some((b) => b.def === Novice.love)) keep = this.landed(s)
     // В Столице карточка земли показала две казны: чаще всего ученик собирает и ряд, и группу.
-    const both = !!landDef(s.land).small && !Novice.love && chance(this.r, WISE)
+    const both = !!landDef(s.land).small && !turns && chance(this.r, WISE)
     if (both) keep = stay(GOALS.mix, dice, s.tray.map((q) => q.face))
     const again = s.tray.filter((_, i) => !keep[i]).map((q) => q.die)
     // Готовые стрит и фулл-хаус не ломает: имя комбинации и множитель стоят перед глазами.
     const ready = combosOf(s.tray.map((q, i) => ({ id: q.die, pips: dice[i]!.faces[q.face]!.pips, kind: dice[i]!.kind, wild: false, weight: 1 })), openOf(s.unlocked).combos, false)
     // Собранным Сетом иногда доволен и не рискует.
-    const holds = !Novice.love && !both && (ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2))
+    const holds = !turns && !both && (ready.some((m) => 'run' in m.def.shape || 'house' in m.def.shape) ? chance(this.r, 0.8) : most > 2 && chance(this.r, 0.2))
     if (this.can('throw') && !holds && s.rerollsLeft > 0 && again.length && this.g.do({ type: 'reroll', dice: again })) return
-    if (Novice.love) {
+    if (turns) {
       const orders = ORDERS.map((o) => line(dice, s.tray.map((q) => q.face), o).map((q) => q.die)).map((order) => { const next = Game.try(s, { type: 'order', dice: order }); return { order, total: typeof next === 'string' ? -1 : outcome(next).total } })
       this.g.do({ type: 'order', dice: orders.sort((a, b) => b.total - a.total)[0]!.order })
     } else if (this.can('order') && (s.lesson === 'order' || chance(this.r, SORTS))) this.g.do({ type: 'order', dice: line(dice, s.tray.map((q) => q.face), 'group').map((q) => q.die) })

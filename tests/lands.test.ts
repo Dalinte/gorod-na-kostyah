@@ -89,6 +89,16 @@ test('Столица: малая казна считает одинаковые,
   assert.equal(run({ land: 'capital', dice: bones(1, 2, 3, 4, 5) }).mult, mult('longRun'))
 })
 
+test('Столица: в таблице у комбинации свой множитель и он не прыгает, а пара считается вместе с амулетами', () => {
+  const mults = (...pips: number[]) => core.multsOf(town({ land: 'capital', dice: bones(...pips), amulets: ['horseshoe', 'cherries'] }))
+  const now = mults(1, 2, 3, 4, 5, 5, 5, 5), other = mults(6, 6, 6, 1, 2, 4, 1, 2), own = (id: string) => mult(id)
+  for (const id of ['pair', 'three', 'four', 'shortRun', 'longRun', 'eight']) assert.deepEqual([now[id], other[id]], [own(id), own(id)], id)
+  // Прибавки амулетов ложатся поверх произведения: Подкова всегда, Вишни при одинаковых.
+  const played = run({ land: 'capital', dice: bones(1, 2, 3, 4, 5, 5, 5, 5), amulets: ['horseshoe', 'cherries'] })
+  assert.equal(now['four+longRun'], played.mult)
+  assert.ok(played.mult > mult('four') * mult('longRun'))
+})
+
 test('Столица: малая казна помнит грань, с которой кубик от неё уехал, большая видит последнюю', () => {
   const street: Cell[] = [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [8, 3], [8, 2]]
   const at = (cell: Cell, dice: Town['dice']): Town => ({ land: 'capital', street, dice, buildings: [['reliquary', cell]] })

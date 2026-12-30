@@ -19,8 +19,8 @@ const planOf = (run: RunState) => { const worth = core.totalOf({ ...run, phase: 
 
 test('у каждой комбинации есть творительный падеж', () => {
   for (const c of COMBOS) assert.match(WITH[c.id] ?? '', c.id === 'scatter' ? /^без комбинации$/ : /^(с|со) [А-ЯЁ]/, c.name)
-  // Ещё две строки про Столицу: там обычный ход собирает две комбинации сразу.
-  assert.equal(new Set(Object.values(WITH)).size, COMBOS.length + 2)
+  // Ещё пять строк про Столицу: там обычный ход собирает две комбинации сразу.
+  assert.equal(new Set(Object.values(WITH)).size, COMBOS.length + 5)
 })
 
 test('мало обычного хода: называем самую лёгкую комбинацию, с которой трёх ходов хватит', () => {
@@ -72,12 +72,14 @@ test('тайных комбинаций развилка не советует, 
 
 test('в Столице обычный ход собирает обе казны, и развилка говорит о них обеих', () => {
   const town = (dice: number): RunState => ({ ...plain(dice), land: 'capital', board: { ...core.newRun({ land: 'capital', guilds: ['smith', 'road'], seed: 'столица', unlocked: ['lampSquare'] }).state.board, buildings: [] } })
-  for (const [dice, small, big, mult, text] of [[8, 'four', 'longRun', 48, 'с Каре и Большим стритом'], [7, 'four', 'shortRun', 18, 'с Каре и Малым стритом']] as const) {
+  // Столько или больше выпадает в четырёх ходах из пяти. Дальше развилка зовёт к тому, что ещё помещается в эти кубики.
+  for (const [dice, small, mult, text, steps] of [[8, 'four', 18, 'с Каре и Малым стритом', [[1.7, 'house+longRun'], [2.6, 'four+longRun']]], [7, 'three', 6, 'с Сетом и Малым стритом', [[1.9, 'house+shortRun'], [2.9, 'four+shortRun']]]] as const) {
     const run = town(dice), { worth, need } = planOf(run)
-    assert.ok(usualRuns(run).every((l) => l.small === small && l.combo === big && l.mult === mult), usualRuns(run).map((l) => `${l.small}+${l.combo} ×${l.mult}`).join(', '))
+    assert.ok(usualRuns(run).every((l) => l.small === small && l.combo === 'shortRun' && l.mult === mult), usualRuns(run).map((l) => `${l.small}+${l.combo} ×${l.mult}`).join(', '))
     assert.equal(usualWith(run), text)
     assert.equal(WITH[need(worth * 2).combo!], text)
-    assert.equal(need(worth * 4).combo, null, 'из этих кубиков дороже ничего не собрать')
+    for (const [k, id] of steps) assert.equal(need(Math.floor(worth * 3 * k)).combo, id, `${dice} кубиков, цель в ${k} раза больше`)
+    assert.equal(need(worth * 3 * 4.2).combo, null, 'из этих кубиков дороже ничего не собрать')
   }
   assert.equal(usualWith(town(6)), 'с Сетом')
 })

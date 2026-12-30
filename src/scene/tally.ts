@@ -176,8 +176,8 @@ export class Scales {
       this.left.textContent = num(e.sum); this.multiply(e.mult)
       const joy = Math.max(joyOf(e.combo), e.small ? joyOf(e.small.combo) : 0) as 0 | 1 | 2
       this.combo.textContent = comboName(e.combo, e.small?.combo)
-      // Две казны: оба множителя видны порознь, и только потом они сходятся в одно число.
-      if (e.small && e.small.other > 1) this.right.textContent = `${short(e.small.mult)} × ${short(e.small.other)}`
+      // Две казны: оба множителя видны порознь, и только потом они сходятся в одно число. Прибавки ложатся сверху, а не в одну из казён: «6 × 8 + 3».
+      if (e.small && e.small.other > 1) { const extra = e.mult - e.small.mult * e.small.other; this.right.textContent = `${short(e.small.mult)} × ${short(e.small.other)}${extra > 0.04 ? ` + ${short(extra)}` : ''}` }
       this.el.dataset.joy = String(joy)
       this.weigh(1 + joy, skipped)
       if (skipped) return

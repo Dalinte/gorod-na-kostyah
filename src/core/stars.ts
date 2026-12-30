@@ -35,7 +35,9 @@ export function dropStars(s: Draft) {
   if (s.lesson || s.round < landDef(s.land).stars) return
   const land = landOf(s.land), r = makeRng(s.seed, `stars-${s.round}-${s.again ?? 0}`), { range } = rulesNow(s), road = s.board.streets.flatMap((x) => x.cells)
   // Прошлые места тоже заняты: каждый раунд дорогу надо прокладывать заново.
-  const busy = [...road, ...old.map((p) => p.cell), ...s.board.buildings.map((b) => b.cell), ...pieces.map((p) => p.cell)], away = (c: Cell) => Math.min(...road.map((x) => far(x, c)))
+  // Прямо за каруселью и малой казной клетку не видно: стоит она на поле, а место за ней прячет крыша.
+  const { ring, small } = landDef(s.land), shade = [ring?.around, small].flatMap((c): Cell[] => (c ? [[c[0], c[1] - 1]] : []))
+  const busy = [...road, ...shade, ...old.map((p) => p.cell), ...s.board.buildings.map((b) => b.cell), ...pieces.map((p) => p.cell)], away = (c: Cell) => Math.min(...road.map((x) => far(x, c)))
   const free = land.cells.filter((c, i) => land.ground[i] === 'grass' && !busy.some((x) => same(x, c))), out: Cell[] = []
   for (const [near, last] of STARS.reach) {
     const fits = (c: Cell) => out.every((x) => far(x, c) >= STARS.apart) && within(s, c, range), list = shuffle(r, free)

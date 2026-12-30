@@ -740,7 +740,7 @@ export class Build {
       showTip({ title: def.name, text: def.text, foot: 'Щёлкни, чтобы взять.' }, { x: p.x, y: p.y }, this)
       return
     }
-    if (this.open && a.building === null && this.present(a.cell)) return
+    if (this.present(a.cell)) return
     if (!road || !this.open) return
     const piece = this.pieceAt(a.cell), def = piece && PIECES.find((p) => p.id === piece.def)
     if (def) {
@@ -751,10 +751,10 @@ export class Build {
     if (!this.isEnd(a.cell)) this.frames.add(g.at(a.cell, 0.1), GOLD, 0.9)
   }
 
-  /** Карусель и малая казна рассказывают о своём правиле. Поворот кольца говорит то же самое: на нём стоит знак. */
+  /** Карусель и малая казна рассказывают о своём правиле, и пока кубики лежат в лотке, тоже: в этот миг оно и нужно. Клетка со знаком кольца говорит то же самое. */
   private present(cell: Cell): boolean {
     const { ring, small } = landDef(this.app.run!.land), turn = !!ring && same(ring.from, cell)
-    const tip = ring && (turn || same(ring.around, cell)) ? { title: RING_SIGN.name, text: RING_SIGN.text, best: RING_SIGN.tip, foot: turn ? this.pinned(cell) : undefined }
+    const tip = ring && (turn || same(ring.around, cell)) ? { title: RING_SIGN.name, text: RING_SIGN.text, best: RING_SIGN.tip, foot: turn && this.open ? this.pinned(cell) : undefined }
       : small && same(small, cell) ? { title: 'Малая казна', text: 'Считает одинаковые грани всех кубиков, которые проехали мимо.', best: 'Собери в большой казне стрит: множители перемножатся.' } : null
     if (!tip) return false
     // Та же сценка, что на карточке земли: её можно пересмотреть в любой миг. Самого предмета подсказка не закрывает.

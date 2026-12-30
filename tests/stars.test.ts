@@ -41,8 +41,17 @@ test('две звезды лежат на свободной траве в ст�
   }
 })
 
+test('за каруселью и за малой казной звезды нет: домик закрыл бы её целиком', () => {
+  for (const [land, hidden] of [['fair', '4,2'], ['capital', '4,2']] as const) for (let i = 0; i < 20; i++) {
+    let s = begin(land, `за домиком-${i}`)
+    // На Ярмарке там в начале лежит само кольцо: тянем его выше, чтобы клетка освободилась.
+    if (land === 'fair') { const cells = core.bendStreet(s, 'main', [4, 2], [4, 1])!; s = { ...s, board: { ...s.board, streets: s.board.streets.map((x) => (x.id === 'main' ? { ...x, cells } : x)) } } }
+    for (let round = 1; round <= 3; round++) { if (round > 1 || land === 'capital') assert.ok(!at(starsOf(s)).includes(hidden), `${land} ${i}, раунд ${round}`); s = next(s) }
+  }
+})
+
 test('до каждой звезды дорога дотянется, и все кубики доедут', () => {
-  for (const land of ['river', 'hill', 'harbor'] as const) for (let i = 0; i < 12; i++) {
+  for (const land of ['river', 'hill', 'harbor', 'fair', 'capital'] as const) for (let i = 0; i < 12; i++) {
     const s = begin(land, `рядом-${i}`), range = core.rulesOf(s).range
     for (const { cell } of starsOf(s)) {
       const fits = s.board.streets.some((x) => x.cells.slice(1, -1).some((grab) => {

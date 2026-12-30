@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { core } from '../src/core/index.ts'
+import { landDef } from '../src/core/defs.ts'
 import { launch } from '../src/core/launch.ts'
 import { makeRng } from '../src/core/rng.ts'
 import { usualRuns } from '../src/core/usual.ts'
@@ -61,14 +62,19 @@ test('город между раундами меряют без испытан�
 
 test('таблица комбинаций показывает тот самый множитель, который посчитает казна', () => {
   const r = makeRng('mults'), all = { buildings: BUILDINGS.map((b) => b.id), dice: DICE.map((d) => d.id), amulets: AMULETS.map((a) => a.id), pieces: PIECES.map((p) => p.id) }
-  let n = 0
+  let n = 0, pairs = 0
   for (let i = 0; i < 300; i++) {
     const s = { ...anyTown(r, all), comboLevels: { three: 1, four: 2 } }, l = launch(s, s.tray, { quiet: true }), mults = core.multsOf(s)
     if (mults[l.combo] === undefined) continue
     n++
-    assert.equal(mults[l.combo], l.mult, `город ${i}: ${l.combo}`)
+    // В Столице у строки таблицы свой множитель, с улучшениями и без амулетов. То, что посчитает казна, стоит под именем пары.
+    if (landDef(s.land).small) {
+      const { mult, up } = COMBOS.find((c) => c.id === l.combo)!, level = (s.comboLevels as Record<string, number>)[l.combo] ?? 0
+      if (!s.usedCombos.length) assert.equal(mults[l.combo], mult + up * level, `город ${i}: ${l.combo} сама по себе`)
+      if (l.small && l.combo !== 'scatter') { pairs++; assert.equal(mults[`${l.small}+${l.combo}`], l.mult, `город ${i}: ${l.small} и ${l.combo}`) }
+    } else assert.equal(mults[l.combo], l.mult, `город ${i}: ${l.combo}`)
   }
-  assert.ok(n > 250)
+  assert.ok(n > 250 && pairs > 0, `${n}, пар ${pairs}`)
   const plain = core.multsOf(site({ dice: bones(5) }))
   assert.deepEqual(plain, Object.fromEntries(COMBOS.filter((c) => !['six', 'seven', 'eight', 'rainbow', 'stairs'].includes(c.id)).map((c) => [c.id, c.mult])))
   // Вишни усиливают всё, где есть одинаковые, а стрит не трогают.

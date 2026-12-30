@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { graphOf, ringCells } from '../core/board.ts'
+import { landDef } from '../core/defs.ts'
 import type { Board, Building, BuildingDef, Cell, Level, RunState } from '../core/types.ts'
 import { h, num } from '../ui/dom.ts'
 import { marksOf } from '../ui/cares.ts'
@@ -176,8 +177,11 @@ export class Signs {
     if (!numbers.length && !this.numbers.length) return
     this.numbers = numbers
     this.stale = true
+    this.yielded(numbers)
     this.stage.invalidate()
   }
+  /** Таблички самой земли уступают тем же числам: карусель и малая казна сдвинуться не могут и гаснут. */
+  yielded: (numbers: readonly Note[]) => void = () => {}
 
   /**
    * Город, каким он станет: таблички меняются на глазах. Камень нового касания загорается бирюзовым, потерянного краснеет, а число
@@ -244,6 +248,7 @@ export class Signs {
   launch(on: boolean) {
     this.busy = on
     this.root.classList.toggle('riding', on)
+    this.root.classList.toggle('circling', on && !!this.run && !!landDef(this.run.land).ring)
     this.stale = true
     const board = document.querySelector('.scales-board')
     if (on && board) this.grows.observe(board); else this.grows.disconnect()

@@ -78,6 +78,7 @@ export class HandSound {
       case 'dieGained': s.hit('felt', { gain: 0.26 }); s.hit('click', { gain: 0.1, at: 0.02 }); s.hit('felt', { gain: 0.14, at: 0.12 }); s.note('town', penta(5), { gain: 0.15, at: 0.05 }); break
       case 'faceChanged': s.hit('chisel', { gain: 0.17 }); break
       case 'amuletHung': s.hit('chain', { gain: 0.17 }); break
+      case 'amuletRaised': s.hit('chain', { gain: 0.14 }); s.hit('chisel', { gain: 0.13, at: 0.09 }); s.note('brass', penta(3), { gain: 0.1, at: 0.16 }); break
       case 'decree': s.hit('page', { gain: 0.09 }); s.hit('thump', { gain: 0.4, at: 0.17 }); s.hit('wood', { gain: 0.12, at: 0.175, rate: 0.75 }); s.note('brass', penta(3), { gain: 0.11, at: 0.24 }); break
       case 'ruleGained': s.hit('thump', { gain: 0.22 }); s.note('town', penta(4), { gain: 0.17, at: 0.06 }); break
       case 'money': this.purse(e.coins); break
@@ -87,7 +88,7 @@ export class HandSound {
       case 'roadsShown': case 'rewardWaiting': this.page(); break
       case 'offered': if (this.free('offered', 0.3)) for (let i = 0; i < Math.min(3, e.offers.length); i++) s.hit('page', { gain: 0.045, at: 0.12 + i * 0.09, rate: 1.25 }); break
       case 'buildingClosed': s.hit('wood', { gain: 0.2, rate: 0.7 }); break
-      // Осознанная тишина: `dieSold` и `amuletSold` звучат деньгами, `runWon` и `runLost` доигрывает лютня.
+      // Осознанная тишина: `dieSold` звучит деньгами, `runWon` и `runLost` доигрывает лютня.
       default: break
     }
   }

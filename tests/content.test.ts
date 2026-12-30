@@ -11,7 +11,7 @@ const things = [
   ...BUILDINGS.map((x) => ({ what: 'здание', perLevel: true, ...x })),
   ...DICE.map((x) => ({ what: 'кубик', perLevel: false, ...x })),
   ...PIECES.map((x) => ({ what: 'деталь', perLevel: false, ...x })),
-  ...AMULETS.map((x) => ({ what: 'амулет', perLevel: false, ...x })),
+  ...AMULETS.map((x) => ({ what: 'амулет', perLevel: true, ...x })),
 ]
 const lines = (t: Text): readonly string[] => (typeof t === 'string' ? [t] : t)
 const actions = (e: Effect): readonly Action[] => (Array.isArray(e.do) ? e.do : [e.do]) as readonly Action[]

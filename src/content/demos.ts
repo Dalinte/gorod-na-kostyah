@@ -31,6 +31,8 @@ export interface DemoTry {
   /** Следующие ходы: что выпало на тех же кубиках. Дома, дорога и порядок прежние. */
   then?: readonly (readonly Pips[])[]
   amulets?: readonly AmuletId[]
+  /** Какой из них улучшен. */
+  raised?: AmuletId
   /** Сколько клеток проедет кубик. Обычно хватает с запасом. */
   range?: number
   coins?: number

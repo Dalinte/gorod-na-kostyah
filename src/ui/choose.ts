@@ -1,21 +1,21 @@
 import './choose.css'
 import type { App } from '../app/contract.ts'
-import type { Building, BuildPreview, Command, Die, EngraveChoice, GlyphId, Level, Pips, RunState } from '../core/types.ts'
+import type { AmuletId, Building, BuildPreview, Command, Die, EngraveChoice, GlyphId, Level, Pips, RunState } from '../core/types.ts'
 import { SERVICES } from '../content/index.ts'
 import { wasPips } from '../scene/remade.ts'
-import { cardTag, cardTip, houseFace, lift } from './card.ts'
+import { amuletFace, cardTag, cardTip, houseFace, lift } from './card.ts'
 import { dieFigure, faceOf } from './dieart.ts'
 import { h } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { usualWith } from './ladder.ts'
-import { building, dieKind, hasFeature, pip, stand } from './look.ts'
+import { amulet, amuletArt, building, dieKind, hasFeature, pip, stand } from './look.ts'
 import { lying } from './lying.ts'
 import type { Screens } from './screens.ts'
 import { amount, points } from './text.ts'
-import { tip } from './tip.ts'
+import { hushTips, tip } from './tip.ts'
 import { dieTip } from './tray.ts'
 
-// Выбор предмета поверх экрана: дом для Зодчего, кубик для Скупщика и для замены, грань для Гравёра.
+// Выбор предмета поверх экрана: дом для Зодчего, кубик и амулет для замены, грань для Гравёра.
 
 interface Ask<T> { title: string; text?: string; build: (done: (value: T) => void) => Node; wide?: boolean }
 
@@ -27,6 +27,8 @@ function ask<T>(screens: Screens, o: Ask<T>): Promise<T | null> {
       h('h2', null, o.title), o.text && h('p', { class: 'lead' }, o.text), o.build(done),
       h('button', { class: 'patch', type: 'button', onclick: () => screens.close(el) }, 'Передумать')))
     el.addEventListener('pointerdown', (e) => { if (e.target === el) screens.close(el) })
+    // Окно открылось под неподвижной мышью: карточка под ней заговорит, только когда мышь тронется, иначе её подсказка закроет заголовок.
+    hushTips()
     screens.show(el, { onClose: () => resolve(value) })
   })
 }
@@ -34,7 +36,7 @@ function ask<T>(screens: Screens, o: Ask<T>): Promise<T | null> {
 /** Сколько клеток дороги касается дома: столько раз мимо него проедет каждый кубик. */
 export const passesOf = (run: RunState, b: Building) => new Set(run.board.streets.flatMap((s) => s.cells).filter((c) => Math.abs(c[0] - b.cell[0]) + Math.abs(c[1] - b.cell[1]) === 1).map(String)).size
 
-/** Главное, что изменит надстройка: очки обычного хода, а если их нет, монеты или очки навсегда. Нуля не пишем. */
+/** Главное, что изменит надстройка или обмен: очки обычного хода, а если их нет, монеты или очки навсегда. Нуля не пишем. */
 function gainOf(p: BuildPreview | undefined): HTMLElement | null {
   if (!p?.ok) return null
   const stars = p.after - p.before, [n, sign] = stars ? [stars, 'points' as const] : p.coins ? [p.coins, 'coin' as const] : [p.forever ?? 0, 'forever' as const]
@@ -76,6 +78,32 @@ export function houseList(app: App, o: Raise, pick: (building: number) => void):
 /** Тот же выбор поверх лавки. */
 export const chooseBuilding = (app: App, screens: Screens, o: Raise & { title: string }): Promise<number | null> =>
   ask<number>(screens, { title: o.title, wide: true, build: (done) => { const { lead, list } = houseList(app, o, done); return h('div', { class: 'pick-all' }, lead && h('p', { class: 'lead' }, lead), list) } })
+
+/**
+ * Свои амулеты в том же порядке, что на рейке. `raise`: какой из них улучшить, и тогда видно, как вырастет его число. Иначе это обмен: какой снять.
+ * Под каждым стоит, сколько прибавит или отнимет обычный ход. `command` это само дело: по нему ядро и считает.
+ * Лишний переброс и последний ход раунда в обычный ход не входят: снять Лапку на таком счету выходило бы даром, поэтому вместо числа там честное слово.
+ */
+export function amuletList(app: App, o: { raise?: boolean; command: (amulet: number) => Command }, pick: (amulet: number) => void): { lead: string; list: HTMLElement } {
+  const run = app.run!, blind = app.rules().hideForecast > 0, tried = run.amulets.map((a, i) => (o.raise && a.level ? undefined : app.preview(o.command(i)))), hidden = (i: number) => !o.raise && app.loss(run, { amulet: run.amulets[i]!.id }) === 0
+  return {
+    lead: !blind && tried.some((p) => gainOf(p)) ? `${o.raise ? 'Зелёным написано' : 'Под каждым написано'}, сколько ${o.raise ? 'прибавит' : 'прибавит или потеряет'} ход ${usualWith(run)}.` : '',
+    list: h('div', { class: 'pick-grid' }, run.amulets.map((a, i) => {
+      const top = !!o.raise && !!a.level, face = o.raise && !top ? amuletFace(a.id, false, 2, 1) : amuletFace(a.id, false, a.level)
+      const el = h('button', { class: 'pick-house pick-charm', type: 'button', disabled: top, onclick: () => pick(i) },
+        h('span', { class: 'pick-fig' }, o.raise && !top ? lift() : stand(face.rarity), face.figure()),
+        cardTag({ ...face, ribbons: [] }, 'pick-tag', h('span', { class: 'pick-foot' }, top ? h('b', { class: 'over' }, 'Уже улучшен') : !blind && (hidden(i) ? h('b', { class: 'over' }, 'Не измерить') : gainOf(tried[i])))))
+      tip(el, () => cardTip(face), 500)
+      return el
+    })),
+  }
+}
+/** Все места заняты: какой амулет уступит место новому. null: передумал. */
+export const chooseAmulet = (app: App, screens: Screens, next: AmuletId, command: (amulet: number) => Command): Promise<number | null> =>
+  ask<number>(screens, {
+    title: 'Какой амулет снять?', wide: true,
+    build: (done) => { const { lead, list } = amuletList(app, { command }, done); return h('div', { class: 'pick-all' }, h('p', { class: 'lead' }, 'На его место повесишь ', amuletArt(next, 'pick-next'), h('b', null, amulet(next).name), `. ${lead}`), list) },
+  })
 
 const dieButton = (die: Die, click: () => void, face?: number) => {
   const el = h('button', { class: 'pick-die', type: 'button', onclick: click }, dieFigure(die.kind), h('span', null, dieKind(die.kind).name.replace(' кубик', '')), h('span', { class: 'mini' }, die.faces.map((_, i) => faceOf(die, i, true))))

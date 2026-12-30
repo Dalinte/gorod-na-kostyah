@@ -7,7 +7,7 @@ import { meet, nextOffers } from './offers.ts'
 import { makeRng } from './rng.ts'
 import { startRewards, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
-import { buy, chooseRoad, leaveShop, openShop, orderAmulets, refreshShop, sellAmulet, service, takeReward } from './shop.ts'
+import { buy, chooseRoad, leaveShop, openShop, orderAmulets, refreshShop, service, takeReward } from './shop.ts'
 import { draftOf, makeDie, type Draft, type Events } from './state.ts'
 import { layPiece, liftPiece, pave } from './street.ts'
 import { firstSample, order, reroll, roll, runLaunch } from './tray.ts'
@@ -106,7 +106,7 @@ const giveUp = (s: Draft, _c: Command, ev: Events): Refusal | void => {
 }
 const HANDLERS: Handlers = {
   take, skipOffer, refreshOffers, pave, layPiece, liftPiece, moveBuilding, razeBuilding, roll, reroll, order,
-  openShop, buy, service, refreshShop, leaveShop, orderAmulets, sellAmulet, chooseRoad, takeReward, giveUp,
+  openShop, buy, service, refreshShop, leaveShop, orderAmulets, chooseRoad, takeReward, giveUp,
 }
 
 /** Команды, которые открывают новую случайность: вернуться за них нельзя. */

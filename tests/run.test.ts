@@ -80,7 +80,6 @@ test('отказ не меняет состояние и называет при
   no({ type: 'layPiece', piece: 'signLoop', at: [1, 0] }, 'signNeedsStreet')
   no({ type: 'liftPiece', at: [4, 1] }, 'noSuchThing')
   no({ type: 'buy', item: 0 }, 'wrongPhase')
-  no({ type: 'sellAmulet', index: 0 }, 'noSuchThing')
   const river = LONG.map(([x, y]) => [x, y] as const)
   no({ type: 'pave', street: 'main', cells: river }, 'needsBridge')
   assert.equal(JSON.stringify(state), before)

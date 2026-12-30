@@ -5,7 +5,7 @@ import { LANDS } from '../../src/content/index.ts'
 import { canRefreshOffers } from '../../src/core/build.ts'
 import { amuletDef, buildingDef, compiled, pieceDef } from '../../src/core/defs.ts'
 import { graphOf } from '../../src/core/board.ts'
-import { core } from '../../src/core/index.ts'
+import { core, hooksFull } from '../../src/core/index.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
 import type { Launched } from '../../src/core/launch.ts'
 import type { RngState } from '../../src/core/rng.ts'
@@ -478,15 +478,15 @@ export class Brain implements Bot {
     return worst
   }
 
-  /** Что можно купить: каждый товар и лучшее предложение каждого мастера. Для полных крючков сначала продаётся слабый амулет. */
+  /** Что можно купить: каждый товар и лучшее предложение каждого мастера. Места заняты: новый амулет меняют на самый слабый. */
   private wares(s: RunState): Command[][] {
     const out: Command[][] = [], rules = core.rulesOf(s), shop = s.shop!, { coins } = s
-    const full = s.amulets.length >= rules.hooks && shop.items.some((x) => x.kind === 'amulet' && !x.sold && x.price <= coins + 4)
-    const index = full ? this.worst(s) : 0
+    const full = hooksFull(s) && !shop.hung && shop.items.some((x) => x.kind === 'amulet' && !x.sold && x.price <= coins)
+    const amulet = full ? this.worst(s) : undefined
     shop.items.forEach((x, item) => {
       if (x.sold) return
-      if (x.kind === 'amulet' && s.amulets.length >= rules.hooks) { if (full) out.push([{ type: 'sellAmulet', index }, { type: 'buy', item }]); return }
-      if (x.price > coins) return
+      if (x.price > coins || (x.kind === 'amulet' && shop.hung)) return
+      if (x.kind === 'amulet') { out.push([{ type: 'buy', item, amulet }]); return }
       out.push([{ type: 'buy', item, swap: x.kind === 'die' && s.dice.length >= rules.trayMax ? this.weak(s)[0] : undefined }])
     })
     const can = (service: 'architect' | 'engraver', building?: number) => (shop.services ?? [service]).includes(service) && !shop.servicesUsed.includes(service) && core.priceOf(s, { service, building }) <= coins
@@ -575,13 +575,12 @@ export class Brain implements Bot {
     this.think()
     this.hurry(s)
     const list: Command[][] = []
-    const index = reward.kind === 'amulet' && s.amulets.length >= rules.hooks ? this.worst(s) : -1
     if (reward.kind === 'upgrade') {
       const { w } = this.survey(s), t = look1(s), v = (b: Building) => { const i = s.board.buildings.indexOf(b); return w[i]! * t[i]! + (needOf(b.def).neighbours ? 9 : 0) }
       for (const b of raisable(s).sort((a, b) => v(b) - v(a)).slice(0, this.k.pairs ? 8 : 5)) list.push([{ type: 'takeReward', building: b.id }])
-    } else reward.options.forEach((_, option) => {
-      if (index >= 0) list.push([{ type: 'sellAmulet', index }, { type: 'takeReward', option }])
-      else if (reward.kind === 'die' && s.stats.launches > 0 && s.dice.length >= rules.trayMax) for (const swap of this.weak(s)) list.push([{ type: 'takeReward', option, swap }])
+    } else if (reward.kind === 'amulet' && hooksFull(s)) s.amulets.forEach((a, amulet) => { if (!a.level) list.push([{ type: 'takeReward', amulet }]) })
+    else reward.options.forEach((_, option) => {
+      if (reward.kind === 'die' && s.stats.launches > 0 && s.dice.length >= rules.trayMax) for (const swap of this.weak(s)) list.push([{ type: 'takeReward', option, swap }])
       else list.push([{ type: 'takeReward', option }])
     })
     let best: Command[] = [{ type: 'takeReward' }], top = this.deep(s)

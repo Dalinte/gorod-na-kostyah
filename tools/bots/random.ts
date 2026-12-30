@@ -1,6 +1,6 @@
 // Наугад: карта, клетка, оставленные грани и покупки случайные. Подсветки клеток и прогноза не видит.
 // По нему видно, можно ли победить, ничего не понимая.
-import { core } from '../../src/core/index.ts'
+import { core, hooksFull } from '../../src/core/index.ts'
 import { chance, int, pick, shuffle, type RngState } from '../../src/core/rng.ts'
 import type { Cell, Command, RunState } from '../../src/core/types.ts'
 import { Game, type Bot } from './game.ts'
@@ -63,13 +63,14 @@ export class Random implements Bot {
       const low = s.board.buildings.filter((b) => b.level < 3)
       return void this.g.do({ type: 'takeReward', building: low.length ? pick(this.r, low).id : undefined })
     }
+    if (w.kind === 'amulet' && hooksFull(s)) { if (!this.g.do({ type: 'takeReward', amulet: int(this.r, 0, s.amulets.length - 1) })) this.g.do({ type: 'takeReward' }); return }
     const swap = w.kind === 'die' && s.dice.length >= core.rulesOf(s).trayMax ? pick(this.r, s.dice).id : undefined
     if (!w.options.length || !this.g.do({ type: 'takeReward', option: int(this.r, 0, w.options.length - 1), swap })) this.g.do({ type: 'takeReward' })
   }
 
   private shop(s: RunState) {
     const rules = core.rulesOf(s), list: Command[] = [{ type: 'leaveShop' }]
-    s.shop!.items.forEach((_, item) => list.push({ type: 'buy', item, swap: s.dice.length >= rules.trayMax ? pick(this.r, s.dice).id : undefined }))
+    s.shop!.items.forEach((_, item) => list.push({ type: 'buy', item, swap: s.dice.length >= rules.trayMax ? pick(this.r, s.dice).id : undefined, amulet: hooksFull(s) ? int(this.r, 0, s.amulets.length - 1) : undefined }))
     if (s.board.buildings.length) list.push({ type: 'service', service: 'architect', building: pick(this.r, s.board.buildings).id })
     list.push({ type: 'service', service: 'mason' }, { type: 'service', service: 'joiner' })
     const can = list.filter((c) => typeof Game.try(s, c) !== 'string')

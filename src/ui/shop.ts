@@ -2,10 +2,11 @@ import './shop.css'
 import { mustBuy } from './action.ts'
 import type { App } from '../app/contract.ts'
 import type { RunState, ServiceId, ShopItem } from '../core/types.ts'
-import { SERVICES } from '../content/index.ts'
+import { REFUSALS, SERVICES } from '../content/index.ts'
+import { hooksFull } from '../core/index.ts'
 import { berths } from './berths.ts'
 import { amuletFace, cardTag, cardTip, comboFace, dieFace, type Face } from './card.ts'
-import { chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
+import { chooseAmulet, chooseBuilding, chooseDie, chooseEngraving } from './choose.ts'
 import { multAt } from './combos.ts'
 import { mastersOf, metMasters } from './desk.ts'
 import { h, num } from './dom.ts'
@@ -20,7 +21,7 @@ import { tip } from './tip.ts'
 
 const price = (n: number, coins: number, from = false) => h('b', { class: `price${n > coins ? ' poor' : ''}` }, from && 'от', glyph('coin'), String(n))
 
-/** Лавка: на полке три вещи с бирками, у прилавка двое мастеров. Выбор маленький, поэтому всё крупное. */
+/** Лавка: на полке три вещи с бирками, у прилавка двое мастеров. Выбор маленький, поэтому всё крупное. Амулет за посещение один: купил, и остальные гаснут. */
 export class Shop {
   readonly el: HTMLElement
   private readonly app: App
@@ -73,7 +74,7 @@ export class Shop {
   }
 
   private face(item: ShopItem, run: RunState): Face {
-    if (item.kind === 'amulet') return amuletFace(item.def, !!item.fresh)
+    if (item.kind === 'amulet') return amuletFace(item.def, !!item.fresh, 1, undefined, hooksFull(run) && !item.sold && !run.shop!.hung ? [['Обмен', 'quiet']] : [])
     if (item.kind === 'die') return dieFace(item.def, !!item.fresh, item.sold ? undefined : { run, trayMax: this.app.rules().trayMax })
     // Проданный свиток показывает то, что купили, а не следующее улучшение.
     const level = (run.comboLevels[item.combo] ?? 0) - Number(item.sold)
@@ -81,11 +82,21 @@ export class Shop {
   }
 
   private item(item: ShopItem, i: number, run: RunState) {
-    const cost = this.app.price({ item: i }), poor = cost > run.coins, face = this.face(item, run), art = face.figure()
-    const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${poor ? ' dear' : ''}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, disabled: item.sold, onclick: () => { if (poor) { sayNo('Не хватает монет.'); return } const from = art.getBoundingClientRect(); if (this.app.send({ type: 'buy', item: i }) && item.kind !== 'die') fly(art, from, item.kind === 'amulet' ? this.spots.hooks() : this.spots.board()) } },
-      h('span', { class: 'ware-art' }, art), cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : price(cost, run.coins)))
+    const cost = this.app.price({ item: i }), closed = item.kind === 'amulet' && !item.sold && !!run.shop!.hung, poor = !closed && cost > run.coins, face = this.face(item, run), art = face.figure()
+    const el = h('button', { class: `ware${item.sold ? ' sold' : ''}${closed ? ' closed' : ''}${poor ? ' dear' : ''}`, type: 'button', 'aria-label': face.name, style: { '--i': i }, disabled: item.sold, 'aria-disabled': closed || null, onclick: () => void this.buy(i, art) },
+      h('span', { class: 'ware-art' }, art), cardTag(face, 'ware-tag', item.sold ? h('b', { class: 'over' }, 'Продано') : closed ? h('b', { class: 'over' }, 'Один за раз') : price(cost, run.coins)))
     if (!item.sold && item.kind !== 'decree') tip(el, () => cardTip(face), 300)
     return el
+  }
+  private async buy(i: number, art: HTMLElement) {
+    const run = this.app.run!, item = run.shop!.items[i]!
+    if (item.kind === 'amulet' && run.shop!.hung) { sayNo(REFUSALS.oneAmulet); return }
+    if (this.app.price({ item: i }) > run.coins) { sayNo(REFUSALS.notEnoughCoins); return }
+    let amulet: number | null = null
+    // Все места заняты: сначала игрок выбирает, что снять, и видит, что из этого выйдет.
+    if (item.kind === 'amulet' && hooksFull(run)) { amulet = await chooseAmulet(this.app, this.screens, item.def, (amulet) => ({ type: 'buy', item: i, amulet })); if (amulet === null) return }
+    const from = art.getBoundingClientRect()
+    if (this.app.send({ type: 'buy', item: i, ...(amulet !== null ? { amulet } : null) }) && item.kind !== 'die') fly(art, from, item.kind === 'amulet' ? this.spots.hooks() : this.spots.board())
   }
 
   /** `fresh`: игрок видит его впервые. `turn`: каким по счёту мастер выходит к прилавку, −1 если он уже стоит. */

@@ -27,7 +27,7 @@ export function cellsOf(app: App): CellsFrom[] {
   if (gifted) for (const g of gifts) put(guild(g.id).name, g.add, () => crest(g.id))
   put('Награды пути', left - rounds, () => icon('gate'))
   put(SERVICES.mason.name, mason, () => master('mason'))
-  for (const a of run.amulets) put(amulet(a.id).name, adds(amulet(a.id)), () => amuletArt(a.id))
+  for (const a of run.amulets) put(amulet(a.id).name, adds(amulet(a.id), a.level), () => amuletArt(a.id))
   for (const b of run.board.buildings) put(building(b.def).name, adds(building(b.def), b.level), () => figure(b.def))
   if (!behind(run)) for (const id of run.trials) put(trial(id).name, adds(trial(id)), () => seal(id))
   put('Сложность', start + STEPS.slice(0, run.step).reduce((n, s) => n + adds(s), 0), () => icon('lock'))

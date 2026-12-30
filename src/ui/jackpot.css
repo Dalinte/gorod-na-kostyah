@@ -32,7 +32,7 @@
 .jackpot-title{padding-right:.2rem;font:800 max(22px,2.9rem)/1 "Alegreya",serif;color:#ffe2a0}
 .jackpot-part{display:grid;justify-items:center;gap:.25rem}.jackpot-and{font-style:normal;font-size:1.5em;color:#ffcf6a}
 .jackpot-pile,.jackpot-charms{display:flex;align-items:center;height:5rem}.jackpot-pile .glyph{width:4.1rem;height:4.1rem;filter:drop-shadow(0 .2rem .2rem #0009)}.jackpot-pile .glyph+.glyph{margin-left:-1.7rem}.jackpot-pile .is-gone{visibility:hidden}
-.jackpot-charms{gap:.5rem}.jackpot-charms .sp{width:4.7rem;filter:drop-shadow(0 .3rem .3rem #000a)}
+.jackpot-charms{gap:.5rem}.jackpot-charms>.glyph{width:3.4rem;height:3.4rem;margin-right:.2rem}.jackpot-charms .sp{width:4.7rem;filter:drop-shadow(0 .3rem .3rem #000a)}
 .jackpot-coin{position:fixed;z-index:96;pointer-events:none;filter:drop-shadow(0 0 .6rem #ffb84a)}
 /* Без движения и без видеокарты кубики плоские, но свои: вид и общая грань на месте */
 .jackpot-flat{left:0;right:0;top:33rem;display:flex;justify-content:center;gap:1.5rem}.jackpot-flat .pip{width:7.6rem;height:7.6rem;border-radius:22%;box-shadow:0 0 0 .34rem #ffcf4d,0 0 1.6rem .3rem #ffb84a99}.jackpot-flat .pip rect{fill:var(--tone);stroke:#2a1a10}.jackpot-flat .pip circle{fill:var(--dot)}

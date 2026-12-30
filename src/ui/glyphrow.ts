@@ -320,9 +320,10 @@ export function badgeParts(def: Rowed, level: Level = 1): { when: Token[]; does:
 export const badgeOf = (def: Rowed, level: Level = 1): Token[] => { const { when, does } = badgeParts(def, level); return [...when, ...does] }
 
 /** Развилка: что дадут за эту цель. На сколько она выше, сказано словами. */
-export function roadRow({ reward: r }: RoadDef): Token[] {
+/** `raise`: вместо нового амулета улучшение своего. */
+export function roadRow({ reward: r }: RoadDef, raise = false): Token[] {
   return [
-    ...(r.upgrade ? [mark('house'), mark('level')] : []), ...(r.amulets ? [mark('amulet')] : []), ...(r.dice ? [mark('die')] : []),
+    ...(r.upgrade ? [mark('house'), mark('level')] : []), ...(r.amulets ? [mark('amulet'), ...(raise ? [mark('level')] : [])] : []), ...(r.dice ? [mark('die')] : []),
     ...(r.coins ? [signed(r.coins), mark('coin')] : []), ...(r.range ? [signed(r.range), mark('cells')] : []),
   ]
 }

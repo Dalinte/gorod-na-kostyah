@@ -1,6 +1,7 @@
 import './jackpot.css'
 import { slot } from '../app/save.ts'
 import { paceOf, settings } from '../app/settings.ts'
+import { hooksFull } from '../core/index.ts'
 import type { ComboId, GameEvent, RunState } from '../core/types.ts'
 import { toneOf } from '../scene/die.ts'
 import { Feast } from '../scene/feast.ts'
@@ -48,21 +49,22 @@ function again(seed: string, combo: ComboId): boolean {
 
 const coinsOf = (n: number) => `${n} ${plural(n, 'монета', 'монеты', 'монет')}`
 const flat = ({ dice, pips }: Pomp) => h('div', { class: 'jackpot-flat' }, dice.map(({ kind }) => { const { base, dot } = toneOf(kind), el = pip(pips); el.style.setProperty('--tone', base); el.style.setProperty('--dot', dot); return el }))
-/** Приз виден целиком: стопка монет, которая сейчас улетит в запас, и амулеты, из которых выбирают. */
-const prizeOf = ({ coins, amulets }: Pomp) => h('div', { class: 'jackpot-prize' }, h('b', { class: 'jackpot-title' }, 'Твой приз'),
+/** Приз виден целиком: стопка монет, которая сейчас улетит в запас, и амулеты, из которых выбирают. `raise`: новому места нет, и выбирают из своих. */
+const prizeOf = ({ coins, amulets }: Pomp, raise: boolean) => h('div', { class: 'jackpot-prize' }, h('b', { class: 'jackpot-title' }, 'Твой приз'),
   h('span', { class: 'jackpot-part' }, h('span', { class: 'jackpot-pile' }, Array.from({ length: coins }, () => glyph('coin'))), h('span', null, coinsOf(coins))),
-  amulets.length > 0 && [h('i', { class: 'jackpot-and' }, '+'), h('span', { class: 'jackpot-part' }, h('span', { class: 'jackpot-charms' }, amulets.map((id) => amuletArt(id))), h('span', null, 'Амулет на выбор'))])
+  amulets.length > 0 && [h('i', { class: 'jackpot-and' }, '+'), h('span', { class: 'jackpot-part' }, h('span', { class: 'jackpot-charms' }, raise ? glyph('level') : null, amulets.map((id) => amuletArt(id))), h('span', null, raise ? 'Улучшишь один амулет' : 'Амулет на выбор'))])
 
 /**
  * Казна посчитала редкую комбинацию: слово, кубики, монеты и приз на весь экран. `place`: запас монет, туда они и улетают, и число в нём растёт с каждой.
  * Пока праздник идёт, на запасе стоит метка `held`: число ведёт он. null: праздновать нечего.
  */
 export function jackpot(run: RunState, events: readonly GameEvent[], place: HTMLElement): { done: Promise<void>; skip: () => void } | null {
-  const pomp = run.lesson ? null : pompOf(events)
-  if (!pomp) return null
+  const found = run.lesson ? null : pompOf(events), raise = hooksFull(run)
+  if (!found) return null
+  const pomp = found.amulets.length && raise ? { ...found, amulets: run.amulets.filter((a) => !a.level).map((a) => a.id) } : found
   const more = again(run.seed, pomp.combo), plan = feastPlan(pomp, more, paceOf() > 1 ? 1.25 : 1), { calm } = settings
   const dice = calm ? null : stage(), word = h('b', { class: 'jackpot-word', 'aria-hidden': 'true' }, [...`${pomp.name}!`].map((x, i) => h('i', { style: { '--i': i } }, x === ' ' ? '\u00a0' : x)))
-  const says = `${pomp.name}! ${pomp.coins ? `Приз: ${coinsOf(pomp.coins)}${pomp.amulets.length ? ' и амулет на выбор' : ''}.` : ''}`, prize = pomp.coins ? prizeOf(pomp) : null
+  const says = `${pomp.name}! ${pomp.coins ? `Приз: ${coinsOf(pomp.coins)}${!pomp.amulets.length ? '' : raise ? ' и улучшение амулета' : ' и амулет на выбор'}.` : ''}`, prize = pomp.coins ? prizeOf(pomp, raise) : null
   const el = h('div', { class: `jackpot${pomp.big ? ' is-big' : ''}${more ? ' is-again' : ''}${calm ? ' is-still' : ''}`, role: 'status', 'aria-label': says }, h('div', { class: 'jackpot-dim' }), h('div', { class: 'jackpot-rays' }), dice ? dice.canvas : flat(pomp), h('div', { class: 'jackpot-flash' }), word, prize)
   const purse = place.getBoundingClientRect(), count = place.querySelector<HTMLElement>('b'), had = Number(count?.dataset.n ?? run.coins - pomp.coins), timers: number[] = [], flying = new Set<HTMLElement>()
   let landed = 0, stop = () => {}, finish = () => {}

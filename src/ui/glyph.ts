@@ -39,7 +39,7 @@ export function badge(def: Rowed, level: Level = 1): HTMLElement {
   return el
 }
 /** Развилка: награда за цель, «+4 монеты». */
-export const roadFormula = (def: RoadDef): HTMLElement => row(roadRow(def), 'formula')
+export const roadFormula = (def: RoadDef, raise?: boolean): HTMLElement => row(roadRow(def, raise), 'formula')
 /** Чем занята гильдия. */
 export const guildFormula = (id: GuildId): HTMLElement => row(GUILD_ROWS[id], 'formula')
 /** Улучшение комбинации: «×2 → 3», множитель до него и после. */

@@ -356,9 +356,10 @@ export interface AmuletDef {
   id: AmuletId
   name: string
   rarity: Rarity
+  /** Числа обычного амулета и улучшенного. */
   num: NumTable
   effects: readonly Effect[]
-  text: string
+  text: Text
   /** Земли, где условие амулета невыполнимо: там его не предлагают. */
   useless?: readonly LandId[]
   leans?: Lean
@@ -715,6 +716,8 @@ export interface Board {
 
 export interface Amulet {
   id: AmuletId
+  /** Улучшенный. Улучшают один раз, у обычного поля нет. */
+  level?: 2
   charge: number
   /** Счётчики `nth` по номеру эффекта. Есть только у амулетов, которые считают. */
   counters?: readonly number[]
@@ -761,6 +764,8 @@ export interface Shop {
   refreshes?: number
   /** Что уже ушло с полок за монеты, от первого к последнему: пока есть другое, оно не возвращается. */
   swapped?: readonly string[]
+  /** Амулет за это посещение уже куплен: второго лавка не продаст. */
+  hung?: true
 }
 
 /** Отдельный поток случайности на каждую цель. Состояние как в `src/core/rng.ts`. */
@@ -899,17 +904,17 @@ export type Command =
   | { type: 'launch' }
   // лавка
   | { type: 'openShop' }
-  | { type: 'buy'; item: number; swap?: number }
+  /** Свободных мест нет: `swap` это кубик, вместо которого ляжет новый, `amulet` место своего амулета, вместо которого повиснет новый. */
+  | { type: 'buy'; item: number; swap?: number; amulet?: number }
   | { type: 'service'; service: ServiceId; building?: number; die?: number; face?: number; engrave?: EngraveChoice }
   | { type: 'refreshShop' }
   | { type: 'leaveShop' }
   // амулеты: в любой фазе, кроме самого запуска
   | { type: 'orderAmulets'; order: readonly number[] }
-  | { type: 'sellAmulet'; index: number }
   // развилка и награды
   | { type: 'chooseRoad'; index: number }
-  /** Забрать первую награду из очереди. Без `option` и `building` это отказ. */
-  | { type: 'takeReward'; option?: number; building?: number; swap?: number }
+  /** Забрать первую награду из очереди. Без `option`, `building` и `amulet` это отказ. `amulet`: какой из своих улучшить, когда новому места нет. */
+  | { type: 'takeReward'; option?: number; building?: number; amulet?: number; swap?: number }
   | { type: 'giveUp' }
   /** Раунд заново: кубики и следующие карты будут другими. Без `from` это проигранный раунд с лавки перед ним, `first` это нынешний с первого хода. */
   | { type: 'replayRound'; from?: 'first' }
@@ -945,7 +950,7 @@ export interface NewRun {
 export type Refusal =
   | 'wrongPhase' | 'noSuchThing' | 'notEnoughCoins' | 'noRerolls'
   | 'cellTaken' | 'streetEnd' | 'streetBroken' | 'streetCrosses' | 'needsBridge' | 'needsCell' | 'needsSwap'
-  | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'alreadyUsed' | 'signNeedsStreet' | 'roadFixed'
+  | 'offerWaiting' | 'maxLevel' | 'onlyOne' | 'noHooks' | 'oneAmulet' | 'alreadyUsed' | 'signNeedsStreet' | 'roadFixed'
 
 /**
  * Отмену ведёт интерфейс: он хранит прошлые состояния стройки и лавки. `undo: 'clear'` значит, что команда
@@ -1037,12 +1042,13 @@ export type CityEvent =
   | { e: 'dieGained'; die: Die; instead: number | null }
   | { e: 'dieSold'; die: number; coins: number }
   | { e: 'faceChanged'; die: number; face: number; to: Face }
-  | { e: 'amuletHung'; index: number; amulet: Amulet }
-  | { e: 'amuletSold'; index: number; coins: number }
+  /** `instead`: чьё место он занял. */
+  | { e: 'amuletHung'; index: number; amulet: Amulet; instead?: AmuletId }
+  | { e: 'amuletRaised'; index: number; amulet: AmuletId }
   | { e: 'decree'; combo: ComboId; level: number }
   | { e: 'ruleGained'; rule: RuleId; to: number }
   /** Прибавка со знаком: сколько монет пришло или ушло. */
-  | { e: 'money'; coins: number; why: 'round' | 'spare' | 'road' | 'skip' | 'buy' | 'amulet' | 'combo' }
+  | { e: 'money'; coins: number; why: 'round' | 'spare' | 'road' | 'trial' | 'skip' | 'buy' | 'amulet' | 'combo' }
   | { e: 'roundWon'; round: number; launchesSpared: number }
   | { e: 'shopOpened'; shop: Shop }
   | { e: 'roadsShown'; roads: readonly RoadId[] }

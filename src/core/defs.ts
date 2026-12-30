@@ -3,7 +3,7 @@ import {
   AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LANDS, LESSONS, OLD_CITY, OPEN_FROM_START, PIECES, RING_SIGN, ROADS, STAR, STEPS, TRIALS,
 } from '../content/index.ts'
 import type {
-  Action, Amount, BuildingTag, Counter, DieKindDef, DieKindId, Effect, Feature, GuildId, NodeId, Num, NumKey, NumTable, Paint, Pips, RuleId, Target,
+  Action, Amount, Amulet, BuildingTag, Counter, DieKindDef, DieKindId, Effect, Feature, GuildId, Level, NodeId, Num, NumKey, NumTable, Paint, Pips, RuleId, Target,
   Terrain, Trigger,
 } from './types.ts'
 
@@ -158,6 +158,15 @@ export function compiled(def: { effects: readonly Effect[]; num?: NumTable }, le
   }
   return c
 }
+
+/** Эффекты, которые на этом уровне что-то дают: у обычного амулета прибавка улучшенного ещё равна нулю. */
+export const workingAt = (def: { effects: readonly Effect[]; num?: NumTable }, level: Level = 1): readonly Effect[] => def.effects.filter((e) => ([e.do].flat() as Action[]).some((a) => {
+  const n = 'add' in a && typeof a.add === 'string' ? def.num?.[a.add] ?? 0 : 1
+  return (typeof n === 'number' ? n : n[level - 1]!) !== 0
+}))
+
+/** Эффекты амулета, который висит у игрока: улучшенный действует по своим числам. */
+export const amuletEffects = (a: Amulet): Compiled => compiled(amuletDef(a.id), a.level)
 
 /** Вид кубика с поправками забега: Меха и Хрустальный дворец меняют числа стекла. */
 const tunedKinds = new Map<string, Compiled>()

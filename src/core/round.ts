@@ -1,11 +1,11 @@
 // Раунд: дань, испытания, развилка, конец забега.
-import { ROAD_LEVELS, TRIALS } from '../content/index.ts'
+import { ROAD_LEVELS, RUN, TRIALS } from '../content/index.ts'
 import { landDef, openOf, roadDef, stepsUpTo } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { lessonOffers, meet, nextOffers, pickAmulets, pickDice } from './offers.ts'
 import { makeRng, pick } from './rng.ts'
 import { strikes } from './props.ts'
-import { rulesNow, rulesOf } from './rules.ts'
+import { hooksFull, rulesNow, rulesOf } from './rules.ts'
 import { dropStars } from './stars.ts'
 import { actOf, isTrialRound, type Draft, type Events } from './state.ts'
 import type { Reward, RoadId, RunState, TrialId } from './types.ts'
@@ -93,9 +93,23 @@ export function strike(s: Draft, ev: Events) {
 }
 
 export function giveReward(s: Draft, ev: Events, reward: Reward) {
+  const first = !s.rewards.length
   s.rewards = [...s.rewards, reward]
-  if ('options' in reward) meet(s, reward.options)
-  if (s.rewards.length === 1) ev.push({ e: 'rewardWaiting', reward })
+  if (first) settleRewards(s, ev)
+  if (!s.rewards.includes(reward)) return
+  // Когда места заняты, новых амулетов игрок не увидит: знакомиться с ними он ещё будет.
+  if ('options' in reward && !(reward.kind === 'amulet' && hooksFull(s))) meet(s, reward.options)
+  if (first) ev.push({ e: 'rewardWaiting', reward })
+}
+
+/** Мест для амулета нет, и свои уже улучшены: вместо выбора сразу приходят монеты. */
+export function settleRewards(s: Draft, ev: Events) {
+  while (s.rewards[0]?.kind === 'amulet' && hooksFull(s) && s.amulets.every((a) => a.level)) {
+    const { why } = s.rewards[0]
+    s.rewards = s.rewards.slice(1)
+    s.coins += RUN.amuletCoins
+    ev.push({ e: 'money', coins: RUN.amuletCoins, why: why ?? 'combo' })
+  }
 }
 
 /** Подарки старого города в самом начале забега. */

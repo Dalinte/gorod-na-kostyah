@@ -1,13 +1,16 @@
-import type { Action, BuildingDef, Level, NumKey } from '../core/types.ts'
+import type { Action, Effect, Level, NumKey, NumTable, RuleId } from '../core/types.ts'
 
 // Одна фраза на карте улучшения: что станет лучше. Числа «8 → 13» стоят строкой выше, здесь только слова к ним.
 // Собирается из `effects`, как и строка значков, поэтому не расходится с тем, что делает ядро.
+
+/** Правила, у которых улучшение растит само число. */
+const RULES: Partial<Record<RuleId, string>> = { range: 'Кубики проедут ещё дальше.', firstActTwice: 'Первая работа повторится ещё раз.', tributePct: 'Поднимет цель меньше.' }
 
 /** О чём говорить первым, если растёт сразу несколько чисел: сначала то, ради чего дом берут. */
 const ORDER: readonly Action['op'][] = ['twin', 'paint', 'kind', 'repeat', 'encore', 'engrave', 'mult', 'boost', 'tune', 'back', 'range', 'face', 'coins', 'points', 'charge', 'sum', 'revive']
 
 /** `was` это уровень дома сейчас, `now` каким он станет. */
-export function betterOf(def: BuildingDef, was: Level, now: Level): string {
+export function betterOf(def: { effects: readonly Effect[]; num: NumTable }, was: Level, now: Level): string {
   const at = (key: NumKey, level: Level) => { const v = def.num[key] ?? 0; return typeof v === 'number' ? v : v[level - 1]! }
   const key = (v: unknown): v is NumKey => v === 'a' || v === 'b' || v === 'c', grows = (v: unknown) => key(v) && at(v, was) !== at(v, now), born = (v: unknown) => key(v) && at(v, was) === 0 && at(v, now) > 0
   const found: { op: Action['op']; say: string }[] = []
@@ -25,7 +28,8 @@ function phrase(a: Action, up: { often: boolean; more: boolean; every: boolean; 
     case 'charge': return 'Накопит больше очков.'
     case 'sum': return 'Казна получит больше очков.'
     case 'coins': return up.often ? 'Будет приносить монеты чаще.' : 'Принесёт больше монет.'
-    case 'mult': return 'Увеличит множитель сильнее.'
+    case 'mult': return up.born ? 'Ещё и увеличит множитель.' : 'Увеличит множитель сильнее.'
+    case 'rule': return RULES[a.rule] ?? 'Станет сильнее.'
     case 'face': return up.more ? 'Превратит больше кубиков.' : 'Поднимет грань выше.'
     case 'range': return 'Кубик проедет ещё дальше.'
     case 'back': return 'Вернёт кубик ещё дальше.'

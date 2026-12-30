@@ -1,6 +1,6 @@
 // Правила забега: основа из содержимого плюс все прибавки.
 import { BASE_RULES, RUN } from '../content/index.ts'
-import { amuletDef, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
+import { amuletEffects, buildingDef, compiled, landDef, nodeDef, stepsUpTo, trialDef, type Compiled } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { behind } from './state.ts'
 import type { RuleId, Rules, RunState } from './types.ts'
@@ -23,7 +23,7 @@ export function rulesNow(state: RunState): Rules {
   for (const s of stepsUpTo(state.step)) addRules(rules, compiled(s))
   // Испытание кончается вместе с раундом: собрал цель, и кубики снова едут как обычно, а туман рассеялся.
   if (!behind(state)) for (const id of state.trials) addRules(rules, compiled(trialDef(id)))
-  for (const a of state.amulets) addRules(rules, compiled(amuletDef(a.id)))
+  for (const a of state.amulets) addRules(rules, amuletEffects(a))
   for (const b of state.board.buildings) if (b.id !== state.closedBuilding) addRules(rules, compiled(buildingDef(b.def), b.level))
   rules.launches = Math.max(1, rules.launches)
   rules.rerolls = Math.max(0, rules.rerolls)
@@ -37,3 +37,6 @@ export function rulesOf(state: RunState): Rules {
   if (!rules) cache.set(state, (rules = rulesNow(state)))
   return rules
 }
+
+/** Все места для амулетов заняты: новый повиснет только вместо своего, а награда улучшает один из своих. */
+export const hooksFull = (s: RunState): boolean => s.amulets.length >= rulesNow(s).hooks

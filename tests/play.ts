@@ -1,5 +1,5 @@
 // Помощники тестов: случайный игрок, глубокая заморозка, город из строк.
-import { core } from '../src/core/index.ts'
+import { core, hooksFull } from '../src/core/index.ts'
 import { makeRng, int, pick, rand, shuffle, type RngState } from '../src/core/rng.ts'
 import { graphOf } from '../src/core/board.ts'
 import { AMULETS, BUILDINGS, DICE, LANDS, OLD_CITY } from '../src/content/index.ts'
@@ -46,8 +46,8 @@ export function anyCommand(r: RngState, s: RunState): Command {
   if (s.rewards.length) {
     const reward = s.rewards[0]!
     if (rand(r) < 0.1) return { type: 'takeReward' }
-    if (s.amulets.length && rand(r) < 0.1) return { type: 'sellAmulet', index: int(r, 0, s.amulets.length - 1) }
     if (reward.kind === 'upgrade') return s.board.buildings.length ? { type: 'takeReward', building: pick(r, s.board.buildings).id } : { type: 'takeReward' }
+    if (reward.kind === 'amulet' && hooksFull(s)) return { type: 'takeReward', amulet: int(r, 0, s.amulets.length - 1) }
     return { type: 'takeReward', option: int(r, 0, 2), swap: rand(r) < 0.5 ? die() : undefined }
   }
   if (s.phase === 'build') {
@@ -84,7 +84,7 @@ export function anyCommand(r: RngState, s: RunState): Command {
   }
   if (s.phase === 'roads') return { type: 'chooseRoad', index: int(r, 0, 2) }
   const x = rand(r)
-  if (x < 0.4) return { type: 'buy', item: int(r, 0, s.shop!.items.length - 1), swap: s.dice.length >= 6 ? die() : undefined }
+  if (x < 0.4) return { type: 'buy', item: int(r, 0, s.shop!.items.length - 1), swap: s.dice.length >= 6 ? die() : undefined, amulet: s.amulets.length ? int(r, 0, s.amulets.length - 1) : undefined }
   if (x < 0.7) {
     const service = pick(r, ['architect', 'engraver', 'mason', 'joiner', 'buyer'] as const)
     const engrave = pick(r, [{ pips: int(r, 1, 6) as 1 }, { points: true as const }, { gold: true as const }])

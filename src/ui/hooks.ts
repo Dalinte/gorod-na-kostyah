@@ -1,15 +1,14 @@
 import type { App } from '../app/contract.ts'
 import type { LaunchEvent, RunState } from '../core/types.ts'
-import { PRICES } from '../content/index.ts'
 import { amuletFace, faceTip } from './card.ts'
 import { h, num } from './dom.ts'
 import { glyph } from './glyph.ts'
 import { dragRow, moved } from './drag.ts'
 import { amulet, amuletArt, prop } from './look.ts'
-import { closePop, popOwner, showPop } from './pop.ts'
+import { closePop } from './pop.ts'
 import { hideTip, tip } from './tip.ts'
 
-/** Рейка с амулетами: казна читает амулеты слева направо, поэтому их порядок меняют мышью. */
+/** Рейка с амулетами: казна читает амулеты слева направо, поэтому их порядок меняют мышью. На улучшенном золотые уголки, как у зданий. */
 export class Hooks {
   readonly el: HTMLElement
   private readonly app: App
@@ -23,13 +22,13 @@ export class Hooks {
     this.el = h('section', { class: 'hooks', 'aria-label': 'Амулеты' }, h('div', { class: 'rail' }), this.row)
   }
 
-  /** Куда прилетит новый амулет: последнее занятое место. */
-  get newest(): Element { return this.charms.at(-1) ?? this.el }
+  /** Куда прилетит новый амулет: место, которое он только что занял. */
+  get newest(): Element { return this.charms.find((c) => c.classList.contains('fresh')) ?? this.charms.at(-1) ?? this.el }
 
   update(run: RunState) {
     const places = Math.max(this.app.rules().hooks, run.amulets.length), key = JSON.stringify([places, run.amulets])
     if (key === this.key) return
-    const before = this.key ? new Set(this.charms.map((c) => c.dataset.id)) : null
+    const before = this.key ? new Set(this.charms.map((c) => c.dataset.key)) : null
     this.key = key
     this.el.style.setProperty('--n', String(places))
     this.charms = []
@@ -40,15 +39,16 @@ export class Hooks {
         tip(empty, () => ({ title: 'Место для амулета', text: 'Амулеты продаёт лавка.' }))
         return empty
       }
-      const def = amulet(own.id), badge = own.charge || own.counters?.find((n) => n > 0)
-      const charm = h('button', { class: `charm${before && !before.has(own.id) ? ' fresh' : ''}`, type: 'button', 'data-id': own.id, 'aria-label': `${def.name}. ${i + 1}-й слева` }, amuletArt(own.id), badge ? h('b', { class: 'badge' }, num(badge)) : null)
+      const def = amulet(own.id), badge = own.charge || own.counters?.find((n) => n > 0), id = `${own.id}${own.level ?? ''}`
+      const charm = h('button', { class: `charm${before && !before.has(id) ? ' fresh' : ''}`, type: 'button', 'data-id': own.id, 'data-key': id, 'aria-label': `${def.name}${own.level ? ', улучшен' : ''}. ${i + 1}-й слева` },
+        amuletArt(own.id), own.level && h('i', { class: 'charm-up' }, glyph('level')), badge ? h('b', { class: 'badge' }, num(badge)) : null)
       this.charms.push(charm)
-      tip(charm, () => (this.dragging || popOwner() === charm ? null : faceTip(amuletFace(own.id), { foot: 'Щёлкни, чтобы продать.' })))
+      tip(charm, () => (this.dragging ? null : faceTip(amuletFace(own.id, false, own.level), run.amulets.length > 1 ? { foot: 'Перетащи, чтобы поменять порядок.' } : undefined)))
       dragRow(charm, () => i, {
         count: () => run.amulets.length,
         center: (k) => { const r = this.row.children[k]!.getBoundingClientRect(); return r.left + r.width / 2 },
         ready: () => !this.app.busy,
-        click: () => this.offerSale(charm, i),
+        click: () => {},
         start: () => { hideTip(); closePop(); this.dragging = true; charm.classList.add('held') },
         move: (from, dx, dy, to) => {
           charm.style.transform = `translate(${dx}px, ${Math.max(-20, Math.min(60, dy))}px) rotate(${Math.max(-14, Math.min(14, dx * 0.05))}deg)`
@@ -73,13 +73,5 @@ export class Hooks {
     if (!charm) return
     const big = event.e === 'scoreStep'
     charm.classList.remove('jolt', 'swing'); void charm.offsetWidth; charm.classList.add(big ? 'jolt' : 'swing')
-  }
-
-  private offerSale(charm: HTMLElement, index: number) {
-    if (popOwner() === charm) { closePop(); return }
-    if (this.app.busy) return
-    const own = this.app.run!.amulets[index]!, def = amulet(own.id), gain = Math.floor(PRICES.amulet[def.rarity] * PRICES.sellShare)
-    showPop(charm.getBoundingClientRect(), charm, h('h3', null, def.name), h('p', null, 'Место освободится.'),
-      h('button', { class: 'patch', type: 'button', onclick: () => { closePop(); this.app.send({ type: 'sellAmulet', index }) } }, 'Продать ', h('span', { class: 'cost' }, `+${gain}`, glyph('coin'))))
   }
 }

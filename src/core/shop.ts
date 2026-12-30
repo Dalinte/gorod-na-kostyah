@@ -2,13 +2,13 @@
 import { COMBOS, COUNTER, LANDS, PRICES, ROAD_LEVELS, ROADS, RUN, SERVICES } from '../content/index.ts'
 import { raise, refreshOffersPrice } from './build.ts'
 import { sizeOf } from './combos.ts'
-import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
+import { amuletDef, amuletEffects, buildingDef, compiled, dieDef, openOf, roadDef } from './defs.ts'
 import { lessonOf } from './lesson.ts'
 import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
 import { fitOf, roomy, STRANGER } from './props.ts'
 import { chance, weighted } from './rng.ts'
-import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
-import { rulesNow, rulesOf } from './rules.ts'
+import { giveReward, paySpared, roundsIn, settleRewards, startRound } from './round.ts'
+import { hooksFull, rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
 import type { AmuletId, Face, Refusal, RoadLevel, RunState, ServiceId, ShopItem } from './types.ts'
 
@@ -33,7 +33,7 @@ function roundEnd(s: Draft, ev: Events) {
     return charge
   }
   s.amulets = s.amulets.map((a) => {
-    const charge = run(compiled(amuletDef(a.id)), a.charge)
+    const charge = run(amuletEffects(a), a.charge)
     return charge === a.charge ? a : { ...a, charge }
   })
   for (const b of s.board.buildings) run(compiled(buildingDef(b.def), b.level), 0)
@@ -104,17 +104,20 @@ function wares(s: Draft, shelf: readonly AmuletId[]): ShopItem[] {
   return items
 }
 
-/** На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. `gone`: что игрок с неё уже сменил за монеты. */
+/**
+ * На полке два амулета и ещё одна вещь: кубик или улучшение комбинации. `gone`: что игрок с неё уже сменил за монеты.
+ * Места заняты: новый амулет один, на обмен, а рядом и кубик, и улучшение. Амулет уже куплен: их на новой полке нет совсем, второго лавка не продаст.
+ */
 function makeShelves(s: Draft, gone?: Swapped): ShopItem[] {
   const r = s.rng.shop, rules = rulesNow(s), up = rules.shopPrice, open = openOf(s.unlocked).combos
-  const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : []))
-  const withDie = chance(r, 0.5), { amulets, dice: kinds } = pickWares(s, r, rules.shopAmulets, waiting, withDie, gone), fresh = newTo(s)
+  const waiting = s.rewards.flatMap((x) => (x.kind === 'amulet' ? x.options : [])), count = s.shop?.hung ? 0 : hooksFull(s) ? 1 : rules.shopAmulets, both = count < rules.shopAmulets
+  const withDie = chance(r, 0.5) || both, { amulets, dice: kinds } = pickWares(s, r, count, waiting, withDie, gone), fresh = newTo(s)
   const items: ShopItem[] = [
     ...amulets.map((def): ShopItem => ({ kind: 'amulet', def, price: PRICES.amulet[amuletDef(def).rarity] + up, sold: false, ...fresh(def) })),
     ...kinds.map((def): ShopItem => ({ kind: 'die', def, price: PRICES.die[dieDef(def).rarity] + up, sold: false, ...fresh(def) })),
   ]
   meet(s, [...amulets, ...kinds])
-  if (kinds.length) return items
+  if (kinds.length && !both) return items
   // Комбинацию, на которую не хватит кубиков, лавка не улучшает и не называет.
   const dice = s.dice.reduce((n, d) => n + (d.kind === 'double' ? 2 : 1), 0), within = COMBOS.filter((c) => open.has(c.id) && c.up > 0 && sizeOf(c) <= dice)
   const fit = fitOf(s)
@@ -131,11 +134,19 @@ const pay = (s: Draft, ev: Events, price: number) => {
   if (price) ev.push({ e: 'money', coins: -price, why: 'buy' })
 }
 
-function hang(s: Draft, ev: Events, id: string): Refusal | void {
-  if (s.amulets.length >= rulesNow(s).hooks) return 'noHooks'
+/** Повесить амулет. Свободных мест нет: он занимает место `index`, а прежний уходит насовсем. */
+function hang(s: Draft, ev: Events, id: string, index?: number): Refusal | void {
   const amulet = { id, charge: 0 }
-  s.amulets = [...s.amulets, amulet]
-  ev.push({ e: 'amuletHung', index: s.amulets.length - 1, amulet })
+  if (!hooksFull(s)) {
+    s.amulets = [...s.amulets, amulet]
+    ev.push({ e: 'amuletHung', index: s.amulets.length - 1, amulet })
+    return
+  }
+  if (index === undefined) return 'noHooks'
+  const old = s.amulets[index]
+  if (!old) return 'noSuchThing'
+  s.amulets = s.amulets.map((a) => (a === old ? amulet : a))
+  ev.push({ e: 'amuletHung', index, amulet, instead: old.id })
 }
 
 export const buy: Handler<'buy'> = (s, c, ev) => {
@@ -143,10 +154,11 @@ export const buy: Handler<'buy'> = (s, c, ev) => {
   if (wait) return wait
   const item = s.shop!.items[c.item]
   if (!item || item.sold) return 'noSuchThing'
+  if (item.kind === 'amulet' && s.shop!.hung) return 'oneAmulet'
   if (s.coins < item.price) return 'notEnoughCoins'
   pay(s, ev, item.price)
-  s.shop = { ...s.shop!, items: s.shop!.items.map((x) => (x === item ? { ...item, sold: true } : x)) }
-  if (item.kind === 'amulet') return hang(s, ev, item.def)
+  s.shop = { ...s.shop!, items: s.shop!.items.map((x) => (x === item ? { ...item, sold: true } : x)), ...(item.kind === 'amulet' ? { hung: true } : {}) }
+  if (item.kind === 'amulet') return hang(s, ev, item.def, c.amulet)
   if (item.kind === 'die') return addDie(s, ev, item.def, rulesNow(s).trayMax, c.swap)
   const level = (s.comboLevels[item.combo] ?? 0) + 1
   s.comboLevels = { ...s.comboLevels, [item.combo]: level }
@@ -255,7 +267,15 @@ export const takeReward: Handler<'takeReward'> = (s, c, ev) => {
       const refusal = raise(s, ev, c.building, 1)
       if (refusal) return refusal
     }
-  } else if (c.option !== undefined) {
+  } else if (reward.kind === 'amulet' && hooksFull(s)) {
+    // Новому амулету места нет: вместо него игрок улучшает один из своих.
+    if (c.option !== undefined) return 'noHooks'
+    if (c.amulet !== undefined) {
+      const refusal = polish(s, ev, c.amulet)
+      if (refusal) return refusal
+    }
+  } else if (c.amulet !== undefined) return 'noSuchThing'
+  else if (c.option !== undefined) {
     const id = reward.options[c.option]
     if (!id) return 'noSuchThing'
     // Кубик в начале забега ложится вместо костяного.
@@ -265,24 +285,25 @@ export const takeReward: Handler<'takeReward'> = (s, c, ev) => {
     if (refusal) return refusal
   }
   s.rewards = s.rewards.slice(1)
+  settleRewards(s, ev)
   if (s.rewards[0]) ev.push({ e: 'rewardWaiting', reward: s.rewards[0] })
 }
 
 // ───────── Амулеты ─────────
 
+/** Улучшить свой амулет. Второй раз тот же не улучшают. */
+function polish(s: Draft, ev: Events, index: number): Refusal | void {
+  const own = s.amulets[index]
+  if (!own) return 'noSuchThing'
+  if (own.level) return 'maxLevel'
+  s.amulets = s.amulets.map((a) => (a === own ? { ...own, level: 2 as const } : a))
+  ev.push({ e: 'amuletRaised', index, amulet: own.id })
+}
+
 export const orderAmulets: Handler<'orderAmulets'> = (s, c) => {
   if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
   if (c.order.length !== s.amulets.length || new Set(c.order).size !== c.order.length || c.order.some((i) => !s.amulets[i])) return 'noSuchThing'
   s.amulets = c.order.map((i) => s.amulets[i]!)
-}
-export const sellAmulet: Handler<'sellAmulet'> = (s, c, ev) => {
-  if (s.phase === 'won' || s.phase === 'lost') return 'wrongPhase'
-  const a = s.amulets[c.index]
-  if (!a) return 'noSuchThing'
-  const coins = Math.floor(PRICES.amulet[amuletDef(a.id).rarity] * PRICES.sellShare)
-  s.amulets = s.amulets.filter((x) => x !== a)
-  s.coins += coins
-  ev.push({ e: 'amuletSold', index: c.index, coins })
 }
 
 export function priceOf(state: RunState, what: { item: number } | { service: ServiceId; building?: number } | 'refreshShop' | 'refreshOffers'): number {

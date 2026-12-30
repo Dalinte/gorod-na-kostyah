@@ -67,7 +67,7 @@ export function accountOf(before: RunState, events: readonly GameEvent[]): Accou
     const w = whose(s), def = w.by === 'amulet' ? AMULETS.find((a) => a.id === w.id) : w.by === 'building' ? BUILDINGS.find((b) => b.id === w.id) : undefined
     for (const e of def?.effects ?? []) if (e.on === 'score') for (const d of Array.isArray(e.do) ? e.do : [e.do]) {
       if (d.op !== 'mult' || d.mul === undefined) continue
-      const level = s.by === 'building' ? before.board.buildings.find((b) => b.id === s.id)?.level ?? 1 : 1
+      const level = s.by === 'building' ? before.board.buildings.find((b) => b.id === s.id)?.level ?? 1 : before.amulets.find((a) => a.id === w.id)?.level ?? 1
       return typeof d.mul === 'number' ? d.mul : numAt(def!.num, d.mul, level)
     }
     return null

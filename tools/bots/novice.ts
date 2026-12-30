@@ -9,7 +9,7 @@ import { pavedAt } from '../../src/core/street.ts'
 import { ARRIVED } from '../../src/core/effects.ts'
 import { launch } from '../../src/core/launch.ts'
 import { outcome } from '../../src/core/tray.ts'
-import { core } from '../../src/core/index.ts'
+import { core, hooksFull } from '../../src/core/index.ts'
 import { needOf } from './sense.ts'
 import type { Command, LessonId, RunState } from '../../src/core/types.ts'
 import { GOALS, line, ORDERS, stay } from './dice.ts'
@@ -207,7 +207,12 @@ export class Novice implements Bot {
       const low = s.board.buildings.filter((b) => b.level < 3)
       return void this.g.do({ type: 'takeReward', building: low.length ? (low.find((b) => b.def === Novice.love) ?? pick(this.r, low)).id : undefined })
     }
-    if (!reward.options.length || (reward.kind === 'amulet' && s.amulets.length >= rules.hooks)) return void this.g.do({ type: 'takeReward' })
+    if (reward.kind === 'amulet' && hooksFull(s)) {
+      // На экране у каждого амулета написано, сколько прибавит ход: ученик берёт самое большое число.
+      const can = s.amulets.flatMap((a, amulet) => { const next = a.level ? null : Game.try(s, { type: 'takeReward', amulet }); return next && typeof next !== 'string' ? [{ amulet, total: core.totalOf(next) }] : [] })
+      return void this.g.do({ type: 'takeReward', amulet: can.sort((a, b) => b.total - a.total)[0]?.amulet })
+    }
+    if (!reward.options.length) return void this.g.do({ type: 'takeReward' })
     const swap = reward.kind === 'die' && s.dice.length >= rules.trayMax ? this.spare(s) : undefined
     this.g.do({ type: 'takeReward', option: int(this.r, 0, reward.options.length - 1), swap })
   }
@@ -217,7 +222,7 @@ export class Novice implements Bot {
     if (!this.can('shop')) return void this.g.do({ type: 'leaveShop' })
     s.shop!.items.forEach((x, item) => {
       if (x.sold || x.price > s.coins) return
-      if (x.kind === 'amulet' && s.amulets.length >= rules.hooks) return
+      if (x.kind === 'amulet' && (hooksFull(s) || s.shop!.hung)) return
       const buy: Command = { type: 'buy', item, swap: x.kind === 'die' && s.dice.length >= rules.trayMax ? this.spare(s) : undefined }
       // Амулеты лежат на виду и нравятся всем.
       list.push(buy, ...(x.kind === 'amulet' ? [buy, buy] : []))

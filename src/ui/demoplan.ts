@@ -1,10 +1,11 @@
 import { AROUND, DEMOS, STRAIGHT, type DemoDef, type DemoDie, type DemoTry } from '../content/demos.ts'
 import { AMULETS, BUILDINGS, DICE, PIECES, STAR } from '../content/index.ts'
+import { workingAt } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { launch, type Launched } from '../core/launch.ts'
 import { isStar } from '../core/stars.ts'
 import type {
-  Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, PieceDef, Pips, PlacedPiece, RunState, Street, TrayDie,
+  Action, Building, BuildingDef, Cell, Condition, Die, DieKindDef, Effect, LaunchEvent, Level, NumTable, PieceDef, Pips, PlacedPiece, RunState, Street, TrayDie,
 } from '../core/types.ts'
 
 // Из чего складывается сценка: плохая и хорошая попытка. Отличаются они одним условием, его и называют подписи.
@@ -13,7 +14,7 @@ import type {
 type Pair = Pick<DemoDef, 'plain' | 'smart'>
 const MID = [3, 1] as const
 const steps = (e: Effect) => (Array.isArray(e.do) ? e.do : [e.do]) as readonly Action[]
-const ops = (def: { effects: readonly Effect[] }) => new Set(def.effects.flatMap(steps).map((a) => a.op))
+const ops = (def: { effects: readonly Effect[]; num?: NumTable }) => new Set(workingAt(def).flatMap(steps).map((a) => a.op))
 /** Кубики, которые нравятся зданию и не нравятся. */
 const others = (likes: readonly Pips[]) => ([6, 5, 4, 3, 2, 1] as Pips[]).filter((p) => !likes.includes(p))
 const three = (list: readonly Pips[]): Pips[] => (list.length > 2 ? [list[0]!, list[1]!, list[2]!] : list.length === 2 ? [list[0]!, list[1]!, list[0]!] : [list[0]!, list[0]!, list[0]!])
@@ -82,7 +83,7 @@ const amuletDemo = (id: string): Pair => ({
 })
 
 /** Что покажет табличка казны. */
-function showsOf(def: { effects: readonly Effect[] }): DemoDef['shows'] {
+function showsOf(def: { effects: readonly Effect[]; num?: NumTable }): DemoDef['shows'] {
   const all = ops(def), rules = def.effects.flatMap(steps).flatMap((a) => (a.op === 'rule' ? [a.rule] : []))
   if (all.has('mult') || all.has('wild') || all.has('paint') || rules.some((r) => ['comboWeight', 'oneIsSix', 'twinsInCombo', 'rowGap', 'paintGain'].includes(r))) return 'total'
   return all.has('coins') && !all.has('points') ? 'coins' : 'points'
@@ -90,14 +91,14 @@ function showsOf(def: { effects: readonly Effect[] }): DemoDef['shows'] {
 
 const ready = new Map<string, DemoDef | null>()
 /**
- * Сценка по коду предмета или по своему имени. null: показывать нечего. У дома она показывает числа его уровня.
+ * Сценка по коду предмета или по своему имени. null: показывать нечего. У дома и амулета она показывает числа их уровня.
  * Иногда на высоком уровне умелая попытка уже не лучше обычной: тогда остаётся сценка первого уровня.
  */
 export function demoOf(id: string, level: Level = 1): DemoDef | null {
   const key = `${id}:${level}`
   if (!ready.has(key)) {
-    const def = make(id), house = def && level > 1 && BUILDINGS.some((b) => b.id === id)
-    ready.set(key, house ? raised(def, level) ?? def : def)
+    const def = make(id), house = def && level > 1 && BUILDINGS.some((b) => b.id === id), amulet = def && level > 1 && AMULETS.some((a) => a.id === id)
+    ready.set(key, house ? raised(def, level) ?? def : amulet ? { ...def, plain: { ...def.plain, raised: id }, smart: { ...def.smart, raised: id } } : def)
   }
   return ready.get(key)!
 }
@@ -144,7 +145,7 @@ function cityOf(t: DemoTry): RunState {
   const pieces: PlacedPiece[] = [...state.board.pieces.filter((p) => !isStar(p)), ...(t.pieces ?? []).map(([def, x, y]) => ({ def, cell: [x, y] as Cell })), ...(t.stars ?? []).map(([x, y, worth]): PlacedPiece => ({ def: STAR.id, cell: [x, y], fixed: true, worth })), ...(t.side ? [{ def: t.side.sign, cell: t.side.from, street: 's1' }] : [])]
   const run: RunState = {
     ...state, dice, extraRules: {}, coins: t.coins ?? 0, graves: t.graves ?? 0, board: { streets, buildings, pieces }, trials: [],
-    amulets: (t.amulets ?? []).map((id) => ({ id, charge: 0 })), phase: 'tray', launchesLeft: t.last ? 1 : 3, tribute: 1e9, gathered: 0, offers: null, rewards: [], pieceBox: [],
+    amulets: (t.amulets ?? []).map((id) => ({ id, charge: 0, ...(id === t.raised ? { level: 2 as const } : null) })), phase: 'tray', launchesLeft: t.last ? 1 : 3, tribute: 1e9, gathered: 0, offers: null, rewards: [], pieceBox: [],
   }
   const want = t.range ?? CELLS, base = core.rulesOf({ ...run, amulets: [] }).range
   return { ...run, extraRules: { range: want - base }, rerollsLeft: t.rerollsLeft ?? 2, rerollsUsed: t.rerolled ? 1 : 0 }

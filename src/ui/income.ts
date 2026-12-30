@@ -9,12 +9,12 @@ import { coins } from './text.ts'
 import { tip } from './tip.ts'
 
 /** Одна прибавка раунда: за сам раунд, за лишний ход, за путь или от амулета. `id`: какой путь, какой амулет. */
-interface Part { why: 'round' | 'spare' | 'road' | 'amulet'; coins: number; id?: string }
+interface Part { why: 'round' | 'spare' | 'road' | 'trial' | 'amulet'; coins: number; id?: string }
 interface Kept { of: string; parts: readonly Part[] }
 /** «Награда за сложную цель». */
 export const GOAL: Record<RoadLevel, string> = { easy: 'лёгкую', normal: 'среднюю', hard: 'сложную' }
 /** В каком порядке стоят бирки. */
-const ORDER: readonly Part['why'][] = ['round', 'spare', 'road', 'amulet']
+const ORDER: readonly Part['why'][] = ['round', 'spare', 'road', 'trial', 'amulet']
 
 /** Амулеты, которые платят в конце раунда. */
 const payers = (run: RunState) => run.amulets.filter((a) => amulet(a.id).effects.some((e) => e.on === 'roundEnd' && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'coins')))
@@ -40,6 +40,7 @@ export class Income {
           case 'round': return [{ why: 'round', coins: e.coins }]
           case 'spare': return Array.from({ length: Math.max(1, run.launchesLeft) }, () => ({ why: 'spare', coins: e.coins / Math.max(1, run.launchesLeft) }))
           case 'road': return [{ why: 'road', coins: e.coins, id: run.road ?? undefined }]
+          case 'trial': return [{ why: 'trial', coins: e.coins }]
           case 'amulet': return [{ why: 'amulet', coins: e.coins, ...(known ? { id: from[paid.indexOf(e)]!.id } : {}) }]
           default: return []
         }
@@ -76,6 +77,7 @@ export class Income {
       case 'spare': return token('die')
       // Дорога на значке ничего не говорила: награду дали за цель, которую игрок выбрал сам, так её и зовём.
       case 'road': return p.id ? h('span', { class: 'income-word' }, ROAD_LEVELS[road(p.id).level].name) : glyph('road')
+      case 'trial': return glyph('trial')
       case 'amulet': return p.id ? amuletArt(p.id) : glyph('amulet')
     }
   }
@@ -84,6 +86,7 @@ export class Income {
       case 'round': return 'За раунд'
       case 'spare': return 'За лишний ход'
       case 'road': return p.id ? `Награда за ${GOAL[road(p.id).level]} цель` : 'Награда за цель'
+      case 'trial': return 'Награда за испытание'
       case 'amulet': return p.id ? amulet(p.id).name : 'От амулета'
     }
   }

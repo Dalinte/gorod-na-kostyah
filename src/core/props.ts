@@ -2,6 +2,7 @@
 // Собирается из эффектов. Руками в таблицах помечены только вещи, которые что-то делают и сами, но толку от них без опоры мало: `leans`.
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, PIECES } from '../content/index.ts'
 import { graphOf } from './board.ts'
+import { workingAt } from './defs.ts'
 import { rulesNow } from './rules.ts'
 import type { Action, BuildingTag, Counter, Effect, GuildId, Lean, Rules, RunState } from './types.ts'
 
@@ -38,7 +39,8 @@ const makes = (a: Action): Prop | null =>
 interface Gift { prop: Prop; after: readonly Prop[] }
 const NEEDS = new Map<string, readonly Prop[]>(), GIVES = new Map<string, readonly Gift[]>(), LEANS = new Map<string, Lean>()
 for (const def of [...BUILDINGS, ...AMULETS, ...DICE, ...PIECES]) {
-  const { id, effects } = def, tags = 'tags' in def ? def.tags ?? [] : []
+  // Прибавка улучшенного амулета в счёт не идёт: у обычной Ленты её нет, и без краски она не даёт ничего.
+  const { id } = def, effects = workingAt(def), tags = 'tags' in def ? def.tags ?? [] : []
   NEEDS.set(id, effects.length ? PROPS.filter((p) => effects.every((e) => waits(e, p))) : [])
   GIVES.set(id, PROPS.flatMap((prop): Gift[] => {
     if (id === prop || (tags as readonly string[]).includes(prop)) return [{ prop, after: [] }]

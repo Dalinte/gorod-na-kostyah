@@ -79,7 +79,7 @@ function aside(run: RunState): number {
 /** Хватало ли в лавке перед раундом монет ещё на амулет. Монеты, которые пришли уже в раунде, не в счёт: в лавке их не будет. */
 function spared(run: RunState, rolls: readonly RunState[]): boolean {
   const shop = run.start?.shop, coins = Math.min(run.coins, rolls[0]?.coins ?? run.coins), own = new Set(run.amulets.map((a) => a.id))
-  return !!shop && run.amulets.length < core.rulesOf(run).hooks && shop.items.some((x) => x.kind === 'amulet' && !x.sold && x.price <= coins && !own.has(x.def))
+  return !!shop && !shop.hung && run.amulets.length < core.rulesOf(run).hooks && shop.items.some((x) => x.kind === 'amulet' && !x.sold && x.price <= coins && !own.has(x.def))
 }
 
 /**

@@ -75,9 +75,13 @@ export function pieceFace(id: PieceId, fresh = false): Face {
   const def = piece(id)
   return { id, name: def.name, rarity: def.rarity, figure: () => figure(id), row: () => formula(def), text: () => describe(def), about: def.text, best: def.tip, fresh, ribbons: fresh ? [FRESH] : [] }
 }
-export function amuletFace(id: AmuletId, fresh = false): Face {
+/** Амулет: каким он станет и каким был. Обычный первого уровня, улучшенный второго. `more`: ленты, которые вешает место, например «Обмен». */
+export function amuletFace(id: AmuletId, fresh = false, level: Level = 1, was?: Level, more: Face['ribbons'] = []): Face {
   const def = amulet(id)
-  return { id, name: def.name, rarity: def.rarity, figure: () => amuletArt(id, 'fig'), row: () => formula(def), text: () => describe(def), about: def.text, fresh, ribbons: fresh ? [FRESH] : [] }
+  return {
+    id, level, name: def.name, rarity: def.rarity, figure: () => amuletArt(id, 'fig'), row: () => formula(def, level, was), text: () => describe(def, level, was), about: lineOf(def.text, level), fresh,
+    ...(was ? { better: betterOf(def, was, level) } : {}), ribbons: [...(fresh ? [FRESH] : []), ...(!was && level > 1 ? [['Улучшен', 'level'] as const] : []), ...more],
+  }
 }
 /** Улучшение комбинации: множитель до него и после. */
 export function comboFace(id: ComboId, was: number, now: number): Face {

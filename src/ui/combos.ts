@@ -1,6 +1,7 @@
 import './combos.css'
 import type { App } from '../app/contract.ts'
 import { COMBOS, WEAK_COMBOS } from '../content/index.ts'
+import { workingAt } from '../core/defs.ts'
 import { core, diceFor } from '../core/index.ts'
 import type { ComboDef, ComboId, RunState } from '../core/types.ts'
 import { h, plural } from './dom.ts'
@@ -40,7 +41,7 @@ function multsNow(app: App): Partial<Record<ComboId, number>> {
 export const multAt = (run: RunState, id: ComboId, level: number): number =>
   core.multsOf({ ...run, comboLevels: { ...run.comboLevels, [id]: level } })[id] ?? bare(combo(id), level)
 /** Амулеты, которые поднимают множитель этой комбинации. */
-const raisers = (run: RunState, id: ComboId) => run.amulets.filter((a) => amulet(a.id).effects.some((e) =>
+const raisers = (run: RunState, id: ComboId) => run.amulets.filter((a) => workingAt(amulet(a.id), a.level).some((e) =>
   e.on === 'score' && (!e.if?.combo || e.if.combo.includes(id)) && (Array.isArray(e.do) ? e.do : [e.do]).some((d) => d.op === 'mult')))
 
 /** Что собралось бы из этих же кубиков, не будь Ревизора. Пусто: он ничего не отнял. В Столице он может запретить обе. Ядро прикидывает весь ход, поэтому считаем один раз на бросок. */

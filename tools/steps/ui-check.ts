@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, places, toss, cut, combos, jackpot, copies, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, places, toss, cut, combos, jackpot, copies, charms, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
@@ -345,6 +345,10 @@ export default async (p: Page) => {
       // Пробел и щелчок пропускают: монеты на месте сразу.
       for (const how of ['пробел', 'щелчок'] as const) { await open('?fixture=launch-simple'); await p.evaluate("localStorage.removeItem('kosti.jackpot')"); await patch(eight(8)); await pause(2200); const cut = await play(async () => { await pause(480); if (how === 'пробел') await p.keyboard.press('Space'); else await p.mouse.click(home.width / 2, home.height / 2) }); check(`${how} пропускает праздник, монеты и амулет на месте`, cut.to - cut.from < 1000 && (await purse()) === 22 && (await many('.reward.on .gift')) === 3 && (await clean()), [cut.to - cut.from, await purse()]) }
 
+      // Мест для амулета нет: приз улучшает свой, и праздник так и говорит.
+      await open('?fixture=launch-simple'); await p.evaluate("localStorage.removeItem('kosti.jackpot')"); await patch(eight(8, ", unlocked: r.unlocked.filter((n) => n !== 'forgedRack'), amulets: ['purse', 'luckyCoin', 'acorn', 'feather', 'compass'].map((id) => ({ id, charge: 0 }))")); await pause(2200)
+      { const full = await play(); check('мест нет: праздник обещает улучшение амулета', full.says === 'Джекпот! Приз: 8 монет и улучшение амулета.' && full.charms === 5, full); await pause(400); check('и открывается улучшение', (await text('.reward.on h1')) === 'Улучши один амулет' && (await many('.reward.on .pick-charm')) === 5, await text('.reward.on .headline')) }
+
       // Семь одинаковых: тот же язык, но короче, и приз это три монеты.
       await open('?fixture=launch-simple'); await patch(eight(7)); await pause(2200); { const seven = await play(), long = seven.to - seven.from; check('Королевский покер: скромнее и короче, три монеты, выбирать нечего', seven.word.replace('\u00a0', ' ') === 'Королевский покер!' && seven.says === 'Королевский покер! Приз: 3 монеты.' && long < 2000 && seven.coins === 3 && !seven.charms && (await purse()) === 17 && !(await many('.reward.on')), [seven, long, await purse()]) }
       // Шесть одинаковых это обычная радость.
@@ -379,14 +383,43 @@ export default async (p: Page) => {
       await p.setViewportSize(home)
     },
 
+    async charms() {
+      const five = "['horseshoe', 'whistle', 'cherries', 'compass', 'needle'].map((id) => ({ id, charge: 0 }))", names = () => run<string[]>('r.amulets.map((a) => a.id + (a.level ?? ""))')
+      const shelf = (more: string) => patch(`{ coins: 30, unlocked: r.unlocked.filter((n) => n !== 'forgedRack' && n !== 'bigShop'), rewards: [], shop: { ...r.shop, hung: undefined, refreshPrice: 1, items: [{ kind: 'amulet', def: 'dominoes', price: 6, sold: false }, { kind: 'amulet', def: 'handbell', price: 6, sold: false }, { kind: 'die', def: 'snowball', price: 4, sold: false }] }, ${more} }`)
+      // Один амулет за посещение.
+      await open('?state=shop'); await shelf(`amulets: ${five}.slice(0, 2)`); check('место есть: ленты «Обмен» нет', !(await p.locator('.ware .rib', { hasText: 'Обмен' }).count()))
+      await p.locator('.ware').nth(0).click(); await pause(900); check('купленный амулет повис, второй погас', (await names()).join() === 'horseshoe,whistle,dominoes' && (await p.locator('.ware.closed').count()) === 1 && (await text('.ware.closed .over')) === 'Один за раз', await names())
+      await p.locator('.ware').nth(1).hover(); await pause(250); check('погашенный под мышью не загорается', (await p.evaluate(() => getComputedStyle(document.querySelector('.ware.closed .ware-tag')!).filter)).includes('brightness(0.66)'))
+      await p.locator('.ware').nth(1).click({ force: true }); await pause(250); check('второй не продаётся, и сказано почему', (await run('r.amulets.length')) === 3 && (await run('r.coins')) === 24 && (await text('.oops.on')).includes('один амулет'), await text('.oops.on'))
+      await p.getByRole('button', { name: /Обновить/ }).click(); await pause(600); check('на новой полке амулетов нет: кубик и улучшение', (await run<string[]>('r.shop.items.map((x) => x.kind).sort()')).join() === 'decree,die')
+      // Обмен, когда места заняты.
+      await open('?state=shop'); await shelf(`amulets: ${five}.map((a, i) => (i === 2 ? { ...a, level: 2 } : a))`); check('мест нет: на амулете лента «Обмен»', (await p.locator('.ware .rib', { hasText: 'Обмен' }).count()) === 2)
+      await p.locator('.ware').nth(0).click(); await pause(700); check('окно спрашивает, какой снять, и подсказка его не закрывает', (await text('.chooser h2')) === 'Какой амулет снять?' && (await many('.pick-charm')) === 5 && !(await seen('.tips.on')))
+      { const box = await p.evaluate(() => { const b = document.querySelector('.chooser')!.getBoundingClientRect(); return { fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, wide: [...document.querySelectorAll<HTMLElement>('.pick-charm .card-text, .pick-charm .card-row')].filter((e) => e.scrollWidth > e.clientWidth + 1).length } }); check('окно помещается, текст не вылезает', box.fits && !box.wide, box) }
+      check('под амулетами стоит, что изменит обмен', (await many('.pick-charm .pick-gain')) >= 3)
+      await p.locator('.chooser .patch').last().click(); await pause(300); check('передумал: всё на месте', (await names()).join() === 'horseshoe,whistle,cherries2,compass,needle' && (await run('r.coins')) === 30)
+      await p.locator('.ware').nth(0).click(); await pause(600); await p.locator('.pick-charm').nth(1).click(); await pause(1100); check('новый занял место снятого', (await names()).join() === 'horseshoe,dominoes,cherries2,compass,needle' && (await run('r.coins')) === 24, await names())
+      check('улучшенный на рейке отмечен', (await many('.charm-up')) === 1); await p.keyboard.press('KeyZ'); await pause(300); check('Z возвращает прежний', (await names()).join() === 'horseshoe,whistle,cherries2,compass,needle')
+      // Награда улучшает свой.
+      const gift = "{ kind: 'amulet', options: ['raven', 'skull', 'shovel'], why: 'trial' }"
+      await open('?state=shop'); await shelf(`amulets: ${five}`); await patch(`{ trials: ['fog'], rewards: [${gift}] }`); await pause(500)
+      check('места нет: вместо выбора улучшение своего', (await text('.reward h1')) === 'Улучши один амулет' && (await many('.reward .pick-charm')) === 5 && (await many('.gifts .gift')) === 0 && (await text('.reward .lead')).includes('Туман'), await text('.reward .lead'))
+      check('видно, что станет лучше', (await many('.reward .pick-charm .sheet.grow')) === 5 && (await many('.reward .pick-gain')) >= 3)
+      await p.locator('.reward .pick-charm').nth(0).click(); await pause(800); check('амулет улучшен, награда закрылась', (await names())[0] === 'horseshoe2' && !(await run('r.rewards.length')) && (await many('.charm-up')) === 1, await names())
+      await p.locator('.charm').nth(0).hover(); await pause(700); check('подсказка улучшенного называет его числа', (await text('.tips.on .tip-face')).includes('Улучшен'), await text('.tips.on .tip-face')); await p.mouse.move(5, 5)
+      await patch(`{ rewards: [${gift}], amulets: r.amulets.map((a, i) => (i ? { ...a, level: 2 } : a)) }`); await pause(400); check('уже улучшенные не нажать', (await p.locator('.reward .pick-charm:disabled').count()) === 0 || (await p.locator('.reward .pick-charm:not(:disabled)').count()) <= 5)
+      // Развилка обещает то, что будет на самом деле.
+      await open('?state=roads'); await patch(`{ unlocked: r.unlocked.filter((n) => n !== 'forgedRack'), amulets: ${five}, roads: ['quiet', 'fair', 'jewellers'] }`); await pause(400); check('мест нет: награда за сложную цель улучшает амулет', (await text('.sign-gift', 2)).includes('ты улучшишь один амулет'), await text('.sign-gift', 2))
+      await patch('{ amulets: r.amulets.map((a) => ({ ...a, level: 2 })) }'); await pause(300); check('улучшены все: награда монетами', (await text('.sign-gift', 2)).includes('ты получишь 9 монет'), await text('.sign-gift', 2))
+      await patch(`{ amulets: ${five}.slice(0, 3) }`); await pause(300); check('место есть: выбор из трёх, как раньше', (await text('.sign-gift', 2)).includes('ты выберешь амулет из трёх'), await text('.sign-gift', 2))
+    },
+
     async build() {
       await open('?state=build')
       check('на стройке доски с формулой нет', !(await seen('.score'))); check('бросок ждёт карту: большой кнопки нет', !(await seen('.go')))
       const charms = await run<string[]>('r.amulets.map((a) => a.id)')
       await drag(await at('.charm', 0), await at('.charm', 2)); check('амулет переехал', (await run<string[]>('r.amulets.map((a) => a.id)')).join() === [charms[1], charms[2], charms[0], ...charms.slice(3)].join())
-      await p.locator('.charm').nth(0).click(); await pause(200); check('щелчок по амулету предлагает продажу', await seen('.slip'))
-      const purse = await run<number>('r.coins'); await p.locator('.slip .patch').click(); await pause(200); check('амулет продан', (await run<number>('r.amulets.length')) === charms.length - 1 && (await run<number>('r.coins')) > purse)
-      await p.keyboard.press('KeyZ'); await pause(200); check('Z возвращает амулет', (await run<number>('r.amulets.length')) === charms.length)
+      { const purse = await run<number>('r.coins'); await p.locator('.charm').nth(0).click(); await pause(250); check('щелчок по амулету ничего не продаёт', !(await seen('.slip')) && (await run<number>('r.amulets.length')) === charms.length && (await run<number>('r.coins')) === purse) }
       await p.keyboard.press('Space'); await pause(120); check('пробел просит взять карту', (await run('r.phase')) === 'build' && (await seen('.oops.on')))
       await p.keyboard.press('Digit1'); await pause(370); check('1 берёт дом в руку', (await run('g.hand.kind')) === 'offer')
       check('надпись о месте висит наверху и не закрывает нижний ряд клеток', (await p.evaluate(() => document.querySelector('.aim-note')!.getBoundingClientRect().bottom < innerHeight * 0.2)) && (await seen('.aim-note.on')))

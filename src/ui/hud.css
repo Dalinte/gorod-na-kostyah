@@ -10,11 +10,11 @@
 .hooks-row{position:absolute;left:1.8rem;right:1.8rem;top:1.15rem;display:grid;grid-template-columns:repeat(var(--n,5),1fr)}
 .hook{position:relative;display:grid;justify-items:center;height:6.4rem}
 .hook>.sp{width:3rem;margin-top:-.3rem;opacity:.95}.hook.full>.sp{width:2.4rem;margin-top:-.1rem}
-.charm{position:absolute;top:1.1rem;width:5.1rem;height:5.1rem;transform-origin:50% 8%;transition:transform .2s var(--soft),filter .15s;filter:drop-shadow(0 .3rem .3rem #000a);touch-action:none}
+.charm{cursor:grab;position:absolute;top:1.1rem;width:5.1rem;height:5.1rem;transform-origin:50% 8%;transition:transform .2s var(--soft),filter .15s;filter:drop-shadow(0 .3rem .3rem #000a);touch-action:none}
 .charm:hover{filter:drop-shadow(0 .5rem .4rem #000a) brightness(1.15)}.charm:hover .sp{animation:sway .9s ease-in-out}
 .charm.held{transition:none;z-index:3;cursor:grabbing;filter:drop-shadow(0 .9rem .6rem #000a) brightness(1.15)}
 .charm .badge{position:absolute;right:-.2rem;bottom:.1rem;min-width:1.7rem;padding:.12rem .35rem;border-radius:1rem;background:var(--ink);color:var(--points);box-shadow:0 0 0 .12rem var(--brass);font-size:max(13px,1rem);line-height:1.3}
-.charm.fresh{animation:hang .7s var(--spring)}
+.charm.fresh{animation:hang .7s var(--spring)}.charm-up{position:absolute;left:-.35rem;top:-.35rem;font-size:max(19px,2rem);line-height:0;filter:drop-shadow(0 .1rem .15rem #000)}.charm-up .glyph{width:1em;height:1em}
 .charm.swing .sp{animation:sway .5s ease-in-out}.charm.jolt .sp{animation:jolt .55s var(--spring)}
 @keyframes hang{0%{transform:translateY(-3rem) rotate(24deg);opacity:0}60%{transform:rotate(-8deg);opacity:1}}
 @keyframes sway{25%{transform:rotate(7deg)}65%{transform:rotate(-5deg)}}

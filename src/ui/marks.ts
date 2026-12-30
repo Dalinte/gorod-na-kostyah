@@ -43,7 +43,7 @@ export function orderMarks(app: App, run: RunState): OrderMark[] {
   })
   return [
     ...run.board.buildings.filter((b) => b.id !== run.closedBuilding).flatMap((b) => marks('building', b.id, building(b.def), b.level)),
-    ...run.amulets.flatMap((a, i) => marks('amulet', i, amulet(a.id), 1)),
+    ...run.amulets.flatMap((a, i) => marks('amulet', i, amulet(a.id), a.level ?? 1)),
   ]
 }
 

@@ -1,0 +1,36 @@
+/* Праздник редкой комбинации: стол темнеет, из середины бьёт свет, над рядом кубиков золотое слово, под ним приз. Запас монет остаётся виден: туда всё и летит */
+.jackpot-home{position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;visibility:hidden;pointer-events:none}.jackpot-home>canvas{display:block;width:2px;height:2px}
+.jackpot{position:absolute;inset:0;z-index:40;overflow:hidden;cursor:pointer;animation:jackpot-in .14s ease-out}.jackpot.is-off{opacity:0;transition:opacity .18s;pointer-events:none}
+@keyframes jackpot-in{0%{opacity:0}}
+.jackpot>*{position:absolute;pointer-events:none}
+.jackpot-dim{inset:0;background:radial-gradient(ellipse 74% 82% at 50% 50%,#3a1608d9,#120603f2 68%,#080201fa);-webkit-mask:radial-gradient(circle 11rem at var(--px) var(--py),#0000 52%,#000);mask:radial-gradient(circle 11rem at var(--px) var(--py),#0000 52%,#000)}
+/* Короткий праздник стол не прячет: видно, что игра идёт дальше */
+.jackpot.is-again .jackpot-dim{opacity:.76}
+.jackpot>canvas{inset:0;width:100%;height:100%}
+/* Лучи поворачиваются один раз за праздник и замирают вместе с ним */
+.jackpot-rays{left:50%;top:52%;width:150rem;height:150rem;margin:-75rem 0 0 -75rem;border-radius:50%;background:repeating-conic-gradient(#ffcf6a5c 0 5deg,#ffcf6a00 9deg 16deg,#ffcf6a5c 20deg);-webkit-mask:radial-gradient(closest-side,#000 8%,#0009 42%,#0000 92%);mask:radial-gradient(closest-side,#000 8%,#0009 42%,#0000 92%);opacity:.3;transform:scale(.72);transition:opacity .2s,transform .5s var(--spring);animation:jackpot-rays var(--long) linear both}
+@keyframes jackpot-rays{0%{rotate:-9deg}100%{rotate:9deg}}
+.jackpot.is-slam .jackpot-rays{opacity:1;transform:none}/* Семь одинаковых празднуем тем же языком, но скромнее: света меньше, слово мельче, стол виднее */
+.jackpot:not(.is-big) .jackpot-rays{opacity:0}.jackpot.is-slam:not(.is-big) .jackpot-rays{opacity:.42;transform:scale(.66)}.jackpot:not(.is-big) .jackpot-dim{opacity:.74}.jackpot:not(.is-big) .jackpot-flash{--flash:.4}
+.jackpot-flash{inset:0;background:radial-gradient(ellipse 60% 55% at 50% 52%,#fff3c8,#ffc65a88 45%,#ffb03a00 75%);opacity:0}.jackpot.is-slam .jackpot-flash{animation:jackpot-flash .3s ease-out}.jackpot.is-again .jackpot-flash{--flash:.42}
+@keyframes jackpot-flash{0%{opacity:var(--flash,.85)}}
+
+/* Слово из литого золота: буквы с тёмным ребром, блик проходит по ним один раз */
+.jackpot-word{left:0;right:0;top:12rem;display:flex;justify-content:center;font:800 9rem/1 "Alegreya",serif;letter-spacing:.01em;opacity:0;filter:drop-shadow(0 .05em 0 #7a3c08) drop-shadow(0 .012em 0 #4a2204) drop-shadow(0 .1em .1em #000c)}
+.jackpot.is-big .jackpot-word{top:5.6rem;font-size:16.5rem}
+.jackpot-word>i{font-style:normal;padding:.04em 0 .1em;color:#0000;background:linear-gradient(#fffbe0 12%,#ffe07a 38%,#f0a92a 60%,#ffd766 78%,#fff0b0);-webkit-background-clip:text;background-clip:text}
+.jackpot.is-slam .jackpot-word{opacity:1;animation:jackpot-word .42s cubic-bezier(.2,.9,.3,1)}
+@keyframes jackpot-word{0%{opacity:0;transform:scale(2.7) rotate(-5deg)}42%{opacity:1;transform:scale(.93) rotate(.6deg)}68%{transform:scale(1.045)}100%{transform:none}}
+.jackpot.is-slam:not(.is-again,.is-still) .jackpot-word>i{animation:jackpot-hop .34s calc(.5s + var(--i)*.05s) var(--soft)}
+@keyframes jackpot-hop{40%{transform:translateY(-.09em) scale(1.06);filter:brightness(1.3)}}
+
+/* Приз лежит на той же доске, что и формула у лотка */
+.jackpot-prize{left:50%;bottom:6.4rem;display:flex;align-items:center;gap:1.7rem;padding:.7rem 2.4rem .8rem;border:1.5rem solid #0000;border-image:url("/ui/panel-wood.webp") 64 fill / 2.1rem / 0 stretch;color:#fff0c4;font:800 max(18px,2rem)/1.1 "Alegreya Sans",sans-serif;white-space:nowrap;opacity:0;transform:translate(-50%,3.4rem) scale(.9);transition:opacity .14s,transform .3s var(--spring);filter:drop-shadow(0 .8rem 1.4rem #000d)}
+.jackpot.is-prize .jackpot-prize{opacity:1;transform:translate(-50%,0)}
+.jackpot-title{padding-right:.2rem;font:800 max(22px,2.9rem)/1 "Alegreya",serif;color:#ffe2a0}
+.jackpot-part{display:grid;justify-items:center;gap:.25rem}.jackpot-and{font-style:normal;font-size:1.5em;color:#ffcf6a}
+.jackpot-pile,.jackpot-charms{display:flex;align-items:center;height:5rem}.jackpot-pile .glyph{width:4.1rem;height:4.1rem;filter:drop-shadow(0 .2rem .2rem #0009)}.jackpot-pile .glyph+.glyph{margin-left:-1.7rem}.jackpot-pile .is-gone{visibility:hidden}
+.jackpot-charms{gap:.5rem}.jackpot-charms .sp{width:4.7rem;filter:drop-shadow(0 .3rem .3rem #000a)}
+.jackpot-coin{position:fixed;z-index:96;pointer-events:none;filter:drop-shadow(0 0 .6rem #ffb84a)}
+/* Без движения и без видеокарты кубики плоские, но свои: вид и общая грань на месте */
+.jackpot-flat{left:0;right:0;top:33rem;display:flex;justify-content:center;gap:1.5rem}.jackpot-flat .pip{width:7.6rem;height:7.6rem;border-radius:22%;box-shadow:0 0 0 .34rem #ffcf4d,0 0 1.6rem .3rem #ffb84a99}.jackpot-flat .pip rect{fill:var(--tone);stroke:#2a1a10}.jackpot-flat .pip circle{fill:var(--dot)}

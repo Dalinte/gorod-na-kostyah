@@ -5,6 +5,9 @@ import { settings } from '../app/settings.ts'
 import { REFUSALS, WEAK_COMBOS } from '../content/index.ts'
 import { burin, carve } from '../scene/burin.ts'
 import { DIE, DieView, faceUp } from '../scene/die.ts'
+import { COINS, CONFETTI, FLASH, GLINT, SPARKS, WAVE } from '../scene/faces.ts'
+import { JOY, joyTime, tellJoy } from '../scene/feastplan.ts'
+import { haloMap, light, rimOf, type Rim } from '../scene/frame.ts'
 import { Fx } from '../scene/fx.ts'
 import { ease, tween, wait } from '../scene/motion.ts'
 import { HOLE, Nest } from '../scene/nest.ts'
@@ -17,6 +20,7 @@ import { kinOf } from './account.ts'
 import { copiesOf, type Copies } from './copies.ts'
 import { faceOf } from './dieart.ts'
 import { glyph } from './glyph.ts'
+import { warmFeast } from './jackpot.ts'
 import { PAINTS, combo, crest, dieKind, icon, master, paintDot, pip } from './look.ts'
 import { lying, placesIn } from './lying.ts'
 import { markChips, orderMarks, type OrderMark } from './marks.ts'
@@ -63,8 +67,9 @@ interface Seat {
   dim: number
   /** Насколько покраснел: его место займёт новый кубик. */
   doom: number
-  /** Подпрыгнул от радости: высота сверх обычной. */
+  /** Подпрыгнул от радости: высота сверх обычной и поворот вокруг себя. */
   hop: number
+  spin: number
   /** Что сейчас написано на бирке и под кубиком: не меняется, значит и трогать незачем. */
   note: string
   under: string
@@ -99,42 +104,8 @@ interface Plan { step: number; annex: number; low: boolean; at: readonly number[
 const SPARE = [0, 0.82, 0.72, 0.62] as const
 const NONE: ReadonlyMap<number, Copies> = new Map()
 
-/** Мягкое золотое пятно по форме кубика: одна картинка на всех. К краю оно гаснет раньше, чем начинается сосед, и у каждого кубика свет свой. */
-let spot: THREE.CanvasTexture | null = null
-function haloMap() {
-  if (spot) return spot
-  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d')!
-  g.shadowColor = 'rgba(255,176,58,1)'; g.fillStyle = 'rgba(255,206,104,1)'
-  for (const blur of [30, 16]) { g.shadowBlur = blur; g.beginPath(); g.roundRect(34, 34, 60, 60, 12); g.fill() }
-  spot = new THREE.CanvasTexture(c)
-  spot.colorSpace = THREE.SRGBColorSpace
-  return spot
-}
-
-/**
- * Рамка вокруг кубика: он сам, чуть крупнее и вывернутый наизнанку, поэтому из-за настоящего видна ровная кайма.
- * Лежит внутри кубика и едет, прыгает и крутится вместе с ним.
- */
-interface Rim { parts: readonly { mesh: THREE.Mesh; size: number }[]; paint: THREE.MeshBasicMaterial }
-const RIM = { gold: { color: '#ffcf4d', wide: 0.15 }, pale: { color: '#a98652', wide: 0.09 }, red: { color: '#ff3b22', wide: 0.15 } } as const
 /** Во сколько раз темнеет кубик, который в комбинацию не вошёл. */
 const SHADOW = new THREE.Color('#a89d96'), LIGHT = new THREE.Color('#ffffff'), LEAVING = new THREE.Color('#ff7a66'), mixed = new THREE.Color()
-function rimOf(view: DieView, paint = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false })): Rim {
-  const parts = (view.object.children as THREE.Mesh[]).map((of) => {
-    const mesh = new THREE.Mesh(of.geometry, paint)
-    mesh.position.copy(of.position); mesh.renderOrder = 3; mesh.visible = false
-    return { mesh, size: of.scale.x }
-  })
-  view.object.add(...parts.map((p) => p.mesh))
-  return { parts, paint }
-}
-/** Рамка вырастает из-за кубика, а не проявляется на месте. */
-function light({ parts, paint }: Rim, look: keyof typeof RIM, glow: number) {
-  paint.color.set(RIM[look].color)
-  paint.opacity = Math.min(1, glow * 1.6)
-  for (const { mesh, size } of parts) { mesh.visible = glow > 0; mesh.scale.setScalar(size * (1 + RIM[look].wide * glow)) }
-}
-
 /** Шаг к цели. Совсем рядом, значит, пришли. */
 const near = (now: number, to: number, speed: number) => (Math.abs(to - now) < 0.02 ? to : now + (to - now) * speed)
 
@@ -163,6 +134,8 @@ export class Tray {
   private readonly row = h('div', { class: 'seats' })
   /** Просьба над лотком: выбрать кубик, который уступит место новому. */
   private readonly sign = h('div', { class: 'tray-ask', role: 'status' })
+  /** Имя редкой комбинации над лотком. */
+  private readonly cry = h('div', { class: 'tray-cry', 'aria-hidden': 'true' })
   /** Куда нести кубик, о котором говорит подсказка. */
   private readonly goalMark = h('div', { class: 'tray-goal', 'aria-hidden': 'true' })
   private leading: OrderMove | null = null
@@ -184,6 +157,8 @@ export class Tray {
   private seen = { seed: '', places: 0, fresh: 0, opens: false }
   /** Мышь стоит на карте кубика: светится место, куда он ляжет. */
   private awaited = false
+  /** Холст праздника уже заведён. */
+  private ripe = false
   /** Чьи копии обещает прогноз. Пока кубики летят или едут, помним прошлые: ряд не дёргается. */
   private copies = NONE
   private readonly shades = new Map<number, Shade>()
@@ -203,7 +178,7 @@ export class Tray {
     this.app = app
     this.origins = origins
     this.el = h('section', { class: 'tray', 'aria-label': 'Лоток с кубиками' },
-      h('div', { class: 'tray-body' }), h('div', { class: 'tray-gate' }, icon('gate')), this.canvas, this.row, this.sign, this.bar)
+      h('div', { class: 'tray-body' }), h('div', { class: 'tray-gate' }, icon('gate')), this.canvas, this.row, this.sign, this.cry, this.bar)
     this.row.append(this.goalMark)
     tip(this.el.querySelector<HTMLElement>('.tray-gate')!, () => ({ title: 'Очередь', text: 'Левый кубик едет первым. Перетащи их, чтобы поменять местами.' }))
     this.stage = new Stage(this.canvas, { background: null, fov: 20, ambient: 0.75, sun: { color: '#ffdca8', intensity: 3.1, position: [-4, 9, 4.2], area: 2.8, mapSize: 1024 } })
@@ -272,6 +247,8 @@ export class Tray {
       if (this.seen.opens) void wait(this.stage, 0.5).then(() => { this.seen.opens = false; this.app.cue('slide'); this.wake() })
     }
     if (places !== this.places) { this.places = places; this.plans = new WeakMap() }
+    // Семь кубиков: редкая комбинация уже возможна. Холст праздника заводим, пока на столе тихо.
+    if (open && run.dice.length >= 7 && !run.lesson && !this.ripe) { this.ripe = true; window.setTimeout(() => warmFeast(null), 1500) }
     while (this.nests.length > places) this.nests.pop()!.dispose()
     while (this.nests.length < places) { const nest = new Nest(); this.nests.push(nest); this.stage.scene.add(nest.mesh) }
     const free = Math.max(0, places - this.order.length), fresh = Math.min(free, this.seen.fresh), key = `${free} ${fresh}`
@@ -392,7 +369,7 @@ export class Tray {
     const tag = h('span', { class: 'tag' }), foot = h('span', { class: 'seat-foot' }), recut = h('span', { class: 'recut' })
     const el = h('button', { class: 'seat', type: 'button', 'data-die': die.id }, tag, h('span', { class: 'mark' }, icon('reroll')), recut, foot, h('span', { class: 'free' }))
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloMap(), transparent: true, opacity: 0, depthWrite: false })), view = this.cast(die)
-    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, recut, uncut: false, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, note: '', under: '', worth: 0 }
+    const seat: Seat = { id: die.id, die, face, view, rim: rimOf(view), halo, el, tag, foot, recut, uncut: false, at: { x: 0, y: 0, z: 0, s: 0.02 }, yaw: ((die.id * 37) % 11 - 5) * 0.022, flying: false, away: false, lit: false, look: 'gold', waits: false, glow: 0, dim: 0, doom: 0, hop: 0, spin: 0, note: '', under: '', worth: 0 }
     seat.view.lay(face, seat.yaw)
     if (this.dropped) { const c = this.canvas.getBoundingClientRect(); Object.assign(seat.at, { x: (this.dropped.x - c.left - c.width / 2) / this.perUnit, y: 0.55, s: this.size * 1.08 }) }
     this.seats.set(die.id, seat)
@@ -606,7 +583,7 @@ export class Tray {
         const g = this.goal(seat), a = seat.at
         for (const p of ['x', 'y', 'z', 's'] as const) { const d = g[p] - a[p]; far = Math.max(far, Math.abs(d)); a[p] += d * k }
         // Взятый и выбранный кубик чуть наклоняется к игроку: видно, что он уже не лежит.
-        seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + (g.x - a.x) * -0.5)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.min(0.24, a.y * 0.75)))
+        seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + seat.spin + (g.x - a.x) * -0.5)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.min(0.24, a.y * 0.75)))
         this.put(seat)
       }
       this.nests.forEach((nest, i) => { const g = this.hollow(i); far = Math.max(far, Math.abs(g.x - nest.x), Math.abs(g.s - nest.size)); nest.x += (g.x - nest.x) * k; nest.size += (g.s - nest.size) * k; nest.put() })
@@ -715,10 +692,34 @@ export class Tray {
     seat.recut.classList.toggle('on', !!was && !seat.uncut && !seat.away && (!this.app.busy || this.rolling))
   }
 
+  /** Редкая комбинация: волна вдвое быстрее, каждый кубик ещё и кружится, а в конце из лотка бьют монеты и над ним встаёт её имя. */
+  private exult(seats: readonly Seat[], name: string, big: boolean) {
+    for (const seat of seats) seat.waits = true
+    tellJoy(seats.length, big)
+    seats.forEach((seat, i) => window.setTimeout(() => {
+      seat.waits = false
+      this.wake()
+      if (!seat.lit || this.app.busy) return
+      void tween(this.stage, 0.42, (k) => { seat.hop = Math.sin(Math.PI * k) * 0.36; seat.spin = (1 - (1 - k) ** 2) * Math.PI * 2; seat.view.object.quaternion.copy(faceUp(seat.face, seat.yaw + seat.spin)); this.put(seat) }, ease.linear)
+        .then(() => { seat.hop = seat.spin = 0; this.put(seat); this.stage.invalidate() })
+    }, (JOY.from + i * JOY.hop) * 1000))
+    window.setTimeout(() => {
+      // Игрок уже запустил кубики: праздновать будет казна.
+      if (this.app.busy || !seats.some((s) => s.lit)) return
+      const { fx } = this, wide = Math.max(...seats.map((s) => Math.abs(s.at.x))), n = (k: number) => Math.round(k * (big ? 1 : 0.5)), at = new THREE.Vector3(), up = new THREE.Vector3(0, 1.5, 0.1)
+      for (const s of [-0.7, 0, 0.7]) { at.set(s * wide, 0.2, -0.1); fx.burst({ ...COINS, size: 0.13 }, n(9), at, up, 0, 0.95); fx.burst(SPARKS, n(9), at, up, 0, 0.9); if (big) fx.burst(CONFETTI, 9, at, up, 0, 0.9) }
+      for (const seat of seats) { fx.burst({ ...GLINT, colors: ['#fff2c4', '#ffd76a'] }, 1, at.set(seat.at.x, 0.45, seat.at.z)); fx.burst({ ...WAVE, size: 0.36, grow: 2 }, 1, at.set(seat.at.x, 0.01, seat.at.z)) }
+      fx.burst({ ...FLASH, size: 1.6, alpha: 0.5 }, 1, at.set(0, 0.2, 0))
+      this.cry.textContent = `${name}!`
+      for (const el of [this.el, this.cry]) { el.classList.remove('rare'); void el.offsetWidth; el.classList.add('rare') }
+    }, joyTime(seats.length) * 1000)
+  }
+
   /** Комбинация сложилась: слева направо каждый её кубик подпрыгивает, и вокруг него вспыхивает рамка. */
-  private cheer() {
+  private cheer(rare?: { name: string; big: boolean }) {
     if (settings.calm) return
     const seats = this.order.map((id) => this.seats.get(id)!).filter((s) => s?.lit && s.look === 'gold')
+    if (rare && seats.length) { this.exult(seats, rare.name, rare.big); return }
     for (const seat of seats) seat.waits = true
     seats.forEach((seat, i) => window.setTimeout(() => {
       seat.waits = false
@@ -869,7 +870,10 @@ export class Tray {
       seat.el.setAttribute('aria-pressed', String(chosen))
       seat.el.setAttribute('aria-label', `${i + 1}-й в очереди. ${dieKind(seat.die.kind).name}, выпала ${born ? `${FACES[born]}, переделана в ${FACES_WHOM[face.pips]}` : FACES[face.pips]}. ${says}${twins?.home ? ` Копии привезут ещё ${twins.pays}.` : ''}${own.map((m) => ` ${m.name} ${m.gain}.`).join('')}${free ? ` Можно перебросить бесплатно: ${t.freeRerollsLeft}.` : ''}`)
     })
-    if (news) this.cheer()
+    const prized = made?.e === 'combo' ? combo(made.combo) : undefined, rare = prized?.prize && !run.lesson ? { name: prized.name, big: 'same' in prized.shape && prized.shape.same >= 8 } : undefined
+    if (news) this.cheer(rare)
+    // Праздник в казне начинается без заминки: его кубики рисуем, пока игрок смотрит на лоток.
+    if (news && rare) window.setTimeout(() => { if (this.app.run === run) warmFeast(guess!.events) }, 1100)
     const full = !!this.asking || !!this.guest?.full
     if (full) this.sign.textContent = SWAP
     this.sign.classList.toggle('on', full)

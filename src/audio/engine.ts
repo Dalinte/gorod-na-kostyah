@@ -12,8 +12,10 @@ export interface Play {
   bus?: Bus
   /** Кого не прогонять, когда голосов слишком много: 0 мелочь, 1 обычный, 2 главный. */
   rank?: 0 | 1 | 2
+  /** Чей это звук: праздник, который пропустили щелчком, замолкает целиком, см. `quiet`. */
+  tag?: string
 }
-interface Speaker { source: AudioBufferSourceNode; gain: GainNode; start: number; end: number; rank: number; bus: Bus }
+interface Speaker { source: AudioBufferSourceNode; gain: GainNode; start: number; end: number; rank: number; bus: Bus; tag?: string }
 
 const VOICES = 48
 /** Выравнивание громкости: ползунок в единицу не должен упираться в ограничитель. */
@@ -93,7 +95,7 @@ export class Sound {
     source.connect(gain).connect(pan).connect(this.inputs[bus])
     source.start(start)
     const end = start + take.buffer.duration / rate
-    this.speakers.push({ source, gain, start, end, rank, bus })
+    this.speakers.push({ source, gain, start, end, rank, bus, tag: o.tag })
     this.awake = Math.max(this.awake, end)
   }
 
@@ -116,14 +118,17 @@ export class Sound {
   private get idle() { return (this.held || !this.levels.music) && this.ctx!.currentTime > this.awake + 1.5 }
 
   /** Оборвать музыку на полуслове: её место займёт финальная фраза. */
-  cut(seconds: number) {
+  cut(seconds: number) { this.drop(seconds, (s) => s.bus === 'music') }
+  /** Замолчать тем, кто звучит под этой меткой, и тем, кому ещё предстояло. */
+  quiet(tag: string, seconds: number) { this.drop(seconds, (s) => s.tag === tag) }
+  private drop(seconds: number, whose: (s: Speaker) => boolean) {
     const now = this.now
     for (const s of this.speakers) {
-      if (s.bus !== 'music' || s.end <= now) continue
+      if (!whose(s) || s.end <= now) continue
       if (s.start > now) s.source.stop()
       else { s.gain.gain.setTargetAtTime(0, now, seconds / 4); s.source.stop(now + seconds) }
     }
-    this.speakers = this.speakers.filter((s) => s.bus !== 'music')
+    this.speakers = this.speakers.filter((s) => !whose(s))
   }
 
   private wake() {

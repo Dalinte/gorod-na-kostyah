@@ -1,6 +1,7 @@
 import type { MountSound } from '../app/contract.ts'
 import { onSettings, settings } from '../app/settings.ts'
 import type { CityEvent, RunState } from '../core/types.ts'
+import { onFeast, onJoy } from '../scene/feastplan.ts'
 import { Sound } from './engine.ts'
 import { HandSound } from './hands.ts'
 import { LaunchSound } from './launch.ts'
@@ -30,6 +31,17 @@ export const mountSound: MountSound = (app) => {
   /** Что уже прозвучало через `city`. Исход запуска и начало забега приходят только вместе с состоянием. */
   const heard = new WeakSet<CityEvent>()
   const tell = (e: CityEvent) => { heard.add(e); hands.city(e) }
+  /** Идёт праздник Джекпота: победа в раунде и монеты за лишние ходы подождут его конца, как и их лента. */
+  let later: { events: CityEvent[]; end: 'won' | 'lost' | null } | null = null
+  onFeast((show) => {
+    hands.feast(show)
+    const kept = later
+    later = show ? { events: [], end: null } : null
+    if (show || !kept) return
+    if (kept.end) lute.end(kept.end)
+    else for (const e of kept.events) tell(e)
+  })
+  onJoy((dice, big) => hands.joy(dice, big))
   app.on('beat', ({ event, skipped }) => launch.hear(event, skipped))
   app.on('city', tell)
   app.on('state', ({ run, events }) => {
@@ -41,7 +53,9 @@ export const mountSound: MountSound = (app) => {
       if (e.e === 'runLost') end = 'lost'
     }
     // Конец забега звучит один: ни победа в раунде, ни мелочи после него его не перебивают.
-    if (end) lute.end(end)
+    // Монеты приза звенят на самом празднике.
+    if (later) { later.end = end; for (const e of events) if (!('t' in e) && !heard.has(e) && !(e.e === 'money' && e.why === 'combo')) later.events.push(e) }
+    else if (end) lute.end(end)
     else for (const e of events) if (!('t' in e) && !heard.has(e)) tell(e)
     lute.turn(moodOf(run))
     hands.state(run, !events.length)

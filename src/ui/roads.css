@@ -20,6 +20,11 @@
 @keyframes swing-in{0%{transform:rotate(9deg) translateY(-3rem);opacity:0}}
 
 /* Награда */
+/* Приз за редкую комбинацию: за коробкой тот же свет, что на празднике, и та же золотая надпись. Лучи стоят */
+.reward.prized::before{content:"";position:absolute;left:50%;top:55%;width:150rem;height:150rem;margin:-75rem 0 0 -75rem;border-radius:50%;background:repeating-conic-gradient(#ffcf6a40 0 5deg,#ffcf6a00 9deg 16deg,#ffcf6a40 20deg);-webkit-mask:radial-gradient(closest-side,#000,#0008 45%,#0000 90%);mask:radial-gradient(closest-side,#000,#0008 45%,#0000 90%);pointer-events:none}
+.reward.prized .headline{top:1.6rem;gap:.15rem}.reward.prized h1{font-size:max(24px,2.6rem)}
+.prize-for{display:grid;justify-items:center;gap:.35rem}.prize-for>b{font:800 max(34px,5.2rem)/1 "Alegreya",serif;padding:.02em .1em .08em;color:#0000;background:linear-gradient(#fffbe0 14%,#ffe07a 40%,#f0a92a 62%,#ffe9a0);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 .05em 0 #7a3c08) drop-shadow(0 .1em .1em #000c)}
+.prize-for .combo-dice{display:flex;gap:.3rem}.prize-for .pip{width:2rem;height:2rem;vertical-align:0}
 .gifts{position:absolute;left:50%;top:19rem;width:88rem;height:27rem;transform:translateX(-50%);display:flex;justify-content:center;gap:1.6rem;padding:0 7rem;border:solid transparent;border-width:0;align-items:flex-start}
 .gifts::before{content:"";position:absolute;inset:3rem 0 -1rem;border:solid transparent;border-width:0 8.6rem;border-image:url("/ui/offerbox.webp") 0 175 fill / 0 8.6rem / 0 stretch;filter:drop-shadow(0 1rem 1.6rem #000d)}
 .gift{position:relative;width:23rem;display:grid;grid-template-rows:14.2rem auto;justify-items:center;text-align:center}

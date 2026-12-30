@@ -99,7 +99,7 @@ export class Stage {
 
     this.camera = new THREE.PerspectiveCamera(o.fov ?? 32, 1, 0.1, 200)
     // Наблюдатель приходит после кадра и до показа: новый размер стирает холст, и рисовать надо сразу.
-    new ResizeObserver(() => { if (canvas.clientWidth !== this.wide || canvas.clientHeight !== this.tall) { this.resize(); this.renderNow() } }).observe(canvas)
+    new ResizeObserver(() => { if (this.measure()) this.renderNow() }).observe(canvas)
     document.addEventListener('visibilitychange', () => this.wake())
     this.resize()
     this.wake()
@@ -131,6 +131,9 @@ export class Stage {
     this.slowBy = this.slowUntil > performance.now() ? Math.min(this.slowBy, by) : by
     this.slowUntil = Math.max(this.slowUntil, until)
   }
+
+  /** Холст сменил размер на странице: подогнать сразу, не дожидаясь наблюдателя. true: размер и правда другой. */
+  measure(): boolean { if (this.canvas.clientWidth === this.wide && this.canvas.clientHeight === this.tall) return false; this.resize(); return true }
 
   onResize(hook: (w: number, h: number) => void) { this.resizeHooks.add(hook); hook(this.wide, this.tall) }
 

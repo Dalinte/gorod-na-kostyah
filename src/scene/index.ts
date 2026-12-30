@@ -83,7 +83,8 @@ export const createScene = (async (app: App, canvas: HTMLCanvasElement, overlay:
     const look = () => {
       const screens = [...root.children].filter((el) => el.classList.contains('place-screen'))
       for (const el of screens) watch.observe(el, { attributes: true, attributeFilter: ['class'] })
-      const now = screens.some((el) => el.classList.contains('on'))
+      // Праздник Джекпота идёт на своём холсте: пока он играет, фон города не дышит и видеокарту не занимает.
+      const now = screens.some((el) => el.classList.contains('on')) || [...root.children].some((el) => el.classList.contains('jackpot'))
       if (now !== covered) { covered = now; pace(); mind() }
     }
     const watch = new MutationObserver(look)

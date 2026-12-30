@@ -10,7 +10,7 @@ import { h, num, plural } from './dom.ts'
 import { fly, type Spots } from './fly.ts'
 import { glyph, roadFormula } from './glyph.ts'
 import { planner, usualWith, WITH, type Need } from './ladder.ts'
-import { combo, land, road, roadSign, stand, token } from './look.ts'
+import { combo, land, pip, road, roadSign, stand, token } from './look.ts'
 import { berthOf } from './lying.ts'
 import { tip } from './tip.ts'
 
@@ -92,7 +92,10 @@ export class RewardBox {
     }
     this.homes.replaceChildren()
     const isAmulet = reward.kind === 'amulet', { trayMax } = this.app.rules(), berth = berthOf(run, trayMax, true).kind
-    this.head.replaceChildren(h('h1', null, reward.kind === 'amulet' && reward.combo ? `${combo(reward.combo).name}! Выбери амулет` : isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
+    // Приз за редкую комбинацию называет её той же золотой надписью, что и праздник.
+    const prize = reward.kind === 'amulet' && reward.combo ? combo(reward.combo) : null
+    this.el.classList.toggle('prized', !!prize)
+    this.head.replaceChildren(prize ? h('p', { class: 'prize-for' }, h('span', { class: 'combo-dice' }, prize.sample.map((p) => pip(p))), h('b', null, `Приз за ${prize.name}`)) : '', h('h1', null, isAmulet ? 'Выбери амулет' : 'Выбери кубик'), h('p', { class: 'lead' }, isAmulet ? 'Он останется до конца игры.' : berth === 'full' ? 'Лоток полон: он ляжет вместо одного из твоих.' : `Он ляжет ${berth === 'instead' ? 'вместо одного костяного' : `в лоток ${NTH[run.dice.length]}`} и останется до конца игры.`))
     this.row.replaceChildren(...reward.options.map((id, i) => {
       const face = isAmulet ? amuletFace(id) : dieFace(id, false, { run, trayMax, reward: true })
       const el = h('button', { class: 'gift', type: 'button', 'aria-label': face.name, style: { '--i': i }, onclick: () => this.pick(i) },

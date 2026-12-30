@@ -1,6 +1,6 @@
 // Проверка интерфейса на настоящих состояниях: мышь, перетаскивание, клавиши. Печатает «да» или «НЕТ» на каждое ожидание.
 //   PART=tray npm run quick -- --steps tools/steps/ui-check.ts --wait 0
-// Части: numbers (без браузера), tray, places, toss, cut, combos, copies, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
+// Части: numbers (без браузера), tray, places, toss, cut, combos, jackpot, copies, build, swap, cards, news, tips, path, goal, feast, lesson, shop, roads, again, anew, doors, codex, setup, hush, art, around. Без PART идут все подряд, это уже для обычной очереди.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, LESSONS, NEWS as CARDS, OLD_CITY, PIECES, TERMS, TRIALS } from '../../src/content/index.ts'
@@ -315,6 +315,45 @@ export default async (p: Page) => {
         check('в окне комбинаций закрытые стоят размытыми строками под замком', (await many('.combo-shut .combo-row')) === secret.length && (await many('.combo-lock .sp')) === 1 && (await text('.combo-lock')) === 'Откроются в старом городе', await text('.combo-lock')); check('имён закрытых комбинаций нет и в разметке', !secret.some((c) => html.includes(c.name)))
         check('на Большой покер не хватает кубика, и это сказано', (await text('.big .combo-row.lacks')).startsWith('Большой покерНужно 6 кубиков') && (await many('.big .combo-row.lacks')) === 3 && !(await text('.dock')).includes('Нужно'), await text('.big .combo-row.lacks'))
         check('окно комбинаций помещается на экране', await p.evaluate(() => { const r = document.querySelector('.big')!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })); await p.keyboard.press('Tab'); await pause(350) }
+    },
+
+    /** Редкая комбинация: радость в лотке, праздник на весь экран с призом, монеты в запас и только потом выбор амулета. */
+    async jackpot() {
+      /** Город без зданий и восемь кубиков, из которых `same` лежат шестёркой: что выпало, то и посчитает казна. */
+      const eight = (same: number, more = '') => `{ tribute: 9e8, coins: 14, extraRules: { trayMax: 2 }, amulets: [], rerollsLeft: 0, dice: Array.from({ length: 8 }, (_, i) => ({ id: 500 + i, kind: ['jade', 'wood', 'bone', 'bone', 'iron', 'lead', 'bone', 'jade'][i], kept: 0, faces: [1, 2, 3, 4, 5, 6].map((pips) => ({ pips, engraved: 0 })) })), tray: Array.from({ length: 8 }, (_, i) => ({ die: 500 + i, face: i < ${same} ? 5 : 2, freeRerollsLeft: 0 })), board: { ...r.board, buildings: [], pieces: [] }${more} }`
+      interface Log { from: number; to: number; says: string; word: string; dice: number; coins: number; charms: number; early: boolean; held: number; most: number; ribbon: number; reward: number; cursor: string }
+      /** Запустить, доиграть ход и записать праздник: когда начался и кончился, что на нём, что открылось после. */
+      const play = async (during?: () => Promise<unknown>) => {
+        await p.evaluate(`(() => { const log = (window.pomp = { from: 0, to: 0, says: '', word: '', dice: 0, coins: 0, charms: 0, early: false, held: 0, most: 0, ribbon: 0, reward: 0, cursor: '' }), t = performance.now(), num = () => Number(document.querySelector('.res-coin b').textContent.replace(/\\D/g, ''))
+          const look = () => { const now = performance.now() - t, el = document.querySelector('.jackpot:not(.is-off)'); if (el) { if (!log.from) { log.from = now; log.held = num(); log.says = el.getAttribute('aria-label'); log.word = el.querySelector('.jackpot-word').textContent; log.dice = el.querySelectorAll('.jackpot-flat .pip').length; log.canvas = el.querySelectorAll('canvas').length; log.coins = el.querySelectorAll('.jackpot-pile .glyph').length; log.charms = el.querySelectorAll('.jackpot-charms .sp').length; log.cursor = getComputedStyle(el).cursor } log.most = Math.max(log.most, num()); if (document.querySelector('.reward.on, .shop.on, .path.cheer')) log.early = true } else if (log.from && !log.to) log.to = now
+            if (log.to && !log.ribbon && document.querySelector('.path.cheer')) log.ribbon = now; if (log.to && !log.reward && document.querySelector('.reward.on')) log.reward = now; if (now < 14000) requestAnimationFrame(look) }; requestAnimationFrame(look) })()`)
+        await p.keyboard.press('Space'); await p.waitForFunction('window.game.busy', undefined, { timeout: 4000 }); await pause(150); await p.keyboard.press('Space'); await p.waitForFunction(() => !!document.querySelector('.jackpot'), undefined, { timeout: 6000 }).catch(() => {}); await during?.(); await p.waitForFunction(() => !document.querySelector('.jackpot'), undefined, { timeout: 8000 }); await pause(500)
+        return p.evaluate<Log & { canvas: number }>('window.pomp')
+      }
+      const purse = async () => digits(await text('.res-coin b')), clean = async () => !(await many('.jackpot-coin')) && !(await many('.res.held')), sleeps = () => p.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.jackpot-home canvas'); return !!c && c.width <= 8 && c.height <= 8 })
+
+      await open('?fixture=launch-simple'); await patch(eight(8)); await pause(700)
+      check('в лотке уже радость: имя комбинации над ним', (await text('.tray-cry')) === 'Джекпот!' && (await many('.tray.rare')) === 1, await text('.tray-cry')); await pause(1500)
+      { const first = await play(), long = first.to - first.from; check('праздник назвал комбинацию и приз', first.word === 'Джекпот!' && first.says === 'Джекпот! Приз: 8 монет и амулет на выбор.' && first.canvas === 1 && first.coins === 8 && first.charms === 3 && first.cursor === 'pointer', first)
+        check('в первый раз он длится две-три секунды', long > 2000 && long < 3200, long); check('монеты прибывают на празднике: было 14, стало 22', first.held === 14 && first.most === 22 && (await purse()) === 22 && (await run<number>('r.coins')) === 22, [first, await purse()]); check('ни лавки, ни награды, ни ленты поверх праздника', !first.early, first)
+        check('потом открылся выбор амулета, и это приз за Джекпот', first.reward > first.to - 50 && (await text('.reward.on .prize-for')) === 'Приз за Джекпот' && (await many('.reward.on .prize-for .pip')) === 8 && (await text('.reward.on h1')) === 'Выбери амулет' && (await many('.reward.on .gift')) === 3, [first, await text('.reward.on .headline')]); check('после праздника чисто, холст спит', (await clean()) && (await sleeps())) }
+      { const list = await endless(); check('бесконечных анимаций нет', !list.length, list) }
+
+      // Второй раз в той же игре: вспышка до секунды, а приз тот же.
+      await patch(eight(8, ", phase: 'tray', rewards: [], offers: null, picksLeft: 0, launchesLeft: 3, launch: 1")); await pause(2300)
+      { const again = await play(), long = again.to - again.from; check('второй раз короче секунды с хвостиком', long > 600 && long < 1250, long); check('и приз виден так же', again.coins === 8 && again.charms === 3 && (await purse()) === 22, again) }
+      // Пробел и щелчок пропускают: монеты на месте сразу.
+      for (const how of ['пробел', 'щелчок'] as const) { await open('?fixture=launch-simple'); await p.evaluate("localStorage.removeItem('kosti.jackpot')"); await patch(eight(8)); await pause(2200); const cut = await play(async () => { await pause(480); if (how === 'пробел') await p.keyboard.press('Space'); else await p.mouse.click(home.width / 2, home.height / 2) }); check(`${how} пропускает праздник, монеты и амулет на месте`, cut.to - cut.from < 1000 && (await purse()) === 22 && (await many('.reward.on .gift')) === 3 && (await clean()), [cut.to - cut.from, await purse()]) }
+
+      // Семь одинаковых: тот же язык, но короче, и приз это три монеты.
+      await open('?fixture=launch-simple'); await patch(eight(7)); await pause(2200); { const seven = await play(), long = seven.to - seven.from; check('Королевский покер: скромнее и короче, три монеты, выбирать нечего', seven.word.replace('\u00a0', ' ') === 'Королевский покер!' && seven.says === 'Королевский покер! Приз: 3 монеты.' && long < 2000 && seven.coins === 3 && !seven.charms && (await purse()) === 17 && !(await many('.reward.on')), [seven, long, await purse()]) }
+      // Шесть одинаковых это обычная радость.
+      await open('?fixture=launch-simple'); await patch(eight(6)); await pause(900); check('Большой покер без имени над лотком', !(await many('.tray-cry.rare'))); await p.keyboard.press('Space'); await pause(200); await p.keyboard.press('Space'); await free(); await pause(300); check('и без праздника', !(await many('.jackpot')))
+      // Раунд пройден тем же ходом: сначала Джекпот, потом лента, потом амулет.
+      await open('?fixture=launch-simple'); await patch(eight(8, ', tribute: 500')); await pause(2200); { const won = await play(); await p.waitForFunction(() => !!document.querySelector('.reward.on'), undefined, { timeout: 5000 }).catch(() => {}); const end = await p.evaluate<Log>('window.pomp'); check('Джекпот, за ним лента «Раунд пройден!», за ней выбор амулета', !won.early && end.ribbon >= end.to - 50 && end.reward > end.ribbon + 500, end) }
+
+      // Меньше движения: всё стоит, а приз виден.
+      try { await p.emulateMedia({ reducedMotion: 'reduce' }); await open('?fixture=launch-simple'); await patch(eight(8)); await pause(500); const calm = await play(); check('спокойный вид: кубики плоские, приз на месте, запас уже полон', calm.canvas === 0 && calm.dice === 8 && calm.coins === 8 && calm.charms === 3 && calm.most === 22 && (await purse()) === 22 && (await many('.reward.on .gift')) === 3, calm) } finally { await p.emulateMedia({ reducedMotion: 'no-preference' }) }
     },
 
     /** Копия видна в лотке до запуска: она стоит за тем кубиком, который скопирует дом, и её очки входят в сумму. */

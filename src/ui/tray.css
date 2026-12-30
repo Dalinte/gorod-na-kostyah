@@ -94,6 +94,10 @@
 .again.plate .again-left .sp{width:2.6rem}.again.plate .again-left .off{filter:grayscale(1) brightness(.35);opacity:.45}
 .tray.thud .tray-body{animation:thud .22s var(--soft)}
 @keyframes thud{35%{transform:translateY(.22rem)}}
+/* Редкая комбинация ещё в лотке: он вспыхивает, и над ним на миг встаёт её имя */
+.tray.rare .tray-body{animation:rare .9s ease-out}@keyframes rare{0%{filter:drop-shadow(0 0 2.2rem #ffc04a) brightness(1.55)}100%{filter:drop-shadow(0 .5rem .8rem #000c)}}
+.tray-cry{position:absolute;left:50%;top:-5.4rem;z-index:4;font:800 max(26px,4.4rem)/1 "Alegreya",serif;white-space:nowrap;color:#ffe08a;text-shadow:0 .07em 0 #7a3c08,0 0 .5em #000,0 0 .22em #000,0 0 .9em #ffae3a;opacity:0;pointer-events:none;transform:translateX(-50%)}.tray-cry.rare{animation:cry 1.5s var(--soft)}
+@keyframes cry{0%{opacity:0;transform:translate(-50%,2.6rem) scale(.5)}14%{opacity:1;transform:translate(-50%,-.3rem) scale(1.12)}22%,78%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translate(-50%,-.8rem)}}
 
 /* Из чего сложилось число на бирке: рисунок дома и под ним прибавка, слева направо, как кубик едет */
 .parts{display:flex;flex-wrap:wrap;align-items:start;gap:.3rem .5rem;margin:.5rem 0 .2rem}

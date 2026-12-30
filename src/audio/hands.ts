@@ -3,8 +3,9 @@ import { settings } from '../app/settings.ts'
 import { BUILDINGS } from '../content/index.ts'
 import type { Cell, CityEvent, RunState } from '../core/types.ts'
 import type { Play, Sound } from './engine.ts'
+import { JOY, joyTime, type Show } from '../scene/feastplan.ts'
 import { CUT, TOSS, cutStep, tossTime, wasPips } from '../scene/remade.ts'
-import { penta } from './scale.ts'
+import { midi, penta } from './scale.ts'
 import type { Voice } from './waves.ts'
 
 const GUILD = new Map(BUILDINGS.map((b) => [b.id as string, (b.guild ?? 'town') as Voice]))
@@ -118,6 +119,43 @@ export class HandSound {
     if (settings.calm) return
     const cuts = thrown.filter((t) => { const die = this.app.run?.dice.find((d) => d.id === t.die); return die && wasPips(die, t.face) }).length, pace = Math.max(1, settings.speed * 0.75)
     for (let i = 0; i < Math.min(3, cuts); i++) this.s.hit('chisel', { gain: 0.085 * (i ? 0.7 : 1), at: (tossTime(thrown.length) + CUT.hold + i * cutStep(cuts)) / pace, pan: -0.15 + i * 0.15, rate: 1.05 + i * 0.05 })
+  }
+
+  /** Редкая комбинация в лотке: по ноте на прыжок каждого кубика, всё выше, и в конце звон с монетами. */
+  joy(dice: number, big: boolean) {
+    const s = this.s, end = joyTime(dice), loud = big ? 1 : 0.72
+    for (let i = 0; i < dice; i++) { s.note('mirror', penta(2 + i), { gain: 0.085 * loud, at: JOY.from + i * JOY.hop, pan: (i / dice - 0.5) * 0.5 }); s.hit('click', { gain: 0.05 * loud, at: JOY.from + i * JOY.hop }) }
+    for (const n of big ? [72, 79, 84] : [72, 79]) s.note('brass', midi(n), { gain: 0.1 * loud, at: end, rank: 2 })
+    for (let i = 0; i < (big ? 6 : 3); i++) s.hit('coin', { gain: 0.075 * loud, at: end + 0.04 + i * 0.075, rate: 0.95 + Math.random() * 0.15, pan: Math.random() * 0.5 - 0.25 })
+  }
+
+  /**
+   * Праздник Джекпота. В первый раз удары идут за кубиками, каждый на ступень выше, потом слово бьёт аккордом и играет фанфара.
+   * Дальше в той же игре это один звонкий удар и монеты. Пропустили щелчком: всё замолкает.
+   */
+  feast(show: Show | null) {
+    const s = this.s, tag = 'feast'
+    if (!show) { s.quiet(tag, 0.16); s.hush(1, 1.6, 0.2); return }
+    const { plan, again, pomp } = show, loud = pomp.big ? 1 : 0.78, at = plan.slam, mid = (i: number, n: number) => (n > 1 ? i / (n - 1) - 0.5 : 0)
+    s.hush(0.1, 0.12)
+    if (!again) plan.lands.forEach((t, i) => {
+      s.hit('felt', { gain: 0.3 * loud, at: t, pan: mid(i, plan.lands.length) * 0.8, tag }); s.hit('clack', { gain: 0.1 * loud, at: t, tag })
+      s.note('brass', penta(i), { gain: 0.13 * loud, at: t, pan: mid(i, plan.lands.length) * 0.8, rank: 2, tag }); s.hit('drum', { gain: (0.1 + i * 0.022) * loud, at: t, rate: 1.15, tag })
+    })
+    const chord = (notes: readonly number[], when: number, gain: number) => notes.forEach((n, i) => s.note('lute', midi(n), { gain: gain * loud, at: when + i * 0.012, pan: mid(i, notes.length) * 0.7, rank: 2, tag }))
+    s.hit('table', { gain: (again ? 0.42 : 0.7) * loud, at, rank: 2, tag })
+    chord(again ? [48, 55, 60, 64, 67, 72] : [36, 43, 48, 55, 60, 64, 67, 72, 76], at, 0.24)
+    for (const n of again ? [72, 79] : [72, 76, 79]) s.note('brass', midi(n), { gain: 0.13 * loud, at: at + 0.01, rank: 2, tag })
+    if (!again) {
+      // Фанфара: три ступени вверх и долгая верхняя.
+      const beat = pomp.big ? 0.15 : 0.12
+      ;[[67, 72, 76], [69, 74, 77], [71, 74, 79], [72, 76, 79, 84]].forEach((notes, i) => { const t = at + 0.32 + i * beat; chord(notes, t, 0.2); s.note('brass', midi(notes.at(-1)!), { gain: 0.12 * loud, at: t, rank: 2, tag }) })
+      s.note('monk', midi(84), { gain: 0.1 * loud, at: at + 0.32 + 3 * beat, rank: 2, tag }); s.hit('drum', { gain: 0.3 * loud, at: at + 0.32 + 3 * beat, tag })
+    }
+    const rain = again ? 5 : 15, long = again ? 0.3 : 1.1
+    for (let i = 0; i < rain * loud; i++) s.hit('coin', { gain: 0.085 * loud * (1 - (i / rain) * 0.5), at: at + 0.05 + long * (i / rain) ** 1.3, pan: Math.random() - 0.5, rate: 0.9 + Math.random() * 0.24, rank: 0, tag })
+    // Монеты приза звенят в запасе, каждая чуть выше.
+    plan.coins.forEach((t, i) => { s.hit('coin', { gain: 0.12, at: t + plan.fly, pan: -0.55, rate: 0.95 + i * 0.03, tag }); if (i === plan.coins.length - 1) s.note('brass', midi(84), { gain: 0.1, at: t + plan.fly, pan: -0.5, rank: 2, tag }) })
   }
 
   /** Состояние сменилось без событий: кубик переставили, амулет перевесили, шаг отменили. */

@@ -8,18 +8,23 @@ import { giftOf, guildFace, shutBanners } from './banner.ts'
 import { h, num, plural } from './dom.ts'
 import { formula } from './glyph.ts'
 import { icon, land, landCard, node, token } from './look.ts'
+import { sayNo } from './pop.ts'
 import { tip } from './tip.ts'
 
 const opened = (lit: readonly string[], pick: (o: ReturnType<typeof node>['opens']) => string | undefined) => lit.map((id) => pick(node(id).opens)).filter((x): x is string => !!x)
 
 /** Земли, в которые ведут ворота: прочие ждут своего содержимого. */
 const REAL_LANDS = LANDS.filter((l) => OPEN_FROM_START.lands.includes(l.id) || OLD_CITY.some((n) => n.opens.land === l.id))
+/** Столько гильдий строят один город. */
+const PAIR = 2
+const MANY = ['', 'ещё одну', 'две']
 /** В первой земле гильдии подарков не присылают. */
 const PLAIN_LAND = LANDS[0]!.id
 
 /**
  * Сборы в забег. Сверху вопрос, где строить: выбранная земля крупная и в золотой раме, остальные меньше и темнее.
- * Под ней две гильдии знамёнами, внизу сложность лестницей. Из закрытого видна одна следующая земля и сколько гильдий ещё не пришло.
+ * Под ней гильдии знамёнами, внизу сложность лестницей. Из закрытого видна одна следующая земля и сколько гильдий ещё не пришло.
+ * Гильдий две: они и строят город. Открылась третья: пару выбирает игрок, заранее не отмечено ничего, и пока их не две, игра не начнётся.
  */
 export class Setup {
   readonly el: HTMLElement
@@ -55,18 +60,23 @@ export class Setup {
   /** После победы в земле открывается следующая сложность. */
   private get topStep() { const won = this.app.profile.wins[this.land]; return won === undefined ? 0 : Math.min(STEPS.length, won + 1) }
 
+  /** Гильдий больше двух, и пару выбирает игрок. */
+  private get free() { return this.openGuilds.size > PAIR }
+
   /** Есть ли из чего выбирать: вторая земля, третья гильдия или сложность. */
-  choice() { this.aim(); return this.openLands.size > 1 || this.openGuilds.size > 2 || this.topStep > 0 }
+  choice() { this.aim(); return this.openLands.size > 1 || this.free || this.topStep > 0 }
 
   /** Начать с самой дальней открытой земли: её игрок ещё не прошёл. */
   private aim() {
     const lands = REAL_LANDS.filter((l) => this.openLands.has(l.id))
     this.land = (lands.find((l) => this.app.profile.wins[l.id] === undefined) ?? lands.at(-1)!).id
-    this.pair = this.pair.filter((g) => this.openGuilds.has(g))
+    this.pair = this.free ? this.pair.filter((g) => this.openGuilds.has(g)) : GUILDS.filter((g) => this.openGuilds.has(g.id)).map((g) => g.id)
     this.step = Math.min(this.step, this.topStep)
   }
   open() {
     this.aim()
+    // Прошлую пару не подставляем: игрок открыл новую гильдию и не заметил, что её надо выбрать.
+    if (this.free) this.pair = []
     this.built = ''
     this.update()
     // Новую гильдию представляем, как только её знамя повисло: чем занята, какие здания и подарок принесла. За раз не больше двух карточек.
@@ -82,7 +92,7 @@ export class Setup {
     const lands = this.openLands, list = REAL_LANDS.filter((l) => lands.has(l.id)), next = REAL_LANDS.find((l) => !lands.has(l.id))
     const guilds = GUILDS.filter((g) => this.openGuilds.has(g.id)), rest = GUILDS.filter((g) => !this.openGuilds.has(g.id))
     this.cards = new Map(list.map((l, i) => [l.id, this.card(l, i)]))
-    this.flags = new Map(guilds.map((g) => [g.id, this.banner(g, guilds.length > 2)]))
+    this.flags = new Map(guilds.map((g) => [g.id, this.banner(g, this.free)]))
     // Земля одна, и спрашивать не о чем: вопросом экрана остаются гильдии.
     this.title.textContent = list.length > 1 ? 'Где строить?' : 'Новая игра'
     this.lands.style.setProperty('--n', String(list.length + Number(!!next)))
@@ -93,7 +103,12 @@ export class Setup {
     this.guilds.replaceChildren(...this.flags.values(), ...(rest.length ? [shutBanners(rest)] : []))
     this.askGuilds()
   }
-  private askGuilds() { this.ask.textContent = this.flags.size > 2 ? 'Выбери две гильдии' : 'Твои гильдии' }
+  /** Вопрос над знамёнами. Пара не выбрана: он горит и говорит, сколько ещё нужно. */
+  private askGuilds() {
+    const left = PAIR - this.pair.length
+    this.ask.textContent = !this.free ? 'Твои гильдии' : left > 0 ? `Выбери ${MANY[left]} ${left > 1 ? 'гильдии' : 'гильдию'}` : 'Они построят город'
+    this.ask.classList.toggle('wants', this.free && left > 0)
+  }
 
   update() {
     const { lit, wins } = this.app.profile, now = JSON.stringify([lit, wins])
@@ -102,8 +117,10 @@ export class Setup {
     // В первой земле подарков не бывает: знамя короче на одну строку.
     this.guilds.classList.toggle('plain', this.land === PLAIN_LAND)
     for (const [id, el] of this.flags) { const on = this.pair.includes(id); el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)) }
+    this.guilds.classList.toggle('picked', this.pair.length === PAIR)
     this.stairs()
-    this.go.disabled = this.pair.length !== 2
+    // Погашенная кнопка всё же отвечает: щелчок по ней говорит, чего не хватает.
+    this.go.setAttribute('aria-disabled', String(this.pair.length !== PAIR))
   }
 
   private stairs() {
@@ -151,17 +168,22 @@ export class Setup {
   private banner(g: GuildDef, free: boolean) {
     const fresh = newGuilds(this.app.profile).includes(g.id)
     return h('button', { class: `banner${free ? '' : ' fixed'}`, type: 'button', 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
-      fresh && h('span', { class: 'banner-new' }, 'Новая гильдия'), guildFace(g.id, true), giftOf(g))
+      fresh && h('span', { class: 'banner-new' }, 'Новая гильдия'), free && h('span', { class: 'banner-tick', 'aria-hidden': 'true' }), guildFace(g.id, true), giftOf(g))
   }
 
   /** Третья гильдия вытесняет ту, что выбрана раньше, и надпись говорит, кого: молча снятое знамя легко не заметить. */
   private toggle(id: GuildId) {
-    const [first] = this.pair, gone = !this.pair.includes(id) && this.pair.length === 2 ? GUILDS.find((g) => g.id === first) : undefined
-    this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-2)
+    const [first] = this.pair, gone = !this.pair.includes(id) && this.pair.length === PAIR ? GUILDS.find((g) => g.id === first) : undefined
+    this.pair = this.pair.includes(id) ? this.pair.filter((g) => g !== id) : [...this.pair, id].slice(-PAIR)
     this.update()
-    if (!gone) { this.askGuilds(); return }
+    this.askGuilds()
+    if (!gone) return
     this.ask.textContent = `${gone.name} уступили место`
-    if (!settings.calm) this.ask.animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.4,1)' })
+    this.nudge()
   }
-  start() { if (this.pair.length === 2) this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!] })) }
+  private nudge() { if (!settings.calm) this.ask.animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.4,1)' }) }
+  start() {
+    if (this.pair.length !== PAIR) { this.askGuilds(); this.nudge(); sayNo(`Сначала выбери ${MANY[PAIR - this.pair.length]} ${this.pair.length ? 'гильдию' : 'гильдии'}.`); return }
+    this.guard(() => this.app.startRun({ land: this.land, step: this.step, guilds: [this.pair[0]!, this.pair[1]!] }))
+  }
 }

@@ -17,8 +17,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     }
     return faces.join(' ')
   }
-  // Пробел, которым торопили кубики, экран итогов не открывает: первые полсекунды игра его не слышит.
-  const toEnd = async () => { for (let i = 0; i < 6 && !(await page.locator('.end .plate').isVisible()); i++) { await pause(900); await page.keyboard.press('Space'); await pause(300) } await page.locator('.end .plate').waitFor({ timeout: 4000 }); await pause(900) }
+  // Экран итогов приходит сам. Первые полсекунды он глух: игрок мог ещё торопить кубики пробелом.
+  const toEnd = async () => { await page.locator('.end.on .plate').waitFor({ timeout: 6000 }); await pause(900) }
 
   await ready()
   await run("localStorage.clear(); localStorage.setItem('kosti.settings', JSON.stringify({ speed: 2, music: 0, sfx: 0, hints: false, calm: false })); localStorage.setItem('kosti.profile', JSON.stringify({ v: 2, data: { ...game.profile, runs: 0, lessons: ['throw','house','bend','cards','order','copy','shop'], hints: ['news:town','news:guilds','news:oldCity'] } }))")

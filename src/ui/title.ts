@@ -3,6 +3,7 @@ import type { App } from '../app/contract.ts'
 import { LESSONS } from '../content/index.ts'
 import { h } from './dom.ts'
 import { icon, land } from './look.ts'
+import { newGame } from './menus.ts'
 
 /** Заставка: город под стеклянным колпаком, слева название и одна большая кнопка. */
 export class Title {
@@ -27,6 +28,7 @@ export class Title {
       ...(learning
         ? [h('div', { class: 'title-links' }, item('Пропустить уроки', this.go.skip, 'link'), item('Настройки', this.go.settings, 'link'))]
         // Свечи и старый город впервые появляются после первого своего забега.
-        : [...(profile.runs ? [item('Старый город', this.go.city, 'patch', profile.candles ? h('span', { class: 'cost' }, icon('candle'), String(profile.candles)) : null), item('Справочник', this.go.codex)] : []), item('Настройки', this.go.settings)]))
+        // Начатая игра ждёт под большой кнопкой, а новую можно начать, не заходя в старый город.
+        : [...(run ? [newGame(this.go.play)] : []), ...(profile.runs ? [item('Старый город', this.go.city, 'patch', profile.candles ? h('span', { class: 'cost' }, icon('candle'), String(profile.candles)) : null), item('Справочник', this.go.codex)] : []), item('Настройки', this.go.settings)]))
   }
 }

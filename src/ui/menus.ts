@@ -1,9 +1,11 @@
 import type { App } from '../app/contract.ts'
-import type { DeskItem } from '../core/types.ts'
+import type { DeskItem, RunState } from '../core/types.ts'
 import { onSettings, set, settings, type Settings } from '../app/settings.ts'
 import { onDesk } from './desk.ts'
 import { h } from './dom.ts'
+import { roundDone } from './action.ts'
 import { glyph } from './glyph.ts'
+import type { MarkId } from './glyphart.ts'
 import type { Screens } from './screens.ts'
 import { candlesFor } from './text.ts'
 
@@ -76,21 +78,26 @@ export function openSettings(app: App, screens: Screens, go: { lessons: () => vo
   screens.show(el)
 }
 
-/** «Начать с первого раунда»: на паузе и на экране проигрыша это одна кнопка, своего цвета и со значком. */
-export const anew = (act: () => void) => h('button', { class: 'patch anew', type: 'button', onclick: act }, glyph('anew'), 'Начать с первого раунда')
+/** Кнопка, вторая по важности после латунной: из зелёной кожи и со значком. Одно действие на всех экранах выглядит одинаково. */
+const second = (sign: MarkId, label: string) => (act: () => void) => h('button', { class: 'patch second', type: 'button', onclick: act }, glyph(sign), label)
+export const anew = second('anew', 'Начать с первого раунда'), retry = second('retry', 'Начать с первого хода'), newGame = second('begin', 'Новая игра')
 
 /** Сколько свечей принесёт нынешняя игра, если закончить её сейчас. */
 export const reaps = (app: App) => (app.candles() ? `Ты получишь ${candlesFor(app.candles())}.` : 'Свечей за эту игру пока нет.')
 
-export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void; restart: () => void; giveUp: () => void }) {
+/** Раунд уже идёт, и начало у него своё. В первом раунде оно то же, что у всей игры: хватает «Начать с первого раунда». */
+const underway = (run: RunState) => !run.lesson && run.round > 1 && !roundDone(run) && (run.phase === 'tray' || (run.phase === 'build' && run.launch > 1))
+
+export function openPause(app: App, screens: Screens, go: { codex: () => void; board: () => void; title: () => void; settings: () => void; skip: () => void; retry: () => void; restart: () => void; giveUp: () => void }) {
   const item = (label: string, act: () => void, cls = 'patch', focus = false) => h('button', { class: cls, type: 'button', autofocus: focus, onclick: act }, label), leave = (act: () => void) => () => { screens.close(el); act() }
-  const lesson = !!app.run?.lesson
+  const { run } = app, lesson = !!run?.lesson
   const el = h('div', { class: 'veil' }, h('div', { class: 'board menu pause' }, h('h2', null, 'Пауза'), item('Продолжить', () => screens.close(el), 'plate', true),
-    // Вторая после главной. До первого хода её нет: игра и так в самом начале.
-    !lesson && !!app.run?.stats.launches && anew(() => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, а здания и кубики придут другие. ${reaps(app)}`, 'Начать', leave(go.restart))),
-    ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('На заставку', leave(go.title)),
-    lesson ? item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')
-      : item('Сдаться', () => confirm(screens, 'Закончить игру?', reaps(app), 'Сдаться', leave(go.giveUp)))))
+    // Вторые после главной. Раунд начинается заново без вопроса: за этим сюда и пришли. Игра кончается насовсем, поэтому о ней спрашиваем. До первого хода возвращаться некуда.
+    !!run && underway(run) && retry(leave(go.retry)),
+    !lesson && !!run?.stats.launches && anew(() => confirm(screens, 'Начать с первого раунда?', `Земля и гильдии останутся, а здания и кубики придут другие. ${reaps(app)}`, 'Начать', leave(go.restart))),
+    h('div', { class: 'menu-pairs' }, ...(lesson ? [] : [item('Комбинации', leave(go.board)), item('Справочник', go.codex)]), item('Настройки', go.settings), item('Клавиши', () => openKeys(app, screens)), item('Главное меню', leave(go.title)),
+      lesson ? null : item('Сдаться', () => confirm(screens, 'Закончить игру?', reaps(app), 'Сдаться', leave(go.giveUp)))),
+    lesson && item('Пропустить уроки', () => skipLessons(screens, leave(go.skip)), 'link')))
   const was = app.paused
   screens.show(el, { onClose: () => app.pause(was) })
   app.pause(true)

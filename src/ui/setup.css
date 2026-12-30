@@ -27,11 +27,20 @@ button.land:not(.on):hover .land-frame{transform:translateY(-.4rem);filter:drop-
 .land-won b{position:absolute;right:-.2rem;bottom:.1rem;min-width:1.7rem;border-radius:1rem;background:#a3281a;color:#fff1d2;font-size:max(14px,1.15rem);line-height:1.5}
 
 /* Гильдии: свои знамёна висят в рост, закрытые рядом маленькие и размытые */
-.setup>h2{position:absolute;left:0;right:0;top:34.4rem;text-align:center;font-size:max(20px,2.1rem);line-height:1;color:var(--points);text-shadow:0 .1rem .3rem #000}
+.setup>h2{position:absolute;left:0;right:0;top:33.9rem;text-align:center;font-size:max(20px,2.1rem);line-height:1;color:var(--points);text-shadow:0 .1rem .3rem #000}
+/* Пара ещё не выбрана: вопрос крупнее и горит, а «Начать» погашена */
+.setup>h2.wants{top:33.5rem;font-size:max(23px,2.6rem);color:#ffd45c;text-shadow:0 .1rem .3rem #000,0 0 1.4rem #ffb43acc}
+.setup .banner:not(.fixed){transition:transform .22s var(--spring),filter .25s,scale .25s var(--soft)}
+.setup .banner:not(.fixed,.on){filter:drop-shadow(0 .7rem .7rem #000a) brightness(.68) saturate(.7);scale:.95;transform-origin:50% 0}
+.setup .banners.picked .banner:not(.fixed,.on){filter:drop-shadow(0 .7rem .7rem #000a) brightness(.36) saturate(.35)}
+.setup .banners .banner:not(.fixed,.on):hover{filter:drop-shadow(0 .8rem .7rem #000a) brightness(.9) saturate(.95)}
+.setup .banner.on:not(.fixed){transform:translateY(-.3rem);filter:drop-shadow(0 .7rem .7rem #000a) drop-shadow(0 0 1.1rem #ffc766e6) brightness(1.07)}
+.banner-tick{position:absolute;right:-.9rem;top:-.9rem;z-index:3;width:3.1rem;height:3.1rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd08a,#2f8a3d 70%);box-shadow:0 0 0 .22rem #ffe09a,0 .3rem .5rem #000a;scale:0;transition:scale .25s var(--spring)}
+.banner-tick::after{content:"";position:absolute;left:28%;top:22%;width:44%;height:28%;border:solid #fffbe6;border-width:0 0 .42rem .42rem;rotate:-45deg}.banner.on>.banner-tick{scale:1}
 .banners{position:absolute;left:0;right:0;top:37.8rem;display:flex;justify-content:center;gap:1.3rem;--b:min(19rem,(100vw - 6rem - var(--shut)*7.4rem)/var(--n) - 1.3rem)}
 .setup .banner{gap:.42rem;padding:.75rem .7rem 2.7rem}.setup .banner>.sp{width:min(6.4rem,60%);margin-top:.2rem}.setup .banner .formula{height:2.4rem}.setup .banner-houses>span{max-width:4.7rem}
 .setup .banner::before{clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 1.9rem),0 100%)}.banners.plain .guild-gift{display:none}
-.banner-new{position:absolute;left:50%;top:-1.2rem;z-index:2;transform:translateX(-50%) rotate(-3deg);padding:.2rem .9rem .15rem;border-radius:.35rem;background:var(--good);color:#0d2f2a;font-weight:800;font-size:max(14px,1.15rem);line-height:1.15;white-space:nowrap}
+.banner-new{position:absolute;left:50%;top:-1rem;z-index:2;transform:translateX(-50%) rotate(-3deg);padding:.2rem .9rem .15rem;border-radius:.35rem;background:var(--good);color:#0d2f2a;font-weight:800;font-size:max(14px,1.15rem);line-height:1.15;white-space:nowrap}
 .many .banner{padding-inline:.4rem!important}.many .banner-name{font-size:max(15px,1.4rem)}.many .banner .formula{font-size:max(13px,1.15rem);padding:0 .5rem}
 .banners-shut{display:grid;align-content:start;justify-items:center;gap:1.1rem;padding-left:.7rem}.shut-row{display:flex;gap:.7rem}
 .banner-shut{position:relative;width:6.7rem;height:12.6rem;display:block}.shut-cloth{position:absolute;inset:0;display:grid;justify-items:center;padding-top:1.1rem;background:linear-gradient(#0000 55%,#0006),var(--cloth);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 1.4rem),0 100%);filter:blur(.22rem) brightness(.5) saturate(.65)}.shut-cloth>.sp{width:4.6rem}

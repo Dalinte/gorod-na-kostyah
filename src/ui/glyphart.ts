@@ -5,7 +5,7 @@ import type { Token } from './glyphrow.ts'
 // Здесь только строки SVG, без страницы: лист значков собирает и обычный скрипт.
 
 /** Вспомогательные рисунки: их нет в общем словаре понятий, они живут только внутри строки. */
-export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back' | 'renew' | 'anew'
+export type ExtraId = 'pips' | 'crowd' | 'dyed' | 'dyes' | 'red' | 'blue' | 'yellow' | 'lastTurn' | 'wood' | 'trade' | 'kinds' | 'blank' | 'back' | 'renew' | 'anew' | 'retry' | 'begin'
 export type MarkId = GlyphId | ExtraId
 
 const INK = '#2a1a10', GOLD = '#f6bf3a', SHINE = '#ffe595', BRONZE = '#b9791a', RED = '#dc4430', ORANGE = '#e8692a', BONE = '#fbf1dc', DUSK = '#cdb489'
@@ -79,6 +79,9 @@ const ART: Record<MarkId, string> = {
 
   // Стрелка назад вокруг номера раунда, с которого всё начнётся.
   anew: ball(16, 17.6, 8, INK, 'stroke="none"') + line('M15.6 7.6A10 10 0 1 1 6 17.6', GOLD, 3.4) + shape('M17.6 1.4v12.2L7.4 7.5z', GOLD, 'stroke-width="2"') + `<path d="M13.5 15.7l3.1-2.2v8.6" fill="none" stroke="${BONE}" stroke-width="3"/>`,
+  // Та же стрелка назад, но вокруг кубика: раунд остаётся, заново идут ходы.
+  retry: line('M15.6 6.6A11 11 0 1 1 5 17.6', GOLD, 3.2) + shape('M17.6 .8v11.6L7.6 6.6z', GOLD, 'stroke-width="2"') + die(9.6, 11.4, 12.8, 5),
+  begin: die(2.4, 9.4, 19.4, 5) + `<path d="M24.6 2.4v12.4M18.4 8.6h12.4" fill="none" stroke="${INK}" stroke-width="7.4"/><path d="M24.6 3v11.2M19 8.6h11.2" fill="none" stroke="${GOLD}" stroke-width="3.8"/>`,
 
   // ───────── Как часто ─────────
   once: ball(14.6, 14.6, 11.8, BONE) + `<path d="M10.8 10.8l4.6-2.6v13" fill="none" stroke-width="3.8"/>` + line('M18.6 24.6l3.4 3.2 6.8-8', GREEN, 3, 2),
@@ -167,7 +170,7 @@ export const GLYPH_NAMES: Record<GlyphId, string> = {
 export const EXTRA_NAMES: Record<ExtraId, string> = {
   pips: 'точки грани',
   crowd: 'все кубики на дороге', dyed: 'крашеный кубик', dyes: 'все краски', red: 'красная краска', blue: 'синяя краска', yellow: 'жёлтая краска', lastTurn: 'последний ход',
-  wood: 'деревянный кубик', trade: 'торговое здание', kinds: 'разные кубики', blank: 'пустое место', back: 'назад', renew: 'обновить', anew: 'с первого раунда',
+  wood: 'деревянный кубик', trade: 'торговое здание', kinds: 'разные кубики', blank: 'пустое место', back: 'назад', renew: 'обновить', anew: 'с первого раунда', retry: 'с первого хода', begin: 'новая игра',
 }
 const PAIR_NAMES = { '=': 'как у прошлого', '>': 'меньше прошлого', '<': 'на 1 больше прошлого', '+': 'в сумме 7', '≠': 'новая грань' } as const
 /** Строка словами: для чтения вслух. */

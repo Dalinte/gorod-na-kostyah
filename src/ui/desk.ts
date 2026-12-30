@@ -11,12 +11,12 @@ const lessonOf = (run: RunState) => LESSONS.find((l) => l.id === run.lesson)
 const whole = (l: LessonDef): readonly DeskItem[] => (l.shops ? [...l.desk, 'hooks'] : l.desk)
 const shopSeen = (run: RunState) => run.phase === 'shop' || run.round > 1 || run.amulets.length > 0
 
-/** Первый свой город после уроков. Быстрая скорость есть сразу: показ хода уже знаком. Крючки приезжают с лавкой, «Пропустить» во втором раунде, печать перед самим испытанием. */
+/** Первый свой город после уроков. Быстрая скорость есть сразу: показ хода уже знаком. Крючки приезжают с лавкой, «Пропустить» во втором раунде, печать вместе с испытанием. */
 function firstTown(run: RunState): ReadonlySet<DeskItem> {
-  const out = new Set(ALL), near = run.phase === 'shop' && run.nextTrials.length > 0 && (run.round + 1) % 3 === 0
+  const out = new Set(ALL)
   if (!shopSeen(run)) out.delete('hooks')
   if (run.round < 2) out.delete('refuse')
-  if (!run.trials.length && !near) out.delete('trial')
+  if (!run.trials.length) out.delete('trial')
   return out
 }
 

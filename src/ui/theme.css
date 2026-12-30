@@ -32,13 +32,13 @@ i.pip{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex
 .plate,.patch{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.2rem 1.4rem;border:0 solid transparent;font:800 max(16px,1.5rem)/1 "Alegreya",serif;white-space:nowrap;transition:transform .12s var(--soft),filter .12s}
 .plate{color:var(--ink);background:#bd9540 padding-box;text-shadow:0 .06rem 0 #ffe9a866;border-width:.8rem 1rem;padding:0 .7rem;border-image:url("/ui/panel-brass.webp") 52 60 fill / .8rem 1rem / 0 stretch;filter:drop-shadow(0 .25rem .3rem #0009)}
 .patch{color:var(--cream);background:#5c1a26 padding-box;font-size:max(14px,1.2rem);min-height:2.5rem;border-width:.65rem .8rem;padding:0 .5rem;border-image:url("/ui/panel-leather.webp") 44 50 fill / .65rem .8rem / 0 stretch;filter:drop-shadow(0 .2rem .25rem #0009)}
-/* «Начать с первого раунда»: такая же нашивка, но из зелёной кожи. Красим подложку, а не кнопку: слова и значок остаются своего цвета */
-.patch.anew{isolation:isolate;background:none;border-image:none}
-.patch.anew::before{content:"";position:absolute;inset:-.65rem -.8rem;z-index:-1;border:solid transparent;border-width:.65rem .8rem;background:#5c1a26 padding-box;border-image:url("/ui/panel-leather.webp") 44 50 fill / .65rem .8rem / 0 stretch;filter:hue-rotate(150deg) saturate(.75) brightness(1.15)}
-.patch.anew>.glyph{width:1.9em;height:1.9em;margin:-.3em 0 -.3em -.2em}
+/* Вторая по важности кнопка: такая же нашивка, но из зелёной кожи. Красим подложку, а не кнопку: слова и значок остаются своего цвета */
+.patch.second{isolation:isolate;background:none;border-image:none}
+.patch.second::before{content:"";position:absolute;inset:-.65rem -.8rem;z-index:-1;border:solid transparent;border-width:.65rem .8rem;background:#5c1a26 padding-box;border-image:url("/ui/panel-leather.webp") 44 50 fill / .65rem .8rem / 0 stretch;filter:hue-rotate(150deg) saturate(.75) brightness(1.15)}
+.patch.second>.glyph{width:1.9em;height:1.9em;margin:-.3em 0 -.3em -.2em}
 .plate:hover:not(:disabled),.patch:hover:not(:disabled){transform:translateY(-.14rem);filter:drop-shadow(0 .4rem .45rem #0009) brightness(1.13)}
 .plate:active:not(:disabled),.patch:active:not(:disabled){transform:translateY(.1rem) scale(.985);filter:drop-shadow(0 .1rem .12rem #000c) brightness(.96)}
-.plate:disabled,.patch:disabled,.plate[aria-disabled=true],.patch[aria-disabled=true]{filter:drop-shadow(0 .15rem .2rem #0008) saturate(.35) brightness(.72)}
+.plate:disabled,.patch:disabled,.plate[aria-disabled=true],.plate[aria-disabled=true]:hover,.patch[aria-disabled=true]{transform:none;filter:drop-shadow(0 .15rem .2rem #0008) saturate(.35) brightness(.72)}
 .cost{display:inline-flex;align-items:center;gap:.25em;font:800 1em/1 "Alegreya Sans",sans-serif}
 .cost .sp{width:1.35em}
 .cost.poor{color:#8f1d10}.patch .cost.poor{color:var(--bad)}

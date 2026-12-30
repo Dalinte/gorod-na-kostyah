@@ -11,6 +11,7 @@ import { comboSample } from './combos.ts'
 import { dieFigure } from './dieart.ts'
 import { h, num, plural } from './dom.ts'
 import { glyph } from './glyph.ts'
+import { newGame } from './menus.ts'
 import { amuletArt, combo, crest, figure, guild, house, icon, land, landCard, node, pip, token } from './look.ts'
 import { openedSay } from './opened.ts'
 import { closePop, popOwner, showPop } from './pop.ts'
@@ -206,7 +207,7 @@ export class OldCity {
     if (this.candles.dataset.n === undefined || quiet) { this.candles.dataset.n = String(profile.candles); this.candles.textContent = num(profile.candles) } else countTo(this.candles, profile.candles, 500)
     const patch = (label: string, act: () => void) => h('button', { class: 'patch', type: 'button', onclick: act }, label), plate = (label: string, act: () => void, off = false) => h('button', { class: 'plate', type: 'button', disabled: off, onclick: act }, label)
     // Недоигранный забег ждёт на столе: большая кнопка возвращает к нему.
-    this.bar.replaceChildren(patch('На заставку', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [patch('Новая игра', this.go.play), plate('Продолжить', this.go.resume)] : [plate('Играть', this.go.play, !!must)]))
+    this.bar.replaceChildren(patch('Главное меню', this.go.title), patch('Настройки', this.go.settings), patch('Справочник', this.go.codex), ...(this.app.run ? [newGame(this.go.play), plate('Продолжить', this.go.resume)] : [plate('Играть', this.go.play, !!must)]))
     this.hint.textContent = this.can(profile) ? 'Зажги дом, и он откроет новое.' : 'Свечи приносит каждая игра.'
     this.lead(profile)
   }
@@ -239,7 +240,7 @@ export class OldCity {
     // Листок с кнопкой ушёл, и мышь стоит над чужим домом: пусть он помолчит.
     hushTips()
     if (!this.app.profile.lit.includes(def.id)) return
-    this.told.replaceChildren(h('span', { class: `told-pics${def.opens.combos ? ' rows' : ''}` }, openedPics(def)), h('b', null, openedSay(def)))
+    this.told.replaceChildren(h('span', { class: `told-pics${def.opens.combos ? ' rows' : ''}` }, openedPics(def)), h('b', null, openedSay(def)), ...(def.opens.guild ? [h('span', { class: 'told-how' }, 'Выбери её перед новой игрой.')] : []))
     // Листок стоит над домом, у верхнего ряда под его именем. С экрана он не выходит.
     const [x, y] = def.at, low = y < 150
     this.map.append(this.told)

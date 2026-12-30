@@ -167,8 +167,11 @@ export class Setup {
   /** Знамя гильдии: герб, чем занята, три её дома и подарок. */
   private banner(g: GuildDef, free: boolean) {
     const fresh = newGuilds(this.app.profile).includes(g.id)
-    return h('button', { class: `banner${free ? '' : ' fixed'}`, type: 'button', 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
+    const el = h('button', { class: `banner${free ? '' : ' fixed'}`, type: 'button', 'aria-label': `${g.name}. ${g.motto}`, style: { '--cloth': g.color }, onclick: () => { if (free) this.toggle(g.id) } },
       fresh && h('span', { class: 'banner-new' }, 'Новая гильдия'), free && h('span', { class: 'banner-tick', 'aria-hidden': 'true' }), guildFace(g.id, true), giftOf(g))
+    // Чем занята гильдия, словами: по значкам на знамени выбрать первую пару трудно. Здания и подарок говорят о себе сами.
+    tip(el, () => ({ title: g.name, text: g.motto, avoid: '.setup>h2, .banner' }), 420)
+    return el
   }
 
   /** Третья гильдия вытесняет ту, что выбрана раньше, и надпись говорит, кого: молча снятое знамя легко не заметить. */

@@ -6,6 +6,7 @@ import { amuletDef, buildingDef, compiled, dieDef, openOf, roadDef } from './def
 import { lessonOf } from './lesson.ts'
 import { meet, newTo, others, pickAmulets, pickDice, pickWares, type Swapped } from './offers.ts'
 import { chance, pick, weighted } from './rng.ts'
+import { roomy } from './props.ts'
 import { giveReward, paySpared, roundsIn, startRound } from './round.ts'
 import { rulesNow, rulesOf } from './rules.ts'
 import { addDie, isTrialRound, roundIsWon, type Draft, type Events, type Handler } from './state.ts'
@@ -78,7 +79,7 @@ export const openShop: Handler<'openShop'> = (s, _c, ev) => {
 /** Кто сегодня за прилавком. Мастера, которому сейчас нечего делать, не зовём. */
 function mastersFor(s: Draft): ServiceId[] {
   if (s.land === LANDS[0]!.id) return COUNTER.first.slice(0, s.round)
-  const rules = rulesNow(s), idle: Partial<Record<ServiceId, boolean>> = { architect: s.board.buildings.every((b) => b.level > 2), joiner: rules.trayMax >= RUN.trayLimit, buyer: s.dice.length <= RUN.minDice }
+  const rules = rulesNow(s), idle: Partial<Record<ServiceId, boolean>> = { mason: roomy(s), architect: s.board.buildings.every((b) => b.level > 2), joiner: rules.trayMax >= RUN.trayLimit, buyer: s.dice.length <= RUN.minDice }
   const out: ServiceId[] = []
   while (out.length < COUNTER.seats) {
     const left = (Object.keys(COUNTER.weight) as ServiceId[]).filter((id) => !idle[id] && !out.includes(id))
@@ -227,9 +228,9 @@ export const leaveShop: Handler<'leaveShop'> = (s, _c, ev) => {
   s.shop = null
   // Развилки бывают со второй земли и только перед обычным раундом.
   if (s.land === LANDS[0]!.id || isTrialRound(next) || next > roundsIn(s)) return startRound(s, ev, next, null)
-  // Улучшать нечего: такую награду не предлагаем.
-  const grown = s.board.buildings.every((b) => b.level > 2)
-  const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade)), (x) => x.weight).id)
+  // Улучшать нечего или клеток и так с лихвой: такую награду не предлагаем.
+  const grown = s.board.buildings.every((b) => b.level > 2), far = roomy(s)
+  const roads = (Object.keys(ROAD_LEVELS) as RoadLevel[]).map((level) => weighted(s.rng.roads, ROADS.filter((x) => x.level === level && !(grown && x.reward.upgrade) && !(far && x.reward.range)), (x) => x.weight).id)
   s.phase = 'roads'
   s.roads = roads
   ev.push({ e: 'roadsShown', roads })

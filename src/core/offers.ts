@@ -4,7 +4,7 @@ import {
 } from '../content/index.ts'
 import { dieDef, openOf } from './defs.ts'
 import { lessonCards } from './lesson.ts'
-import { propped } from './props.ts'
+import { onlyReach, propped, roomy } from './props.ts'
 import { chance, weighted } from './rng.ts'
 import { rulesNow } from './rules.ts'
 import { actOf, type Draft, type Events } from './state.ts'
@@ -115,9 +115,9 @@ function diceFrom(s: Draft, r: RngState, n: number, greet: Greeter, list: readon
 }
 /** Амулеты, которых ещё нет на крючках и которым в этом городе есть за что платить. */
 function amuletsFrom(s: Draft, r: RngState, n: number, except: readonly AmuletId[], greet: Greeter, gone?: Swapped): AmuletId[] {
-  const open = openOf(s.unlocked).amulets, useful = propped(s), out: AmuletId[] = []
+  const open = openOf(s.unlocked).amulets, useful = propped(s), far = roomy(s), out: AmuletId[] = []
   while (out.length < n) {
-    const list = AMULETS.filter((a) => open.has(a.id) && useful(a.id) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
+    const list = AMULETS.filter((a) => open.has(a.id) && useful(a.id) && !(far && onlyReach(a.id)) && !a.useless?.includes(s.land) && !out.includes(a.id) && !except.includes(a.id) && !s.amulets.some((x) => x.id === a.id))
     const amulet = pickByRarity(r, others(gone, [greet.only(list)]), actOf(s.round))
     if (!amulet) break
     greet.show(amulet.id)
@@ -155,7 +155,7 @@ function lotCard(s: Draft, cards: Cards): Offer {
     if (def) return { kind: 'die', def }
   }
   if (lot === 'piece') {
-    const list = PIECES.filter((p) => open.pieces.has(p.id) && left(p)), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
+    const far = roomy(s), list = PIECES.filter((p) => open.pieces.has(p.id) && left(p) && !(far && onlyReach(p.id))), def = fits(list) ? pickByRarity(r, greet.only(list), actOf(s.round)) : null
     if (def) return { kind: 'piece', def: def.id }
   }
   return buildingCard(s, [null, ...s.guilds], cards) ?? { kind: 'die', def: 'bone' }

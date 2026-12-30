@@ -1,9 +1,9 @@
 // Что приходит игроку: карты, кубики, улучшения, испытания и подарки. Отдельно от `run.test.ts`, чтобы оба файла шли рядом.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START } from '../src/content/index.ts'
+import { AMULETS, BUILDINGS, COMBOS, DICE, GUILDS, OPEN_FROM_START, PIECES } from '../src/content/index.ts'
 import { core, diceFor } from '../src/core/index.ts'
-import { needsOf, propped } from '../src/core/props.ts'
+import { needsOf, onlyReach, propped, roomy } from '../src/core/props.ts'
 import { ALL_NODES, anyRun } from './play.ts'
 import type { Action, Effect, NewRun, RunState } from '../src/core/types.ts'
 
@@ -72,6 +72,21 @@ test('вещь, которой в этом городе не на что опе�
     if (after.shop && after.shop.items !== before.shop?.items && command.type !== 'buy') for (const x of after.shop.items) if (x.kind === 'amulet') { wares++; leaning += needsOf(x.def).length; assert.ok(useful(x.def), `полка ${x.def}`) }
   }, 6)
   assert.ok(cards > 1000 && wares > 200 && leaning > 20, `${cards} ${wares} ${leaning}`)
+})
+
+test('клеток с лихвой, а Дорожников нет: Перо, Пробка, Горка и Каменотёс не приходят', () => {
+  assert.deepEqual([...AMULETS, ...PIECES, ...DICE, ...BUILDINGS].map((d) => d.id).filter(onlyReach), ['feather', 'cork', 'ramp'])
+  let far = 0, near = 0
+  // Половина игр с прибавкой в шесть клеток, половина почти без неё: видны и лишние клетки, и нехватка.
+  for (let i = 0; i < 24; i++) anyRun(`roomy-${i}`, (before, command, after) => {
+    const cards = after.offers && after.offers !== before.offers ? after.offers.map((o) => o.def) : [], shop = after.shop && after.shop.items !== before.shop?.items && command.type !== 'buy' ? after.shop : null
+    const come = [...cards, ...(shop?.items.flatMap((x) => (x.kind === 'amulet' ? [x.def] : [])) ?? [])].filter(onlyReach).length + Number(!!shop && command.type === 'openShop' && after.land !== 'suburb' && !!shop.services?.includes('mason'))
+    if (roomy(after)) { far += cards.length; assert.equal(come, 0, `${after.land}, раунд ${after.round}`) } else near += come
+  }, i % 2 ? 6 : 1)
+  assert.ok(far > 150 && near > 3, `${far} ${near}`)
+  // Та же короткая дорога у Дорожников: им длина приносит очки сама.
+  const { state } = core.newRun({ ...setup, land: 'river', guilds: ['smith', 'road'], unlocked: [] }), rich = { ...state, extraRules: { range: 9 } }
+  assert.deepEqual([roomy(rich), roomy({ ...rich, guilds: ['smith', 'mirror'] }), roomy({ ...state, guilds: ['smith', 'mirror'], extraRules: { range: -1 } })], [false, true, false])
 })
 
 test('зеркальный и сросшийся кубики уникальные: второй такой не приходит ниоткуда', () => {

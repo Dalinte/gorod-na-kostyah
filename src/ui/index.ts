@@ -164,7 +164,8 @@ export const mountUi: MountUi = (app, root, scene) => {
     from = 'title'
     return setup.choice() ? 'setup' : 'title'
   }
-  function go2(where: typeof away) { away = where; show() }
+  /** Вернулся за стол, а раунд уже пройден (сохранение прошлой версии ждало кнопки): посмотрел на город, и лавка открывается сама. */
+  function go2(where: typeof away) { away = where; show(); if (!where) window.setTimeout(onward, FEAST) }
 
   /** Какой экран сейчас нужен. */
   function wanted(): HTMLElement | null {

@@ -1,6 +1,8 @@
 // Опора: чего вещь ждёт от города и что сама ему даёт. Оптик умножает очки копий, и пока копировать некому, он стоит без дела.
 // Собирается из эффектов, руками не пишется.
 import { AMULETS, BUILDINGS, DICE, PIECES } from '../content/index.ts'
+import { graphOf } from './board.ts'
+import { rulesOf } from './rules.ts'
 import type { Action, BuildingTag, Counter, Effect, RunState } from './types.ts'
 
 /** Чего в городе нет, пока кто-нибудь этого не сделает. */
@@ -45,4 +47,22 @@ export const propsOf = (s: City): ReadonlySet<Prop> =>
 export function propped(s: City): (id: string) => boolean {
   const have = propsOf(s)
   return (id) => needsOf(id).every((p) => have.has(p))
+}
+
+// ───────── Клетки ─────────
+
+const longer = (a: Action) => (a.op === 'range' || (a.op === 'rule' && a.rule === 'range')) && !(typeof a.add === 'number' && a.add < 0)
+/** Вещи, которые помогают только доехать: Перо, Пробка, Горка. */
+const REACH: ReadonlySet<string> = new Set([...AMULETS, ...PIECES].filter((d) => d.effects.some((e) => actions(e).some(longer)) && d.effects.every((e) => e.on === 'stall' || actions(e).every(longer))).map((d) => d.id))
+export const onlyReach = (id: string) => REACH.has(id)
+/** Столько клеток в запасе уже хватает: дорогу ещё есть куда тянуть и без помощи. */
+const SPARE = 4
+/**
+ * Клеток с лихвой, и помощь доехать ничего не даёт. Без Дорожников такие вещи брали в трёх случаях из ста, а игрок не взял ни разу.
+ * Дорожникам они нужны всегда: очки им приносит сама длина.
+ */
+export function roomy(s: RunState): boolean {
+  if (s.guilds.includes('road')) return false
+  const g = graphOf(s.land, s.board)
+  return rulesOf(s).range - 1 - Math.max(...g.gates.map((gate) => g.dist[gate]!)) >= SPARE
 }
